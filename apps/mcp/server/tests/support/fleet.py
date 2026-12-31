@@ -166,11 +166,15 @@ class Fleet:
         self._store_has("/work/PilotProjects/CLAUDE.md")
         self.make("environments", id=STORE, name="The store", store=True)
         self.environment(HARBOUR, "The harbour")
-        for scenario, its_own in SCENARIOS.items():
-            on = {
-                called: self.project(name=name).id for called, name in its_own.items()
-            }
-            self.make("scenarios", scenario=scenario, projects=on)
+        self.scenarios = {
+            scenario: {called: self.project(name=name) for called, name in on.items()}
+            for scenario, on in SCENARIOS.items()
+        }
+        """The projects of each part of the invented fleet, by what the part calls
+        them."""
+        for scenario, theirs in self.scenarios.items():
+            ids = {called: project.id for called, project in theirs.items()}
+            self.make("scenarios", scenario=scenario, projects=ids)
         self.make("walks")
 
     def close(self) -> None:
@@ -248,6 +252,15 @@ class Fleet:
             yield
         finally:
             self.fake("unreachable", env_id=STORE, on=False)
+
+    @contextmanager
+    def kubecoder_out_of_reach(self) -> Iterator[None]:
+        """For the block KubeCoder answers nobody."""
+        self.fake("outage", answer="ingress")
+        try:
+            yield
+        finally:
+            self.fake("outage", on=False)
 
     def timeline(self, project: MadeProject) -> list[dict[str, Any]]:
         """A project's items, as Ada's screen has them."""

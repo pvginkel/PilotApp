@@ -108,10 +108,15 @@ class TestWhatGoesWrong:
         self, pair: Pair, nobody: str
     ) -> None:
         with a_server(core_url=pair.core.url, projects_url=nobody) as agent:
-            assert agent.error("list_projects") == (
-                "Cannot do this while Projects gives no answer of use. Projects didn't"
-                f" answer: {NOBODY}"
-            )
+            for error in (
+                agent.error("list_projects"),
+                agent.error("find_repositories"),
+                agent.error("find_work", words="stew"),
+            ):
+                assert error == (
+                    "Cannot do this while Projects gives no answer of use. Projects"
+                    f" didn't answer: {NOBODY}"
+                )
             assert _is_well(agent)
 
     def test_core_that_does_not_answer_is_named(self, pair: Pair, nobody: str) -> None:

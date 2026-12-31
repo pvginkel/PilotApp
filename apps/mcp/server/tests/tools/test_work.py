@@ -325,8 +325,13 @@ class TestWhatNamesOne:
         [listed] = agent.answer("list_items", project=pier.id, kind="work")["items"]
         said = agent.answer("get_work_item", project=pier.id, number=running["seq"])
 
-        # A run's page, as the tools on what work cost have it.
-        page = f"/projects/{pier.folder}/sessions/{run.id}"
+        [found] = agent.answer("find_work", words="planks", project=pier.id)["things"]
+        now = agent.answer("analyze_work", thing=found["token"], sections=["now"])[
+            "now"
+        ]
+        [going] = now["runs"]
+        page = found["open"]
+        assert page == going["open"] == f"/projects/{pier.folder}/sessions/{run.id}"
         for named in (
             {"project": pier.folder, "number": listed["seq"]},
             {"project": said["project"]["id"], "number": said["seq"]},

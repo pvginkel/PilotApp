@@ -209,7 +209,7 @@ projects:
       no database.
     cwd: apps/mcp/server
     setup: cexec modern-app uv sync --locked
-    # Whole, whatever the driver says changed: it is over in a minute. On one process, so
+    # Whole, whatever the driver says changed: it is over in two minutes. On one process, so
     # without the test suite lock, and with none of the driver's variables read. It runs
     # one Core and one Projects, each a process in the environment that the setup of its
     # backend makes, on databases that it makes on the environment's PostgreSQL. The build

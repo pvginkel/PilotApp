@@ -20,3 +20,11 @@ def is_to_the_fraction_since(said: str, then: datetime) -> bool:
     second."""
     at = datetime.strptime(said, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=UTC)
     return then <= at <= datetime.now(UTC)
+
+
+def seconds_between(first: str, last: str) -> float:
+    """How long it is from one time to another, both as the dashboard says a time: with
+    its offset."""
+    begins, ends = [datetime.fromisoformat(each) for each in (first, last)]
+    assert begins.tzinfo is not None and ends.tzinfo is not None
+    return (ends - begins).total_seconds()

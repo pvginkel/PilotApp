@@ -5,6 +5,7 @@ description = "Pilot's MCP server: the tools that any Claude session of the flee
 authors = [{ name = "Pieter van Ginkel", email = "pvginkel@gmail.com" }]
 requires-python = ">=3.13,<4"
 dependencies = [
+    "httpx>=0.28.1,<0.29",
     # mcp 2 renamed FastMCP to MCPServer.
     "mcp>=1.28,<2",
     "pydantic>=2.5.0,<3",
@@ -23,7 +24,6 @@ pilot-projects-client = { path = "../../projects/libs/client", editable = true }
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1,<0.29",
     "mypy>=1.8.0,<2",
     "psycopg[binary]>=3.1.0,<4",
     "pytest>=9.0.0,<10",

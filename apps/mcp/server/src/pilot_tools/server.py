@@ -16,10 +16,12 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pilot_tools.calls import Apps
 from pilot_tools.clock import REAL_CLOCK, Clock
+from pilot_tools.tools.analytics import register_analytics
 from pilot_tools.tools.conversations import register_conversations
 from pilot_tools.tools.files import register_files
 from pilot_tools.tools.items import register_items
 from pilot_tools.tools.projects import register_projects
+from pilot_tools.tools.repositories import register_repositories
 from pilot_tools.tools.work import register_work
 
 NAME = "pilot-projects"
@@ -110,6 +112,8 @@ def build_app(token: str, apps: Apps, clock: Clock = REAL_CLOCK) -> Starlette:
         register_items,
         register_work,
         register_files,
+        register_repositories,
+        register_analytics,
     ):
         register(server, apps)
     register_conversations(server, apps, clock)

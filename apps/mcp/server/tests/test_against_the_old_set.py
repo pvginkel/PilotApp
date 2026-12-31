@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 import pytest
-from mcp.types import CallToolResult, Tool
+from mcp.types import CallToolResult
 
 from tests.support import processes
 from tests.support.agent import Agent
@@ -22,8 +22,25 @@ from tests.support.moments import a_moment_ago
 from tests.support.pair import SECRET, SERVICE, Pair
 from tests.support.processes import PROJECTS, Server
 from tests.support.talks import STOCK, Talk, a_talk
+from tests.support.workflow import (
+    ERRANDS,
+    NOTHING,
+    PER_RIDE,
+    PER_SERVING,
+    RIDES,
+    a_file,
+)
 
 ONLY_IN_THE_NEW = {"get_work_item"}
+
+NEW_NAMES = {
+    "read_work": "analyze_work",
+    "read_view": "query_analytics",
+    "describe_data": "describe_analytics",
+}
+"""The tools that have another name in the new set, each by its old one."""
+
+OLD_NAMES = {new: old for old, new in NEW_NAMES.items()}
 
 
 @pytest.fixture(scope="module")
@@ -57,6 +74,15 @@ def _said(result: CallToolResult) -> dict[str, Any]:
     return said
 
 
+def _by_the_new_names(said: dict[str, Any]) -> dict[str, Any]:
+    """What the old set says, with the new names wherever it has an old one."""
+    whole = json.dumps(said)
+    for old_name, new_name in NEW_NAMES.items():
+        whole = whole.replace(old_name, new_name)
+    renamed: dict[str, Any] = json.loads(whole)
+    return renamed
+
+
 def test_the_door_refuses_in_the_same_words(agent: Agent, old: Agent) -> None:
     refusals = [
         httpx.post(f"{each.url}{each.path}", json={}, headers={"Authorization": "none"})
@@ -74,37 +100,85 @@ def test_the_set_opens_in_the_same_way(agent: Agent, old: Agent) -> None:
     assert agent.opening() == old.opening()
 
 
-def _without_stopped_work(tool: Tool) -> dict[str, Any]:
-    """The words of `get_project`, but for what they say of work that was stopped."""
-    said = tool.model_dump()
+def _without(text: str, *passages: str) -> str:
+    """A description without what only the one set says, each of which is in it once."""
+    on_one_line = " ".join(text.split())
+    for each in passages:
+        assert on_one_line.count(each) == 1, each
+        on_one_line = on_one_line.replace(each, "")
+    return on_one_line
+
+
+def _without_stopped_work(said: dict[str, Any]) -> dict[str, Any]:
+    """The new words of `get_project`, but for what they say of work that was stopped."""
     answer = said["outputSchema"]
     for only_there in ("StoppedWork", "Why"):
         del answer["$defs"][only_there]
     del answer["properties"]["stopped_work"]
     answer["required"].remove("stopped_work")
-    before, more, behind = _on_one_line(said["description"]).partition(
+    description = _without(
+        said["description"],
         " its work items that were stopped or failed, each with its number, title and"
-        " environment, since when and why,"
+        " environment, since when and why,",
     )
-    assert more
-    return said | {"description": before + behind}
+    return said | {"description": description}
 
 
-def _on_one_line(text: str) -> str:
-    return " ".join(text.split())
+def _without_how_work_stands(said: dict[str, Any]) -> dict[str, Any]:
+    """The old words of the tool on what work cost, but for what they say of the open asks
+    and of a run's steps and time left."""
+    shapes = said["outputSchema"]["$defs"]
+    for only_there in ("OpenAsks", "RunSteps", "Eta"):
+        del shapes[only_there]
+    for shape, field in (
+        ("WorkNow", "asks"),
+        ("RunningRun", "steps"),
+        ("RunningRun", "eta"),
+    ):
+        del shapes[shape]["properties"][field]
+        shapes[shape]["required"].remove(field)
+    description = _without(
+        said["description"],
+        " and on what",
+        " with its steps and the time it still takes as Pilot's app shows it",
+        " No tool estimates: where the app shows no time left, neither does this.",
+    )
+    return said | {"description": description}
 
 
-def test_the_words_of_a_tool_are_the_same(agent: Agent, old: Agent) -> None:
-    olds = {tool.name: tool for tool in old.tools()}
-    news = {tool.name: tool for tool in agent.tools()}
+def _without_where_it_points(said: dict[str, Any]) -> dict[str, Any]:
+    """The new words of that tool, but for what they say of the tool that has those."""
+    page = said["outputSchema"]["$defs"]["RunningRun"]["properties"]["open"]
+    page["description"] = _without(
+        page["description"], ", which `get_work_item` takes as its `link`"
+    )
+    description = _without(
+        said["description"],
+        " with its page in Pilot's app",
+        " A run's steps, the time it still takes and its open asks are"
+        " `get_work_item`'s to say, which takes as its `link` the `open` that a run has"
+        " here or that `find_work` hands back.",
+    )
+    return said | {"description": description}
 
-    assert news.keys() - olds.keys() == ONLY_IN_THE_NEW
-    head, old_head = news.pop("get_project"), olds["get_project"].model_dump()
-    assert _without_stopped_work(head) == old_head | {
-        "description": _on_one_line(old_head["description"])
-    }
-    for name in news.keys() - ONLY_IN_THE_NEW:
-        assert news[name] == olds[name]
+
+def test_the_words_of_the_tools_are_the_same_but_for_these(
+    agent: Agent, old: Agent
+) -> None:
+    olds = [_by_the_new_names(tool.model_dump(mode="json")) for tool in old.tools()]
+    news = {tool.name: tool.model_dump(mode="json") for tool in agent.tools()}
+
+    assert (len(olds), len(news)) == (20, 21)
+    assert news.keys() == {each["name"] for each in olds} | ONLY_IN_THE_NEW
+    for its_old in olds:
+        its_new = news[its_old["name"]]
+        if its_old["name"] == "get_project":
+            its_new = _without_stopped_work(its_new)
+            its_old["description"] = _without(its_old["description"])
+        if its_old["name"] == "analyze_work":
+            its_new = _without_where_it_points(its_new)
+            its_old = _without_how_work_stands(its_old)
+        assert its_new == its_old
 
 
 @pytest.mark.parametrize(
@@ -512,3 +586,166 @@ def test_a_conversation_is_nobodys_from_nowhere_or_elsewhere(
 
     assert new_one.isError == (tool != "list_conversations")
     assert _said(new_one) == _said(old_one)
+
+
+@pytest.mark.parametrize(
+    "asked", [{}, {"text": "EXAMPLE/"}, {"text": "x"}, {"text": ""}]
+)
+def test_the_repositories_are_found_the_same(
+    agent: Agent, old: Agent, asked: dict[str, str]
+) -> None:
+    new_one, old_one = [
+        each.call("find_repositories", **asked) for each in (agent, old)
+    ]
+
+    assert _said(new_one) == _said(old_one)
+
+
+@pytest.fixture(scope="module")
+def work(agent: Agent, fleet: Fleet, pier: MadeProject) -> dict[str, str]:
+    """Work of the invented fleet and of a test's, each by its name in the questions."""
+
+    def token_of(words: str, kind: str) -> str:
+        found = agent.answer("find_work", words=words, kind=kind)["things"]
+        token: str = found[0]["token"]
+        return token
+
+    asking = fleet.project(name="Ask for the wood")
+    run = fleet.work(asking, "Ask for the wood").begun()
+    run.hands_in("---\ntitle: Which wood?\n---\n\n```question id=Q1\n```\n")
+    run.ends()
+    fleet.pilot_reads_what_is_handed_in(asking)
+    box = fleet.scenarios["tally"]["recipe-box"]
+    return {
+        "box": box.id,
+        "folder": box.folder,
+        "pier": pier.id,
+        "asking": asking.id,
+        "run": token_of("Sort the spices", "psession"),
+        "errand": token_of("Scale the recipes", "errand"),
+        "leg": token_of("Halve the stew", "leg"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("tool", "asked"),
+    [
+        ("find_work", {"words": "Halve the stew"}),
+        ("find_work", {"words": "recipe"}),
+        ("find_work", {"words": "Sort", "kind": "psession", "project": "{folder}"}),
+        ("find_work", {"words": "Saw the planks", "project": "project:{pier}"}),
+        ("find_work", {"words": "nothing of the kind"}),
+        ("find_work", {"words": " "}),
+        ("find_work", {"words": "stew", "kind": "erand"}),
+        ("find_work", {"words": "stew", "project": "the-lighthouse"}),
+        ("find_work", {"words": ""}),
+        ("query_analytics", {"state": "t=all&by=project"}),
+        ("query_analytics", {"state": "t=all&by=psession&p=lanes", "rows": 3}),
+        ("query_analytics", {"state": "t=all&by=leg&p=order&mk=model"}),
+        ("query_analytics", {"state": "t=l4&p=time&mk=claude_code_version"}),
+        ("query_analytics", {"state": "t=all&by=call&c=project:{box}", "rows": 500}),
+        ("query_analytics", {"state": "t=all&by=project&p=table&m=r:rework_share"}),
+        ("query_analytics", {"state": "t=all&by=errand", "things": ["{errand}"]}),
+        ("query_analytics", {"state": "t=all&by=errand&col=model&f={errand}"}),
+        ("query_analytics", {"state": "t=qw&by=project&m=r:gone"}),
+        ("query_analytics", {"state": "t=al&by=phases&m=cots.sum&c=modle:x&ev=x"}),
+        ("query_analytics", {"state": ""}),
+        ("query_analytics", {"state": "t=all", "rows": -1}),
+        ("describe_analytics", {"part": "dimensions"}),
+        ("describe_analytics", {"part": "measures"}),
+        ("describe_analytics", {"part": "time"}),
+        ("describe_analytics", {"part": "views"}),
+        ("describe_analytics", {"part": "dimensions", "keys": ["leg", "legs"]}),
+        ("describe_analytics", {"part": "values", "dimension": "event_kind"}),
+        (
+            "describe_analytics",
+            {
+                "part": "values",
+                "dimension": "model",
+                "state": "t=all&c=project:{box}",
+                "words": "opus",
+            },
+        ),
+        ("describe_analytics", {"part": "values"}),
+        ("describe_analytics", {"part": "values", "dimension": "modle"}),
+        ("describe_analytics", {"part": "time", "words": "opus"}),
+        ("describe_analytics", {"part": "people"}),
+    ],
+)
+def test_the_dashboards_data_is_told_the_same(
+    agent: Agent, old: Agent, work: dict[str, str], tool: str, asked: dict[str, Any]
+) -> None:
+    said = _filled_in(asked, work)
+
+    new_one = agent.call(tool, **said)
+    old_one = old.call(OLD_NAMES.get(tool, tool), **said)
+
+    assert _said(new_one) == _by_the_new_names(_said(old_one))
+
+
+def _filled_in(asked: Any, names: dict[str, str]) -> Any:
+    """A question with what each name in it stands for."""
+    if isinstance(asked, dict):
+        return {name: _filled_in(value, names) for name, value in asked.items()}
+    if isinstance(asked, list):
+        return [_filled_in(value, names) for value in asked]
+    return asked.format(**names) if isinstance(asked, str) else asked
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        {"thing": "project:{box}"},
+        {"thing": "{run}"},
+        {"thing": "{run}", "sections": ["timeline"], "gap_min": 5},
+        {"thing": "{errand}"},
+        {"thing": "{leg}"},
+        {"thing": "project:{pier}"},
+        {"thing": "project:{asking}"},
+        {"thing": "project:{asking}", "sections": ["problems", "figures"]},
+        {"thing": "erand:1"},
+        {"thing": "leg:999999"},
+        {"thing": ""},
+        {"thing": "{run}", "sections": ["later"]},
+    ],
+)
+def test_a_piece_of_work_is_told_the_same_but_for_how_it_stands(
+    agent: Agent, old: Agent, work: dict[str, str], asked: dict[str, Any]
+) -> None:
+    said = _filled_in(asked, work)
+
+    new_one = _said(agent.call("analyze_work", **said))
+    old_one = _by_the_new_names(_said(old.call("read_work", **said)))
+
+    if not old_one["isError"]:
+        digest = old_one["structuredContent"]
+        if digest["now"]:
+            asks, runs = digest["now"].pop("asks"), digest["now"]["runs"]
+            assert bool(asks) == (asked["thing"] == "project:{asking}")
+            assert bool(runs) == (asked["thing"] == "project:{pier}")
+            for run in runs:
+                del run["steps"], run["eta"]
+        old_one["content"][0]["text"] = json.dumps(
+            digest, ensure_ascii=False, separators=(",", ":")
+        )
+    assert new_one == old_one
+
+
+def test_two_loads_alike_are_answered_the_same(agent: Agent, old: Agent) -> None:
+    files = (
+        a_file(),
+        a_file((RIDES,), (PER_RIDE | {"numerator": "tokens.sum"},)),
+        a_file((ERRANDS,), (PER_RIDE,)),
+        a_file(ratios=(PER_SERVING | {"numerator": "cots.sum"},)),
+        a_file((RIDES | {"name": "Projects"}, RIDES)),
+        a_file(ratios=(PER_RIDE | {"note": " "},)),
+        NOTHING,
+    )
+
+    new_ones, old_ones = [
+        [_said(each.call("load_workflow_views", **file)) for file in files]
+        for each in (agent, old)
+    ]
+
+    assert [each["isError"] for each in new_ones] == [False] * 3 + [True] * 3 + [False]
+    assert new_ones == [_by_the_new_names(each) for each in old_ones]

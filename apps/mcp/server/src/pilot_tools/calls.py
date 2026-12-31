@@ -21,6 +21,8 @@ from pilot_projects_client.calls import (
 from pilot_projects_client.errors import NotLetInError, RefusedError, UnavailableError
 from starlette.requests import Request
 
+from pilot_tools.unpackaged import UnpackagedCalls
+
 CALLS_AT_ONCE = 64
 """How many calls may wait for an app at the same time, each on a thread of its own. The
 next one waits for one of them to end. A client package keeps up to 100 connections."""
@@ -40,6 +42,7 @@ class Apps:
         self._token = KeptToken(lambda: core.app_token(client_id, client_secret))
         self._threads = ThreadPoolExecutor(CALLS_AT_ONCE, "calls")
         self.projects = Projects(projects_url)
+        self.unpackaged = UnpackagedCalls(projects_url)
 
     async def answer[Answer](
         self,
