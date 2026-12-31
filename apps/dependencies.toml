@@ -4,8 +4,16 @@
 # nothing else. From the top-level libs/ every app may take, and needs no line for
 # it. No app depends on itself through others. `scripts/check-app-imports.py` holds
 # the code to it, in the lint of every component of an app's.
+#
+# An exception is a folder of an app's that takes one library of an app on which its
+# own does not depend. Nothing else of the app's takes that library, and the app
+# still counts as one that does not depend on the other.
 
 agents = []
 core = []
 mcp = ["core", "projects"]
 projects = ["agents", "core"]
+
+[exceptions]
+# pilot-agents-ui, for the usage ring, which stands in Core's page.
+"apps/core/frontend/src/exceptions" = "apps/agents/libs/ui"

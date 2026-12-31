@@ -110,9 +110,15 @@ with a `pyproject.toml` or a `package.json`, in the top-level `libs/` or in the 
 `kc project lint` holds it (`scripts/check-app-imports.py`), that of each component of an app's on
 its own folder and the root's on the whole repository. It reads Python, TypeScript, stylesheets and
 pages, the settings where an alias or a search path is set, symbolic links and Dockerfiles, and its
-head lists what it refuses, such as Python that changes its search path or loads code by a path. It
-has no exceptions. A file that a program opens is no import, so a test may read one of another
-folder, no shell script is read, and no docs folder.
+head lists what it refuses, such as Python that changes its search path or loads code by a path. A
+file that a program opens is no import, so a test may read one of another folder, no shell script is
+read, and no docs folder.
+
+**An exception is one folder that takes one library more**, by a line in the table `[exceptions]` of
+`apps/dependencies.toml`. There is one: `apps/core/frontend/src/exceptions/`, the one place in Core's
+page with code that knows of another app, takes `pilot-agents-ui`, Agents' React library. The lint
+refuses that library anywhere else in Core, and any other app's library in that folder. Core still
+counts as an app that depends on no other, so Agents may come to depend on it.
 
 Within today's app the dashboard and the rest are kept apart too, by [a rule of its
 own](../apps/projects/docs/change-rules.md#the-dashboard-and-the-main-app-import-nothing-of-each-other).

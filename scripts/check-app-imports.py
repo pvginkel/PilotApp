@@ -10,7 +10,8 @@ It checks the code in the folder, by default the current one. The lint of each
 component of an app's in `.kubecoder/project.yaml` runs it on the component's own,
 and the root's on the whole repository, where it reads no docs folder.
 
-`apps/dependencies.toml` says which apps each one depends on. What an app and a
+`apps/dependencies.toml` says which apps each one depends on, and which folder of an
+app's takes a library of another beside that, an exception. What an app and a
 library is, and what a project names, `scripts/app_libraries.py` reads. A library is
 held to its own folder as an app is, one in an app's `libs/` too, and a top-level one
 takes from no app.
@@ -21,6 +22,8 @@ Refused is:
       stylesheet's and a page's
     - an import by its name of code of the repository's that no dependency of the
       project leads to
+    - an import of a library that the app has by an exception, from anywhere but the
+      folder that has it
     - a dependency by a path on what the app may not take
     - a path that leaves the folder in a project's settings, where an alias or a
       search path is set: `pyproject.toml`, `package.json` but for its scripts,
@@ -67,7 +70,8 @@ An app takes from outside its folder a library alone, one of the top-level libs/
 of the libs/ of an app that it depends on, as {LIST} says. It imports the
 library by its name, and names it with the path to it in the project's own files,
 pyproject.toml or package.json. A library is held to its folder in the same way, and
-an image to what its app may take."""
+an image to what its app may take. {LIST} has the exceptions, each a folder that takes
+one library more."""
 
 TS = Language(tree_sitter_typescript.language_typescript())
 TSX = Language(tree_sitter_typescript.language_tsx())
@@ -156,9 +160,16 @@ class Found(NamedTuple):
 
 
 class Check:
-    def __init__(self, repository: Repository, depends_on: dict[str, list[str]]):
+    def __init__(
+        self,
+        repository: Repository,
+        depends_on: dict[str, list[str]],
+        exceptions: dict[str, str],
+    ):
         self.repository = repository
         self.depends_on = depends_on
+        self.exceptions = exceptions
+        """The one library more that a folder of an app's takes, both by their folders."""
         self.dependencies = cache(repository.dependencies)
         self.own: dict[str, set[str]] = {}
         """What stands in each Python project's folder and its `src/`, by the name
@@ -237,7 +248,11 @@ class Check:
         folder, name = posixpath.split(manifest)
         for each in self.dependencies(manifest):
             why = self._why_not(each.folder, unit)
-            if why is not None:
+            excepted = any(
+                self._project_of(place, name) == manifest
+                for place in self._excepted(each.folder, unit)
+            )
+            if why is not None and not excepted:
                 line = _line_that(text, rf"\s*[\"']?{_any_dash(each.name)}\b")
                 yield Found(line, f"{each.name} leads to {each.folder}, {why}")
         # The rest is all but those dependencies, and the scripts, which are commands.
@@ -291,13 +306,38 @@ class Check:
             return f"a library of {owner}, on which {unit.app} does not depend"
         return None
 
-    def _named(self, file: str, name: str) -> list[Dependency]:
-        """What the project that a file is in names in its own files: the nearest
-        folder with a manifest of this name."""
-        folder = posixpath.dirname(file)
+    def _excepted(self, folder: str, unit: Unit) -> list[str]:
+        """The folders of the unit that take the library in a folder by an exception."""
+        library = self.repository.library_of(folder)
+        return [
+            place
+            for place, taken in self.exceptions.items()
+            if taken == library and is_in(place, unit.folder)
+        ]
+
+    def _outside(
+        self, taken: str, folder: str, file: str, unit: Unit, line: int
+    ) -> Iterator[Found]:
+        """An import of a library that the unit has by an exception, from elsewhere."""
+        places = self._excepted(folder, unit)
+        if (
+            places
+            and self._why_not(folder, unit) is not None
+            and not any(is_in(file, place) for place in places)
+        ):
+            what = f"imports {taken}, which {' and '.join(places)} alone may take"
+            yield Found(line, what)
+
+    def _project_of(self, folder: str, name: str) -> str | None:
+        """The manifest of this name of the project that a folder is in: the nearest."""
         while folder and f"{folder}/{name}" not in self.repository.manifests:
             folder = posixpath.dirname(folder)
-        return self.dependencies(f"{folder}/{name}") if folder else []
+        return f"{folder}/{name}" if folder else None
+
+    def _named(self, file: str, name: str) -> list[Dependency]:
+        """What the project that a file is in names in its own files."""
+        manifest = self._project_of(posixpath.dirname(file), name)
+        return self.dependencies(manifest) if manifest is not None else []
 
     def _unnamed(self, taken: str, folder: str, manifest: str) -> str:
         """That no dependency leads to what an import takes from a project."""
@@ -335,6 +375,8 @@ class Check:
         named = {each.folder for each in self._named(file, PYTHON)}
         if folders and named.isdisjoint(folders):
             yield Found(line, self._unnamed(module, folders[0], PYTHON))
+        for folder in named.intersection(folders):
+            yield from self._outside(module, folder, file, unit, line)
 
     def _typescript(self, file: str, unit: Unit, language: Language) -> Iterator[Found]:
         code = self._read(file)
@@ -393,6 +435,8 @@ class Check:
             return
         if all(each.name != package for each in self._named(file, TYPESCRIPT)):
             yield Found(line, self._unnamed(package, folder, TYPESCRIPT))
+        else:
+            yield from self._outside(package, folder, file, unit, line)
 
 
 def _leaves(path: str, folder: str, unit: Unit) -> bool:
@@ -555,12 +599,13 @@ def main() -> int:
     root = next(each for each in (given, *given.parents) if (each / LIST).exists())
     repository = Repository(root)
     depends_on = tomllib.loads((root / LIST).read_text())
+    exceptions = depends_on.pop("exceptions", {})
     # A wrong list makes faults of its own, so it is put right first.
     faults = [f"{LIST}: {each}" for each in faults_of_list(depends_on, repository.apps)]
     checked = 0
     if not faults:
         folder = given.relative_to(root).as_posix()
-        faults, checked = Check(repository, depends_on).faults(folder)
+        faults, checked = Check(repository, depends_on, exceptions).faults(folder)
     if faults:
         print("\n".join(faults))
         print(f"\n{RULE}")

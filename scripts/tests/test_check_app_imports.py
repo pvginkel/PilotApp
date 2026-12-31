@@ -702,6 +702,114 @@ def test_an_app_takes_from_another_only_where_the_list_says_that_it_depends_on_i
     ]
 
 
+# The harbour's page has one folder that takes the market's awnings, though the harbour
+# depends on no app, and the market on it.
+ALCOVE = "apps/harbour/frontend/src/alcove"
+EXCEPTION = f"""\
+harbour = []
+market = ["harbour"]
+[exceptions]
+"{ALCOVE}" = "apps/market/libs/react/awnings"
+"""
+AWNINGS = {
+    LIST: EXCEPTION,
+    "apps/market/libs/react/awnings/package.json": typescript("awnings"),
+    "apps/market/libs/react/awnings/src/index.ts": "export const shade = 1\n",
+    "apps/market/libs/react/signs/package.json": typescript("signs"),
+    "apps/harbour/frontend/package.json": typescript(
+        "harbour",
+        {
+            "awnings": "file:../../market/libs/react/awnings",
+            "sails": "file:../../../libs/react/sails",
+        },
+    ),
+}
+
+
+def test_the_folder_of_an_exception_takes_its_library(refused: Refused) -> None:
+    # That is no line of the harbour's on the market, which would close a circle.
+    files = {
+        f"{ALCOVE}/shade.tsx": "import { shade } from 'awnings'\n",
+        f"{ALCOVE}/deep/shade.test.ts": "import type { Shade } from 'awnings/testing'\n",
+        f"{ALCOVE}/alcove.css": '@import "awnings/styles.css";\n',
+    }
+
+    assert refused(AWNINGS | files) == []
+
+
+@pytest.mark.parametrize(
+    ("file", "code"),
+    [
+        (HARBOUR_TS, "import { shade } from 'awnings'"),
+        ("apps/harbour/frontend/src/alcoves/a.ts", "import 'awnings'"),
+        ("apps/harbour/frontend/src/index.css", '@import "awnings/styles.css";'),
+        ("apps/harbour/frontend/vite.config.ts", "import 'awnings/settings'"),
+    ],
+)
+def test_an_exceptions_library_is_refused_anywhere_else_in_the_app(
+    refused: Refused, file: str, code: str
+) -> None:
+    fault = f"imports awnings, which {ALCOVE} alone may take"
+
+    assert refused(AWNINGS | {file: f"{code}\n"}) == [f"{file}:1: {fault}"]
+
+
+def test_an_exception_is_of_one_library_and_for_the_one_project(
+    refused: Refused,
+) -> None:
+    page = "apps/harbour/frontend/package.json"
+    flags = "apps/harbour/libs/react/flags/package.json"
+    files = {
+        page: typescript(
+            "harbour",
+            {
+                "signs": "file:../../market/libs/react/signs",
+                "sails": "file:../../../libs/react/sails",
+            },
+        ),
+        flags: typescript(
+            "@harbour/flags",
+            {
+                "awnings": "file:../../../../market/libs/react/awnings",
+                "sails": "file:../../../../../libs/react/sails",
+            },
+        ),
+        f"{ALCOVE}/signs.ts": "import 'signs'\n",
+    }
+    why = "a library of market, on which harbour does not depend"
+
+    assert refused(AWNINGS | files) == [
+        f"{page}:8: signs leads to apps/market/libs/react/signs, {why}",
+        f"{flags}:8: awnings leads to apps/market/libs/react/awnings, {why}",
+    ]
+
+
+def test_an_exception_holds_for_python_too(refused: Refused) -> None:
+    backend = "apps/harbour/backend"
+    files = {
+        LIST: EXCEPTION.replace("frontend/src", "backend/app").replace(
+            "react", "python"
+        ),
+        "apps/market/libs/python/awnings/pyproject.toml": python("awnings"),
+        "apps/market/libs/python/awnings/src/awnings/__init__.py": "",
+        f"{backend}/pyproject.toml": python(
+            "harbour",
+            {
+                "awnings": "../../market/libs/python/awnings",
+                "ropes": "../../../libs/python/ropes",
+                "knots": "packages/knots",
+            },
+            {"harbour-watch": "../watch"},
+        ),
+        f"{backend}/app/alcove/shade.py": "from awnings import shade\n",
+    }
+
+    assert refused(files) == []
+    assert refused(files | {HARBOUR: "import awnings\n"}) == [
+        f"{HARBOUR}:1: imports awnings, which {backend}/app/alcove alone may take"
+    ]
+
+
 def test_the_lint_of_an_apps_every_component_runs_the_check_on_its_folder() -> None:
     settings = yaml.safe_load((ROOT / ".kubecoder" / "project.yaml").read_text())
     checked: dict[str, list[str]] = {}
