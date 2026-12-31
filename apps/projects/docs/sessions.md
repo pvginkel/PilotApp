@@ -950,7 +950,7 @@ the fleet stream only its watchdog (D004).
 
 The tests are in `backend/tests/services/` (`session_start/`, `test_start_gate.py`,
 `relay/`, `test_relay_watchdog.py`, `test_current_line.py`,
-`test_session_record_service.py`, `test_session_stream_service.py`, and the uses' own,
+`test_session_record_service.py`, `session_stream_service/`, and the uses' own,
 `test_session_use.py`, `test_project_uses.py` and a module per use, and `test_environment_stops.py`) and `backend/tests/api/`
 (`sessions/`, `testing_record/`), on the fake controller
 ([`controller.md`](controller.md)): a test plays a turn's lines with `play` and ends it with
