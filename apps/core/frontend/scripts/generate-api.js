@@ -56,36 +56,21 @@ function generateTypes() {
 }
 
 /**
- * Generates openapi-fetch client with auth middleware
+ * Generates the openapi-fetch client
  */
 function generateClient() {
   console.log('🔄 Generating API client...');
 
   const clientContent = `// Generated API client - do not edit manually
-import createClient, { type Middleware } from 'openapi-fetch';
+import createClient from 'openapi-fetch';
 import type { paths } from './types';
-import { buildLoginUrl } from '@/lib/auth-redirect';
 import { appFetch } from '@/lib/api/fetch-extensions';
-
-// Middleware to intercept 401 responses and redirect to login
-const authMiddleware: Middleware = {
-  async onResponse({ response }) {
-    if (response.status === 401) {
-      // Redirect to login, preserving the current URL
-      window.location.href = buildLoginUrl();
-    }
-    return response;
-  },
-};
 
 // Create the main API client; every request goes through the app's fetch
 export const api = createClient<paths>({
   baseUrl: '',
   fetch: appFetch,
 });
-
-// Register auth middleware
-api.use(authMiddleware);
 
 // Export types for convenience
 export type * from './types';
