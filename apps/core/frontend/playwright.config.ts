@@ -10,6 +10,8 @@ if (fs.existsSync(testEnvPath)) {
 
 export default defineConfig({
   testDir: './tests',
+  // A `*.test.ts` there is the unit suite's (vitest.config.ts), which Playwright cannot load.
+  testMatch: '**/*.spec.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
