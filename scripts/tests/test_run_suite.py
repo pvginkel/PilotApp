@@ -142,7 +142,11 @@ def test_a_librarys_is_run_with_its_own_environment_and_nothing_of_an_app(
 
 @pytest.mark.parametrize(
     ("suite", "folder"),
-    [("pilot-ui", UI), ("pilot-core-frame", CORE_FRAME), ("pilot-agents-ui", AGENTS_UI)],
+    [
+        ("pilot-ui", UI),
+        ("pilot-core-frame", CORE_FRAME),
+        ("pilot-agents-ui", AGENTS_UI),
+    ],
 )
 def test_a_react_librarys_is_run_with_its_own_packages_and_a_browser(
     runner: Runner, suite: str, folder: str
