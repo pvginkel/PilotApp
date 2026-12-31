@@ -33,6 +33,11 @@ export interface Frame {
   want: AppWants['want'];
   /** Says that a modal dialog of the app's is open, under which the shell's page is dimmed as the app's own is. */
   dialogOpen: AppWants['dialogOpen'];
+  /**
+   * The presses that write in the shell and in the other apps' frames, for pilot-ui's `sharePresses`, by which one is
+   * under way at a time in all of Pilot's page. A write that no press made is none of them.
+   */
+  presses: { elsewhere: () => boolean; tell: ShellWords['press'] };
   /** Raises a toast, which the shell draws, whether or not the frame is shown. */
   toast: ShellWords['toast'];
   /** Takes the app's toast of a name away. */
@@ -65,7 +70,7 @@ export interface Frame {
 type Begin = (frame: Frame) => Wants;
 
 /** What the shell tells again as it changes, beside what it said in its answer. */
-type News = Pick<FrameWords, 'goTo' | 'show' | 'person' | 'look' | 'stream'>;
+type News = Pick<FrameWords, 'goTo' | 'show' | 'person' | 'look' | 'stream' | 'press'>;
 
 /** Connects the app at `address` to the shell that listens at the other end of `messenger`. */
 export async function connectOver(messenger: Messenger, address: string, begin: Begin = () => ({})): Promise<Frame> {
@@ -80,6 +85,7 @@ export async function connectOver(messenger: Messenger, address: string, begin: 
     person: (person) => void answer.then((take) => take.person(person)),
     look: (look) => void answer.then((take) => take.look(look)),
     stream: (stands) => void answer.then((take) => take.stream(stands)),
+    press: (elsewhere) => void answer.then((take) => take.press(elsewhere)),
     wayTo: (entry) => wayTo?.(entry),
     hear: (event) => channels.hear(event),
     pressedBeside: () => wants.pressedBeside(),
@@ -98,6 +104,7 @@ export async function connectOver(messenger: Messenger, address: string, begin: 
   const { tell: tellTheme, ...theme } = told(welcome.look.theme);
   const { tell: tellSize, ...size } = told(welcome.look.size);
   const { tell: tellStream, ...stream } = told(welcome.stream);
+  const { tell: tellPress, ...press } = told(welcome.press);
   answered({
     goTo: take,
     show: tellShown,
@@ -107,6 +114,7 @@ export async function connectOver(messenger: Messenger, address: string, begin: 
       tellSize(size);
     },
     stream: tellStream,
+    press: tellPress,
   });
   await answer;
 
@@ -123,6 +131,7 @@ export async function connectOver(messenger: Messenger, address: string, begin: 
     size,
     want: wants.want,
     dialogOpen: wants.dialogOpen,
+    presses: { elsewhere: press.read, tell: (underWay) => void shell.press(underWay) },
     toast: (toast) => void shell.toast(toast),
     dropToast: (name) => void shell.dropToast(name),
     onEntry: (said) => {
@@ -144,9 +153,27 @@ export async function connectOver(messenger: Messenger, address: string, begin: 
  * for as long as the shell takes. A page that somebody opened by itself gets none: it leads the browser to the same
  * address under the shell.
  */
-export function connectToShell(routes: AppRoutes, begin?: Begin): Promise<Frame> {
-  if (window.parent !== window) return connectOver(new WindowMessenger({ remoteWindow: window.parent }), routes.address, begin);
+export async function connectToShell(routes: AppRoutes, begin?: Begin): Promise<Frame> {
+  if (window.parent !== window) {
+    const frame = await connectOver(new WindowMessenger({ remoteWindow: window.parent }), routes.address, begin);
+    keepOffTheFocus(frame.shown);
+    return frame;
+  }
   const { pathname, search, hash } = window.location;
   window.location.replace(addressAt(routes, pathname + search + hash));
   return new Promise(() => {});
+}
+
+/**
+ * A field of a page that opens out of view would take the focus, as one that has it from the start, out of the app that
+ * a person works in. Nothing in the page can before it is shown.
+ */
+function keepOffTheFocus({ read, onChange }: Told<boolean>): void {
+  if (read()) return;
+  const root = document.documentElement;
+  root.inert = true;
+  const stop = onChange(() => {
+    root.inert = false;
+    stop();
+  });
 }

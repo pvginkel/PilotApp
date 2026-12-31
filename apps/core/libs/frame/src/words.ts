@@ -12,7 +12,7 @@
  * What a frame wants of the shell's page holds while that frame is shown: the shell takes it away as the frame is
  * hidden and puts it back as it is shown again. A toast is no part of that, and a hidden frame can raise one. The shell
  * knows who is signed in, renews the sign-in, and has the theme and the size of the UI, which a frame sets on its own
- * page.
+ * page. And one press that writes is under way at a time in all of Pilot's page, the shell's own and every frame's.
  */
 
 /**
@@ -64,6 +64,11 @@ export type ShellWords = {
    */
   renew: () => Promise<boolean>;
   /**
+   * Whether a person's press that writes is under way in the frame, said as that changes, whether or not the frame is
+   * shown: until it is over another one does nothing in the shell and in every other frame.
+   */
+  press: (underWay: boolean) => void;
+  /**
    * The shell's own page says that it stands in an app's frame, at this address, as after a link that no router
    * took. The shell around it goes to that address, and puts the app's page back in the frame.
    */
@@ -80,6 +85,8 @@ export type FrameWords = {
   person: (person: Person) => void;
   /** How the shell's page looks from now on. */
   look: (look: Look) => void;
+  /** Whether a press that writes is under way elsewhere from now on, in the shell or in another frame: one in this frame does nothing then. */
+  press: (elsewhere: boolean) => void;
   /** Somebody pressed the shell's dimmed page, beside the frame's modal dialog, which does what it does at any such press. */
   pressedBeside: () => void;
   /**
@@ -108,6 +115,8 @@ export type Welcome = {
   look: Look;
   /** Whether the page's stream stands. */
   stream: boolean;
+  /** Whether a press that writes is under way elsewhere. */
+  press: boolean;
 };
 
 /** Who is signed in, with all that Core says of a person to a page. Whoever gets as far as an app has a handle. */

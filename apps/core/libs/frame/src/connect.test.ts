@@ -185,6 +185,25 @@ test('A press beside an app’s dialog reaches the dialog', async (context) => {
   expect(pressed).toHaveBeenCalledOnce();
 });
 
+test('An app says that a press of its own is under way, and hears of one elsewhere, one that began before the answer too', async (context) => {
+  const press = vi.fn();
+  const { frame, other } = connected(context, {
+    press,
+    connect: async () => {
+      await (await other).press(true);
+      return welcome();
+    },
+  });
+  const { presses } = await frame;
+  expect(presses.elsewhere()).toBe(true);
+  await (await other).press(false);
+  expect(presses.elsewhere()).toBe(false);
+
+  presses.tell(true);
+  presses.tell(false);
+  await vi.waitFor(() => expect(press.mock.calls).toEqual([[true], [false]]));
+});
+
 test('A toast goes over with all that it has, and its name to take it away', async (context) => {
   const [toast, dropToast] = [vi.fn(), vi.fn()];
   const { frame } = connected(context, { toast, dropToast });
