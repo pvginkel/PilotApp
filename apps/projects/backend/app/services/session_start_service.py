@@ -18,9 +18,9 @@ headless session, Pilot's MCP server handed to it with a token minted for it
 there from its birth (DB 344): its loop starts that environment and goes on
 from the headless create. A Session of a use that brings the environment it
 was placed in up for a person (`SessionUse.for_person`), a chat's run, has it
-started by Pilot's start for a person (`Agents.bring_up_for_person`), which takes no claim,
-rather than under the server's claim, the outage there holding it as any
-call the controller does not answer. The token's
+started by Pilot's start for a person (`Agents.bring_up_for_person`), which
+takes no claim, rather than under the server's claim, the outage there holding
+it as any call the controller does not answer. The token's
 hash is the Session's from the commit that makes the create's controller
 session its own, before any Turn goes to that session. Each phase the
 start enters is a `server` record in no Turn (DB assertion 220), and each such
@@ -261,11 +261,10 @@ class SessionStartService(ResumeLayer):
         """The environment a work item is to be placed in by name
         (`start_work_in`), asked of Agents before the placing writes and takes a
         lock: the caller's transaction ends before that (`EnvironmentCopies.asked`),
-        and the answer is for its next one, which has a copy of the environment by
-        it. The
-        controller is asked whether Pilot has a copy or not: a
-        Conversation's caller has one the controller may not know
-        (`CallerEnvironmentService.row`), and the work must start there.
+        and its next one makes the copy by the answer. The controller is asked
+        whether Pilot has a copy or not: a Conversation's caller has one the
+        controller may not know (`CallerEnvironmentService.row`), and the work must
+        start there.
 
         Raises:
             InvalidOperationException: No controller is configured

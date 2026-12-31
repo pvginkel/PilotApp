@@ -223,8 +223,8 @@ class Agents:
         return PersonStartAnswer(start, self.known_environment(env_id))
 
     def bring_up_for_person(self, env_id: str) -> EnvironmentAnswer:
-        """`start_for_person`, for a caller that waits until the start has ended, an hour
-        at the most. The environment as it is then, `running`.
+        """`start_for_person`, for a caller that waits until the environment is up, an
+        hour at the most.
 
         Raises:
             ControllerUnreachable: The controller did not answer, before the start was

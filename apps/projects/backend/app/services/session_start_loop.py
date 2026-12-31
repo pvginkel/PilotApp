@@ -441,9 +441,7 @@ class StartLoopLayer(HeldLayer):
             PersonStartFailed: The start failed otherwise, in the
                 controller's words (F183.4)
         """
-        answer = self._container.agents().bring_up_for_person(env_id)
-        with scoped_session(self._container) as db:
-            self._copies.heard(db, answer)
+        self._container.agents().bring_up_for_person(env_id)
 
     def _in_store(self, session_id: uuid.UUID) -> bool:
         """The environment of a Session whose use's start takes the store

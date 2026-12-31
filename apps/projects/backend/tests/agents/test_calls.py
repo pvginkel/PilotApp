@@ -23,7 +23,7 @@ from app.agents.calls import (
     StreamedSession,
     ToldEnvironment,
 )
-from app.agents.controller_shapes import ReportedSession
+from app.agents.controller_shapes import ControllerEnvironment, ReportedSession
 from app.agents.models import EVENTS, Environment
 from app.database import scoped_session
 from app.services.container import ServiceContainer
@@ -357,6 +357,31 @@ class TestSettling:
         assert known is not None and answer.as_of == known.as_of
         assert agents.known_environment(ENV) == known
         assert fake_controller.calls == [f"GET /environments/{ENV}"]
+
+    def test_an_event_that_comes_during_the_wait_is_newer_than_the_answer(
+        self,
+        agents: Agents,
+        session: Session,
+        container: ServiceContainer,
+        fake_controller: ServedFakeController,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A copy that has taken the answer takes that event too."""
+        fake_controller.add_environment(ENV, name="Alpha", status="starting")
+        client = container.controller_environments()
+        read = client.get_environment
+
+        def told_meanwhile(env_id: str, **wait: Any) -> ControllerEnvironment:
+            report: ControllerEnvironment = read(env_id, **wait)
+            agents.put_environment(env_id, "Renamed since")
+            return report
+
+        monkeypatch.setattr(client, "get_environment", told_meanwhile)
+
+        answer = agents.settling_environment(ENV, 1)
+
+        [told] = session.scalars(select(EVENTS.table.c.id)).all()
+        assert told > answer.as_of
 
     def test_with_a_time_it_waits_until_it_has_come_to_rest(
         self, agents: Agents, fake_controller: ServedFakeController

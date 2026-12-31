@@ -131,10 +131,10 @@ class ConversationService:
         call named none, an empty name stored as none, in the caller's
         transaction. The Conversation is the Turn's Session.
 
-        The environment's row is written with it where Pilot has none, Agents
-        asked of it before any lock is taken, between two transactions of the
-        caller's, which has written nothing yet. The start
-        makes no controller call: it is written under the project's
+        The environment's row is written with it where Pilot has none. Agents
+        is asked of it before any lock is taken, between two transactions of the
+        caller's, which has written nothing yet. The start makes no controller
+        call: it is written under the project's
         row, locked as a change of its standing locks it, and runs once this
         commits.
 
