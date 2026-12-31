@@ -5,7 +5,7 @@ import json
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from queue import Empty
 from typing import Any
 
@@ -16,10 +16,11 @@ from sqlalchemy import Engine, event, select
 
 from app import models
 from app.database import scoped_session
-from app.models import Project, SessionRecord, Turn, User
-from app.models.reference import RecordKind, SessionState, TurnCause
+from app.models import Chat, Project, SessionRecord, Turn, User
+from app.models.reference import ChatKind, RecordKind, SessionState, TurnCause
 from app.services.container import ServiceContainer
 from app.services.controller_client import ControllerClient
+from app.services.controller_shapes import ControllerUnreachable
 from app.services.relay_service import RelayService
 from app.services.session_record_service import read_records, to_record_schema
 from app.services.session_stream_service import STREAM_VIEWS, SessionStreamService
@@ -39,6 +40,7 @@ from tests.support.core import OwnCore
 from tests.support.core_pages import CorePage, SendingApp, page_of_core
 from tests.support.dashboard import engine_of
 from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
+from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.session_lines import (
     HeldTime,
     block_start,
@@ -333,6 +335,80 @@ class TestASessionThatNobodyShows:
         whole, behind = _on_todays(connection)
         assert (whole["frame"], whole["data"]["payload"]) == ("record", large)
         assert behind["data"] == small["data"]
+
+
+def _due_chat(
+    container: ServiceContainer,
+    person_id: uuid.UUID,
+    ended_ago: timedelta,
+    state: SessionState,
+    controller_session: str | None = None,
+) -> uuid.UUID:
+    """The open chat of a project of its own, whose last turn ended so long ago that the
+    timer closes it."""
+    with scoped_session(container) as db:
+        project = Project(created_by_user_id=person_id)
+        db.add(project)
+        db.flush()
+        run = models.Session(
+            project_id=project.id,
+            environment_id=STORE_ENVIRONMENT_ID,
+            kind_code="chat",
+            cwd="/work/PilotProjects",
+            controller_session=controller_session,
+            token_hash=uuid.uuid4().hex,
+            state_code=state,
+            turn_ended_at=datetime.now(UTC) - ended_ago,
+        )
+        db.add(run)
+        db.flush()
+        db.add(
+            Chat(
+                id=run.id,
+                project_id=project.id,
+                session_kind_code="chat",
+                kind_code=ChatKind.PROJECT,
+            )
+        )
+        return run.id
+
+
+class TestAChatThatTheTimerCloses:
+    def test_is_told_of_though_the_next_ones_close_fails(
+        self,
+        sending: SendingApp,
+        own_core: OwnCore,
+        container: ServiceContainer,
+        streams: SessionStreamService,
+        fake_controller: ServedFakeController,
+        controller_session: str,
+        ids: tuple[uuid.UUID, uuid.UUID],
+    ) -> None:
+        """Each closes in a commit of its own, all in one block, and only the second has
+        something that the controller has to end."""
+        _, person_id = ids
+        closed_id = _due_chat(
+            container, person_id, timedelta(hours=3), SessionState.FAILED
+        )
+        open_id = _due_chat(
+            container,
+            person_id,
+            timedelta(hours=2),
+            SessionState.IDLE,
+            controller_session,
+        )
+        with _page(sending, own_core, closed_id) as page:
+            fake_controller.outage()
+            with pytest.raises(ControllerUnreachable), scoped_session(container) as db:
+                container.chat_close_service().run_close_timer(db)
+
+            frames = _frames(page, closed_id, 2)
+            assert _no_more(sending, page, closed_id)
+
+        assert _brief(frames) == [1, "end"]
+        assert [json.dumps(frames[0]["data"])] == _as_read(container, closed_id)
+        assert _as_read(container, open_id) == []
+        assert streams._hubs == {}
 
 
 def _by_the_relay(sending: SendingApp, run_id: uuid.UUID) -> None:

@@ -56,7 +56,7 @@ from app.services.session_record_service import (
     read_records,
     to_record_schema,
 )
-from app.services.session_writes import SessionWrites, hand_over
+from app.services.session_writes import SessionWrites, frame_of, hand_over
 from app.services.sse_connection_manager import SSEConnectionManager, Target
 from app.utils.timers import StartTimer, Timer, start_timer
 
@@ -363,8 +363,8 @@ class SessionStreamService:
             assert hub.cursor is not None
             if written.seq <= hub.cursor:
                 continue
-            if written.is_whole and written.seq == hub.cursor + 1:
-                self._record(hub, written.seq, written.frame())
+            if written.line is not None and written.seq == hub.cursor + 1:
+                self._record(hub, written.seq, frame_of(written.line))
                 continue
             with self._open_session() as db:
                 self._read_back(db, hub, before=written.seq + 1)

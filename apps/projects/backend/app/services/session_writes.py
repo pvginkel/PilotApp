@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.models import Session as AgentSession
 from app.models import SessionRecord
 from app.models.reference import RecordKind
+from app.schemas.session_schema import SessionRecordSchema
 from app.services.session_record_service import (
     STREAM_ENDED_STATES,
     StoredRecord,
@@ -47,29 +48,30 @@ class Outlet(Protocol):
 
 @dataclass(frozen=True)
 class WrittenRecord:
-    """A record as its writer has it."""
+    """A record as its writer has it. What goes out is taken from the row as it is written:
+    once a later transaction of the same block was rolled back, the row can't be read any
+    more."""
 
-    record: SessionRecord
-    turn: int | None
-    """The number of its Turn, where the writer gave it."""
+    row: SessionRecord
+    """For its transaction alone."""
+    seq: int
+    line: SessionRecordSchema | None
+    """In its wire shape; None where not all of it is here. A `send`'s words and author
+    stand elsewhere, and so does its Turn's number where the writer didn't give it."""
 
-    @property
-    def seq(self) -> int:
-        return self.record.seq
-
-    @property
-    def is_whole(self) -> bool:
-        """Whether all that its frame has is here. A `send`'s words and author stand
-        elsewhere, and so does its Turn's number where the writer didn't give it."""
-        return self.record.kind_code != RecordKind.SEND and (
-            self.record.turn_id is None or self.turn is not None
+    @classmethod
+    def of(cls, row: SessionRecord, turn: int | None) -> "WrittenRecord":
+        is_whole = row.kind_code != RecordKind.SEND and (
+            row.turn_id is None or turn is not None
         )
+        stored = StoredRecord(row, turn, author=None, words=None)
+        return cls(row, row.seq, to_record_schema(stored) if is_whole else None)
 
-    def frame(self) -> dict[str, Any]:
-        """Its frame's data, the same as one that is read back has."""
-        stored = StoredRecord(self.record, self.turn, author=None, words=None)
-        data = to_record_schema(stored).model_dump(mode="json")
-        return data | {"payload": _as_kept(data["payload"])}
+
+def frame_of(line: SessionRecordSchema) -> dict[str, Any]:
+    """The data of a written record's frame, the same as one that is read back has."""
+    data = line.model_dump(mode="json")
+    return data | {"payload": _as_kept(data["payload"])}
 
 
 class SessionWrites:
@@ -102,7 +104,7 @@ class SessionWrites:
     def about_to_commit(self) -> None:
         # One whose savepoint was rolled back is none of the transaction's any more.
         self.records = [
-            written for written in self.records if inspect(written.record).persistent
+            written for written in self.records if inspect(written.row).persistent
         ]
         if self.records:
             self.ends = self._session.state_code in STREAM_ENDED_STATES
@@ -129,7 +131,7 @@ def hand_over(
     writes = of_session.get(session.id)
     if writes is None or writes.is_dropped:
         writes = of_session[session.id] = SessionWrites(outlet, session)
-    writes.records.append(WrittenRecord(record, turn))
+    writes.records.append(WrittenRecord.of(record, turn))
     after_commit(writes)
 
 

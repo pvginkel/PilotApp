@@ -2,6 +2,7 @@
 §11.1, §11.3), read off test connections' queues."""
 
 import threading
+import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 from queue import Queue
@@ -240,6 +241,23 @@ class TestTheCommit:
         assert seqs(frames(connection)) == [1, 2, 3]
 
 
+def _shown(
+    committed_app: Flask,
+) -> tuple[ServiceContainer, uuid.UUID, SSEConnection]:
+    """The app's container and its one Session, on a database that commits, and a
+    connection with a view of it."""
+    container: ServiceContainer = committed_app.container  # type: ignore[attr-defined]
+    commit_record(committed_app)
+    with scoped_session(container) as db:
+        run_id = db.scalars(
+            select(models.Session.id).where(models.Session.kind_code == "work")
+        ).one()
+    connection = container.sse_connection_manager().on_connect("req-1", SUBJECT)
+    with scoped_session(container):
+        container.session_stream_service().subscribe(run_id, "req-1", "chat", SUBJECT)
+    return container, run_id, connection
+
+
 class TestWhileACommitIsUnderWay:
     """No text passes a record that was written before it, whoever wrote it, and
     a record keeps nobody waiting whose commit fails."""
@@ -319,20 +337,26 @@ class TestWhileACommitIsUnderWay:
         )
 
     def test_a_record_whose_commit_went_through_goes_out_though_the_block_fails(
-        self,
-        container: ServiceContainer,
-        connection: SSEConnection,
-        project_session: models.Session,
+        self, committed_app: Flask
     ) -> None:
-        """As one of many that a timer closes, each in a commit of its own."""
+        """As one of many that a timer closes, each in a commit of its own. The next
+        one's transaction has begun, and once it was rolled back the first one's row
+        can't be read."""
+        container, run_id, connection = _shown(committed_app)
+
         with pytest.raises(RuntimeError), scoped_session(container) as db:
             container.session_record_service().append(
-                project_session.id, RecordKind.SERVER, payload={"text": "Closed"}
+                run_id, RecordKind.SERVER, payload={"text": "Closed"}
             )
             db.commit()
+            db.scalar(select(1))
             raise RuntimeError("the next one fails")
 
-        assert seqs(frames(connection)) == [1]
+        [record] = frames(connection)
+        assert (record["data"]["seq"], record["data"]["payload"]) == (
+            1,
+            {"text": "Closed"},
+        )
 
     def test_a_record_of_a_savepoint_that_was_rolled_back_is_none(
         self,
@@ -353,16 +377,8 @@ class TestWhileACommitIsUnderWay:
     def test_no_text_passes_a_record_that_another_thread_committed_before_it(
         self, committed_app: Flask
     ) -> None:
-        container: ServiceContainer = committed_app.container  # type: ignore[attr-defined]
-        commit_record(committed_app)
-        with scoped_session(container) as db:
-            run_id = db.scalars(
-                select(models.Session.id).where(models.Session.kind_code == "work")
-            ).one()
+        container, run_id, connection = _shown(committed_app)
         streams = container.session_stream_service()
-        connection = container.sse_connection_manager().on_connect("req-1", SUBJECT)
-        with scoped_session(container):
-            streams.subscribe(run_id, "req-1", "chat", SUBJECT)
         committed: Queue[int] = Queue()
         texted: Queue[None] = Queue()
 
