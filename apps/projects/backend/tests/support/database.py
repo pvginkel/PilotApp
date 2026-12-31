@@ -34,7 +34,9 @@ def _written(session: Session) -> dict[str, Written]:
         table: Written(inserted, updated, deleted)
         for table, inserted, updated, deleted in session.execute(
             text(
-                "SELECT relname, n_tup_ins, n_tup_upd, n_tup_del"
+                "SELECT CASE schemaname WHEN 'public' THEN relname"
+                " ELSE schemaname || '.' || relname END,"
+                " n_tup_ins, n_tup_upd, n_tup_del"
                 " FROM pg_stat_xact_user_tables"
             )
         )
@@ -43,8 +45,9 @@ def _written(session: Session) -> dict[str, Written]:
 
 @contextmanager
 def writes(session: Session) -> Iterator[dict[str, Written]]:
-    """The rows the block writes on `session`, by table, filled in as the
-    block ends; a table it writes no row of is left out."""
+    """The rows the block writes on `session`, by table, one of another schema
+    with its schema's name, filled in as the block ends; a table it writes no row
+    of is left out."""
     before = _written(session)
     wrote: dict[str, Written] = {}
     yield wrote

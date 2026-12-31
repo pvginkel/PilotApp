@@ -49,9 +49,33 @@ def test_models_match_revisions(session: Session) -> None:
             id="a column that is missing",
         ),
         pytest.param(
+            "ALTER TABLE agents.app_events DROP COLUMN kind",
+            {"add_column"},
+            id="a column that is missing in another schema",
+        ),
+        pytest.param(
             "CREATE TABLE strays (id bigint PRIMARY KEY)",
             {"remove_table"},
             id="a stray table",
+        ),
+        pytest.param(
+            "CREATE TABLE agents.strays (id bigint PRIMARY KEY)",
+            {"remove_table"},
+            id="a stray table in another schema",
+        ),
+        pytest.param(
+            "ALTER TABLE agents.app_events ADD FOREIGN KEY (kind)"
+            " REFERENCES users (handle)",
+            {"remove_fk"},
+            id="a key that leads out of another schema",
+        ),
+        pytest.param(
+            "CREATE TABLE agents.environments (id text PRIMARY KEY);"
+            " ALTER TABLE store_updates"
+            " DROP CONSTRAINT store_updates_environment_id_fkey,"
+            " ADD FOREIGN KEY (environment_id) REFERENCES agents.environments (id)",
+            {"remove_table", "remove_fk", "add_fk"},
+            id="a key to the table of the same name in another schema",
         ),
     ],
 )
