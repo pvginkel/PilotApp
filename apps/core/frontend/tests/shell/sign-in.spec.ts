@@ -17,11 +17,15 @@ const RENEWAL = '/api/core/ui/auth/renew';
 const HANDLE = '/api/core/ui/people/self/handle';
 const MINUTE = 60_000;
 
-/** The status of each answer that the page gets from here on, by its path, and how often the page is loaded. */
+/** The status of each answer of an API's that the page gets from here on, by its path, and how often the page is loaded. */
 function watched(page: Page) {
   const answers: { path: string; status: number }[] = [];
   let loads = 0;
-  page.on('response', (response) => answers.push({ path: new URL(response.url()).pathname, status: response.status() }));
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    // An app's frame loads its own page meanwhile.
+    if (pathname.startsWith('/api/')) answers.push({ path: pathname, status: response.status() });
+  });
   page.on('request', (request) => {
     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) loads += 1;
   });
