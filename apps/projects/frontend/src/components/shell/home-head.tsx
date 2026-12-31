@@ -10,13 +10,13 @@
 
 import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { AgentsUsageRing } from '@/components/shell/agents-usage-ring';
 import { ProfileMenu } from '@/components/shell/profile-menu';
-import { UsageRing } from '@/components/shell/usage-ring';
 import { useListTinted } from '@/hooks/use-projects';
 import { isPerson, type Self } from '@/hooks/use-self';
 
 export function HomeHead({ self }: { self: Self }) {
-  return <HomeHeadFrame ring={isPerson(self) && <UsageRing />} menu={<ProfileMenu self={self} />} />;
+  return <HomeHeadFrame ring={isPerson(self) && <AgentsUsageRing />} menu={<ProfileMenu self={self} />} />;
 }
 
 /** The head itself, around the usage ring and the avatar with its menu, which read for themselves. */

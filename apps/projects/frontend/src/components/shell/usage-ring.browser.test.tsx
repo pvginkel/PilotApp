@@ -1,35 +1,32 @@
 /**
- * The usage ring (F196): the week's share of the subscription's quota, right before the avatar in the
- * top bar and in a phone's home's head. White, amber from 75% and red from 90%, its filled part
- * outlined, its share its accessible name and no figure on it, empty while there is no share to show;
- * a notch where the work will next stop. In the top bar the gold bar's badges give way before it. Its
- * popover is usage-popover.browser.test.tsx's; that it moves with each poll and each overrule, on
- * every open page, tests/shell/usage-ring.spec.ts's.
+ * The usage ring as this page has it (F196): right before the avatar in the top bar and in a phone's home's
+ * head, where the gold bar's badges give way before it. On a phone its popover spans the page under the head,
+ * and what has the focus in it is outlined as on the page's own surface, where what stands on the bar's blue is
+ * outlined in white. How the ring and its popover are drawn is Agents', whose they are: the tests of
+ * pilot-agents-ui. That the ring moves with each poll and each overrule, on every open page, is
+ * tests/shell/usage-ring.spec.ts's.
  */
 
 import { describe, expect, test } from 'vitest';
-import { page, type Locator } from 'vitest/browser';
+import { page, userEvent, type Locator } from 'vitest/browser';
+import type { Usage } from 'pilot-agents-ui';
+import { usageOf } from 'pilot-agents-ui/testing/usage';
 import { useNarrow } from '@/hooks/use-narrow';
-import type { Usage } from '@/hooks/use-usage';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { stopClock } from 'pilot-ui/testing/clock';
-import { computedColour, cssColour } from 'pilot-ui/testing/colours';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { FIVE_HOUR_HALT, OUTAGE, THAT_AFTERNOON, weekHalt } from '@/testing/conditions';
-import { usageOf, WholeHomeHead, WholeTopBar } from '@/testing/heads';
+import { WholeHomeHead, WholeTopBar } from '@/testing/heads';
 import { mount } from '@/testing/mount';
 
+const PHONE = { width: 390, height: 844 };
 /** A phone's zoom until a step is picked, 107 %. */
 const ZOOM = 32 / 30;
 /** The ring's size, and its distance from the avatar, in the page's pixels. */
 const SIZE = 30.7;
 const GAP = 10;
-const EMPTY = 'The week’s usage: no figure to show';
-const named = (percent: number) => `The week’s usage: ${percent}% of the quota`;
-
-/** The ring's colours: under 75%, from there and from 90%. */
-const WHITE = '#fff';
 const AMBER = 'hsl(36 95% 66%)';
-const RED = 'hsl(359 92% 67%)';
+const named = (percent: number) => `The week’s usage: ${percent}% of the quota`;
 
 /** The four conditions that hold work, all at once. */
 const EVERY_CONDITION = [OUTAGE, { ...OUTAGE, code: 'store_update' as const }, weekHalt(), FIVE_HOUR_HALT];
@@ -42,77 +39,22 @@ function Bar({ usage, conditions = [] }: { usage: Usage; conditions?: typeof EVE
 
 type Screen = Awaited<ReturnType<typeof mount>>;
 
-/** The ring drawn on a screen, by its parts. */
+/** The ring drawn on a screen, by its parts, with what stands beside it. */
 const ringOf = (screen: Screen) => {
   const ring = screen.getByTestId('shell.usage');
   return {
     ring,
     track: ring.css('.track'),
     arc: ring.getByTestId('shell.usage.arc'),
-    edge: ring.css('.edge'),
     notch: ring.getByTestId('shell.usage.notch'),
+    popover: screen.getByTestId('shell.usage.popover'),
     avatar: screen.getByTestId('app-shell.topbar.user'),
   };
 };
 
 const strokeOf = (part: Locator) => getComputedStyle(part.element()).stroke;
 
-/** How much of the ring is filled, in per cent, as it is drawn. */
-const filled = (arc: Locator) => parseFloat(arc.element().getAttribute('stroke-dasharray')!);
-
-/** Where the notch stands on the ring, in per cent of the way round from its top, as it is drawn. */
-function notchAt(notch: Locator): number {
-  const [x, y] = /L([\d.]+) ([\d.]+)$/.exec(notch.element().getAttribute('d')!)!.slice(1).map(Number);
-  const turn = Math.atan2(y - 18, x - 18) / (2 * Math.PI);
-  return Math.round(((turn + 1) % 1) * 100);
-}
-
 describe('The usage ring', () => {
-  test('takes amber from 75% and red from 90%, its filled part outlined in its colour a quarter black, its share its name and no figure on it', async () => {
-    const screen = await mount(<Bar usage={usageOf()} />);
-    const { ring, arc, edge } = ringOf(screen);
-    for (const [share, colour] of [
-      [0.74, WHITE],
-      [0.75, AMBER],
-      [0.89, AMBER],
-      [0.9, RED],
-    ] as const) {
-      await screen.rerender(<Bar usage={usageOf({ share })} />);
-      await expect.element(ring).toHaveAccessibleName(named(Math.round(share * 100)));
-      expect(ring.element().textContent).toBe('');
-      await expect.element(ring).not.toHaveAttribute('title');
-      expect(strokeOf(arc)).toBe(cssColour(colour));
-      const [fill, outline] = [arc, edge].map((part) => computedColour(strokeOf(part)));
-      for (const [channel, value] of outline.entries()) expect(Math.abs(value - fill[channel] * 0.75)).toBeLessThanOrEqual(1);
-      expect(filled(arc)).toBeCloseTo(share * 100, 5);
-    }
-  });
-
-  test('has its notch where the work next stops, though the share stands, and none where it stops nowhere', async () => {
-    const screen = await mount(<Bar usage={usageOf({ share: 0.9, stops_at: 0.9 })} />);
-    const { ring, notch } = ringOf(screen);
-    expect(notchAt(notch)).toBe(90);
-    await screen.rerender(<Bar usage={usageOf({ share: 0.9, stops_at: 0.95 })} />);
-    expect(notchAt(notch)).toBe(95);
-    await screen.rerender(<Bar usage={usageOf({ share: 0.9, stops_at: null })} />);
-    expect(notch.query()).toBeNull();
-    await expect.element(ring).toHaveAccessibleName(named(90));
-  });
-
-  test('is empty while there is no share to show, its name saying so', async () => {
-    const screen = await mount(<Bar usage={usageOf({ share: 0.8 })} />);
-    const { ring, track, arc, edge } = ringOf(screen);
-    await expect.element(ring).toHaveAccessibleName(named(80));
-    await expect.element(arc).toBeInTheDocument();
-    await expect.element(edge).toBeInTheDocument();
-
-    await screen.rerender(<Bar usage={usageOf({ share: null })} />);
-    await expect.element(ring).toHaveAccessibleName(EMPTY);
-    expect(arc.query()).toBeNull();
-    expect(edge.query()).toBeNull();
-    await expect.element(track).toBeVisible();
-  });
-
   test('stands right before the avatar on every screen, at the desk’s and the narrow width, with every gold badge up, which give way before it', async () => {
     stopClock(THAT_AFTERNOON);
     const screen = await mount(<Bar usage={usageOf({ share: 0.92 })} conditions={EVERY_CONDITION} />);
@@ -143,7 +85,7 @@ describe('The usage ring', () => {
   });
 
   test('stands on a phone in the home’s head, beside the avatar, in the top bar’s colours', async () => {
-    await page.viewport(390, 844);
+    await page.viewport(PHONE.width, PHONE.height);
     const screen = await mount(<WholeHomeHead usage={usageOf({ share: 0.8 })} />);
     const { ring, track, arc, notch, avatar } = ringOf(screen);
     await expect.element(ring).toHaveAccessibleName(named(80));
@@ -154,5 +96,44 @@ describe('The usage ring', () => {
     expect(own.width).toBeCloseTo(SIZE * ZOOM, 0);
     expect(person.x - own.right).toBeCloseTo(GAP * ZOOM, 0);
     expect(own.y + own.height / 2).toBeCloseTo(person.y + person.height / 2, 0);
+  });
+
+  test('has its popover span the page under the home’s head on a phone, 8px in from each side, and 420px at most on its side', async () => {
+    await page.viewport(PHONE.width, PHONE.height);
+    const screen = await mount(<WholeHomeHead usage={usageOf()} />);
+    const { ring, popover } = ringOf(screen);
+    await ring.click();
+    await expect.element(popover).toBeVisible();
+    const [box, head] = [popover, screen.getByTestId('shell.home-head')].map(boxOf);
+    expect(box.x).toBeCloseTo(8 * ZOOM, 0);
+    expect(box.width).toBeCloseTo(PHONE.width - 16 * ZOOM, 0);
+    expect(box.y).toBeCloseTo(head.bottom + 6 * ZOOM, 0);
+
+    await page.viewport(PHONE.height, PHONE.width);
+    await expect.poll(() => Math.round(boxOf(popover).width)).toBe(420 * ZOOM);
+    expect(boxOf(popover).right).toBeCloseTo(PHONE.height - 8 * ZOOM, 0);
+  });
+
+  test.each([
+    ['the top bar', { width: 1280, height: 720 }, WholeTopBar],
+    ['a phone’s home’s head', PHONE, WholeHomeHead],
+  ])('has the focus in its popover outlined in the theme’s ring and not in the white of the bar, which is the ring’s own, in %s', async (_, { width, height }, Head) => {
+    await page.viewport(width, height);
+    const ahead: Usage['ahead'] = { ahead_of: 0.9, offers: [{ kind: 'run_out', target: null }], given: null };
+    const screen = await mount(<Head usage={usageOf({ ahead })} />);
+    const { ring, popover } = ringOf(screen);
+    const runOut = popover.getByRole('button', { name: 'Run it out' });
+    const outlineOf = (part: Locator) => {
+      const { outlineStyle, outlineColor } = getComputedStyle(part.element());
+      return [outlineStyle, outlineColor];
+    };
+    await ring.click();
+    await userEvent.tab();
+    await expect.element(runOut).toHaveFocus();
+    expect(outlineOf(runOut)).toEqual(['solid', cssColour('hsl(var(--ring))')]);
+
+    await userEvent.tab({ shift: true });
+    await expect.element(ring).toHaveFocus();
+    expect(outlineOf(ring)).toEqual(['solid', 'rgb(255, 255, 255)']);
   });
 });

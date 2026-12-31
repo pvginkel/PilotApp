@@ -6,14 +6,13 @@
  * the next try a run that a limit cut off waits for (D381), why it stopped when no one
  * of the app's people stopped it (F71, F135.6), its session log's tail (F69.2), and a job's line withdrawn by an Undo (F14.1). What Pilot
  * does on an item that is Pilot's, on its line (F13.7) and on the strip over it opened (F28.9). How a condition that holds all work reads
- * on the gold bar (F125, F135.7), and the week's halt's overrule (F135.2), given ahead of it too (F196.5). How the week's usage reads
- * on the usage ring, and the plan's limits in its popover (F196.2, F196.4). How the time a running
+ * on the gold bar (F125, F135.7). How the time a running
  * work item still takes reads on its badge, at rest and as the alert (F156.7, F156.8), and in the
  * figures it opens (F156.13, F156.14).
  */
 
 import { Circle, CircleCheck, CircleDashed, Hourglass, OctagonPause, Pause, RefreshCw, ServerOff, Square, UserRound, type LucideIcon } from 'lucide-react';
-import { clockFormat, formatTime } from 'pilot-ui';
+import { asOf, sharePercent } from 'pilot-agents-ui';
 import type { components } from '@/lib/api/generated/types';
 import { phaseOf, waitingOn, type Activity } from '@/lib/chat/activity';
 import { summarizeTool, type Words } from '@/lib/chat/tools';
@@ -29,9 +28,7 @@ type LimitWait = components['schemas']['TimelineSchema.1fdd8ae.LimitWait'];
 type CurrentLine = components['schemas']['TimelineSchema.1fdd8ae.CurrentLineSchema'];
 type LineStep = NonNullable<CurrentLine['step']>;
 type Condition = components['schemas']['ConditionsSchema.6c014b4.ConditionSchema'];
-type OverruleKind = components['schemas']['ConditionsSchema.6c014b4.OverruleKind'];
 type HaltSetting = components['schemas']['ConditionsSchema.6c014b4.HaltSetting'];
-type UsageLimit = components['schemas']['UsageSchema.221d78e.UsageLimitSchema'];
 type Doing = components['schemas']['TimelineSchema.1fdd8ae.Doing'];
 type Estimate = components['schemas']['TimelineSchema.1fdd8ae.EstimateSchema'];
 type StepFigures = components['schemas']['TimelineSchema.1fdd8ae.StepFiguresSchema'];
@@ -315,56 +312,16 @@ interface ConditionLine {
   icon: LucideIcon;
 }
 
-const PERCENT = new Intl.NumberFormat('en-GB', { style: 'percent', maximumFractionDigits: 0 });
-
 /**
  * A halt's share of its window's quota, "92% of the week’s quota is used.", and the reading's age
  * while it is stale, "92% of the week’s quota is used, as of 14:20." (design 4 §6, The age; D102).
  */
 function halted(condition: Condition, quota: string, today: string): string {
   // The API gives a halt its share, the time of its reading and whether it is stale.
-  const used = `${PERCENT.format(condition.share!)} of ${quota} is used`;
+  const used = `${sharePercent(condition.share!)} of ${quota} is used`;
   // A fresh reading is current to within the poll, whatever its taken_at.
   if (!condition.stale) return `${used}.`;
   return `${used}, ${asOf(condition.taken_at!, today)}.`;
-}
-
-/** The age of a stale reading's figures, "as of 14:20", dated for an earlier day than the viewer's `today` (design 4 §6, The age; D102). */
-export function asOf(takenAt: string, today: string): string {
-  return `as of ${formatTime(takenAt, clockFormat(takenAt, today))}`;
-}
-
-/** The usage ring's accessible name, its share of the week's quota a fraction, none where there is none to show (F196.2). */
-export function usageRingLabel(share: number | null): string {
-  return `The week’s usage: ${share === null ? 'no figure to show' : `${sharePercent(share)} of the quota`}`;
-}
-
-/** A used share, a fraction, as the usage ring's popover shows it: "62%". */
-export const sharePercent = (share: number) => PERCENT.format(share);
-
-/**
- * One of the plan's limits by its name in the usage ring's popover (F196.4): one the app has no
- * words for under the usage endpoint's own name, or with none as another limit, with its model's
- * where it has one.
- */
-export function usageLimitName(limit: UsageLimit): string {
-  const kind = limit.kind;
-  switch (kind) {
-    case 'week':
-      return 'Week, all models';
-    case 'week_model':
-      return `Week, ${limit.model}`;
-    case 'five_hour':
-      return 'Five hours';
-    case 'other': {
-      const name = limit.name ?? 'Another limit';
-      return limit.model === null ? name : `${name}, ${limit.model}`;
-    }
-    default: {
-      const unknown: never = kind;
-      return String(unknown);
-    }
-  }
 }
 
 const HALT_GOES_ON = 'chats and Pilot’s own jobs go on.';
@@ -429,33 +386,6 @@ export function conditionLine(condition: Condition, today: string): ConditionLin
     default: {
       const unknown: never = code;
       return { title: String(unknown), detail: '', badge: String(unknown), icon: ServerOff };
-    }
-  }
-}
-
-interface OverruleWords {
-  /** The button's words. */
-  label: string;
-  /** What it does: the gold bar's button's title, and its toast once made. */
-  does: string;
-}
-
-/**
- * An overrule of the week's halt, as its button and its toast say it, at the halt (F135.2) and ahead
- * of it (F196.5): the allowance, its target a fraction, or run-out, to the wall.
- */
-export function overruleWords(kind: OverruleKind, target: number | null): OverruleWords {
-  switch (kind) {
-    case 'allowance': {
-      // The API gives the allowance its target.
-      const to = PERCENT.format(target!);
-      return { label: `Go on to ${to}`, does: `Work items go on until ${to} of the week’s quota is used.` };
-    }
-    case 'run_out':
-      return { label: 'Run it out', does: 'Work items go on until the week’s quota runs out.' };
-    default: {
-      const unknown: never = kind;
-      return { label: String(unknown), does: String(unknown) };
     }
   }
 }

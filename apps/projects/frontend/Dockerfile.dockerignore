@@ -10,6 +10,8 @@
 !apps/projects/backend/openapi-cache
 !libs/react/pilot-ui/package.json
 !libs/react/pilot-ui/src
+!apps/agents/libs/ui/package.json
+!apps/agents/libs/ui/src
 apps/projects/frontend/node_modules
 apps/projects/frontend/.pnpm-store
 apps/projects/frontend/.tanstack

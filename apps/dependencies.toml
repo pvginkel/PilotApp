@@ -7,4 +7,4 @@
 
 agents = []
 core = []
-projects = ["core"]
+projects = ["agents", "core"]

@@ -12,11 +12,11 @@
 
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { cssPx, hasSize, SizeObserver } from 'pilot-ui';
+import { AgentsUsageRing } from '@/components/shell/agents-usage-ring';
 import { DrawerToggle, type Drawer } from '@/components/shell/drawer';
 import { GoldBadges } from '@/components/shell/gold-bar';
 import { ProfileMenu } from '@/components/shell/profile-menu';
 import { ScreenNav } from '@/components/shell/screen-nav';
-import { UsageRing } from '@/components/shell/usage-ring';
 import type { Condition } from '@/hooks/use-conditions';
 import { useOverrule, type MakeOverrule } from '@/hooks/use-overrule';
 import type { Screens } from '@/hooks/use-screens';
@@ -40,7 +40,7 @@ export function TopBar({ self, drawer, screens, conditions }: TopBarProps) {
       tabs={screens && <ScreenNav screens={screens} />}
       conditions={conditions}
       onOverrule={overrule}
-      ring={self && isPerson(self) && <UsageRing />}
+      ring={self && isPerson(self) && <AgentsUsageRing />}
       menu={self && <ProfileMenu self={self} />}
     />
   );

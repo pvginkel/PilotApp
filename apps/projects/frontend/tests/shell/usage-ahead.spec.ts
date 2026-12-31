@@ -3,22 +3,26 @@
  * (F196.5, F135.11): the week's next extension and running the quota out, in the words of the gold
  * bar's overrule, under a heading that names the halt. The one given is drawn as given, a press on
  * it takes it back, and a press on the other gives that one in its place, on every person's page; the
- * popover stays open and no toast shows. How the two are drawn, given or not, and that nothing moves
- * at a press are usage-ahead-given.browser.test.tsx's, how a press's wait is drawn, and running it out
- * alone at the second limit, usage-ahead.browser.test.tsx's, that there is no section where nothing may
- * be given usage-popover.browser.test.tsx's, and where that is the backend's suite's. A press asks for what its button shows, and is refused once that
- * came or moved. At its halt the one given takes hold in the halt's place, the gold bar silent. The
- * readings are the fake controller's, on the backend's fleet stream.
+ * popover stays open and no toast shows. A press is the page's one that writes (use-press.ts), and does
+ * nothing while another waits. The ring is Agents', and in pilot-agents-ui's own tests are how the two are
+ * drawn, given or not, that nothing moves at a press (usage-ahead-given.browser.test.tsx), how a press's wait
+ * is drawn, running it out alone at the second limit (usage-ahead.browser.test.tsx), and that there is no
+ * section where nothing may be given (usage-popover.browser.test.tsx); where that is, is the backend's
+ * suite's. A press asks for what its button shows, and is refused once that came or moved. At its halt the
+ * one given takes hold in the halt's place, the gold bar silent. The readings are the fake controller's, on
+ * the backend's fleet stream.
  */
 
 import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
+import { makeUnique } from '../support/helpers';
 import { AuthFactory } from '../support/helpers/auth-factory';
 import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
 import { holdAnswers } from '../support/network';
 import { ShellPage } from '../support/page-objects/shell-page';
 import { UsagePage } from '../support/page-objects/usage-page';
 import { People } from '../support/people';
+import { projectAddress } from '../support/projects';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -112,6 +116,56 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     await land();
     await expect(usage.extension).toBeEnabled();
     await expectGiven(usage.extension, true);
+  });
+
+  test('does nothing at a press while another press of the page waits, one in the project’s head or the one on the other of the two', { tag: '@wire' }, async ({
+    page,
+    people,
+    projects,
+    projectHead,
+    controller,
+    shell,
+    usage,
+    deploymentSse,
+  }) => {
+    const me = await people.signIn();
+    const project = await projects.make({ name: makeUnique('Ahead'), members: [me.handle!] });
+    await controller.usage({ seven_day: 0.62, five_hour: 0.1 });
+    await shell.open(projectAddress(project));
+    await deploymentSse.ensureConnected();
+    const asked: unknown[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith('/api/projects/ui/quota-overrules')) asked.push(request.postDataJSON());
+    });
+
+    // Auto pilot's flip, its answer held. From here on by the keyboard, since past eight seconds the
+    // connection's tint lies over the page and takes every click.
+    const flipped = await holdAnswers(page, `/api/projects/ui/projects/${project}/transitions`);
+    await projectHead.autopilot.click();
+    await expect(projectHead.autopilot).toHaveAttribute('aria-disabled', 'true');
+    await usage.ring.press('Enter');
+    for (const button of [usage.extension, usage.runOut]) {
+      await button.press('Enter');
+      await expect(button).toBeEnabled();
+      await expectGiven(button, false);
+    }
+    await flipped();
+    await expect(projectHead.autopilot).toHaveAttribute('aria-checked', 'true');
+    await expect(projectHead.autopilot).not.toHaveAttribute('aria-disabled');
+
+    // The one of the popover's two, and the other while that waits.
+    const given = await holdAnswers(page, '/api/projects/ui/quota-overrules');
+    await usage.runOut.press('Enter');
+    await expect(usage.runOut).toBeDisabled();
+    await usage.extension.press('Enter');
+    await expect(usage.extension).toBeEnabled();
+    await given();
+    await expectGiven(usage.runOut, true);
+    await expect(usage.runOut).toBeEnabled();
+    await expectGiven(usage.extension, false);
+
+    // No press before that one, nor the one while it waited, has asked the server for anything.
+    expect(asked).toEqual([{ kind: 'run_out', ahead_of: 0.9 }]);
   });
 
   test('refuses a press whose halt came first, and one that takes back a pre-approval somebody else has replaced, with the reason, and then shows what is so', { tag: '@wire' }, async ({

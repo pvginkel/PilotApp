@@ -1,8 +1,8 @@
 /**
  * The usage ring's popover (F196.3, F196.4): it holds the plan's limits and the week by product off the
  * usage endpoint's answer, and an open one follows the figures, a stale reading's under their age. What
- * each line says and looks like, and how the popover opens, stands and closes, is
- * src/components/shell/usage-popover.browser.test.tsx's. The answers are invented (`usage-answer.ts`).
+ * each line says and looks like, and how the popover opens, stands and closes, is pilot-agents-ui's
+ * usage-popover.browser.test.tsx's. The answers are invented (`usage-answer.ts`).
  */
 
 import { expect, test } from '../support/fixtures';

@@ -8,15 +8,16 @@
 
 import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { UsageButton } from 'pilot-agents-ui';
 import { DeskBody } from '@/components/shell/desk-frame';
 import { DrawerButton } from '@/components/shell/drawer';
 import { AvatarMenu } from '@/components/shell/profile-menu';
 import { ScreenTabs } from '@/components/shell/screen-nav';
 import { TopBarFrame } from '@/components/shell/top-bar';
-import { UsageButton } from '@/components/shell/usage-ring';
 import { WindowFrame } from '@/components/shell/window-frame';
 import type { Condition } from '@/hooks/use-conditions';
 import type { Screens } from '@/hooks/use-screens';
+import { APP_LAYERS } from '@/lib/keys';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { stopClock } from 'pilot-ui/testing/clock';
 import { hidePage, showPage } from 'pilot-ui/testing/hiding';
@@ -42,7 +43,7 @@ async function frame(first: Condition[], { toggle = false } = {}) {
           tabs={<ScreenTabs screens={SCREENS} dot={false} />}
           conditions={conditions}
           onOverrule={() => Promise.reject(new Error('An overrule was made'))}
-          ring={<UsageButton usage={undefined} onPress={nothing} held={null} />}
+          ring={<UsageButton usage={undefined} onPress={nothing} held={null} layer={APP_LAYERS.usage} />}
           menu={<AvatarMenu self={person()} onProfile={nothing} onSignOut={nothing} />}
         />
         <DeskBody away={false} drawer={null} list={null}>

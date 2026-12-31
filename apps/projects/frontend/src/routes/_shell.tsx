@@ -21,11 +21,13 @@
 
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { createFileRoute, Outlet, useRouterState } from '@tanstack/react-router';
+import { useUsageTold } from 'pilot-agents-ui';
 import { LinksProvider } from '@/components/shared/linked-text';
 import { ConnectionTint } from '@/components/shell/connection-tint';
 import { DeskFrame } from '@/components/shell/desk-frame';
 import { KeysList } from '@/components/shell/keys-list';
 import { PhoneFrame } from '@/components/shell/phone-frame';
+import { useSseContext } from '@/contexts/sse-context';
 import { useAppPage } from '@/hooks/use-app-page';
 import { useConditions } from '@/hooks/use-conditions';
 import { useNarrow } from '@/hooks/use-narrow';
@@ -34,7 +36,6 @@ import { usePhone } from '@/hooks/use-phone';
 import { useProjectEvents } from '@/hooks/use-project-events';
 import { useScreens } from '@/hooks/use-screens';
 import { isPerson, PersonProvider, useSelf } from '@/hooks/use-self';
-import { useUsageTold } from '@/hooks/use-usage';
 import { useKeysListKey } from '@/lib/keys';
 import { screenShown } from '@/lib/screen-reads';
 import { registerServiceWorker } from '@/lib/service-worker';
@@ -75,7 +76,8 @@ function Shell() {
   const [keysList, setKeysList] = useState(false);
   useKeysListKey(() => setKeysList(!keysList));
   useProjectEvents();
-  useUsageTold();
+  // For as long as the page is open, since a phone shows the usage ring on the home alone.
+  useUsageTold(useSseContext());
   const conditions = useConditions();
   // Chat and the dashboard are drawn for a person alone, under what the frame gives its screens.
   const besides = (screens.drawn.chat || screens.drawn.dashboard) && person !== null && (

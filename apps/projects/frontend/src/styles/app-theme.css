@@ -1,6 +1,7 @@
 /**
  * The app's styles: the library's first (pilot-ui's styles.css), which has the colours, the type and the
- * shared parts, and over them each component folder's own, with the lengths of the app's layout.
+ * shared parts, then those of the usage ring, which is Agents' (pilot-agents-ui's), and over them each
+ * component folder's own, with the lengths of the app's layout.
  * App-owned: copier writes it once and never updates it.
  *
  * The theme is the page's `data-theme`, set from the person's preference before the first render
@@ -11,6 +12,7 @@
  * background and text are the library's.
  */
 @import "pilot-ui/styles.css";
+@import "pilot-agents-ui/styles.css";
 @import "../components/shared/shared.css";
 @import "../components/shell/shell.css";
 @import "../components/people/people.css";

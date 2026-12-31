@@ -2,8 +2,9 @@
  * The usage ring (F196): the week's share of the subscription's quota, off a phone in the top bar and
  * on a phone in the home's head alone. It moves with each poll and each overrule on every open page,
  * with no reload, and a page whose stream was down has it right once it is back. The readings are the
- * fake controller's, on the backend's fleet stream. How it is drawn and where it stands in either head
- * is src/components/shell/usage-ring.browser.test.tsx's, that there is none before the app is open
+ * fake controller's, on the backend's fleet stream. How it is drawn is pilot-agents-ui's, whose it is, in
+ * its usage-ring.browser.test.tsx, and where it stands in either head this app's
+ * src/components/shell/usage-ring.browser.test.tsx's. That there is none before the app is open is
  * tests/people/handle-step.spec.ts's, and what its popover holds `usage-popover.spec.ts`'s.
  */
 

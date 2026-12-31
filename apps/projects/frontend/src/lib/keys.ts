@@ -11,8 +11,8 @@ import { isPageKey, LAYERS } from 'pilot-ui';
 /**
  * The app's own parts in Esc's order, among the library's layers. Other's consoles lie under everything, the
  * dashboard's drawer over them alone (items-drawer.tsx), and the usage ring's popover over both
- * (usage-ring.tsx), all three under a sheet; a reference's popover lies over the others (reference.tsx), and
- * the keys list over every other dialog (keys-list.tsx).
+ * (agents-usage-ring.tsx), all three under a sheet; a reference's popover lies over the others
+ * (reference.tsx), and the keys list over every other dialog (keys-list.tsx).
  */
 export const APP_LAYERS = {
   console: LAYERS.sheet - 3,
