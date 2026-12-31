@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import EnvironmentService
+from app.agents.models import Environment as AgentsEnvironment
 from app.models import Item, ProgressStep, Project, Turn, User, Work
 from app.models.reference import ProgressState, RecordKind, SessionState, WorkTrigger
 from app.services.chat_close_service import ChatCloseService
@@ -62,6 +63,7 @@ def _starts(
     )
     return SessionStartService(
         container=container,
+        environment_copies=container.environment_copies(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,
@@ -234,7 +236,9 @@ class TestResumeSession:
             container, session, project, project_session, SessionState.STOPPED
         )
         assert session.get_one(Work, run.id).repo is None
-        assert environment.server_created_at is None
+        assert (
+            session.get_one(AgentsEnvironment, environment.id).server_created_at is None
+        )
         sign_in(client, SUBJECT)
 
         response = client.post(f"/api/projects/ui/sessions/{run.id}/resume")

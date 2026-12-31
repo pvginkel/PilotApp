@@ -18,13 +18,14 @@ Without one the suite passes where ``.env`` sets it, and fails in CI.
 """
 
 from collections.abc import Generator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from dependency_injector import providers
 from flask import Flask
 from flask.testing import FlaskClient
+from pilot_platform.events.saved import Events
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
@@ -53,7 +54,7 @@ from tests.conftest_infrastructure import pytest_configure as check_infrastructu
 from tests.support.app_runs import AppRuns, ends_of_threads_let_be
 from tests.support.core import OwnCore, as_the_app_of
 from tests.support.detect_flakes import DetectFlakes
-from tests.support.environments import store_environment
+from tests.support.environments import store_environment, told
 from tests.support.failed_tests import FailedTests, take_failed_tests_file
 from tests.support.fake_collector import ServedFakeCollector
 from tests.support.fake_controller import (
@@ -206,6 +207,21 @@ def line_guard(line_guard_installed: None) -> Generator[LineGuard]:
     crossings = _LINE_GUARD.drain()
     if crossings:
         pytest.fail("\n\n".join(c.describe() for c in crossings), pytrace=False)
+
+
+@pytest.fixture(autouse=True)
+def events_settled_on_session(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On ``session`` every caller is in the one transaction of the test, which has
+    not ended, so that no event of it would ever count as settled. Each that was given
+    out can be seen there, and an answer's number says so."""
+    if "session" in request.fixturenames:
+        monkeypatch.setattr(
+            Events,
+            "up_to",
+            lambda events, session: events.given_out(session.connection()),
+        )
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -379,8 +395,7 @@ def environment(session: DbSession, store: Environment) -> Environment:
     """An environment Pilot has touched: the store, its row as a report of the
     controller's left it."""
     store.name = "Example-1"
-    store.last_seen_at = datetime.now(UTC)
-    session.flush()
+    told(session, store, server_created_at=datetime.now(UTC) - timedelta(days=1))
     return store
 
 

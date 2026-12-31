@@ -26,7 +26,6 @@ from sqlalchemy import delete, literal_column, select, update
 from app.models import (
     Call,
     Compaction,
-    Environment,
     HookRun,
     Launch,
     Project,
@@ -66,6 +65,7 @@ from tests.collector.walk.support import (
     _verbs,
     _with_kinds,
 )
+from tests.support.environments import add_environment
 from tests.support.publications import COLLECTOR_TOKEN, collector_headers
 
 CLOCK = "app.services.publication_clock"
@@ -543,8 +543,8 @@ class TestTheLabels:
             record.add(person)
             record.flush()
             project = Project(created_by_user_id=person.id)
-            environment = Environment(
-                id="example-1", name="Example-1", exempt=False, last_seen_at=UNTIL
+            environment = add_environment(
+                record, "example-1", "Example-1", last_seen_at=UNTIL
             )
             record.add_all([project, environment])
             record.flush()

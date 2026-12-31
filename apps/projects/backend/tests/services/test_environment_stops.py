@@ -9,12 +9,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from flask import Flask
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.controller_shapes import EnvironmentStatus
-from app.agents.environment_service import GONE
-from app.agents.fleet_consumer import FleetConsumer
+from app.agents.calls import GONE
+from app.database import scoped_session
 from app.models import Environment, StandaloneChat, StandaloneChatRun
 from app.models.reference import RecordKind, SessionState
 from app.services.chat_close_service import CLOSED
@@ -24,9 +24,13 @@ from app.services.session_record_service import read_records
 from app.services.session_use import SessionUse
 from app.services.supervisor import LoopHandle
 from app.utils.after_commit import clear_after_commit_callbacks
-from tests.support.environments import ENV, agent_session, chat_run
-from tests.support.fake_controller import ControllerClient, ServedFakeController
-from tests.support.supervisor import Supervise
+from tests.support.environments import (
+    ENV,
+    agent_session,
+    chat_run,
+    environment_rows,
+)
+from tests.support.supervisor import Supervise, wait_until
 from tests.support.turns import turn_in_flight
 
 OTHER = "env-b"
@@ -41,17 +45,10 @@ def _no_callbacks() -> None:
 def started(
     container: ServiceContainer, supervise: Supervise, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[EnvironmentStops, list[str | None]]:
-    """The listener on a supervisor of its own, and the keys of the loops a
-    report starts, in order."""
+    """The stops on a supervisor of its own, and the keys of the loops that they
+    start, in order."""
     supervisor, _ = supervise(container)
-    fleet = FleetConsumer(
-        container=container,
-        supervisor=supervisor,
-        controller_outage=container.controller_outage(),
-    )
-    stops = EnvironmentStops(
-        container=container, supervisor=supervisor, fleet_consumer=fleet
-    )
+    stops = EnvironmentStops(container=container, supervisor=supervisor)
     keys: list[str | None] = []
 
     def start_loop(job: str, run: Any, key: str | None = None, **_: Any) -> bool:
@@ -69,8 +66,8 @@ def stops(started: tuple[EnvironmentStops, list[str | None]]) -> EnvironmentStop
 
 
 def _reads(db: DbSession, env_id: str, state: str) -> None:
-    """The environment's row as the fleet consumer writes a report of it
-    `state` before it tells its listeners."""
+    """The environment's copy as Agents' word of it `state` leaves it, before the loop
+    runs."""
     db.get_one(Environment, env_id).last_state = state
     db.flush()
 
@@ -90,61 +87,45 @@ def _server(db: DbSession, run: models.Session) -> list[object]:
     ]
 
 
-class TestTheReport:
-    """A frame of an environment stopped or gone runs its loop; a list runs
-    the loop over every environment."""
+class TestTheLoops:
+    """A stop that an environment's copy comes to say runs its loop
+    (`EnvironmentCopies`); a start of the app runs the loop over every one."""
 
-    @pytest.mark.parametrize("status", ["stopping", "stopped", "deleting"])
     def test_a_stop_starts_its_environments_loop(
-        self,
-        started: tuple[EnvironmentStops, list[str | None]],
-        fake_controller: ServedFakeController,
-        controller_client: ControllerClient,
-        status: EnvironmentStatus,
-    ) -> None:
-        stops, keys = started
-        fake_controller.add_environment(ENV, status=status)
-
-        stops.changed(ENV, controller_client.environments.get_environment(ENV))
-
-        assert keys == [ENV]
-
-    def test_a_departure_starts_its_environments_loop(
         self, started: tuple[EnvironmentStops, list[str | None]]
     ) -> None:
         stops, keys = started
 
-        stops.changed(ENV, None)
+        stops.stopped(ENV)
 
         assert keys == [ENV]
 
-    @pytest.mark.parametrize("status", ["provisioning", "starting", "running", "error"])
-    def test_a_restart_or_a_running_one_starts_none(
-        self,
-        started: tuple[EnvironmentStops, list[str | None]],
-        fake_controller: ServedFakeController,
-        controller_client: ControllerClient,
-        status: EnvironmentStatus,
+    def test_a_start_of_the_app_reaches_the_sessions_of_every_stopped_one(
+        self, committed_app: Flask, supervise: Supervise
     ) -> None:
-        stops, keys = started
-        fake_controller.add_environment(ENV, status=status)
+        """An app that ended behind the commit of a copy, before the loop ran."""
+        container: ServiceContainer = committed_app.container
+        with scoped_session(container) as db:
+            runs = [chat_run(db, SessionState.IDLE, env) for env in (ENV, OTHER)]
+            _reads(db, ENV, "stopped")
+            _reads(db, OTHER, GONE)
+            ids = [run.id for run in runs]
+        supervisor, coordinator = supervise(container)
+        EnvironmentStops(container=container, supervisor=supervisor)
 
-        stops.changed(ENV, controller_client.environments.get_environment(ENV))
+        coordinator.fire_startup()
 
-        assert keys == []
+        def closed() -> bool:
+            with scoped_session(container) as db:
+                return all(
+                    db.get_one(StandaloneChatRun, run_id).closed_at for run_id in ids
+                )
 
-    def test_a_list_starts_the_loop_over_every_environment(
-        self, started: tuple[EnvironmentStops, list[str | None]]
-    ) -> None:
-        stops, keys = started
-
-        stops.listed([])
-
-        assert keys == [None]
+        wait_until(closed, "every open run there closed")
 
 
 class TestTheRun:
-    """Each Session between its turns there its use has the report reach is
+    """Each Session between its turns there its use has the stop reach is
     handed to its use: a chat's open run closes then (DB 675)."""
 
     @pytest.mark.parametrize(
@@ -260,7 +241,7 @@ class TestTheRun:
             "environment_stopped",
             lambda self, db, run, *args: reached.append(run.id),
         )
-        session.add(Environment(id=ENV, name="Env-A", exempt=False))
+        session.add_all(environment_rows(ENV, "Env-A"))
         session.flush()
         agent_session(session, project, SessionState.IDLE)
         _reads(session, ENV, "stopped")

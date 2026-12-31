@@ -33,6 +33,7 @@ from tests.api.conversations.support import (
     _stamp,
     _turns,
 )
+from tests.support.environments import add_environment
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.sign_in import sign_in
 from tests.support.store_updates import hold
@@ -99,7 +100,7 @@ class TestOpenConversation:
         assert _open(client).status_code == 201
 
         row = session.get_one(Environment, CALLER)
-        assert (row.name, row.server_created_at) == (CALLER, None)
+        assert (row.name, row.as_of) == (CALLER, None)
 
     def test_the_project_is_named_by_its_id_too(
         self, client: FlaskClient, session: DbSession, opened: Project, fleet: User
@@ -405,7 +406,7 @@ class TestListConversations:
         recipebox: Environment,
         fleet: User,
     ) -> None:
-        automation = Environment(id=OTHER, name="Automation", exempt=False)
+        automation = add_environment(session, OTHER, "Automation")
         session.add(automation)
         session.flush()
         later = _made(

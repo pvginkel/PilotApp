@@ -7,6 +7,7 @@ from app.models import Environment, Project
 from app.models.reference import ProjectState
 from app.services.brief_service import BriefService
 from app.services.container import ServiceContainer
+from tests.support.environments import add_environment
 
 
 @pytest.fixture
@@ -26,7 +27,7 @@ def opened(session: DbSession, project: Project) -> Project:
 @pytest.fixture
 def caller(session: DbSession) -> Environment:
     """The environment a conversation is opened from."""
-    row = Environment(id="example-recipebox-1a2b3c", name="RecipeBox-2", exempt=False)
+    row = add_environment(session, "example-recipebox-1a2b3c", "RecipeBox-2")
     session.add(row)
     session.flush()
     return row

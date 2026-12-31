@@ -17,6 +17,7 @@ from app.schemas.links import EnvironmentNameSchema
 from app.schemas.timeline import TimelineConversationSchema
 from app.services.conversation_timeline import TITLE_MAX, on_timeline, title
 from tests.support.chats import close_conversation, open_chat, open_conversation
+from tests.support.environments import add_environment
 
 NINE = datetime(2026, 10, 12, 9, 0, tzinfo=UTC)
 
@@ -36,9 +37,7 @@ def opened(session: DbSession, project: Project) -> Project:
 @pytest.fixture
 def recipebox(session: DbSession) -> Environment:
     """The environment the caller calls from."""
-    caller = Environment(
-        id="example-recipebox-1a2b3c", name="RecipeBox-2", exempt=False
-    )
+    caller = add_environment(session, "example-recipebox-1a2b3c", "RecipeBox-2")
     session.add(caller)
     session.flush()
     return caller
@@ -329,9 +328,7 @@ class TestOnTimeline:
         recipebox: Environment,
         service_user: User,
     ) -> None:
-        automation = Environment(
-            id="example-automation-9f8e7d", name="Automation", exempt=False
-        )
+        automation = add_environment(session, "example-automation-9f8e7d", "Automation")
         session.add(automation)
         session.flush()
         second = open_conversation(

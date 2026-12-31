@@ -15,6 +15,7 @@ from app.services.session_record_service import SessionRecordService, read_recor
 from app.services.supervisor import LoopHandle
 from app.services.turn_end_read_service import READ_FAILED, READ_JOB, TurnEndReadService
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from tests.support.environments import environment_rows
 from tests.support.fake_controller import ServedFakeController
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise
@@ -70,7 +71,7 @@ def _run(
     """A work item's Session running in the environment, as its start leaves
     it, its environment's row with it."""
     if db.get(Environment, ENV) is None:
-        db.add(Environment(id=ENV, name="Env-A", exempt=False, last_state="running"))
+        db.add_all(environment_rows(ENV, "Env-A", last_state="running"))
     run = models.Session(
         project_id=project.id,
         environment_id=ENV,

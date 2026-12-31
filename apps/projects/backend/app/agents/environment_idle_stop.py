@@ -39,7 +39,7 @@ from app.agents.environment_service import (
     started_for_person,
 )
 from app.agents.environment_upkeep import EnvironmentUpkeep
-from app.models import Environment
+from app.agents.models import Environment
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.environment_store import EnvironmentStore
 

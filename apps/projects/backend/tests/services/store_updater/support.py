@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import EnvironmentService
+from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.models import (
     Chat,
@@ -45,9 +46,11 @@ from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.environments import (
+    environment_rows,
     names_the_store,
     not_pilots_own,
     store_environment,
+    told,
 )
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
@@ -118,6 +121,7 @@ def _built(
     )
     starts = SessionStartService(
         container=container,
+        environment_copies=container.environment_copies(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,
@@ -134,6 +138,7 @@ def _built(
     )
     updater = StoreUpdater(
         container=container,
+        environment_copies=container.environment_copies(),
         supervisor=supervisor,
         environment_service=environments,
         session_start_service=starts,
@@ -160,9 +165,7 @@ def _fleet(fake: ServedFakeController) -> None:
 def _store_row(db: DbSession) -> Environment:
     """The store the record names, its row with no report of the
     controller's on it yet."""
-    return store_environment(
-        db, name="PilotProjects", exempt=True, state=None, seen=False
-    )
+    return store_environment(db, name="PilotProjects", exempt=True, state=None)
 
 
 def _hand_made(container: ServiceContainer, db: DbSession, store: Environment) -> None:
@@ -170,14 +173,16 @@ def _hand_made(container: ServiceContainer, db: DbSession, store: Environment) -
     which no update made, the one the setting names (F170.2), for every
     service the test builds after this."""
     not_pilots_own(db, store)
+    if db.get(AgentsEnvironment, store.id) is None:
+        told(db, store)
     names_the_store(container, STORE_ENVIRONMENT_ID)
 
 
-def _created(db: DbSession) -> Environment:
-    """The store the create recorded."""
+def _created(db: DbSession) -> AgentsEnvironment:
+    """The store the create recorded, Agents' row of it."""
     created = recorded_store(db)
     assert created is not None and created != STORE_ENVIRONMENT_ID
-    return db.get_one(Environment, created, populate_existing=True)
+    return db.get_one(AgentsEnvironment, created, populate_existing=True)
 
 
 def _person(db: DbSession) -> User:
@@ -267,7 +272,7 @@ def _brain(
 
 def _work_item(db: DbSession, project: Project) -> models.Session:
     """A work item running in an environment that is not the store."""
-    db.add(Environment(id=OTHER_ENV, name="Example-2", exempt=False))
+    db.add_all(environment_rows(OTHER_ENV, "Example-2"))
     db.flush()
     run = models.Session(
         project_id=project.id,

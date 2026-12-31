@@ -85,7 +85,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.environment_service import GONE, LEAVING, EnvironmentService
+from app.agents.calls import GONE, LEAVING
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, StandaloneChat, StandaloneChatRun, Turn, User
@@ -99,6 +99,7 @@ from app.models.reference import (
     TurnCause,
 )
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
+from app.services.environment_copies import EnvironmentCopies
 from app.services.environment_store import NO_STORE
 from app.services.pilot_server import unheld_token_hash
 from app.services.relay_send import Words
@@ -190,7 +191,7 @@ class StandaloneChatService:
         relay_service: RelayService,
         session_start_service: SessionStartService,
         session_record_service: SessionRecordService,
-        environment_service: EnvironmentService,
+        environment_copies: EnvironmentCopies,
         controller_configured: bool,
         brain_model: str,
         brain_reasoning_effort: str,
@@ -208,7 +209,7 @@ class StandaloneChatService:
         self.relay_service = relay_service
         self.session_start_service = session_start_service
         self.records = session_record_service
-        self.environment_service = environment_service
+        self.environment_copies = environment_copies
         self.controller_configured = controller_configured
         self.brain_model = brain_model
         self.brain_reasoning_effort = brain_reasoning_effort
@@ -335,6 +336,7 @@ class StandaloneChatService:
                 words=Words(person.id, words),
             )
         chat.last_message_at = turn.started_at
+        self.db.flush()
         chat_changed(self.container, chat.id, "turn_began")
         return turn
 
@@ -454,8 +456,8 @@ class StandaloneChatService:
         return chat
 
     def _touch(self, environment_id: str) -> None:
-        """The environment's row, made from the controller's report on
-        Pilot's first touch of it (`EnvironmentService.ensure_environment`).
+        """The environment's copy, made from the controller's report on
+        Pilot's first touch of it (`EnvironmentCopies`).
 
         Raises:
             RecordNotFoundException: The controller has no such environment
@@ -463,7 +465,7 @@ class StandaloneChatService:
             ExternalServiceException: The controller failed otherwise
         """
         try:
-            self.environment_service.ensure_environment(self.db, environment_id)
+            self.environment_copies.touch_within(self.db, environment_id)
         except ControllerProblem as problem:
             if problem.problem_type is not ControllerProblemType.NOT_FOUND:
                 raise

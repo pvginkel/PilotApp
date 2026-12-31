@@ -34,6 +34,7 @@ from tests.services.pilot_store.support import (
     _starting,
     _work,
 )
+from tests.support.environments import environment_rows
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.grants import store_grants
 
@@ -111,7 +112,7 @@ def _placed(
 def _elsewhere_known(db: DbSession, fake_controller: ServedFakeController) -> None:
     """The environment elsewhere, the controller's and Pilot's."""
     fake_controller.add_environment(ELSEWHERE, name="Elsewhere-1")
-    db.add(Environment(id=ELSEWHERE, name=ELSEWHERE, exempt=False))
+    db.add_all(environment_rows(ELSEWHERE, ELSEWHERE))
     db.flush()
 
 
@@ -299,7 +300,7 @@ class TestPilotStoreServiceAddWorkReplaces:
     ) -> None:
         """P-543, DB 344: one the controller no longer has is not found, and
         nothing is closed or added."""
-        session.add(Environment(id=ELSEWHERE, name=ELSEWHERE, exempt=False))
+        session.add_all(environment_rows(ELSEWHERE, ELSEWHERE))
         run = _brain(session, project, environment)
         replaced = _placed(session, container, project, ELSEWHERE, repo=None)
 

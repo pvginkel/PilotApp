@@ -6,10 +6,10 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.agents.environment_service import EnvironmentService
-from app.models import Environment
+from app.agents.models import Environment
 from app.services.container import ServiceContainer
 from app.services.fake_controller import FakeController
-from tests.support.environments import ENV, STOP_AFTER
+from tests.support.environments import ENV, STOP_AFTER, add_agents_environment
 
 WAIT = "?wait=settled&waitMs=3600000"
 
@@ -17,14 +17,12 @@ WAIT = "?wait=settled&waitMs=3600000"
 OTHER = "env-b"
 
 
-def _unreported(db: Session, **columns: Any) -> Environment:
-    """An environment's row no report of the controller's has reached: named
-    by its id and not exempt, as a transcript's publication writes one while
-    the fleet stream gives none."""
-    row = Environment(id=ENV, name=ENV, exempt=False, **columns)
-    db.add(row)
-    db.flush()
-    return row
+def _unnamed(db: Session, **columns: Any) -> Environment:
+    """The row of an environment with no name, as a report of the controller's left it,
+    with no claim but what `columns` gives it."""
+    return add_agents_environment(
+        db, ENV, ENV, last_seen_at=datetime.now(UTC), **columns
+    )
 
 
 def _armed_around(row: Environment | None, before: datetime) -> bool:

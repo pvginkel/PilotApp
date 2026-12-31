@@ -40,7 +40,7 @@ class TestEnumTypes:
 
         assert dict(rows) == {enum.name: list(enum.enums) for enum in ENUM_TYPES}
 
-    def test_the_enums_are_thirty(self) -> None:
+    def test_the_enums_are_twenty_nine(self) -> None:
         """Twenty-one of the reference entities outside the analysis
         dashboard's, five more being tables, and Turn Cause, Hold Kind,
         Favourite Menu, Origin and Number Format, Pilot's own of the analysis
@@ -69,7 +69,6 @@ class TestEnumTypes:
             "task_status",
             "usage_window",
             "progress_state",
-            "environment_use",
             "turn_cause",
             "hold_kind",
             "favourite_menu",

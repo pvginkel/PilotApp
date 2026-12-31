@@ -32,6 +32,7 @@ from app.services.session_record_service import (
 )
 from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
+from tests.support.environments import environment_rows
 from tests.support.statements import row_locks, sent
 from tests.support.supervisor import metric_value
 from tests.support.uses import ProbeUse, probe_session
@@ -616,7 +617,7 @@ class TestAppend:
             db.add_all(
                 [
                     project,
-                    Environment(id="example-env-1", name="Example-1", exempt=False),
+                    *environment_rows("example-env-1", "Example-1"),
                 ]
             )
             db.flush()

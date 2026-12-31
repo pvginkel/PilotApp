@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.environment_service import GONE
+from app.agents.calls import GONE
 from app.core_exceptions import ExternalServiceException
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, Item, Project
@@ -43,7 +43,7 @@ from tests.services.session_start.support import (
     _verbs,
 )
 from tests.services.session_start.support_runs import OTHER_STORE, _callbacks, _claim
-from tests.support.environments import names_the_store
+from tests.support.environments import environment_rows, names_the_store, told
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.grants import grants_file, put_grants, store_grants
 from tests.support.supervisor import Supervise
@@ -69,7 +69,7 @@ class TestNamedEnvironment:
         assert (row.name, row.last_state, row.exempt) == (NAMED_NAME, "running", False)
         # Never one of Pilot's own, and under no claim; its repository the
         # one the controller reports (DB 644).
-        assert (row.use_code, row.server_created_at) == (None, None)
+        assert (row.pooled, row.server_created_at) == (False, None)
         assert row.repo == "example/Other"
         assert _claim(row) == (None, None, None)
 
@@ -103,7 +103,7 @@ class TestNamedEnvironment:
         if known_to_pilot:
             # A conversation's caller, named by its id: the controller had no
             # report on it at the opening.
-            session.add(Environment(id=NAMED, name=NAMED, exempt=False))
+            session.add_all(environment_rows(NAMED, NAMED))
             session.flush()
 
         with pytest.raises(RecordNotFoundException, match=NAMED):
@@ -478,7 +478,7 @@ class TestStartWorkIn:
         store: Environment,
     ) -> None:
         store.last_state = GONE
-        session.flush()
+        told(session, store)
 
         work = starts.start_work_in(
             session,

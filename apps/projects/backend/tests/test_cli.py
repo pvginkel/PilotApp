@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import cli, models
-from app.agents.environment_service import GONE
+from app.agents.calls import GONE
 from app.app import App
 from app.models import Item, Project, StoreUpdate, User, Work
 from app.models.reference import ProjectState, StoreUpdateAct, UserKind

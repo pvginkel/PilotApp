@@ -179,6 +179,7 @@ def _services(
     )
     starts = SessionStartService(
         container=container,
+        environment_copies=container.environment_copies(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,
@@ -213,9 +214,7 @@ def _chats(
         relay_service=services[1],
         session_start_service=services[0],
         session_record_service=container.session_record_service(),
-        environment_service=EnvironmentService(
-            container=container, stop_after_seconds=1800
-        ),
+        environment_copies=container.environment_copies(),
         controller_configured=controller_configured,
         brain_model="opus",
         brain_reasoning_effort="xhigh",

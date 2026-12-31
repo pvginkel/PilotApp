@@ -22,6 +22,7 @@ from app.agents import environment_service
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.controller_shapes import EnvironmentStatus, RestartOutcome
 from app.agents.environment_service import EnvironmentService, in_use_now
+from app.agents.models import Environment
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.models import Project
@@ -35,7 +36,7 @@ from tests.agents.environment_service.support import (
     _armed_around,
     _pod,
     _service,
-    _unreported,
+    _unnamed,
 )
 from tests.support.environments import (
     ENV,
@@ -60,6 +61,7 @@ from tests.support.fake_controller import (
     SlowStop,
     client_of,
 )
+from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import Supervise, wait_until
 
@@ -254,7 +256,7 @@ class TestRestart:
         session: Session,
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
-        _unreported(
+        _unnamed(
             session,
             server_started_at=datetime.now(UTC),
             started_pod_at=_pod(fake_controller),
@@ -271,7 +273,7 @@ class TestRestart:
         session: Session,
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
-        _unreported(session)
+        _unnamed(session)
 
         environments.restart(ENV)
 
@@ -285,7 +287,7 @@ class TestRestart:
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
         fake_controller.settle_starts(ENV, "error")
-        _unreported(session)
+        _unnamed(session)
 
         with pytest.raises(
             ExternalServiceException,
@@ -300,7 +302,7 @@ class TestRestart:
         session: Session,
     ) -> None:
         fake_controller.add_environment(ENV, status="stopped")
-        _unreported(session)
+        _unnamed(session)
 
         with pytest.raises(ControllerProblem) as refused:
             environments.restart(ENV)
@@ -317,7 +319,7 @@ class TestRestart:
         """The answer may be the old pod's, still `running`: never settled on."""
         fake_controller.add_environment(ENV, status="running")
         old = _pod(fake_controller)
-        _unreported(session, server_started_at=datetime.now(UTC), started_pod_at=old)
+        _unnamed(session, server_started_at=datetime.now(UTC), started_pod_at=old)
         snapshot = ControllerEnvironments.get_environment
         monkeypatch.setattr(
             ControllerEnvironments,
@@ -400,7 +402,8 @@ class TestArmShutdownTimer:
     ) -> None:
         # The store a create records holds a claim from its 202 and reads not
         # exempt until a fleet report reaches it.
-        store = store_environment(session, exempt=False)
+        store_environment(session, exempt=False)
+        store = session.get_one(Environment, STORE_ENVIRONMENT_ID)
         store.server_started_at = datetime.now(UTC)
         session.flush()
 

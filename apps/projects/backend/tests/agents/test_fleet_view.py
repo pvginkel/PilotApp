@@ -16,12 +16,13 @@ from typing import Any
 import pytest
 from flask import Flask
 
-from app.agents.fleet_consumer import FLEET_STREAM_CONNECTED, FleetConsumer
+from app.agents.fleet_consumer import FLEET_STREAM_CONNECTED
 from app.agents.fleet_view import EVENT_NAME, FleetView
 from app.database import scoped_session
 from app.services.container import ServiceContainer
 from app.services.sse_connection_manager import SSEConnection
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from tests.support.environments import fleet_consumer
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.people import put_person
 from tests.support.supervisor import (
@@ -100,11 +101,7 @@ def view(committed_app: Flask, supervise: Supervise) -> View:
     ) -> tuple[FleetView, LifecycleCoordinator]:
         container: ServiceContainer = committed_app.container
         supervisor, coordinator = supervise(container, backoff=backoff)
-        consumer = FleetConsumer(
-            container=container,
-            supervisor=supervisor,
-            controller_outage=container.controller_outage(),
-        )
+        consumer = fleet_consumer(container, supervisor)
         fleet_view = FleetView(
             container=container,
             fleet_consumer=consumer,
@@ -151,11 +148,7 @@ class TestFleetView:
     ) -> None:
         container: ServiceContainer = committed_app.container
         supervisor, _ = supervise(container)
-        consumer = FleetConsumer(
-            container=container,
-            supervisor=supervisor,
-            controller_outage=container.controller_outage(),
-        )
+        consumer = fleet_consumer(container, supervisor)
         fleet_view = FleetView(
             container=container,
             fleet_consumer=consumer,
@@ -260,6 +253,28 @@ class TestFleetView:
 
         assert _next(ada) == _changed([])
         assert fleet_view.fleet().read is True
+
+    def test_the_pages_read_again_at_a_change_of_nothing(
+        self, view: View, ada: SSEConnection
+    ) -> None:
+        fleet_view, _ = view()
+        assert _next(ada) == _changed([])
+
+        fleet_view.read_again()
+
+        assert _next(ada) == _changed([])
+
+    def test_none_is_told_so_before_the_first_read(
+        self, committed_app: Flask, supervise: Supervise, ada: SSEConnection
+    ) -> None:
+        """The popup takes such a change for Pilot's first read."""
+        container: ServiceContainer = committed_app.container
+        consumer = fleet_consumer(container, supervise(container)[0])
+        fleet_view = FleetView(container=container, fleet_consumer=consumer)
+
+        fleet_view.read_again()
+
+        assert _frames(ada) == []
 
     def test_a_frame_tells_the_environment_it_changed(
         self, fake_controller: ServedFakeController, view: View, ada: SSEConnection

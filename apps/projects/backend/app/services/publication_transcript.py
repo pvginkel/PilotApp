@@ -21,7 +21,6 @@ from sqlalchemy import exists, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import aliased
 
-from app.agents.environment_service import reported_columns
 from app.exceptions import (
     PublicationNotAppendableException,
     TranscriptNotAdoptableException,
@@ -34,7 +33,6 @@ from app.models import (
     ComponentVersion,
     ContextPartKind,
     DenialKind,
-    Environment,
     EventKind,
     Launch,
     MissCause,
@@ -523,28 +521,6 @@ class TranscriptLayer(FactsLayer):
         )
         return {(row.component_code, row.version): row for row in rows}
 
-    def _environment(self, env_id: str) -> None:
-        """Write the Environment of that id where Pilot has none: as the
-        fleet stream reports it, its name and exemption with it. One the
-        stream has not given, and any while it is down, is named by its id
-        and not exempt, with no `last_seen_at`: a row no report of the
-        controller's has reached, which Pilot's first touch of the
-        environment asks the controller about
-        (`EnvironmentService.ensure_environment`)."""
-        held = self.db.scalar(select(Environment.id).where(Environment.id == env_id))
-        if held is None:
-            report = self.fleet_consumer.environment(env_id)
-            columns = (
-                {"name": env_id, "exempt": False}
-                if report is None
-                else reported_columns(report, datetime.now(UTC))
-            )
-            self.db.execute(
-                pg_insert(Environment)
-                .values(id=env_id, **columns)
-                .on_conflict_do_nothing(index_elements=["id"])
-            )
-
     def _thread(
         self,
         publication: PublicationSchema,
@@ -586,7 +562,7 @@ class TranscriptLayer(FactsLayer):
         if publication.repository is not None:
             facts["repository_id"] = repositories[publication.repository]
         if publication.environment is not None:
-            self._environment(publication.environment)
+            self.mention_environment(self.db, publication.environment)
             facts["environment_id"] = publication.environment
         if publication.agent_id is not None:
             facts["main_id"] = self.db.scalar(

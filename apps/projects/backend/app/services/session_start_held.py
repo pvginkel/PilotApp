@@ -14,18 +14,19 @@ from typing import TYPE_CHECKING
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
-from app.agents.environment_pool import EnvironmentPool
+from app.agents.environment_pool import EnvironmentPool, awaits_reset, is_pooled
 from app.agents.environment_service import ClaimedStart, EnvironmentService
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.models import Environment, Hold, Turn
 from app.models import Session as AgentSession
-from app.models.reference import EnvironmentUse, RecordKind, SessionState
+from app.models.reference import RecordKind, SessionState
 from app.schemas.timeline_work import HeldReason
 from app.services.controller_outage import ControllerOutage
 from app.services.controller_problems import ControllerProblem, ControllerUnreachable
 from app.services.controller_sessions import ControllerSessions
 from app.services.current_line import while_starting
+from app.services.environment_copies import EnvironmentCopies
 from app.services.environment_store import EnvironmentStore
 from app.services.handing import hand_over
 from app.services.holds import KEEPS_NOTHING_UP, KINDS, turn_hold, turn_rest
@@ -128,6 +129,7 @@ class HeldLayer:
         session_streams: SessionStreamService,
         environment_service: EnvironmentService,
         environment_pool: EnvironmentPool,
+        environment_copies: EnvironmentCopies,
         relay_service: RelayService,
         controller_outage: ControllerOutage,
         work_slots: WorkSlots,
@@ -151,12 +153,13 @@ class HeldLayer:
                 the client
             supervisor: Runs the start loops and the probe
             session_streams: Woken by the records the start writes
-            environment_service: Makes the environment's row, resets, starts
-                or settles it for the claim's use, and clears and arms its
-                shutdown timer
-            environment_pool: Takes or creates a work item's environment and
-                makes its row, renames it, takes it back or claims it again,
-                and stops one no Session took
+            environment_service: Resets, starts or settles the environment for
+                the claim's use, and clears and arms its shutdown timer
+            environment_pool: Takes or creates a work item's environment,
+                renames it, takes it back or claims it again, and stops one no
+                Session took
+            environment_copies: Makes the copy of the environment a Session
+                names, and brings it up to date by each answer
             relay_service: Sends the brief, and relays its turn
             controller_outage: The gate's outage, which the probe turns off
             work_slots: The gate's slot, whose count a work item's start and
@@ -178,6 +181,7 @@ class HeldLayer:
         self._environments = environment_service
         self._claimed = ClaimedStart(environment_service)
         self._pool = environment_pool
+        self._copies = environment_copies
         self._relays = relay_service
         self._outage = controller_outage
         self._slots = work_slots
@@ -606,8 +610,7 @@ def _unreset(
     cleared, for a start on a new conversation (review B3); never one the
     work item was placed in by name (DB 344)."""
     return (
-        environment.use_code == EnvironmentUse.POOL
-        and environment.server_started_at is None
+        awaits_reset(db, environment.id)
         and session.conversation_id is None
         and not _placed_by_name(db, use, session)
     )
@@ -621,7 +624,7 @@ def _bringing_up(
     created or reset it, else "Starting" it, as one a work item was placed
     in by name is (DB 344)."""
     if (
-        environment.use_code == EnvironmentUse.POOL
+        is_pooled(db, environment.id)
         and session.conversation_id is None
         and not _placed_by_name(db, use, session)
     ):

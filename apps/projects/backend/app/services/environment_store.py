@@ -37,7 +37,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
-from app.agents.environment_service import GONE
+from app.agents.calls import GONE
 from app.models import Environment, StoreUpdate
 from app.models import Session as AgentSession
 from app.models.reference import StoreUpdateAct

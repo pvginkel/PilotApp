@@ -2,8 +2,8 @@
 
 from sqlalchemy.orm import Session
 
-from app.models import Environment
 from app.services.container import ServiceContainer
+from tests.support.environments import environment_rows
 
 
 class TestLinkService:
@@ -18,7 +18,7 @@ class TestLinkService:
             ("env-b", "Alpha-1"),
             ("env-a", "Beta-1"),
         ]:
-            session.add(Environment(id=env_id, name=name, exempt=False))
+            session.add_all(environment_rows(env_id, name))
         session.flush()
 
         assert [

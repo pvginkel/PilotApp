@@ -3,16 +3,15 @@ name, Pilot's own row's, else the controller's report's; and its row, which
 a Conversation opened from it names (DB decision 77)."""
 
 from collections.abc import Callable
-from datetime import UTC, datetime
 
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.agents.calls import EnvironmentAnswer
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.controller_shapes import ControllerEnvironment
-from app.agents.environment_service import reported_columns
 from app.core_exceptions import ExternalServiceException
 from app.models import Environment
+from app.services.environment_copies import EnvironmentCopies
 
 CALLER_ENVIRONMENT_HEADER = "X-Pilot-Environment"
 """The header of a request Pilot's MCP process makes for a call to its
@@ -31,15 +30,23 @@ class CallerEnvironmentService:
         db: Session,
         controller_environments: Callable[[], ControllerEnvironments],
         controller_configured: bool,
+        environment_copies: EnvironmentCopies,
+        first_reported: Callable[[Session, ControllerEnvironment], EnvironmentAnswer],
     ) -> None:
         """
         Args:
             controller_environments: Builds the controller's client, at the call
             controller_configured: False asks the controller nothing
+            environment_copies: Makes the copy of the caller's environment
+            first_reported: Gives Agents a report of an environment, which it takes
+                where it has none of it, in the caller's transaction, and answers
+                how it has it
         """
         self.db = db
         self._controller_environments = controller_environments
         self._controller_configured = controller_configured
+        self._copies = environment_copies
+        self._first_reported = first_reported
 
     def name(self, env_id: str) -> str:
         """The name of the environment `env_id`, which a call's header gave:
@@ -79,16 +86,11 @@ class CallerEnvironmentService:
         every row. A row that exists is left as it is. Never one of Pilot's
         own: no start takes it, and the server resets, stops and deletes
         nothing of it."""
-        columns = (
-            {"name": env_id, "exempt": False}
-            if report is None
-            else reported_columns(report, datetime.now(UTC))
-        )
-        self.db.execute(
-            insert(Environment)
-            .values(id=env_id, **columns)
-            .on_conflict_do_nothing(index_elements=[Environment.id])
-        )
+        if self.db.get(Environment, env_id) is None:
+            if report is None:
+                self._copies.name_by_its_id(self.db, env_id)
+            else:
+                self._copies.take(self.db, self._first_reported(self.db, report))
         return self.db.get_one(Environment, env_id)
 
     def _report(self, env_id: str) -> ControllerEnvironment | None:

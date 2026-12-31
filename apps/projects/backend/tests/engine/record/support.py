@@ -36,6 +36,7 @@ from app.services.session_scope import STORE_REPO
 from app.services.timeline_status import waiting_on
 from app.services.working_on_reading import Reading
 from tests.support.debriefs import pass_after
+from tests.support.environments import environment_rows
 
 DECISION = """---
 title: Which tent?
@@ -420,7 +421,7 @@ def _committed_items(app: Flask) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID]:
         session.flush()
         project = Project(created_by_user_id=person.id)
         session.add(project)
-        session.add(Environment(id=ENVIRONMENT_ID, name="Example-1", exempt=False))
+        session.add_all(environment_rows(ENVIRONMENT_ID, "Example-1"))
         session.flush()
         run = models.Session(
             project_id=project.id,

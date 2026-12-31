@@ -13,6 +13,7 @@ from app.models import Document, Environment, Item, Project, User
 from app.models.reference import SessionState, UserKind, VersionCause
 from app.services.container import ServiceContainer
 from tests.engine.documents.support import BROKEN, _versions
+from tests.support.environments import environment_rows
 from tests.support.turns import turn_in_flight
 
 
@@ -33,7 +34,7 @@ class TestDocumentServiceLock:
             session.flush()
             project = Project(created_by_user_id=person.id)
             session.add(project)
-            session.add(Environment(id="example-env-1", name="Example-1", exempt=False))
+            session.add_all(environment_rows("example-env-1", "Example-1"))
             session.flush()
             run = models.Session(
                 project_id=project.id,

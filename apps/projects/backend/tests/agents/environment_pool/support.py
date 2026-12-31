@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 from app.agents import environment_pool
 from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import EnvironmentService
+from app.agents.models import Environment
 from app.database import scoped_session
-from app.models import Environment, Project
+from app.models import Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from tests.support.environments import (

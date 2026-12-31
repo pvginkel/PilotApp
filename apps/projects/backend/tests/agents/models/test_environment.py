@@ -1,11 +1,10 @@
-"""Environment: what a row must hold."""
+"""Environment: what a row must hold, on Agents' side."""
 
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session as DbSession
 
-from app.models import Environment
-from app.models.reference import EnvironmentUse
+from app.agents.models import Environment
 from tests.support.database import violated_constraint
 from tests.support.environments import reported_environment
 
@@ -18,7 +17,7 @@ def _own(**overrides: object) -> Environment:
         "id": "pvginkel-example-3f9a2c",
         "name": "example",
         "exempt": False,
-        "use_code": EnvironmentUse.POOL,
+        "pooled": True,
         "server_created_at": CREATED_AT,
         "repo": "pvginkel/Example",
     }
@@ -27,13 +26,13 @@ def _own(**overrides: object) -> Environment:
 
 
 class TestEnvironment:
-    def test_one_pilot_did_not_create_has_no_use_no_repository_and_no_deadline(
+    def test_one_pilot_did_not_create_has_no_repository_and_no_deadline(
         self, session: DbSession
     ) -> None:
         environment = reported_environment(session)
         session.expire(environment)
 
-        assert environment.use_code is None
+        assert environment.pooled is False
         assert environment.server_created_at is None
         assert environment.repo is None
         assert environment.delete_due_at is None
@@ -48,9 +47,9 @@ class TestEnvironment:
         session.flush()
         session.expire(environment)
 
-        assert (environment.use_code, environment.repo) == (None, "example/Downloads")
+        assert (environment.pooled, environment.repo) == (False, "example/Downloads")
 
-    def test_pilots_own_holds_its_use_its_repository_and_its_delete_deadline(
+    def test_the_pools_holds_its_repository_and_its_delete_deadline(
         self, session: DbSession
     ) -> None:
         own = _own(delete_due_at=CREATED_AT + timedelta(days=7))
@@ -58,7 +57,7 @@ class TestEnvironment:
         session.flush()
         session.expire(own)
 
-        assert own.use_code == EnvironmentUse.POOL
+        assert own.pooled is True
         assert own.server_created_at == CREATED_AT
         assert own.repo == "pvginkel/Example"
         assert own.delete_due_at == CREATED_AT + timedelta(days=7)
@@ -68,24 +67,23 @@ class TestEnvironment:
 
         assert violated_constraint(session) == "ck_environments_repo"
 
-    def test_only_pilots_own_has_a_use(self, session: DbSession) -> None:
+    def test_only_pilots_own_is_the_pools(self, session: DbSession) -> None:
         session.add(_own(server_created_at=None))
 
         assert violated_constraint(session) == "ck_environments_repo"
 
-    def test_only_pilots_own_has_a_delete_deadline(
-        self, session: DbSession, environment: Environment
-    ) -> None:
+    def test_only_the_pools_has_a_delete_deadline(self, session: DbSession) -> None:
+        environment = reported_environment(session)
         environment.delete_due_at = CREATED_AT
 
         assert violated_constraint(session) == "ck_environments_delete_due_at"
 
-    def test_the_store_is_pilots_own_with_no_use_and_no_delete_deadline(
+    def test_the_store_is_pilots_own_and_not_the_pools(
         self, session: DbSession
     ) -> None:
         """Its Store Update names it; and only the pool's is ever deleted
         (DB 242)."""
-        store = _own(use_code=None)
+        store = _own(pooled=False)
         session.add(store)
         session.flush()
 

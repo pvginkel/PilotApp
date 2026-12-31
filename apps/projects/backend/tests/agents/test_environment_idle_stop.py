@@ -21,8 +21,9 @@ from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_idle_stop import IDLE_STOPS_TOTAL, IdleStop
 from app.agents.environment_service import lock_environment
 from app.agents.environment_upkeep import EnvironmentUpkeep
+from app.agents.models import Environment
 from app.database import scoped_session
-from app.models import Environment, Project
+from app.models import Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_problems import (

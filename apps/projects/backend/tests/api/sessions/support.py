@@ -5,10 +5,11 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.models import Environment, Project, Turn
-from app.models.reference import EnvironmentUse, SessionState, TurnCause, WorkTrigger
+from app.models import Project, Turn
+from app.models.reference import SessionState, TurnCause, WorkTrigger
 from app.services.container import ServiceContainer
 from app.utils.after_commit import clear_after_commit_callbacks
+from tests.support.environments import add_environment
 
 SUBJECT = "subject-ada"
 
@@ -84,14 +85,14 @@ def _job(
 
 def _in_pilots_own(session: DbSession, run: models.Session) -> models.Session:
     """`run` moved to an environment of Pilot's own, named after its project."""
-    own = Environment(
-        id="example-example-own",
-        name="camp",
-        exempt=False,
+    own = add_environment(
+        session,
+        "example-example-own",
+        "camp",
         last_state="stopped",
-        use_code=EnvironmentUse.POOL,
         server_created_at=datetime.now(UTC),
         repo="example/Example",
+        pooled=True,
     )
     session.add(own)
     session.flush()

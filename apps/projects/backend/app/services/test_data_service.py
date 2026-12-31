@@ -416,7 +416,10 @@ ALBUM_TASKS = [
 class TestDataService(PilotLayer):
     def load_all(self) -> dict[str, int]:
         """Seed the record into an empty database, in the caller's
-        transaction, and return how many rows of each kind it holds."""
+        transaction, which has read and written nothing yet, and return how
+        many rows of each kind it holds. Agents has its environment first, in
+        a transaction of its own."""
+        environment = self._invented_environment(ENVIRONMENT_ID, "Recipes-1")
         # The transaction's time, the one the rows' server defaults take.
         now = self.db.scalar(select(func.now()))
         assert now is not None
@@ -432,11 +435,6 @@ class TestDataService(PilotLayer):
         self.document_service.bear_draft(recipes, RECIPE_DRAFT)
         self.document_service.bear_handbook(recipes, HANDBOOK)
         self.document_service.bear_journal(recipes)
-        environment = Environment(
-            id=ENVIRONMENT_ID, name="Recipes-1", exempt=False, last_seen_at=now
-        )
-        self.db.add(environment)
-        self.db.flush()
         session = AgentSession(
             project_id=recipes.id,
             environment_id=environment.id,

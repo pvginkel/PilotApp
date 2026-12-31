@@ -27,6 +27,7 @@ from tests.engine.ingest.support import (
     _open,
     _task,
 )
+from tests.support.environments import add_environment
 
 
 class TestIngestServiceGate:
@@ -178,7 +179,7 @@ class TestIngestServiceGate:
         _bear_draft(container, project, DRAFT)
         path = f"draft-{project.number}/project.md"
         handbook = f"draft-{project.number}/handbook.md"
-        other = Environment(id="example-env-2", name="Example-2", exempt=False)
+        other = add_environment(session, "example-env-2", "Example-2")
         session.add(other)
         session.flush()
         _ingest(container, path, BROKEN, other)

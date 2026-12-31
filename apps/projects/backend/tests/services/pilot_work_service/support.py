@@ -32,6 +32,7 @@ from app.services.container import ServiceContainer
 from app.services.pilot_server import token_hash
 from app.services.pilot_work_service import Worker
 from app.services.session_record_service import read_records
+from tests.support.environments import environment_rows
 
 TOKEN = "worker-token"
 
@@ -96,7 +97,7 @@ def _committed_run(app: Flask) -> tuple[uuid.UUID, uuid.UUID]:
         db_session.flush()
         project = Project(created_by_user_id=person.id)
         db_session.add(project)
-        db_session.add(Environment(id=ENVIRONMENT_ID, name="Example-1", exempt=False))
+        db_session.add_all(environment_rows(ENVIRONMENT_ID, "Example-1"))
         db_session.flush()
         run = models.Session(
             project_id=project.id,

@@ -237,6 +237,7 @@ def load_test_data_hook(app: App) -> None:
     with scoped_session(app.container):
         _load_prices(app)
         _ship_views(app)
+    with scoped_session(app.container):
         counts = app.container.test_data_service().load_all()
         calls = app.container.test_data_service().load_history()
     print("Test data loaded:")

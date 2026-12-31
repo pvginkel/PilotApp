@@ -31,6 +31,7 @@ from app.services.start_gate import (
 )
 from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
+from tests.support.environments import add_environment, environment_rows
 
 UNREACHABLE = HeldReason.CONTROLLER_UNREACHABLE
 STORE_UPDATE = HeldReason.STORE_UPDATE
@@ -524,7 +525,7 @@ def _after_a_run(
     document, or none."""
     (run,) = _sessions(db, project, SessionState.IDLE)
     if db.get(Environment, RUN_ENV) is None:
-        db.add(Environment(id=RUN_ENV, name="Example-1", exempt=False))
+        db.add_all(environment_rows(RUN_ENV, "Example-1"))
     run.environment_id = RUN_ENV
     db.flush()
     records = container.record_service()
@@ -717,7 +718,7 @@ def _on(
 
 
 def _elsewhere(db: DbSession) -> Environment:
-    other = Environment(id="example-elsewhere", name="Elsewhere-1", exempt=False)
+    other = add_environment(db, "example-elsewhere", "Elsewhere-1")
     db.add(other)
     db.flush()
     return other

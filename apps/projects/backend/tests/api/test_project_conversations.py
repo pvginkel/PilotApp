@@ -16,6 +16,7 @@ from app.models.reference import ProjectState, SessionState
 from app.services.container import ServiceContainer
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.chats import open_chat, open_conversation
+from tests.support.environments import add_environment
 from tests.support.sign_in import sign_in
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise
@@ -60,9 +61,7 @@ def opened(session: DbSession, project: Project) -> Project:
 @pytest.fixture
 def recipebox(session: DbSession) -> Environment:
     """The environment a session called from."""
-    caller = Environment(
-        id="example-recipebox-1a2b3c", name="RecipeBox-2", exempt=False
-    )
+    caller = add_environment(session, "example-recipebox-1a2b3c", "RecipeBox-2")
     session.add(caller)
     session.flush()
     return caller

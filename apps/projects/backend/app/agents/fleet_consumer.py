@@ -1,11 +1,11 @@
-"""The fleet consumer: the Environment rows Pilot has, kept current from the
-controller's fleet stream (design 2 §8.2, §13.1), and the subscription's usage
-readings handed to the usage service (design 4 §6).
+"""The fleet consumer: the row of each environment of the fleet, made and kept
+current from the controller's fleet stream (design 2 §8.2, §13.1), and the
+subscription's usage readings (design 4 §6) and each whole list handed on to
+whoever takes them in the rest of the app.
 
 On every connect it subscribes to `/stream`, lists the environments, applies the
-list, and then the frames. It updates the rows that exist and creates none. Its
-listeners hear each list and each environment's frame once applied, on its
-loop's thread (`subscribe`).
+list, and then the frames. Its listeners hear each list and each environment's
+frame once applied, on its loop's thread (`subscribe`).
 
 An environment's status or a session's state or mode Pilot does not know is
 logged and never fails the stream: such an environment's row takes the
@@ -17,11 +17,11 @@ open or its drop turns the outage on, and its reconnect turns it off.
 
 import logging
 import threading
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol
 
 from prometheus_client import Gauge
-from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.agents.controller_environments import ControllerEnvironments
@@ -34,15 +34,22 @@ from app.agents.controller_fleet_stream import (
 )
 from app.agents.controller_shapes import (
     ControllerEnvironment,
+    ControllerUsageReading,
     EnvironmentList,
     ReportedEnvironment,
     ReportedSession,
     SessionView,
 )
-from app.agents.environment_service import GONE, reported_columns
+from app.agents.environment_answers import FleetAnswer
+from app.agents.environment_rows import (
+    report,
+    report_gone,
+    report_list,
+    told_of,
+)
+from app.agents.models import EVENTS
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.models import Environment
 from app.services.controller_outage import ControllerOutage
 from app.services.supervisor import LoopHandle, Supervisor
 
@@ -72,15 +79,17 @@ class FleetListener(Protocol):
 
 
 class FleetConsumer:
-    """Keeps the Environment rows current, and each environment's latest
-    state and session set; hands on each usage reading, and tells its
-    listeners of each list and each environment's frame."""
+    """Keeps the rows of the fleet's environments, and each environment's
+    latest state and session set; hands on each usage reading and each list,
+    and tells its listeners of each list and each environment's frame."""
 
     def __init__(
         self,
         container: "ServiceContainer",
         supervisor: Supervisor,
         controller_outage: ControllerOutage,
+        take_usage: Callable[[ControllerUsageReading], None],
+        take_list: Callable[[FleetAnswer], None],
     ) -> None:
         """Register the `fleet` job, whose reconcile starts its loop.
 
@@ -88,10 +97,15 @@ class FleetConsumer:
             container: Gives each update its database session, and the client
             supervisor: Runs the loop from STARTUP, and restarts it after a drop
             controller_outage: Holds on while the stream is down
+            take_usage: Takes each reading of the subscription's usage
+            take_list: Takes the fleet as each list gave it, once its rows have
+                it
         """
         self._container = container
         self._supervisor = supervisor
         self._outage = controller_outage
+        self._take_usage = take_usage
+        self._take_list = take_list
         self._lock = threading.Lock()
         self._environments: dict[str, ControllerEnvironment] = {}
         self._sessions: dict[str, tuple[ReportedSession, ...]] = {}
@@ -155,11 +169,8 @@ class FleetConsumer:
 
     def _apply_listing(self, listing: EnvironmentList) -> None:
         seen_at = datetime.now(UTC)
-        reported = sorted(listing.items, key=lambda environment: environment.env_id)
-        listed = {environment.env_id for environment in reported}
-        listed.update(listing.unprojectable)
         known: list[ControllerEnvironment] = []
-        for environment in reported:
+        for environment in sorted(listing.items, key=lambda each: each.env_id):
             if isinstance(environment, ControllerEnvironment):
                 known.append(environment)
             else:
@@ -169,14 +180,14 @@ class FleetConsumer:
                 (environment.env_id, environment) for environment in known
             )
         with scoped_session(self._container) as db:
-            for environment in reported:
-                _report(db, environment, seen_at)
-            db.execute(
-                update(Environment)
-                .where(Environment.id.not_in(listed))
-                .values(last_state=GONE)
-                .execution_options(synchronize_session=False)
-            )
+            report_list(db, listing, seen_at)
+        with scoped_session(self._container) as db:
+            # The number first, so that it claims no more than the rows have.
+            as_of = EVENTS.up_to(db)
+            environments = told_of(db, [each.env_id for each in listing.items])
+        self._take_list(
+            FleetAnswer(environments, frozenset(listing.unprojectable), as_of)
+        )
         for listener in self._listeners:
             listener.listed(known)
 
@@ -186,26 +197,21 @@ class FleetConsumer:
                 with self._lock:
                     self._environments[environment.env_id] = environment
                 with scoped_session(self._container) as db:
-                    _report(db, environment, datetime.now(UTC))
+                    report(db, environment, datetime.now(UTC))
                 self._tell(environment.env_id, environment)
             case StateFrame(environment=environment):
                 _unknown_status(environment)
                 with self._lock:
                     self._environments.pop(environment.env_id, None)
                 with scoped_session(self._container) as db:
-                    _report(db, environment, datetime.now(UTC))
+                    report(db, environment, datetime.now(UTC))
                 self._tell(environment.env_id, None)
             case GoneFrame(env_id=env_id):
                 with self._lock:
                     self._environments.pop(env_id, None)
                     self._sessions.pop(env_id, None)
                 with scoped_session(self._container) as db:
-                    db.execute(
-                        update(Environment)
-                        .where(Environment.id == env_id)
-                        .values(last_state=GONE)
-                        .execution_options(synchronize_session=False)
-                    )
+                    report_gone(db, env_id)
                 self._tell(env_id, None)
             case SessionsFrame(env_id=env_id, sessions=sessions):
                 for view in sessions:
@@ -221,7 +227,7 @@ class FleetConsumer:
                 with self._lock:
                     self._sessions[env_id] = sessions
             case UsageFrame(reading=reading):
-                self._container.usage_service().receive(reading)
+                self._take_usage(reading)
 
     def _tell(self, env_id: str, environment: ControllerEnvironment | None) -> None:
         for listener in self._listeners:
@@ -233,15 +239,4 @@ def _unknown_status(environment: ReportedEnvironment) -> None:
         "Environment %s is in a status Pilot does not know: %s",
         environment.env_id,
         environment.status,
-    )
-
-
-def _report(db: Session, environment: ReportedEnvironment, seen_at: datetime) -> None:
-    """Update the environment's row, if Pilot has one, from the controller's
-    report; an update holds the row's lock."""
-    db.execute(
-        update(Environment)
-        .where(Environment.id == environment.env_id)
-        .values(**reported_columns(environment, seen_at))
-        .execution_options(synchronize_session=False)
     )

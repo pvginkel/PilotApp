@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.models import Conversation, Environment, Project, Session, User
 from app.models.reference import CloseCause, SessionState
 from tests.support.database import violated_constraint
+from tests.support.environments import add_environment
 
 CLOSED_AT = datetime(2026, 11, 14, 11, 20, tzinfo=UTC)
 CALLER = "example-recipebox-1a2b3c"
@@ -18,7 +19,7 @@ CALLER = "example-recipebox-1a2b3c"
 @pytest.fixture
 def caller(session: DbSession) -> Environment:
     """The environment a conversation is opened from, not Pilot's own."""
-    row = Environment(id=CALLER, name="RecipeBox-2", exempt=False)
+    row = add_environment(session, CALLER, "RecipeBox-2")
     session.add(row)
     session.flush()
     return row

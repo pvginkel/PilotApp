@@ -28,7 +28,6 @@ from app.models import (
     WriterQuestion,
 )
 from app.models.reference import (
-    EnvironmentUse,
     HoldKind,
     RecordKind,
     SessionState,
@@ -64,6 +63,7 @@ from tests.services.session_start.support import (
     _usage,
 )
 from tests.support.chats import ChatWriter, open_chat
+from tests.support.environments import environment_rows
 from tests.support.estimates import ESTIMATES
 from tests.support.fake_controller import raw_turn
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
@@ -448,16 +448,15 @@ def _ended_run(
     ended on its conversation, at `ended_at` when given, else now, and its
     work item done (decision 44)."""
     fake.add_environment(RUN_ENV, name=SLUG, repo=REPO, status="stopped")
-    db.add(
-        Environment(
-            id=RUN_ENV,
-            name=SLUG,
-            exempt=False,
+    db.add_all(
+        environment_rows(
+            RUN_ENV,
+            SLUG,
             last_state="stopped",
             last_seen_at=datetime.now(UTC) - timedelta(days=1),
-            use_code=EnvironmentUse.POOL,
             server_created_at=datetime.now(UTC) - timedelta(days=1),
             repo=REPO,
+            pooled=True,
         )
     )
     db.flush()

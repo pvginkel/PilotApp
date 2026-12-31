@@ -16,6 +16,7 @@ from tests.api.conversations.support import (
     _controller,
     _on_starts,
 )
+from tests.support.environments import add_environment
 from tests.support.fake_controller import ServedFakeController
 from tests.support.sign_in import sign_in
 from tests.support.supervisor import Supervise
@@ -53,7 +54,7 @@ def opened(session: DbSession, project: Project) -> Project:
 @pytest.fixture
 def recipebox(session: DbSession) -> Environment:
     """The caller's environment, on the record."""
-    caller = Environment(id=CALLER, name="RecipeBox-2", exempt=False)
+    caller = add_environment(session, CALLER, "RecipeBox-2")
     session.add(caller)
     session.flush()
     return caller

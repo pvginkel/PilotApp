@@ -31,6 +31,7 @@ from tests.support.chats import (
     open_chat,
     open_conversation,
 )
+from tests.support.environments import add_environment
 
 _COMMENT = f"<!-- {READONLY} -->"
 
@@ -451,7 +452,7 @@ class TestChatView:
 @pytest.fixture
 def caller(session: DbSession) -> Environment:
     """The environment a conversation is opened from."""
-    row = Environment(id="example-recipebox-1a2b3c", name="RecipeBox-2", exempt=False)
+    row = add_environment(session, "example-recipebox-1a2b3c", "RecipeBox-2")
     session.add(row)
     session.flush()
     return row

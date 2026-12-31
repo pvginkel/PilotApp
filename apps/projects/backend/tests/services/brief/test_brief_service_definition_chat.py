@@ -46,6 +46,7 @@ from tests.services.brief.support import (
     _transition,
 )
 from tests.support.chats import close_chat, open_chat
+from tests.support.environments import add_environment
 from tests.support.people import put_person
 
 
@@ -108,8 +109,8 @@ class TestConversation:
         self, session: DbSession, briefs: BriefService, opened: Project
     ) -> None:
         """One the controller could not report on."""
-        unknown = Environment(
-            id="example-unknown-9z8y", name="example-unknown-9z8y", exempt=False
+        unknown = add_environment(
+            session, "example-unknown-9z8y", "example-unknown-9z8y"
         )
         session.add(unknown)
         session.flush()

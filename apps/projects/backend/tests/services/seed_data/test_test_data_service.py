@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.models import Environment as AgentsEnvironment
 from app.app import App
 from app.engine.tree import TreeDocument, TreePlan
 from app.exceptions import InvalidOperationException
@@ -247,7 +248,7 @@ class TestTestDataService:
         assert items[0].created_by_user_id == _user(session, "ada").id
         assert {item.created_by_session_id for item in items[1:]} == {run.id}
         assert run.environment_id == test_data_service.ENVIRONMENT_ID
-        assert session.get_one(Environment, run.environment_id).exempt is False
+        assert session.get_one(AgentsEnvironment, run.environment_id).exempt is False
         assert [session.get_one(Document, item.id).path for item in items[1:3]] == [
             "items/2-which-layout-for-a-recipe-card.md",
             "items/3-delete-the-scanned-duplicates.md",

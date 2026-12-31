@@ -35,10 +35,11 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
-from app.agents.environment_service import LEAVING
-from app.models import Document, Environment, Hold, Item, Work
+from app.agents.environment_answers import LEAVING
+from app.agents.models import Environment
+from app.models import Document, Hold, Item, Work
 from app.models import Session as AgentSession
-from app.models.reference import EnvironmentUse, SessionState
+from app.models.reference import SessionState
 from app.services.holds import KEEPS_NOTHING_UP
 
 _UNDER_WAY_STATES = (
@@ -109,7 +110,7 @@ def freedom() -> tuple[ColumnElement[bool], ...]:
     """The conditions of an Environment row that is free: the pool's,
     neither gone nor deleting, and not bound (DB 240, refinement D1)."""
     return (
-        Environment.use_code == EnvironmentUse.POOL,
+        Environment.pooled.is_(True),
         Environment.last_state.not_in(LEAVING),
         ~_bound(Environment.id),
     )
@@ -176,7 +177,7 @@ def awaited_by_new_work(
     Such a work item is `held` by anything but a pause or a usage halt, or
     `starting`, from the gate's release to its take. One of `creating` is
     left out: its take found none, and it is creating one of its own."""
-    if row.use_code != EnvironmentUse.POOL:
+    if not row.pooled:
         return False
     waiting = db.scalar(
         select(func.count())

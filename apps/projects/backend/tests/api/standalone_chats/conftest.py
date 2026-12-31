@@ -6,7 +6,6 @@ import pytest
 from dependency_injector import providers
 from sqlalchemy.orm import Session as DbSession
 
-from app.agents.environment_service import EnvironmentService
 from app.models import User
 from app.models.reference import UserKind
 from app.services.container import ServiceContainer
@@ -67,9 +66,7 @@ def chats(
         relay_service=relays,
         session_start_service=starts,
         session_record_service=container.session_record_service(),
-        environment_service=EnvironmentService(
-            container=container, stop_after_seconds=1800
-        ),
+        environment_copies=container.environment_copies(),
         controller_configured=True,
         brain_model="opus",
         brain_reasoning_effort="xhigh",

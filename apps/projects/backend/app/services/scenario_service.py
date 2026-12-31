@@ -231,7 +231,7 @@ class ScenarioService:
         if run.environment is not None:
             self.db.execute(
                 pg_insert(Environment)
-                .values(id=run.environment, name=run.environment, exempt=False)
+                .values(id=run.environment, name=run.environment)
                 .on_conflict_do_nothing(index_elements=["id"])
             )
         session = self.db.scalars(

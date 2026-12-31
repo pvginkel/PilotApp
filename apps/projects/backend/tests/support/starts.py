@@ -87,6 +87,7 @@ def configured_starts_and_relays(
     )
     starts = SessionStartService(
         container=container,
+        environment_copies=container.environment_copies(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,

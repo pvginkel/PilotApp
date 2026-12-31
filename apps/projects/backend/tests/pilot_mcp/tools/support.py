@@ -20,6 +20,7 @@ from pilot_mcp.api import ENVIRONMENT_HEADER, SESSION_HEADER
 from pilot_mcp.server import PROJECTS_PATH
 from tests.support.adoption import FIRST_MENUS
 from tests.support.chats import open_conversation
+from tests.support.environments import add_environment
 from tests.support.fake_controller import ServedFakeController
 from tests.support.pilot_mcp import (
     CALLER_ENVIRONMENT,
@@ -225,7 +226,7 @@ def _talk(
     ended. Committed, so that a refused call's rollback keeps it."""
     caller = db.get(Environment, environment)
     if caller is None:
-        caller = Environment(id=environment, name=environment, exempt=False)
+        caller = add_environment(db, environment, environment)
         db.add(caller)
         db.flush()
     run = open_conversation(db, project, caller, opener=opener, **spec)

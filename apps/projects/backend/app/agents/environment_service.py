@@ -42,19 +42,21 @@ import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from sqlalchemy import Exists, Select, exists, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Exists, Select, exists, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.controller_shapes import ControllerEnvironment, ReportedEnvironment
+from app.agents.environment_answers import EnvironmentAnswer
+from app.agents.environment_rows import as_it_is, report_first
+from app.agents.models import Environment
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.models import Environment
+from app.models import Environment as EnvironmentCopy
 from app.models import Session as AgentSession
-from app.models.reference import EnvironmentUse, SessionState
+from app.models.reference import SessionState
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 
 if TYPE_CHECKING:
@@ -63,9 +65,6 @@ if TYPE_CHECKING:
     from app.services.environment_store import EnvironmentStore
 
 logger = logging.getLogger(__name__)
-
-GONE = "gone"
-"""The `last_state` of an environment the controller no longer has."""
 
 _BUSY_STATES = (SessionState.RUNNING, SessionState.STARTING)
 _START_STATES = (SessionState.HELD, SessionState.STARTING)
@@ -76,29 +75,9 @@ IN_USE_MARGIN = timedelta(seconds=60)
 """How far behind its read a last use may read and still read now: a read of
 an environment in use answers its own instant, to the second, by the
 controller's clock."""
-LEAVING = ("deleting", GONE)
-"""The statuses of an environment on its way out, or out: never free."""
 _FAILED_SETTLES = ("error", "stopped", "deleting")
 _AT_REST = ("running", *_FAILED_SETTLES)
 """The statuses a settled wait answers at; a wait run out can read running too."""
-
-
-def reported_columns(
-    environment: ReportedEnvironment, seen_at: datetime
-) -> dict[str, Any]:
-    """The columns of an Environment row the controller's report gives (§13.1).
-
-    A null `name` is unset at the controller, whose callers fall back to the
-    environment id. The repository is the environment's own, never one of its
-    extras (DB 644).
-    """
-    return {
-        "name": environment.name or environment.env_id,
-        "repo": environment.repo,
-        "last_state": environment.status,
-        "last_seen_at": seen_at,
-        "exempt": environment.exempt,
-    }
 
 
 class EnvironmentStartFailed(ExternalServiceException):
@@ -185,49 +164,36 @@ class EnvironmentService:
         self._stop_after = timedelta(seconds=stop_after_seconds)
 
     def ensure_environment(self, db: Session, env_id: str) -> None:
-        """Make the environment's row from the controller's own report, on
-        Pilot's first touch of it, in the caller's transaction. A row a
-        report of the controller's has reached is left as it is, the
-        controller not asked. One no report has reached, with no
-        `last_seen_at`, takes this one: a transcript's publication or a
-        Conversation's opening wrote it, named by its id and not exempt
-        (`PublicationService`, `CallerEnvironmentService.row`).
+        """Have the environment's row, made from the controller's own report where
+        Agents has none yet, in the caller's transaction.
 
         Raises:
             ControllerProblem: `not-found` if the controller has no such
                 environment
         """
-        row = db.get(Environment, env_id)
-        if row is None or row.last_seen_at is None:
+        if db.get(Environment, env_id) is None:
             self.ensure_reported(db, env_id)
 
-    def ensure_reported(self, db: Session, env_id: str) -> None:
-        """Make the environment's row as `ensure_environment` makes it, the
-        controller asked whether Pilot has the row or not; a row a report
-        has reached is left as it is.
+    def ensure_reported(self, db: Session, env_id: str) -> EnvironmentAnswer:
+        """The environment as its row has it, the controller asked for it first
+        whether there is a row or not. One that is there is left as it is; else
+        the report makes it, in the caller's transaction.
 
         Raises:
             ControllerProblem: `not-found` if the controller has no such
                 environment
         """
-        report = self._client().get_environment(env_id)
-        reported = reported_columns(report, datetime.now(UTC))
-        # Two statements, so that a row a report has reached is locked by
-        # neither: `ON CONFLICT DO UPDATE` locks the row it meets whatever its
-        # `WHERE` says, and callers ask before the Project's lock.
-        db.execute(
-            insert(Environment)
-            .values(id=env_id, **reported)
-            .on_conflict_do_nothing(index_elements=[Environment.id])
-        )
-        # The row a session holds of the environment is read again as written.
-        db.scalars(
-            update(Environment)
-            .where(Environment.id == env_id, Environment.last_seen_at.is_(None))
-            .values(reported)
-            .returning(Environment),
-            execution_options={"populate_existing": True},
-        ).all()
+        return self.first_reported(db, self._client().get_environment(env_id))
+
+    def first_reported(
+        self, db: Session, environment: ReportedEnvironment
+    ) -> EnvironmentAnswer:
+        """The environment as its row has it, in the caller's transaction, made
+        from the controller's report where there is none."""
+        report_first(db, environment, datetime.now(UTC))
+        answer = as_it_is(db, environment.env_id)
+        assert answer is not None
+        return answer
 
     def create(
         self, repo: str, name: str | None, use: StartUse
@@ -254,26 +220,32 @@ class EnvironmentService:
         db: Session,
         created: ControllerEnvironment,
         repo: str,
-        use: EnvironmentUse | None,
-    ) -> Environment:
+        *,
+        pooled: bool,
+    ) -> EnvironmentAnswer:
         """The row of the environment Pilot's create made from `repo`, in the
-        caller's transaction: Pilot's own, of `use`, None for one that is not
-        the pool's, its claim taken from the create's `202`, its pod unknown
-        until its bring-up settles."""
+        caller's transaction, and how it stands: Pilot's own, the pool's where
+        `pooled`, its claim taken from the create's `202`, its pod unknown until
+        its bring-up settles. The fleet stream can have told of it before the
+        create's answer is recorded. What it said is newer, and stays."""
         now = datetime.now(UTC)
-        row = Environment(
-            id=created.env_id,
-            **reported_columns(created, now)
-            | {
-                "use_code": use,
-                "server_created_at": now,
-                "repo": repo,
-                "server_started_at": now,
-            },
-        )
-        db.add(row)
-        db.flush()
-        return row
+        made = report_first(db, created, now)
+        row = lock_environment(db, created.env_id)
+        if made:
+            row.repo = repo
+        row.pooled = pooled
+        row.server_created_at = row.server_started_at = now
+        answer = as_it_is(db, created.env_id)
+        assert answer is not None
+        return answer
+
+    def drop_claim(self, env_id: str) -> None:
+        """End Pilot's claim on the environment, if there is one, in a
+        transaction of its own."""
+        with scoped_session(self._container) as db:
+            row = db.scalars(_locking(env_id)).one_or_none()
+            if row is not None:
+                end_claim(row)
 
     def start(self, env_id: str, use: StartUse) -> ControllerEnvironment:
         """Bring the environment up for `use` and wait until it settles
@@ -565,8 +537,21 @@ def lock_environment(db: Session, env_id: str) -> Environment:
 
 def try_lock_environment(db: Session, env_id: str) -> Environment | None:
     """The Environment row, locked and read afresh; None while another
-    transaction holds it."""
-    return db.scalars(_locking(env_id, skip_locked=True)).one_or_none()
+    transaction holds it.
+
+    Whoever has the row decides by the Sessions and the documents there what
+    becomes of the environment, so their environment is locked with it, the copy
+    that they name: nothing is bound there meanwhile, and None too while a
+    transaction that binds something there is still open."""
+    row = db.scalars(_locking(env_id, skip_locked=True)).one_or_none()
+    copy = select(EnvironmentCopy.id).where(EnvironmentCopy.id == env_id)
+    if (
+        row is not None
+        and db.scalar(copy) is not None
+        and db.scalar(copy.with_for_update(skip_locked=True)) is None
+    ):
+        return None
+    return row
 
 
 def _locking(env_id: str, *, skip_locked: bool = False) -> Select[Environment]:
@@ -655,6 +640,22 @@ def started_for_person(db: Session, env_ids: Iterable[str]) -> dict[str, datetim
     return {env_id: at for env_id, at in rows if at is not None}
 
 
+def coming_up(db: Session, env_id: str) -> bool:
+    """Whether a bring-up of Pilot's there awaits its settle: its claim has no
+    pod yet."""
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    Environment.id == env_id,
+                    Environment.server_started_at.is_not(None),
+                    Environment.started_pod_at.is_(None),
+                )
+            )
+        )
+    )
+
+
 def busy_there(env_id: InstrumentedAttribute[str] | str) -> Exists:
     """Whether a Session is `running` or `starting` in the environment."""
     return exists().where(
@@ -667,8 +668,8 @@ def pilot_holds(db: Session, env_id: str) -> bool:
     """Whether Pilot holds the environment from a stop outside its claim (DB
     649): a claim of Pilot's there, or a Session `running`, `starting` or
     `held` there, read under its row's lock, held to the end of `db`'s
-    transaction; a row another transaction holds is held. One Pilot has no
-    row of holds no Session of Pilot's."""
+    transaction; a row another transaction holds is held. One no report has
+    reached yet has no row, and no Session of Pilot's."""
     if db.get(Environment, env_id) is None:
         return False
     row = try_lock_environment(db, env_id)

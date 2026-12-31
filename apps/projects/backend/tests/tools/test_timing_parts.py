@@ -273,10 +273,7 @@ class TestExplaining:
     def test_a_write_is_not_explained(self, session: DbSession) -> None:
         with explaining(session.get_bind()) as found:
             session.execute(
-                text(
-                    "INSERT INTO environments (id, name, exempt) "
-                    "VALUES ('gone', 'gone', false)"
-                )
+                text("INSERT INTO environments (id, name) VALUES ('gone', 'gone')")
             )
 
         assert found == []

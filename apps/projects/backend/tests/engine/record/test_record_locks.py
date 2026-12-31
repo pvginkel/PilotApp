@@ -14,7 +14,7 @@ from app import models
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException
 from app.extensions import db
-from app.models import Document, Environment, Item, Project, User, Work
+from app.models import Document, Item, Project, User, Work
 from app.models.reference import (
     ProjectState,
     SessionState,
@@ -33,7 +33,7 @@ from tests.engine.record.support import (
     _ended_run,
     _registered,
 )
-from tests.support.environments import store_environment
+from tests.support.environments import environment_rows, store_environment
 from tests.support.locks import in_thread, lock_waits
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise, wait_until
@@ -207,7 +207,7 @@ def _committed_run(
             created_by_user_id=person.id, state_code=ProjectState.OPEN, slug="camp"
         )
         session.add(project)
-        session.add(Environment(id=ENVIRONMENT_ID, name="Example-1", exempt=False))
+        session.add_all(environment_rows(ENVIRONMENT_ID, "Example-1"))
         session.flush()
         run = models.Session(
             project_id=project.id,

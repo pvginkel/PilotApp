@@ -14,7 +14,7 @@ from sqlalchemy import inspect
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.models import Environment, Project, Turn, User
+from app.models import Project, Turn, User
 from app.models.reference import SessionState, TurnCause, WorkTrigger
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
@@ -58,6 +58,7 @@ from tests.services.session_start.support_runs import (
     _failed_before_its_first_line,
     _stopped_item,
 )
+from tests.support.environments import brought, environment_rows
 from tests.support.estimates import ESTIMATES
 from tests.support.supervisor import Supervise
 
@@ -128,7 +129,7 @@ class TestPilotServerHanded:
         # A brain session's create is boxed: its cwd and its folder on disk.
         fake.put_file("store-env", "/work/PilotProjects/CLAUDE.md", b"# Pilot\n")
         fake.put_file("store-env", f"/work/Projects/{SLUG}/plan.json", b"{}")
-        session.add(Environment(id="store-env", name="Store", exempt=True))
+        session.add_all(environment_rows("store-env", "Store", exempt=True))
         now = datetime.now(UTC)
         run = models.Session(
             project_id=project.id,
@@ -450,10 +451,10 @@ class TestRunTakes:
         others = ("env-operators", "env-store", "env-placed-by-id")
         for env_id in others:
             fake.add_environment(env_id, name=env_id.upper(), repo=REPO)
-            session.add(
-                Environment(
-                    id=env_id,
-                    name=env_id.upper(),
+            session.add_all(
+                environment_rows(
+                    env_id,
+                    env_id.upper(),
                     exempt=env_id == "env-store",
                     last_state="stopped",
                 )
@@ -607,6 +608,7 @@ class TestRunTakes:
         assert fake.environment(env_id).name is None
         row = _row(session, env_id)
         assert row.name == env_id and row.delete_due_at is not None
+        brought(session, container, env_id)
         chip = work_status(
             session,
             [first.id],

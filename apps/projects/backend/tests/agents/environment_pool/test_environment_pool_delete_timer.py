@@ -10,10 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from werkzeug.wrappers import Request, Response
 
+from app.agents.environment_answers import GONE
 from app.agents.environment_pool import DELETE_TIMER, EnvironmentPool
-from app.agents.environment_service import GONE
+from app.agents.models import Environment
 from app.database import scoped_session
-from app.models import Environment, Project, StandaloneChat, StandaloneChatRun
+from app.models import Project, StandaloneChat, StandaloneChatRun
 from app.models import Session as AgentSession
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
@@ -72,7 +73,7 @@ class TestName:
         pool_environment(session)
         session.commit()
 
-        assert pool.name(ENV, "camp") == "camp"
+        assert pool.name(ENV, "camp").environment.name == "camp"
 
         assert fake_controller.environment(ENV).name == "camp"
         row = environment_row(session)
@@ -90,7 +91,7 @@ class TestName:
         pool_environment(session)
         session.commit()
 
-        assert pool.name(ENV, "camp") == "camp-2"
+        assert pool.name(ENV, "camp").environment.name == "camp-2"
 
         assert fake_controller.environment(ENV).name == "camp-2"
 
@@ -104,7 +105,7 @@ class TestName:
         pool_environment(session)
         session.commit()
 
-        assert pool.name(ENV, "camp") == "camp"
+        assert pool.name(ENV, "camp").environment.name == "camp"
 
     def test_with_no_slug_its_name_is_cleared(
         self,
@@ -117,7 +118,7 @@ class TestName:
         pool_environment(session)
         session.commit()
 
-        assert pool.name(ENV, None) == ENV
+        assert pool.name(ENV, None).environment.name == ENV
 
         assert fake_controller.environment(ENV).name is None
 

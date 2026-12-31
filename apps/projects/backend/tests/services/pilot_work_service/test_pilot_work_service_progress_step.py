@@ -18,7 +18,7 @@ from app.exceptions import (
 )
 from app.extensions import db
 from app.models import Environment, ProgressStep, Project, Work
-from app.models.reference import EnvironmentUse, ProgressState, SessionState
+from app.models.reference import ProgressState, SessionState
 from app.services.container import ServiceContainer
 from app.services.pilot_server import token_hash
 from app.services.pilot_work_service import Worker
@@ -46,7 +46,7 @@ from tests.services.pilot_work_service.support import (
     _turn_in_flight,
     _worker,
 )
-from tests.support.environments import reported_environment
+from tests.support.environments import ENV, add_environment
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import wait_until
 
@@ -259,7 +259,7 @@ class TestPilotWorkServiceStepTiming:
     ) -> None:
         """DB 572: the Work's label, else its environment's, none with
         neither; stored, so that a later label leaves it."""
-        environment = reported_environment(session)
+        environment = add_environment(session, ENV, "Env-A")
         run = _session(session, container, project, environment)
         work = session.get_one(Work, run.id)
         pilot_work = container.pilot_work_service()
@@ -278,8 +278,6 @@ class TestPilotWorkServiceStepTiming:
         work.repo = None
         session.flush()
         done("b")
-        environment.use_code = EnvironmentUse.POOL
-        environment.server_created_at = EARLIER
         environment.repo = "example/Other"
         session.flush()
         done("c")

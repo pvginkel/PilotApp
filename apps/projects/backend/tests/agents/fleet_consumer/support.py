@@ -9,8 +9,8 @@ from werkzeug.wrappers import Request, Response
 
 from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.fleet_consumer import FLEET_STREAM_CONNECTED, FleetConsumer
+from app.agents.models import Environment
 from app.database import scoped_session
-from app.models import Environment
 from app.services.container import ServiceContainer
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.fake_controller import ServedFakeController
@@ -21,6 +21,13 @@ type Consume = Callable[..., tuple[FleetConsumer, LifecycleCoordinator]]
 
 def _connected() -> bool:
     return metric_value(FLEET_STREAM_CONNECTED) == 1
+
+
+def _environment(env_id: str, name: str, **columns: Any) -> Environment:
+    """An environment's row, of no pool."""
+    return Environment(
+        id=env_id, name=name, **{"exempt": False, "pooled": False} | columns
+    )
 
 
 def _add(container: ServiceContainer, *rows: Environment) -> None:

@@ -23,9 +23,10 @@ from app.agents.environment_service import (
     EnvironmentStartFailed,
 )
 from app.agents.environment_upkeep import UPKEEP_RULE_RUNS_TOTAL, EnvironmentUpkeep
+from app.agents.models import Environment
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.models import Environment, Project
+from app.models import Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
@@ -496,7 +497,8 @@ class TestClaimStop:
         agent_session(session, project, SessionState.RUNNING, "env-busy")
         reported_environment(session, "env-exempt", exempt=True)
         reported_environment(session, "env-not-pilots", started=False)
-        store = store_environment(session, exempt=False)
+        store_environment(session, exempt=False)
+        store = session.get_one(Environment, STORE_ENVIRONMENT_ID)
         store.server_started_at = datetime.now(UTC) - timedelta(hours=1)
         session.flush()
         before = datetime.now(UTC)
@@ -526,7 +528,7 @@ class TestClaimStop:
             stop_after_seconds=0,
         )
         fake_controller.add_environment(ENV, status="stopped")
-        service.ensure_environment(session, ENV)
+        container.environment_copies().touch_within(session, ENV)
         starting = agent_session(session, project, SessionState.STARTING)
         service.start(ENV, ClaimedStart(service))
         row = environment_row(session)
@@ -636,7 +638,8 @@ class TestClaimStop:
         # The store a create records holds a claim from its 202 and reads not
         # exempt until a fleet report reaches it.
         fake_controller.add_environment(STORE_ENVIRONMENT_ID, status="running")
-        row = store_environment(session, exempt=False)
+        store_environment(session, exempt=False)
+        row = session.get_one(Environment, STORE_ENVIRONMENT_ID)
         row.server_started_at = datetime.now(UTC) - timedelta(hours=1)
         row.started_pod_at = _pod(fake_controller, STORE_ENVIRONMENT_ID)
         row.stop_due_at = past_due()
@@ -658,8 +661,9 @@ class TestClaimStop:
     ) -> None:
         # Pilot's own still, whose every pod is Pilot's (§13.5).
         fake_controller.add_environment(ENV, status="running")
-        row = store_environment(session, ENV, exempt=False, ago=timedelta(days=2))
+        store_environment(session, ENV, exempt=False, ago=timedelta(days=2))
         store_environment(session)
+        row = session.get_one(Environment, ENV)
         row.server_started_at = datetime.now(UTC) - timedelta(hours=1)
         row.started_pod_at = None if pod == "unknown" else row.server_started_at
         row.stop_due_at = past_due()

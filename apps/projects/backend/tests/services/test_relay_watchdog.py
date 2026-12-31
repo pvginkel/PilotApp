@@ -22,7 +22,7 @@ from app.agents.controller_shapes import ControllerEnvironment, SessionView
 from app.agents.environment_service import EnvironmentService
 from app.agents.fleet_consumer import FLEET_STREAM_CONNECTED, FleetConsumer
 from app.database import scoped_session
-from app.models import Environment, Project, Turn, User
+from app.models import Project, Turn, User
 from app.models.reference import RecordKind, SessionState, TurnCause, UserKind
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
@@ -36,6 +36,7 @@ from app.services.start_gate import WorkSlots
 from app.services.supervisor import TIMER_RUNS_TOTAL, LoopHandle, Supervisor
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from tests.support.environments import environment_rows, fleet_consumer
 from tests.support.fake_controller import (
     ControllerClient,
     ServedFakeController,
@@ -109,11 +110,7 @@ def _watch(
 ) -> tuple[RelayService, LifecycleCoordinator]:
     """The fleet consumer, the relays and the watchdog on one supervisor."""
     supervisor, coordinator = supervise(container)
-    fleet = FleetConsumer(
-        container=container,
-        supervisor=supervisor,
-        controller_outage=container.controller_outage(),
-    )
+    fleet = fleet_consumer(container, supervisor)
     environments = EnvironmentService(
         container=container,
         stop_after_seconds=timedelta(minutes=30).total_seconds(),
@@ -159,11 +156,10 @@ def _session_rows(container: ServiceContainer, name: str) -> uuid.UUID:
         db.flush()
         project = Project(created_by_user_id=person.id)
         db.add(project)
-        db.add(
-            Environment(
-                id=ENV,
-                name="Env-A",
-                exempt=False,
+        db.add_all(
+            environment_rows(
+                ENV,
+                "Env-A",
                 last_state="running",
                 server_started_at=datetime.now(UTC) - timedelta(hours=1),
             )
@@ -269,11 +265,7 @@ class TestRelayWatchdog:
         self, app: Flask, supervise: Supervise
     ) -> None:
         supervisor, coordinator = supervise(app.container, controller_configured=False)
-        fleet = FleetConsumer(
-            container=app.container,
-            supervisor=supervisor,
-            controller_outage=app.container.controller_outage(),
-        )
+        fleet = fleet_consumer(app.container, supervisor)
         RelayWatchdog(supervisor=supervisor, fleet_consumer=fleet)
 
         with listening("app.services.supervisor") as log:
@@ -416,11 +408,7 @@ class TestRelayWatchdog:
             db.get_one(models.Session, run_id).state_code = SessionState.RUNNING
         # Another process relays it: here, the watchdog and the fleet alone.
         supervisor, coordinator = supervise(container)
-        fleet = FleetConsumer(
-            container=container,
-            supervisor=supervisor,
-            controller_outage=container.controller_outage(),
-        )
+        fleet = fleet_consumer(container, supervisor)
         RelayWatchdog(supervisor=supervisor, fleet_consumer=fleet)
         coordinator.fire_startup()
         # The ticks counted are those that have the sessions to go by.
@@ -442,6 +430,8 @@ class _Fleet(FleetConsumer):
             container=container,
             supervisor=supervisor,
             controller_outage=container.controller_outage(),
+            take_usage=container.usage_service().receive,
+            take_list=container.environment_copies().listed,
         )
         self.states: dict[str, ControllerEnvironment] = {}
         self.views: dict[str, tuple[SessionView, ...]] = {}

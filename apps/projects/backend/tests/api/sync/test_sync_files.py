@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 from werkzeug.test import TestResponse
 
 from app import models
-from app.agents.environment_service import GONE
+from app.agents.calls import GONE
 from app.engine.paths import sha256_hex
 from app.models import (
     Document,
@@ -260,7 +260,7 @@ class TestSyncGate:
         assert _call(client, *ROUTES[1], sync_headers()).status_code == 200
 
         session.refresh(environment)
-        assert (environment.name, environment.exempt) == ("Example-1", False)
+        assert environment.name == "Example-1"
 
     def test_the_routes_are_outside_the_oidc_gate(
         self, coreless_app: Flask, coreless_client: FlaskClient
@@ -302,11 +302,7 @@ class TestSyncGateBySetting:
             assert response.status_code == 200
 
         store = session.get_one(Environment, SETTING_STORE)
-        assert (store.name, store.exempt, store.server_created_at) == (
-            SETTING_STORE,
-            False,
-            None,
-        )
+        assert (store.name, store.as_of) == (SETTING_STORE, None)
 
     @pytest.mark.parametrize(("method", "url"), ROUTES)
     def test_with_a_controller_the_first_call_takes_the_store_from_its_report(
@@ -326,7 +322,7 @@ class TestSyncGateBySetting:
             assert response.status_code == 200
 
         store = session.get_one(Environment, SETTING_STORE)
-        assert (store.name, store.exempt) == ("Store", True)
+        assert store.name == "Store"
 
     @pytest.mark.parametrize(("method", "url"), ROUTES)
     def test_a_first_call_the_controller_does_not_report_is_502(

@@ -21,6 +21,7 @@ from app.exceptions import ValidationException
 from app.models import Attachment, Environment, Item, ItemAttachment, Project
 from app.models.reference import AttachmentSource
 from app.services.container import ServiceContainer
+from tests.support.environments import add_environment
 
 _CONTENT = b"# Palette\n\nThe two colours compared.\n"
 
@@ -397,9 +398,7 @@ class TestAttachService:
         item: Item,
         project_session: models.Session,
     ) -> None:
-        elsewhere = Environment(
-            id="example-elsewhere", name="Elsewhere-1", exempt=False
-        )
+        elsewhere = add_environment(session, "example-elsewhere", "Elsewhere-1")
         session.add(elsewhere)
         session.flush()
 

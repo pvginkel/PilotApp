@@ -3,8 +3,6 @@
 no call refused for it (V09, V20); and the row of one a Conversation is opened
 from, written at its first call (DB decision 77; 331)."""
 
-from datetime import UTC, datetime
-
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
@@ -14,6 +12,7 @@ from app.models import Environment
 from app.services.caller_environment_service import CallerEnvironmentService
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
+from tests.support.environments import environment_row, environment_rows
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 
 CALLER = "example-recipebox-1a2b3c"
@@ -32,6 +31,8 @@ def names(
         db=session,
         controller_environments=container.controller_environments,
         controller_configured=True,
+        environment_copies=container.environment_copies(),
+        first_reported=container.environment_service().first_reported,
     )
 
 
@@ -46,7 +47,7 @@ class TestName:
         names: CallerEnvironmentService,
         fake_controller: ServedFakeController,
     ) -> None:
-        session.add(Environment(id=CALLER, name="RecipeBox-2", exempt=False))
+        session.add_all(environment_rows(CALLER, "RecipeBox-2"))
         session.flush()
         fake_controller.add_environment(CALLER, name="Renamed since")
 
@@ -85,13 +86,17 @@ class TestName:
         assert names.name(CALLER) == CALLER
 
     def test_with_no_controller_configured_none_is_asked(
-        self, session: DbSession
+        self, session: DbSession, container: ServiceContainer
     ) -> None:
         def no_client() -> ControllerEnvironments:
             raise AssertionError("no controller is configured")
 
         names = CallerEnvironmentService(
-            db=session, controller_environments=no_client, controller_configured=False
+            db=session,
+            controller_environments=no_client,
+            controller_configured=False,
+            environment_copies=container.environment_copies(),
+            first_reported=container.environment_service().first_reported,
         )
 
         assert names.name(CALLER) == CALLER
@@ -111,21 +116,16 @@ class TestRow:
         fake_controller: ServedFakeController,
     ) -> None:
         fake_controller.add_environment(CALLER, name="RecipeBox-2", status="running")
-        before = datetime.now(UTC)
 
         row = names.row(CALLER, names.reported(CALLER))
 
         assert row is _row(session)
-        assert (row.id, row.name, row.last_state, row.exempt) == (
-            CALLER,
-            "RecipeBox-2",
-            "running",
-            False,
-        )
-        assert row.last_seen_at is not None and row.last_seen_at >= before
+        assert (row.id, row.name, row.last_state) == (CALLER, "RecipeBox-2", "running")
+        assert row.as_of is not None
 
     def test_it_is_not_one_of_pilots_own(
         self,
+        session: DbSession,
         names: CallerEnvironmentService,
         fake_controller: ServedFakeController,
     ) -> None:
@@ -137,14 +137,17 @@ class TestRow:
 
         row = names.row(CALLER, names.reported(CALLER))
 
-        assert (
-            row.use_code,
-            row.server_created_at,
-            row.server_started_at,
-            row.stop_due_at,
-            row.delete_due_at,
-        ) == (None, None, None, None, None)
         assert row.repo == "example/RecipeBox"
+        agents = environment_row(session, CALLER)
+        assert agents is not None
+        assert (
+            agents.pooled,
+            agents.server_created_at,
+            agents.server_started_at,
+            agents.stop_due_at,
+            agents.delete_due_at,
+            agents.repo,
+        ) == (False, None, None, None, None, "example/RecipeBox")
 
     def test_an_environment_the_controller_does_not_know_is_named_by_its_id(
         self, session: DbSession, names: CallerEnvironmentService
@@ -154,14 +157,14 @@ class TestRow:
         row = names.row(CALLER, report)
 
         assert report is None
-        assert (row.id, row.name, row.last_state, row.last_seen_at, row.exempt) == (
+        assert (row.id, row.name, row.last_state, row.as_of) == (
             CALLER,
             CALLER,
             None,
             None,
-            False,
         )
         assert _row(session) is row
+        assert environment_row(session, CALLER) is None
 
     def test_an_environment_reported_without_a_name_is_named_by_its_id(
         self, names: CallerEnvironmentService, fake_controller: ServedFakeController
@@ -179,13 +182,17 @@ class TestRow:
         assert names.row(CALLER, names.reported(CALLER)).name == CALLER
 
     def test_with_no_controller_configured_none_is_asked(
-        self, session: DbSession
+        self, session: DbSession, container: ServiceContainer
     ) -> None:
         def no_client() -> ControllerEnvironments:
             raise AssertionError("no controller is configured")
 
         names = CallerEnvironmentService(
-            db=session, controller_environments=no_client, controller_configured=False
+            db=session,
+            controller_environments=no_client,
+            controller_configured=False,
+            environment_copies=container.environment_copies(),
+            first_reported=container.environment_service().first_reported,
         )
 
         assert names.row(CALLER, names.reported(CALLER)).name == CALLER
@@ -196,9 +203,7 @@ class TestRow:
         names: CallerEnvironmentService,
         fake_controller: ServedFakeController,
     ) -> None:
-        session.add(
-            Environment(id=CALLER, name="RecipeBox-2", exempt=True, last_state="gone")
-        )
+        session.add_all(environment_rows(CALLER, "RecipeBox-2", last_state="gone"))
         session.flush()
         fake_controller.add_environment(CALLER, name="Renamed since", status="running")
 
@@ -207,7 +212,7 @@ class TestRow:
 
         assert report is None
         assert fake_controller.calls == []
-        assert (row.name, row.exempt, row.last_state) == ("RecipeBox-2", True, "gone")
+        assert (row.name, row.last_state) == ("RecipeBox-2", "gone")
 
     def test_a_row_written_since_the_report_was_read_is_left_as_it_is(
         self,
@@ -219,7 +224,7 @@ class TestRow:
         nothing of the first's row."""
         fake_controller.add_environment(CALLER, name="RecipeBox-2")
         report = names.reported(CALLER)
-        session.add(Environment(id=CALLER, name="Written first", exempt=False))
+        session.add_all(environment_rows(CALLER, "Written first"))
         session.flush()
 
         assert names.row(CALLER, report).name == "Written first"

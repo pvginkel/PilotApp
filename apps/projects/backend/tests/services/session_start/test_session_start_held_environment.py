@@ -12,8 +12,8 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.calls import GONE
 from app.agents.environment_claim_stop import ClaimStop
-from app.agents.environment_service import GONE
 from app.models import Project, User
 from app.models.reference import HoldKind, SessionState
 from app.services.container import ServiceContainer

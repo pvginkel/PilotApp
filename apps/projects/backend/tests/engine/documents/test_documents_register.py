@@ -29,6 +29,7 @@ from tests.engine.documents.support import (
     _blocks,
     _versions,
 )
+from tests.support.environments import environment_rows
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import WAIT_SECONDS, wait_until
 
@@ -49,7 +50,7 @@ def _committed_run(app: Flask) -> tuple[object, object]:
         session.flush()
         project = Project(created_by_user_id=person.id)
         session.add(project)
-        session.add(Environment(id="example-env-1", name="Example-1", exempt=False))
+        session.add_all(environment_rows("example-env-1", "Example-1"))
         session.flush()
         run = models.Session(
             project_id=project.id,

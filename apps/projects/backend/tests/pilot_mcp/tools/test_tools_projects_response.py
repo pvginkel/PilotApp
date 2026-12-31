@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session as DbSession
 from starlette.applications import Starlette
 
 from app import models
-from app.models import Conversation, Environment, User
+from app.models import Conversation, User
 from app.models.reference import CloseCause, SessionState
 from app.services.container import ServiceContainer
 from pilot_mcp.api import (
@@ -38,6 +38,7 @@ from tests.pilot_mcp.tools.support import (
     _talk,
 )
 from tests.support.chats import ChatWriter, close_conversation, open_conversation
+from tests.support.environments import add_environment
 from tests.support.pilot_mcp import (
     API_URL,
     CALLER_ENVIRONMENT,
@@ -267,7 +268,7 @@ def asked(
 ) -> ChatWriter:
     """A conversation the service user opened from the caller's environment,
     its first message's turn in flight. Committed."""
-    caller = Environment(id=CALLER_ENVIRONMENT, name="RecipeBox-2", exempt=False)
+    caller = add_environment(session, CALLER_ENVIRONMENT, "RecipeBox-2")
     session.add(caller)
     session.flush()
     run = open_conversation(session, soup, caller, state=SessionState.RUNNING)

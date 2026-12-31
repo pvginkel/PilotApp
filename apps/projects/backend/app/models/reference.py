@@ -181,16 +181,6 @@ class ProgressState(StrEnum):
     DONE = "done"
 
 
-class EnvironmentUse(StrEnum):
-    """A kind of use the server creates an Environment of its own for (DB
-    decision 89): set at the create, never changed. The store has none: its
-    Store Update names it. Not the Session Kinds of the Environment, which say
-    what runs there."""
-
-    POOL = "pool"
-    """A work environment of the pool, created from a Work's repository."""
-
-
 class StoreUpdateAct(StrEnum):
     """A kind of act a Store Update makes on the store (DB decision 89): set
     at the making, never changed. It says who made the update and which phases
@@ -364,7 +354,6 @@ EFFECT_KIND = _enum_type(EffectKind, "effect_kind")
 TASK_STATUS = _enum_type(TaskStatus, "task_status")
 USAGE_WINDOW = _enum_type(UsageWindow, "usage_window")
 PROGRESS_STATE = _enum_type(ProgressState, "progress_state")
-ENVIRONMENT_USE = _enum_type(EnvironmentUse, "environment_use")
 STORE_UPDATE_ACT = _enum_type(StoreUpdateAct, "store_update_act")
 STANDALONE_CHAT_KIND = _enum_type(StandaloneChatKind, "standalone_chat_kind")
 MODEL_FAMILY = _enum_type(ModelFamily, "model_family")
@@ -398,7 +387,6 @@ ENUM_TYPES = (
     TASK_STATUS,
     USAGE_WINDOW,
     PROGRESS_STATE,
-    ENVIRONMENT_USE,
     STORE_UPDATE_ACT,
     STANDALONE_CHAT_KIND,
     MODEL_FAMILY,

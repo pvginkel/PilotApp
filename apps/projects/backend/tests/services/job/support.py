@@ -26,7 +26,7 @@ from app.services.session_record_service import SessionRecordService
 from app.services.session_scope import STORE_REPO
 from app.services.session_start_service import SessionStartService
 from app.services.supervisor import LoopHandle
-from tests.support.environments import store_environment
+from tests.support.environments import environment_rows, store_environment
 from tests.support.fake_controller import ServedFakeController
 
 AT = datetime(2026, 10, 27, 9, 30, 15, tzinfo=UTC)
@@ -191,7 +191,7 @@ def _worker_run(
     registered `files` documents, each read and published: the Session and
     the documents' items in the order registered."""
     if db.get(models.Environment, WORKER_ENV) is None:
-        db.add(models.Environment(id=WORKER_ENV, name="Soup-1", exempt=False))
+        db.add_all(environment_rows(WORKER_ENV, "Soup-1"))
     run = models.Session(
         project_id=project.id,
         environment_id=WORKER_ENV,

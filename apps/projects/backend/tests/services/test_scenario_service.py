@@ -64,6 +64,7 @@ from app.services.scenario_service import (
     first_day,
 )
 from tests.support.database import Written, writes
+from tests.support.environments import environment_rows
 from tests.support.workflow_words import workflow_words
 
 RECIPES = "ben-recipebox-51f0c2"
@@ -482,20 +483,20 @@ class TestLoad:
     def test_an_environment_pilot_holds_stands_as_it_is(
         self, session: DbSession, scenario_service: ScenarioService, project: Project
     ) -> None:
-        session.add(Environment(id=RECIPES, name="Recipes", exempt=True))
+        session.add_all(environment_rows(RECIPES, "Recipes"))
         session.flush()
 
         scenario_service.load(SCENARIO, {"recipe-box": project.id})
 
         held = session.get_one(Environment, RECIPES)
-        assert (held.name, held.exempt) == ("Recipes", True)
+        assert held.name == "Recipes"
 
     def test_an_environment_pilot_never_touched_is_named_by_its_id(
         self, session: DbSession, loaded: list[Transcript]
     ) -> None:
         held = session.get_one(Environment, RECIPES)
 
-        assert (held.name, held.exempt) == (RECIPES, False)
+        assert (held.name, held.as_of) == (RECIPES, None)
 
     @pytest.mark.parametrize(
         ("named", "given"),

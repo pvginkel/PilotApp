@@ -22,11 +22,11 @@ from app.models import (
     Transcript,
     Work,
 )
-from app.models.reference import EnvironmentUse, ProgressState, SessionState
+from app.models.reference import ProgressState, SessionState
 from app.models.step import names_main_thread, repo_of_work
 from tests.support import transcripts
 from tests.support.database import violated_constraint
-from tests.support.environments import reported_environment
+from tests.support.environments import add_environment, reported_environment
 from tests.support.transcripts import CAMP, OTHER, SUB_AGENT
 
 ENDED = datetime(2026, 11, 12, 14, 30, 12, tzinfo=UTC)
@@ -462,16 +462,14 @@ class TestRepoOfWork:
     @pytest.fixture
     def own(self, session: DbSession) -> Environment:
         """An environment Pilot created from a repository."""
-        created = Environment(
-            id="pvginkel-other-1a2b3c",
-            name="Other-1",
-            exempt=False,
-            use_code=EnvironmentUse.POOL,
+        created = add_environment(
+            session,
+            "pvginkel-other-1a2b3c",
+            "Other-1",
             server_created_at=ENDED,
             repo="pvginkel/Other",
+            pooled=True,
         )
-        session.add(created)
-        session.flush()
         return created
 
     def test_it_is_the_works_repo_label(
@@ -521,8 +519,9 @@ class TestRepoOfWork:
         """An environment Pilot did not create keeps the repository the
         controller reports for it, so a Work placed in it by name joins that
         repository's timings (572, read anew with decision 95)."""
-        operators = reported_environment(session, "operators-env")
-        operators.repo = "pvginkel/Downloads"
+        operators = add_environment(
+            session, "operators-env", "Operators", repo="pvginkel/Downloads"
+        )
         work_id = _a_run(session, project, project_session, 2, operators)
 
         assert session.scalar(repo_of_work(work_id)) == "pvginkel/Downloads"

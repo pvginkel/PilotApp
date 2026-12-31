@@ -25,6 +25,7 @@ from tests.api.projects.support import (
     _sign_in,
 )
 from tests.support.chats import open_conversation
+from tests.support.environments import add_environment
 from tests.support.estimates import listed, timed
 from tests.support.people import put_person
 from tests.support.turns import turn_in_flight
@@ -304,9 +305,7 @@ class TestGetTimeline:
         service_user: User,
     ) -> None:
         camp = session.get_one(Project, _make(container, name="Camp"))
-        caller = Environment(
-            id="example-recipebox-1a2b3c", name="RecipeBox-2", exempt=False
-        )
+        caller = add_environment(session, "example-recipebox-1a2b3c", "RecipeBox-2")
         session.add(caller)
         session.flush()
         (opening,) = session.scalars(select(Item).where(Item.project_id == camp.id))

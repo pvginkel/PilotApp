@@ -37,6 +37,7 @@ from tests.support.chats import (
     open_chat,
     open_conversation,
 )
+from tests.support.environments import add_environment
 
 OPENED = datetime(2026, 10, 12, 9, 0, tzinfo=UTC)
 
@@ -52,9 +53,7 @@ def reads(container: ServiceContainer) -> ConversationReadService:
 @pytest.fixture
 def recipebox(session: DbSession) -> Environment:
     """The environment the caller calls from."""
-    caller = Environment(
-        id="example-recipebox-1a2b3c", name="RecipeBox-2", exempt=False
-    )
+    caller = add_environment(session, "example-recipebox-1a2b3c", "RecipeBox-2")
     session.add(caller)
     session.flush()
     return caller
@@ -63,7 +62,7 @@ def recipebox(session: DbSession) -> Environment:
 @pytest.fixture
 def automation(session: DbSession) -> Environment:
     """Another environment sessions call from."""
-    other = Environment(id="example-automation-9f8e7d", name="Automation", exempt=False)
+    other = add_environment(session, "example-automation-9f8e7d", "Automation")
     session.add(other)
     session.flush()
     return other

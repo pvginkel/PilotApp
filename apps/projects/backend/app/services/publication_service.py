@@ -426,7 +426,7 @@ class PublicationService(TranscriptLayer):
 
         An Environment, a Repository, a Component Version and a reference
         code the call names that Pilot has no row for are written, the
-        Environment as the fleet stream reports it (`_environment`), the code
+        Environment as Agents has it (`mention_environment`), the code
         as its own name and with what the call says of its category, a Model
         with the Model it is priced as; one Pilot has met stands as it is.
 

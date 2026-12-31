@@ -15,7 +15,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.agents.controller_shapes import ControllerUsageReading
-from app.models import Environment, Project, UsageReading, User
+from app.models import Project, UsageReading, User
 from app.models import Session as AgentSession
 from app.models.reference import ProjectState, SessionState
 from app.services.container import ServiceContainer
@@ -34,6 +34,7 @@ from tests.services.usage_halts.support import (
     _overrule,
     _record,
 )
+from tests.support.environments import add_environment
 from tests.support.supervisor import LogWaiter, Supervise, listening, wait_until
 
 
@@ -166,7 +167,7 @@ def _session(db: Session, person: User, kind: str, state: SessionState) -> None:
     project = Project(
         created_by_user_id=person.id, state_code=ProjectState.OPEN, slug=kind
     )
-    environment = Environment(id=f"env-{kind}-{state}", name=kind, exempt=False)
+    environment = add_environment(db, f"env-{kind}-{state}", kind)
     db.add_all([project, environment])
     db.flush()
     db.add(

@@ -12,6 +12,7 @@ from typing import Any
 from dependency_injector.wiring import Provide, inject
 from flask import Blueprint, request
 from spectree import Response as SpectreeResponse
+from sqlalchemy.orm import Session
 
 from app.agents.environment_acts import EnvironmentActs
 from app.agents.environment_folders import EnvironmentFolders
@@ -31,6 +32,7 @@ from app.schemas.environments import (
     RepositoryQuerySchema,
 )
 from app.services.container import ServiceContainer
+from app.services.environment_copies import EnvironmentCopies
 from app.services.environment_warnings import EnvironmentWarnings
 from app.utils.spectree_config import api
 
@@ -72,6 +74,10 @@ def get_environments(
 def start_environment(
     env_id: str,
     person_start: PersonStart = Provide[ServiceContainer.environment_person_start],
+    environment_copies: EnvironmentCopies = Provide[
+        ServiceContainer.environment_copies
+    ],
+    db: Session = Provide[ServiceContainer.db_session],
 ) -> Any:
     """Start the environment for a person, any environment of the fleet, or
     join its start under way, its use stamped either way; it takes no claim.
@@ -86,7 +92,9 @@ def start_environment(
         401: No one is signed in
         403: The caller lacks the editor role
     """
-    return person_start.ask(env_id).model_dump(mode="json")
+    started = person_start.ask(env_id)
+    environment_copies.follow(db, env_id)
+    return started.model_dump(mode="json")
 
 
 @environments_bp.route("/<string:env_id>/folders", methods=["GET"])

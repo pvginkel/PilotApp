@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import exists, func, select, update
 from sqlalchemy.orm import Session
 
+from app.agents.calls import Agents
 from app.engine.attachments import AttachService, Copy
 from app.engine.documents import DocumentService
 from app.engine.ingest import Ingested, IngestService
@@ -61,6 +62,7 @@ from app.schemas.testing_record import (
     InventedTaskSchema,
 )
 from app.services.core_following import CORE
+from app.services.environment_copies import EnvironmentCopies
 from app.services.environment_store import STORE_REPOSITORY, recorded_store
 from app.services.job_service import JobService
 from app.services.pilot_store_brain import JOB
@@ -99,6 +101,8 @@ class RecordLayer:
         job_service: JobService,
         scenario_service: ScenarioService,
         session_uses: SessionUses,
+        agents: Agents,
+        environment_copies: EnvironmentCopies,
     ) -> None:
         self.db = db
         self.document_service = document_service
@@ -115,6 +119,8 @@ class RecordLayer:
         self.job_service = job_service
         self.scenario_service = scenario_service
         self.session_uses = session_uses
+        self.agents = agents
+        self.environment_copies = environment_copies
 
     def copied_people(self) -> CopiedPeopleSchema:
         """Whom the copy of Core's Users has, and the last event of Core's that was
@@ -131,8 +137,8 @@ class RecordLayer:
     def environment(
         self, environment_id: str, name: str, *, store: bool = False
     ) -> Environment:
-        """An environment Pilot has touched, its row as a report of the
-        controller's left it; with `store`, the store the record names, of
+        """An environment Pilot has touched, as a report of the controller's
+        left it, Agents' row and the copy of it; with `store`, the store the record names, of
         Pilot's own created from the store's repository, exempt as the store
         is (F170.1), and the store's update that made it, of act `create` and
         lifted.
@@ -144,10 +150,6 @@ class RecordLayer:
         """
         if self.db.get(Environment, environment_id) is not None:
             raise ResourceConflictException("Environment", environment_id)
-        now = datetime.now(UTC)
-        environment = Environment(
-            id=environment_id, name=name, exempt=store, last_seen_at=now
-        )
         if store:
             recorded = recorded_store(self.db)
             if recorded is not None:
@@ -155,11 +157,13 @@ class RecordLayer:
                     f"record {environment_id} as the store",
                     f"the record names the store {recorded} already",
                 )
-            environment.server_created_at = now
-            environment.repo = STORE_REPOSITORY
-        self.db.add(environment)
-        self.db.flush()
+        # Agents' call has a transaction of its own, so this one's reads end first.
+        self.db.commit()
+        environment = self._invented_environment(
+            environment_id, name, own_from=STORE_REPOSITORY if store else None
+        )
         if store:
+            now = datetime.now(UTC)
             self.db.add(
                 StoreUpdate(
                     act_code=StoreUpdateAct.CREATE,
@@ -551,6 +555,15 @@ class RecordLayer:
             ],
             environment_id=session.environment_id,
         )
+
+    def _invented_environment(
+        self, environment_id: str, name: str, *, own_from: str | None = None
+    ) -> Environment:
+        """The environment put into Agents, and its copy. The caller has no
+        transaction open."""
+        answer = self.agents.put_environment(environment_id, name, own_from=own_from)
+        self.environment_copies.take(self.db, answer)
+        return self.db.get_one(Environment, environment_id)
 
     def _ingest(
         self, project: Project, document: Document, session: AgentSession, text: str

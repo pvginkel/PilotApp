@@ -11,7 +11,6 @@ from app import models
 from app.models import (
     Attachment,
     Chat,
-    Environment,
     Item,
     PlanNote,
     PlanTask,
@@ -38,6 +37,7 @@ from app.services.container import ServiceContainer
 from app.services.session_record_service import SessionRecordService
 from app.services.wait_service import ReportedTransition
 from tests.support.chats import ChatWriter, close_chat, open_chat
+from tests.support.environments import environment_rows
 
 AT = datetime(2026, 10, 26, 9, 30, 15, tzinfo=UTC)
 
@@ -400,7 +400,7 @@ def _worker_run(
     db: DbSession, container: ServiceContainer, project: Project, task: str | None
 ) -> models.Session:
     """A worker's run in an environment of Pilot's, placed on `task`."""
-    db.add(Environment(id=WORKER_ENV, name="Soup-1", exempt=False))
+    db.add_all(environment_rows(WORKER_ENV, "Soup-1"))
     run = models.Session(
         project_id=project.id,
         environment_id=WORKER_ENV,

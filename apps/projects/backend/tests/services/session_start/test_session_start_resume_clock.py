@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.agents.environment_free import freedom
-from app.models import Environment, Hold, Project, User
+from app.agents.models import Environment as AgentsEnvironment
+from app.models import Hold, Project, User
 from app.models.reference import SessionState, TransitionKind, TurnCause
 from app.services import nudge_clock
 from app.services.container import ServiceContainer
@@ -331,7 +332,9 @@ class TestHowItStands:
         assert _done(session, run.id)[0] is False
         assert slotted._slots.filled(session, [project.id]) == {}
         env_id = _env(session, run.id)
-        assert env_id not in session.scalars(select(Environment.id).where(*freedom()))
+        assert env_id not in session.scalars(
+            select(AgentsEnvironment.id).where(*freedom())
+        )
         assert (
             session.scalars(select(Hold).where(Hold.session_id == run.id)).all() == []
         )

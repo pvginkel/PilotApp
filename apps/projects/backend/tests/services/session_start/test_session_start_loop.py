@@ -14,8 +14,9 @@ from sqlalchemy import select
 
 from app import models
 from app.agents.environment_pool import EnvironmentPool
+from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
-from app.models import Environment, Item, User
+from app.models import Item, User
 from app.models.reference import RecordKind, SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_session_shapes import HeadlessCreateRequest
@@ -66,7 +67,7 @@ def _created_elsewhere(
     never read."""
     created = container.controller_environments().create_environment(REPO, SLUG)
     with scoped_session(container) as db:
-        pool.record_created(db, created, REPO)
+        container.environment_copies().take(db, pool.record_created(db, created, REPO))
         db.get_one(models.Session, run_id).environment_id = created.env_id
     return created.env_id
 
@@ -498,7 +499,7 @@ class TestStartLoop:
         assert _committed(container, work_id).environment_id == env_id
 
 
-def _committed_row(container: ServiceContainer, env_id: str) -> Environment:
+def _committed_row(container: ServiceContainer, env_id: str) -> AgentsEnvironment:
     with scoped_session(container) as db:
         row = _row(db, env_id)
         db.expunge(row)

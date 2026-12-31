@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.environment_service import GONE
+from app.agents.calls import GONE
 from app.models import StandaloneChat, StandaloneChatRead, StandaloneChatRun, Turn, User
 from app.models.reference import SessionState
 from app.services.standalone_chat_service import StandaloneChatService

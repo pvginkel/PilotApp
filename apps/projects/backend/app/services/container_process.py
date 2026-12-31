@@ -10,7 +10,7 @@ from dependency_injector import containers, providers
 from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
-from app.agents.calls import Agents
+from app.agents.calls import ENVIRONMENT_CHANGED, Agents
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.environment_acts import EnvironmentActs
 from app.agents.environment_claim_stop import ClaimStop
@@ -19,6 +19,7 @@ from app.agents.environment_idle_stop import IdleStop
 from app.agents.environment_person_start import PersonStart
 from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_room import EnvironmentRoom
+from app.agents.environment_rows import as_it_is
 from app.agents.environment_service import EnvironmentService
 from app.agents.environment_upkeep import EnvironmentUpkeep
 from app.agents.events import AgentsEventCleanUp, AgentsEventStream
@@ -40,6 +41,7 @@ from app.services.core_channels import CoreChannels
 from app.services.core_following import CoreFollowing
 from app.services.core_service import CoreService
 from app.services.core_telling import CoreTelling
+from app.services.environment_copies import EnvironmentCopies
 from app.services.environment_stops import EnvironmentStops
 from app.services.environment_store import EnvironmentStore
 from app.services.environment_store_refresh import StoreRefresh
@@ -324,6 +326,7 @@ class ProcessLayer(containers.DeclarativeContainer):
         Agents,
         controller_environments=controller_environments.provider,
         event_stream=agents_event_stream.provider,
+        session_maker=session_maker.provider,
     )
 
     # Pilot's MCP server, handed to every headless session the start and the
@@ -402,6 +405,21 @@ class ProcessLayer(containers.DeclarativeContainer):
     )
     register_for_background_startup(lambda c: c.core_following())
 
+    environment_service = providers.Singleton(
+        EnvironmentService,
+        container=__self__,
+        stop_after_seconds=app_config.provided.environment_stop_after_seconds,
+    )
+    # The copies of the environments, which are Agents', of those that Pilot has
+    # touched
+    environment_copies = providers.Singleton(
+        EnvironmentCopies,
+        container=__self__,
+        agents=agents,
+        ask_within=environment_service.provided.ensure_reported,
+        known_within=providers.Object(as_it_is),
+    )
+
     # What the app does about Agents' events, which it reads from Agents' own stream;
     # its job, too, registers when built.
     agents_following = providers.Singleton(
@@ -410,7 +428,9 @@ class ProcessLayer(containers.DeclarativeContainer):
         supervisor=supervisor,
         agents=agents,
         health_service=health_service,
-        handle={},
+        handle=providers.Dict(
+            {ENVIRONMENT_CHANGED: environment_copies.provided.changed}
+        ),
     )
     register_for_background_startup(lambda c: c.agents_following())
     # The clean-up of Agents' events, which goes by how Core says that the apps are;
@@ -443,21 +463,22 @@ class ProcessLayer(containers.DeclarativeContainer):
     )
     register_for_background_startup(lambda c: c.core_channels())
 
-    # The fleet consumer keeps the Environment rows current; the environment
-    # service starts environments and runs the shutdown and delete timers
-    # (design 2 §13).
-    # Each registers its job on the supervisor when built, before STARTUP.
+    # The subscription's usage, which the fleet consumer hands it (design 4
+    # §6); built at startup so that its age gauge reads it from the first.
+    usage_service = providers.Singleton(UsageService, container=__self__)
+    register_for_background_startup(lambda c: c.usage_service())
+    # The fleet consumer keeps the rows of the fleet's environments, which are
+    # Agents'; it registers its job on the supervisor when built, before STARTUP.
+    # What of the stream is the rest of the app's is handed to it here.
     fleet_consumer = providers.Singleton(
         FleetConsumer,
         container=__self__,
         supervisor=supervisor,
         controller_outage=controller_outage,
+        take_usage=usage_service.provided.receive,
+        take_list=environment_copies.provided.listed,
     )
     register_for_background_startup(lambda c: c.fleet_consumer())
-    # The subscription's usage, which the fleet consumer hands it (design 4
-    # §6); built at startup so that its age gauge reads it from the first.
-    usage_service = providers.Singleton(UsageService, container=__self__)
-    register_for_background_startup(lambda c: c.usage_service())
     # The usage halts, the gate's first condition (design 4 §6), and their
     # watcher, which tells of their turns at each reading and on its timer,
     # registered on the supervisor when built, before STARTUP.
@@ -497,11 +518,6 @@ class ProcessLayer(containers.DeclarativeContainer):
         five_hour_halt=app_config.provided.five_hour_halt,
     )
     register_for_background_startup(lambda c: c.halt_file_service())
-    environment_service = providers.Singleton(
-        EnvironmentService,
-        container=__self__,
-        stop_after_seconds=app_config.provided.environment_stop_after_seconds,
-    )
     # The upkeep sweep (design 6 decision 5); its timer registers on the
     # supervisor, and each rule on the sweep, when built, before STARTUP.
     environment_upkeep = providers.Singleton(EnvironmentUpkeep, supervisor=supervisor)
@@ -666,14 +682,11 @@ class ProcessLayer(containers.DeclarativeContainer):
         RelayWatchdog, supervisor=supervisor, fleet_consumer=fleet_consumer
     )
     register_for_background_startup(lambda c: c.relay_watchdog())
-    # An environment stopped or gone under a Session between its turns, on the
-    # fleet stream (design 7 decision 2); its job registers on the supervisor
+    # An environment stopped or gone under a Session between its turns, as its
+    # copy comes to say (design 7 decision 2); its job registers on the supervisor
     # when built, before STARTUP.
     environment_stops = providers.Singleton(
-        EnvironmentStops,
-        container=__self__,
-        supervisor=supervisor,
-        fleet_consumer=fleet_consumer,
+        EnvironmentStops, container=__self__, supervisor=supervisor
     )
     register_for_background_startup(lambda c: c.environment_stops())
 
@@ -686,6 +699,7 @@ class ProcessLayer(containers.DeclarativeContainer):
         session_streams=session_stream_service,
         environment_service=environment_service,
         environment_pool=environment_pool,
+        environment_copies=environment_copies,
         relay_service=relay_service,
         controller_outage=controller_outage,
         work_slots=work_slots,
@@ -707,6 +721,7 @@ class ProcessLayer(containers.DeclarativeContainer):
         environment_service=environment_service,
         session_start_service=session_start_service,
         environment_store=environment_store,
+        environment_copies=environment_copies,
     )
     register_for_background_startup(lambda c: c.store_updater())
     # The store's refresh (F172), the upkeep sweep's rule for the store.

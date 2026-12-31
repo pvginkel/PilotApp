@@ -13,10 +13,8 @@ from typing import Literal
 
 from prometheus_client import Counter, Histogram
 from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.agents.environment_service import EnvironmentService
 from app.app_config import AppSettings
 from app.engine.ingest import Ingested, IngestService, PathKind
 from app.engine.plan import HomelessDeferral, PlanService
@@ -29,6 +27,7 @@ from app.exceptions import (
 from app.models import Environment, SaveError, SessionKind
 from app.models import Session as AgentSession
 from app.models.reference import ErrorKind, Surface
+from app.services.environment_copies import EnvironmentCopies
 from app.services.environment_store import EnvironmentStore, store_turn
 from app.services.store_updater import StoreUpdater
 
@@ -107,7 +106,7 @@ class SyncService:
         ingest_service: IngestService,
         tree_service: TreeService,
         plan_service: PlanService,
-        environment_service: EnvironmentService,
+        environment_copies: EnvironmentCopies,
         environment_store: EnvironmentStore,
         store_updater: StoreUpdater,
     ) -> None:
@@ -116,7 +115,7 @@ class SyncService:
         self.ingest_service = ingest_service
         self.tree_service = tree_service
         self.plan_service = plan_service
-        self.environment_service = environment_service
+        self.environment_copies = environment_copies
         self.environment_store = environment_store
         self.store_updater = store_updater
 
@@ -127,11 +126,9 @@ class SyncService:
         protocol: str | None,
     ) -> None:
         """Let a sync call through, its three headers' values given, and make
-        the store's Environment row if it has none: from the controller's
-        report while a controller is configured (`ensure_environment`), so
-        the store's exemption holds from the row's first moment, a row no
-        report has reached taking it too; without one, named by its id and
-        not exempt.
+        the store's copy where it has none that a report has reached: from
+        the controller's report while a controller is configured
+        (`EnvironmentCopies`); without one, named by its id.
 
         Refused, in this order: without the store's bearer, and always while
         `SYNC_TOKEN` is empty; from an environment other than the store
@@ -168,13 +165,9 @@ class SyncService:
                 protocol, SYNC_PROTOCOL_MIN, SYNC_PROTOCOL_MAX
             )
         if self.app_settings.controller_url is not None:
-            self.environment_service.ensure_environment(self.db, store)
+            self.environment_copies.touch_within(self.db, store)
             return
-        self.db.execute(
-            insert(Environment)
-            .values(id=store, name=store, exempt=False)
-            .on_conflict_do_nothing(index_elements=[Environment.id])
-        )
+        self.environment_copies.name_by_its_id(self.db, store)
 
     def put(
         self, path: str, content: bytes, base_hash: str | None, writer: str | None

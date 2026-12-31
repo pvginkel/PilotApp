@@ -417,7 +417,7 @@ class _Writer:
         if held:
             self.db.execute(
                 pg_insert(Environment)
-                .values([{"id": name, "name": name, "exempt": False} for name in held])
+                .values([{"id": name, "name": name} for name in held])
                 .on_conflict_do_nothing(index_elements=["id"])
             )
         self.db.commit()

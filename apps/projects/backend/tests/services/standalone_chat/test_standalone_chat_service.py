@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.engine.bus import EngineEvent
 from app.exceptions import InvalidOperationException, RecordNotFoundException
@@ -227,7 +228,7 @@ class TestFirstSend:
         person: User,
     ) -> None:
         _first(chats, person)
-        row = session.get_one(Environment, ENV)
+        row = session.get_one(AgentsEnvironment, ENV)
         assert (row.name, row.repo, row.server_started_at) == (ENV_NAME, REPO, None)
         fake.calls.clear()
 
@@ -373,7 +374,7 @@ class TestTheRunsStart:
 
         assert run.state_code == SessionState.RUNNING
         assert fake.environment(ENV).status == "running"
-        row = session.get_one(Environment, ENV, populate_existing=True)
+        row = session.get_one(AgentsEnvironment, ENV, populate_existing=True)
         assert row.started_for_person_at is not None
         assert row.started_for_person_at >= asked
         assert (row.server_started_at, row.stop_due_at, row.started_pod_at) == (

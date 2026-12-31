@@ -173,10 +173,11 @@ class TestStart:
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
         session: Session,
+        container: ServiceContainer,
         project: Project,
     ) -> None:
         fake_controller.add_environment(ENV, status="stopped")
-        environments.ensure_environment(session, ENV)
+        container.environment_copies().touch_within(session, ENV)
         agent_session(session, project, SessionState.STARTING)
 
         environments.start(ENV, ClaimedStart(environments))

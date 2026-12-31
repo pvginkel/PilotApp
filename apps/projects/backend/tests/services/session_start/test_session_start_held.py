@@ -22,7 +22,6 @@ from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, WorkMoved
 from app.models import Environment, Item, Project, User
 from app.models.reference import (
-    EnvironmentUse,
     ProjectState,
     SessionState,
     TransitionKind,
@@ -67,6 +66,7 @@ from tests.services.session_start.support import (
     _turns,
 )
 from tests.services.session_start.support_runs import _held_for, _stopped_item
+from tests.support.environments import environment_rows
 from tests.support.fake_controller import client_of
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import (
@@ -573,15 +573,14 @@ def _committed_stopped(
     work_id = _committed_work(starts, container, project_id)
     now = datetime.now(UTC)
     with scoped_session(container) as db:
-        db.add(
-            Environment(
-                id=OWN,
-                name=SLUG,
-                exempt=False,
+        db.add_all(
+            environment_rows(
+                OWN,
+                SLUG,
                 last_state="stopped",
-                use_code=EnvironmentUse.POOL,
                 server_created_at=now,
                 repo=REPO,
+                pooled=True,
             )
         )
         db.flush()

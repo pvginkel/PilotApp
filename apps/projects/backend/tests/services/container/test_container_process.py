@@ -14,18 +14,20 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import create_app
+from app.agents.calls import GONE
 from app.agents.environment_claim_stop import ClaimStop
 from app.agents.environment_idle_stop import IdleStop
 from app.agents.environment_pool import EnvironmentPool
-from app.agents.environment_service import GONE, EnvironmentService
+from app.agents.environment_service import EnvironmentService
 from app.agents.environment_upkeep import UPKEEP_TIMER
 from app.agents.fleet_consumer import FleetConsumer
+from app.agents.models import Environment as AgentsEnvironment
 from app.app_config import AppSettings
 from app.config import Settings, Stage
 from app.database import scoped_session
 from app.exceptions import ConfigurationError
-from app.models import FOLLOWED_APPS, Environment, StoreUpdate
-from app.models.reference import EnvironmentUse, StoreUpdateAct
+from app.models import FOLLOWED_APPS, StoreUpdate
+from app.models.reference import StoreUpdateAct
 from app.services.container import ServiceContainer
 from app.services.container_process import (
     install_line_guard,
@@ -46,7 +48,7 @@ from tests.conftest_infrastructure import (
     wait_for_the_sign_in_check,
 )
 from tests.support.core import RunningCore, as_the_app_of
-from tests.support.environments import store_environment
+from tests.support.environments import environment_rows, store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import (
@@ -580,16 +582,15 @@ class TestEnvironmentWiring:
                 [
                     # Pilot started it, and nothing runs there: a restart lost
                     # its arm.
-                    Environment(
-                        id="env-pilots",
-                        name="Pilot's",
-                        exempt=False,
+                    *environment_rows(
+                        "env-pilots",
+                        "Pilot's",
                         server_started_at=datetime.now(UTC),
                         started_pod_at=fake_controller.environment(
                             "env-pilots"
                         ).pod_started_at,
                     ),
-                    Environment(id="env-other", name="Other", exempt=False),
+                    *environment_rows("env-other", "Other"),
                 ]
             )
         assert isinstance(container.fleet_consumer(), FleetConsumer)
@@ -702,16 +703,15 @@ class TestEnvironmentWiring:
         now = datetime.now(UTC)
         with scoped_session(container) as db:
             # Free since before a restart, its delete overdue.
-            db.add(
-                Environment(
-                    id="env-free",
-                    name="env-free",
-                    exempt=False,
+            db.add_all(
+                environment_rows(
+                    "env-free",
+                    "env-free",
                     last_state="stopped",
-                    use_code=EnvironmentUse.POOL,
                     server_created_at=now - timedelta(days=8),
                     repo="example/Example",
                     delete_due_at=now - timedelta(minutes=1),
+                    pooled=True,
                 )
             )
         assert isinstance(container.environment_pool(), EnvironmentPool)
@@ -745,6 +745,6 @@ def _restart_acted(container: ServiceContainer) -> bool:
 
 def _last_state(container: ServiceContainer, env_id: str) -> str | None:
     with scoped_session(container) as db:
-        environment = db.get(Environment, env_id)
+        environment = db.get(AgentsEnvironment, env_id)
         assert environment is not None
         return environment.last_state

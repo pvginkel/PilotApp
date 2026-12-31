@@ -30,6 +30,7 @@ from tests.api.testing_record.support import (
     _within,
     _work_path,
 )
+from tests.support.environments import environment_rows
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import Supervise
@@ -383,7 +384,7 @@ class TestCreateWork:
         """A document a worker of the project registered, read at its run's
         end: an action Pilot claimed, and a decision."""
         project = session.get_one(Project, uuid.UUID(project_id))
-        session.add(Environment(id="example-camp-1", name="Camp-1", exempt=False))
+        session.add_all(environment_rows("example-camp-1", "Camp-1"))
         worker = models.Session(
             project_id=project.id,
             environment_id="example-camp-1",

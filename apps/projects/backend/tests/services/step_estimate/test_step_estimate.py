@@ -8,8 +8,8 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.models import Environment, Item, Project
-from app.models.reference import EnvironmentUse, SessionState
+from app.models import Item, Project
+from app.models.reference import SessionState
 from app.schemas.timeline_work import LongerThanUsual
 from app.services.container import ServiceContainer
 from app.services.step_estimate import (
@@ -32,6 +32,7 @@ from tests.services.step_estimate.support import (
     _run,
     _timed,
 )
+from tests.support.environments import add_environment
 
 
 class TestWorkEstimates:
@@ -354,13 +355,13 @@ class TestWorkEstimates:
         project_session: models.Session,
         past: uuid.UUID,
     ) -> None:
-        placed = Environment(
-            id="example-other-1",
-            name="Other-1",
-            exempt=False,
-            use_code=EnvironmentUse.POOL,
+        placed = add_environment(
+            session,
+            "example-other-1",
+            "Other-1",
             server_created_at=NOW,
             repo=OTHER_REPO,
+            pooled=True,
         )
         session.add(placed)
         session.flush()

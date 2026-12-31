@@ -11,7 +11,6 @@ from app.app_config import AppSettings, HaltSetting
 from app.database import scoped_session
 from app.models import (
     Chat,
-    Environment,
     Hold,
     Item,
     Project,
@@ -24,7 +23,6 @@ from app.models import Session as AgentSession
 from app.models.reference import (
     ChatKind,
     CloseCause,
-    EnvironmentUse,
     HoldKind,
     ProjectState,
     SessionState,
@@ -46,7 +44,7 @@ from app.services.turn_end_read_service import TurnEndReadService
 from app.services.usage_halts import TIMER as USAGE_TIMER
 from app.services.usage_halts import UsageWatcher
 from tests.services.container.support import _state
-from tests.support.environments import store_environment
+from tests.support.environments import environment_rows, store_environment
 from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, FakeSidecar
 from tests.support.supervisor import listening, metric_value, wait_until
@@ -73,7 +71,7 @@ class TestRelayWiring:
                 name="Ada Example",
                 avatar_slot=1,
             )
-            db.add_all([person, Environment(id="env-a", name="A", exempt=False)])
+            db.add_all([person, *environment_rows("env-a", "A")])
             db.flush()
             project = Project(created_by_user_id=person.id)
             db.add(project)
@@ -126,7 +124,7 @@ class TestHaltFileWiring:
                 name="Ada Example",
                 avatar_slot=1,
             )
-            db.add_all([person, Environment(id="env-a", name="A", exempt=False)])
+            db.add_all([person, *environment_rows("env-a", "A")])
             db.flush()
             project = Project(
                 created_by_user_id=person.id,
@@ -198,7 +196,7 @@ class TestHardStopWiring:
                 name="Ada Example",
                 avatar_slot=1,
             )
-            db.add_all([person, Environment(id="env-a", name="A", exempt=False)])
+            db.add_all([person, *environment_rows("env-a", "A")])
             db.flush()
             project = Project(
                 created_by_user_id=person.id, state_code=ProjectState.OPEN, slug="camp"
@@ -277,16 +275,15 @@ class TestNudgeWiring:
             db.add_all(
                 [
                     person,
-                    Environment(
-                        id="env-a",
-                        name="A",
-                        exempt=False,
+                    *environment_rows(
+                        "env-a",
+                        "A",
                         repo="example/Example",
-                        use_code=EnvironmentUse.POOL,
                         server_created_at=now,
                         server_started_at=now,
                         started_pod_at=now,
                         last_state="running",
+                        pooled=True,
                     ),
                 ]
             )

@@ -9,7 +9,9 @@ from flask import Flask
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
-from app.agents.environment_service import GONE, EnvironmentStartFailed
+from app.agents.calls import GONE
+from app.agents.environment_service import EnvironmentStartFailed
+from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.models import Chat, Environment, Project, SaveError, User
 from app.models.reference import (
@@ -87,7 +89,8 @@ class TestCreate:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         _hand_made(container, session, store)
-        store.server_started_at = datetime.now(UTC)
+        replaced_row = session.get_one(AgentsEnvironment, store.id)
+        replaced_row.server_started_at = datetime.now(UTC)
         updater = _built(container, supervise, turn_wait=0.1)[0]
         job = _brain(
             container, session, camp, "job", SessionState.RUNNING, briefed=False
@@ -133,8 +136,8 @@ class TestCreate:
             _run(updater)
 
         created = _created(session)
-        assert (created.use_code, created.repo, created.name) == (
-            None,
+        assert (created.pooled, created.repo, created.name) == (
+            False,
             STORE_REPOSITORY,
             STORE_NAME,
         )
@@ -168,8 +171,8 @@ class TestCreate:
         assert session.scalars(select(SaveError)).all() == [kept]
         replaced = fake.environment(STORE_ENVIRONMENT_ID)
         assert (replaced.status, replaced.resets) == ("stopped", 0)
-        session.refresh(store)
-        assert store.server_started_at is None
+        session.refresh(replaced_row)
+        assert replaced_row.server_started_at is None
         update = _update(session, update.id)
         assert update.environment_id == created.id
         assert update.stopped_at is not None and update.acted_at is not None
@@ -391,7 +394,8 @@ class TestCreate:
             _run(updater)
         lost = _created(session)
         fake.remove_environment(lost.id)
-        lost.last_state = GONE
+        copy = session.get_one(Environment, lost.id)
+        lost.last_state = copy.last_state = GONE
         session.flush()
         fake.settle_creates("running")
 

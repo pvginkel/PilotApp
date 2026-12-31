@@ -70,11 +70,10 @@ def test_models_match_revisions(session: Session) -> None:
             id="a key that leads out of another schema",
         ),
         pytest.param(
-            "CREATE TABLE agents.environments (id text PRIMARY KEY);"
-            " ALTER TABLE store_updates"
+            "ALTER TABLE store_updates"
             " DROP CONSTRAINT store_updates_environment_id_fkey,"
             " ADD FOREIGN KEY (environment_id) REFERENCES agents.environments (id)",
-            {"remove_table", "remove_fk", "add_fk"},
+            {"remove_fk", "add_fk"},
             id="a key to the table of the same name in another schema",
         ),
     ],

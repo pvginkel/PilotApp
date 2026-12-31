@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.environment_person_start import FAILED, PersonStartFailed
-from app.agents.environment_service import EnvironmentStartFailed
+from app.agents.environment_service import EnvironmentStartFailed, coming_up
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.models import Document, Environment, Item, Turn
@@ -223,6 +223,10 @@ class StartLoopLayer(HeldLayer):
                 creating = self._creating(db, session_id, turn_id)
             if creating is None:
                 return None
+            with scoped_session(self._container) as db:
+                # It runs now: a stop of before that is told of late says nothing
+                # about the Session.
+                self._copies.follow(db, creating.environment)
             injected = self._pilot_server.inject(creating.create)
             created = None
             if creating.controller_session is None:
@@ -450,8 +454,8 @@ class StartLoopLayer(HeldLayer):
     def _in_store(self, session_id: uuid.UUID) -> bool:
         """The environment of a Session whose use's start takes the store
         (`SessionUse.in_store`), the store as it stands now (design 3 §12;
-        F81, F170.2): its row made on Pilot's first touch
-        (`ensure_environment`), the Session's under its lock while it is
+        F81, F170.2): its copy made on Pilot's first touch
+        (`EnvironmentCopies`), the Session's under its lock while it is
         still `starting` with none, with the phase that starts it; then
         started, and its settle awaited (`EnvironmentService.start`). No timer
         of Pilot's stops the store. Returns False when the Session moved on
@@ -467,9 +471,9 @@ class StartLoopLayer(HeldLayer):
         """
         with scoped_session(self._container) as db:
             store = self._stores.store_id(db)
-            if store is None:
-                raise ExternalServiceException("start the store", NO_STORE)
-            self._environments.ensure_environment(db, store)
+        if store is None:
+            raise ExternalServiceException("start the store", NO_STORE)
+        self._copies.touch(store)
         with scoped_session(self._container) as db:
             session = self._records(db).lock_session(session_id)
             if (
@@ -595,15 +599,16 @@ class StartLoopLayer(HeldLayer):
             pool = self._uses().of(session).pool(db, session)
         # An environment whose reset is still to make is the pool's (`_unreset`).
         assert pool is not None
-        name = self._pool.name(env_id, pool.slug)
+        renamed = self._pool.name(env_id, pool.slug)
         with scoped_session(self._container) as db:
             session = self._records(db).lock_session(session_id)
+            self._copies.take(db, renamed)
             if (
                 session.state_code != SessionState.STARTING
                 or session.environment_id != env_id
             ):
                 return False
-            self._phase(db, session_id, f"Preparing {name}…")
+            self._phase(db, session_id, f"Preparing {renamed.environment.name}…")
             return True
 
     def _create(self, session_id: uuid.UUID) -> tuple[str, bool]:
@@ -635,12 +640,14 @@ class StartLoopLayer(HeldLayer):
         repo: str,
     ) -> bool:
         """Under the Session's lock, the row of the environment its start
-        created; while the Session is `starting` with no Environment, it is
+        created, and its copy; while the Session is `starting` with no Environment, it is
         the Session's, with the phase that prepares it, and True. One that
         moved on, stopped or given its Environment by another process,
         leaves the environment free, and False."""
         session = self._records(db).lock_session(session_id)
-        environment = self._pool.record_created(db, created, repo)
+        made = self._pool.record_created(db, created, repo)
+        self._copies.take(db, made)
+        environment = made.environment
         if (
             session.state_code != SessionState.STARTING
             or session.environment_id is not None
@@ -683,9 +690,7 @@ def _pending(db: Session, uses: SessionUses, session_id: uuid.UUID) -> _Pending 
     environment = _environment(db, session)
     return _Pending(
         env_id=session.environment_id,
-        bringing_up=environment is not None
-        and environment.server_started_at is not None
-        and environment.started_pod_at is None,
+        bringing_up=environment is not None and coming_up(db, environment.id),
         unreset=environment is not None and _unreset(db, use, session, environment),
         in_store=use.in_store(db, session),
         for_person=use.for_person(db, session),

@@ -35,6 +35,7 @@ from app.services.controller_problems import ControllerUnreachable
 from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.session_record_service import SessionRecordService, read_records
 from app.utils.after_commit import clear_after_commit_callbacks
+from tests.support.environments import environment_rows
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.locks import in_thread
@@ -779,7 +780,7 @@ def _committed_chat(container: ServiceContainer, ended: datetime) -> uuid.UUID:
             avatar_slot=1,
         )
         db.add(person)
-        db.add(Environment(id=STORE_ENVIRONMENT_ID, name="Example-1", exempt=True))
+        db.add_all(environment_rows(STORE_ENVIRONMENT_ID, "Example-1", exempt=True))
         db.flush()
         project = Project(
             created_by_user_id=person.id,

@@ -22,6 +22,7 @@ from app.services.write_back_service import (
     WriteBackService,
 )
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
+from tests.support.environments import environment_rows
 from tests.support.fake_controller import ServedFakeController
 from tests.support.supervisor import RoundsHandle, Supervise
 
@@ -95,7 +96,7 @@ def _run(
     """A work item's Session in the environment, its run ended, its
     environment's row with it."""
     if db.get(Environment, ENV) is None:
-        db.add(Environment(id=ENV, name="Env-A", exempt=False, last_state="running"))
+        db.add_all(environment_rows(ENV, "Env-A", last_state="running"))
     run = models.Session(
         project_id=project.id,
         environment_id=ENV,

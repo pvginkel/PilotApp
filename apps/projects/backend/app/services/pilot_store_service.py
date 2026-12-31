@@ -568,7 +568,7 @@ class PilotStoreService(NotesLayer):
         environment, whose row is made on Pilot's first touch of it."""
         environment_id, path = source_parts(source)
         try:
-            self.environment_service.ensure_environment(self.db, environment_id)
+            self.environment_copies.touch_within(self.db, environment_id)
         except ControllerProblem as problem:
             if problem.problem_type is not ControllerProblemType.NOT_FOUND:
                 raise

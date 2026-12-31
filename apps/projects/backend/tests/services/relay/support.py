@@ -14,13 +14,13 @@ from werkzeug.wrappers import Request, Response
 from app import models
 from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_service import EnvironmentService
+from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, WorkMoved
 from app.models import (
     Chat,
     ClarificationRun,
     Document,
-    Environment,
     Item,
     Project,
     Turn,
@@ -50,7 +50,7 @@ from app.services.supervisor import LoopHandle
 from app.services.turn_end_read_service import READ_JOB, TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
-from tests.support.environments import store_environment
+from tests.support.environments import add_agents_environment, store_environment
 from tests.support.fake_controller import (
     ControllerClient,
     ServedFakeController,
@@ -149,21 +149,18 @@ def _carrying_on(client: ControllerClient, conversation: str) -> str:
 
 def _environment_row(
     db: DbSession, *, pod: datetime | None = None, due: datetime | None = None
-) -> Environment:
+) -> AgentsEnvironment:
     """The environment's row, as Pilot's own start left it, its claim on the pod
     that started at `pod`."""
-    row = Environment(
-        id=ENV,
-        name="Env-A",
-        exempt=False,
+    return add_agents_environment(
+        db,
+        ENV,
+        "Env-A",
         last_state="running",
         server_started_at=datetime.now(UTC) - timedelta(hours=1),
         started_pod_at=pod,
         stop_due_at=due,
     )
-    db.add(row)
-    db.flush()
-    return row
 
 
 def _agent_session(
@@ -261,10 +258,10 @@ def _turn_of(
     return offsets
 
 
-def _row(db: DbSession) -> Environment:
+def _row(db: DbSession) -> AgentsEnvironment:
     return db.scalars(
-        select(Environment)
-        .where(Environment.id == ENV)
+        select(AgentsEnvironment)
+        .where(AgentsEnvironment.id == ENV)
         .execution_options(populate_existing=True)
     ).one()
 

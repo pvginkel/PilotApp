@@ -51,7 +51,7 @@ def _committed(
     """A person and a project in `state`, committed; their ids. A draft's
     `project.md` names the project and its slug, so Create project takes it."""
     with scoped_session(container) as db:
-        store_environment(db, name="PilotProjects", exempt=True, state=None, seen=False)
+        store_environment(db, name="PilotProjects", exempt=True, state=None)
         person = User(
             kind_code=UserKind.PERSON,
             subject="subject-ada",

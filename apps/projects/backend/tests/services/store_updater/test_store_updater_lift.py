@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.environment_service import GONE
+from app.agents.calls import GONE
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved
 from app.models import Environment, Item, Project, StoreUpdate, User, Work

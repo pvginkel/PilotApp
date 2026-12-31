@@ -7,11 +7,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.orm import Session
 
-from app.models import Environment, StandaloneChatRead, StandaloneChatRun, Turn, User
+from app.models import StandaloneChatRead, StandaloneChatRun, Turn, User
 from app.models.reference import StandaloneChatKind, TurnCause
 from app.services.container import ServiceContainer
 from tests.support.dashboard import chat_run
-from tests.support.environments import ENV
+from tests.support.environments import ENV, environment_rows
 from tests.support.people import put_person
 
 TEN = datetime(2026, 11, 11, 10, tzinfo=UTC)
@@ -70,7 +70,7 @@ def cleo(container: ServiceContainer) -> User:
 
 @pytest.fixture(autouse=True)
 def _environment(session: Session) -> None:
-    session.add(Environment(id=ENV, name="Camp-1", exempt=False))
+    session.add_all(environment_rows(ENV, "Camp-1"))
     session.flush()
 
 

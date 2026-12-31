@@ -15,7 +15,6 @@ from app.models import (
     ClaimAssignment,
     ClarificationRun,
     Document,
-    Environment,
     Item,
     Project,
     ResearchAssignment,
@@ -30,6 +29,7 @@ from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
 from app.services.working_on import JobsOn, jobs_on, pilots_work
 from app.services.working_on_reading import PilotsWork, Reading
+from tests.support.environments import add_environment
 
 AT = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 
@@ -46,9 +46,7 @@ class Camp:
                 {"members": ["ada"], "name": "Camp"}
             )
         )
-        self.environment = Environment(id="camp-env-1", name="Camp-1", exempt=False)
-        session.add(self.environment)
-        session.flush()
+        self.environment = add_environment(session, "camp-env-1", "Camp-1")
         self._names = itertools.count(1)
 
     def _session(

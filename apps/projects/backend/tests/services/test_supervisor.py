@@ -92,7 +92,7 @@ class TestSupervisorStartup:
             calls.add(handle.name)
 
         def reconcile(db: Session) -> None:
-            db.add(Environment(id="reconciled-env", name="Reconciled", exempt=False))
+            db.add(Environment(id="reconciled-env", name="Reconciled"))
             calls.add("reconcile")
             assert supervisor.start_loop("probe", loop, key="from-reconcile")
             assert release.wait(WAIT_SECONDS)
@@ -485,21 +485,13 @@ class TestSupervisorTimers:
 
         def failing_timer(db: Session) -> None:
             failing.add("run")
-            db.add(
-                Environment(
-                    id=f"failing-{len(failing.items)}", name="Failing", exempt=False
-                )
-            )
+            db.add(Environment(id=f"failing-{len(failing.items)}", name="Failing"))
             db.flush()
             raise RuntimeError("the timer's action failed")
 
         def writing_timer(db: Session) -> None:
             writing.add("run")
-            db.add(
-                Environment(
-                    id=f"written-{len(writing.items)}", name="Written", exempt=False
-                )
-            )
+            db.add(Environment(id=f"written-{len(writing.items)}", name="Written"))
 
         supervisor.register_timer(
             "failing-timer", failing_timer, needs_controller=False

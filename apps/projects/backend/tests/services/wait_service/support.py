@@ -13,7 +13,6 @@ from app import models
 from app.database import scoped_session
 from app.models import (
     CardTransition,
-    Environment,
     Item,
     Project,
     User,
@@ -24,6 +23,7 @@ from app.models.reference import ProjectState, SessionState, UserKind, WorkTrigg
 from app.services.container import ServiceContainer
 from app.services.wait_service import ReportedTransition, WaitService
 from app.utils.after_commit import clear_after_commit_callbacks
+from tests.support.environments import environment_rows
 
 NOTE = "ANS-312 read Done at 09:40; the rollout goes on"
 
@@ -173,7 +173,7 @@ def _committed_overdue(container: ServiceContainer) -> uuid.UUID:
             name="Ada Example",
             avatar_slot=1,
         )
-        db.add_all([person, Environment(id="env-1", name="Example-1", exempt=False)])
+        db.add_all([person, *environment_rows("env-1", "Example-1")])
         db.flush()
         project = Project(
             created_by_user_id=person.id,

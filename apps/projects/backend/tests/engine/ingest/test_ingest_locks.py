@@ -39,6 +39,7 @@ from tests.engine.ingest.support import (
     UNANSWERED,
     _versions,
 )
+from tests.support.environments import environment_rows
 from tests.support.locks import in_thread
 from tests.support.supervisor import WAIT_SECONDS
 from tests.support.turns import end_turns, turn_in_flight
@@ -77,7 +78,7 @@ def _committed_handbook(app: Flask) -> tuple[str, uuid.UUID]:
         session.flush()
         project = Project(created_by_user_id=person.id)
         session.add(project)
-        session.add(Environment(id=ENVIRONMENT_ID, name="Example-1", exempt=False))
+        session.add_all(environment_rows(ENVIRONMENT_ID, "Example-1"))
         session.flush()
         handbook = container.document_service().bear_handbook(project, HANDBOOK)
         return f"draft-{project.number}/handbook.md", handbook.id

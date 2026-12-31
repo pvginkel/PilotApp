@@ -15,12 +15,12 @@ from flask import Flask
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.agents.environment_answers import GONE
 from app.agents.environment_pool import EnvironmentPool
-from app.agents.environment_service import GONE
 from app.database import scoped_session
 from app.models import Project, User
 from app.models import Session as AgentSession
-from app.models.reference import EnvironmentUse, HoldKind, SessionState
+from app.models.reference import HoldKind, SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_problems import (
     ControllerProblem,
@@ -169,8 +169,8 @@ class TestRecordCreated:
         )
         row = environment_row(session, created.env_id)
         assert row is not None
-        assert (row.use_code, row.name, row.repo, row.exempt, row.last_state) == (
-            EnvironmentUse.POOL,
+        assert (row.pooled, row.name, row.repo, row.exempt, row.last_state) == (
+            True,
             "camp",
             REPO,
             False,
@@ -245,10 +245,12 @@ class TestStopUntaken:
         pool: EnvironmentPool,
         fake_controller: ServedFakeController,
         session: Session,
+        container: ServiceContainer,
         project: Project,
     ) -> None:
         created = pool.create(REPO, "camp", uuid.uuid4())
-        pool.record_created(session, created, REPO)
+        answer = pool.record_created(session, created, REPO)
+        container.environment_copies().take(session, answer)
         agent_session(session, project, SessionState.STARTING, created.env_id)
 
         pool.stop_untaken(created.env_id)
@@ -707,6 +709,30 @@ class TestTake:
                 assert _taken(pool, db) == "env-next"
         finally:
             holder.close()
+
+    def test_one_where_a_placement_is_not_committed_yet_is_skipped(
+        self, committed_app: Flask, supervise: Supervise
+    ) -> None:
+        """A Session names the copy, whose row it holds until its commit: nobody else
+        sees the Session yet, and the environment would read free."""
+        container = committed_app.container
+        _, pool = _services(container, supervise)
+        with scoped_session(container) as db:
+            pool_environment(db)
+            project_id = invented_project(db).id
+        placing = container.session_maker()()
+        try:
+            agent_session(
+                placing, placing.get_one(Project, project_id), SessionState.STARTING
+            )
+            with scoped_session(container) as db:
+                assert _taken(pool, db) is None
+            placing.commit()
+        finally:
+            placing.close()
+
+        with scoped_session(container) as db:
+            assert _taken(pool, db) is None
 
     def test_two_starts_never_take_one(
         self, committed_app: Flask, supervise: Supervise

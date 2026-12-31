@@ -40,7 +40,6 @@ from app.models import (
     Call,
     CallClass,
     Chat,
-    Environment,
     Event,
     EventKind,
     HookRun,
@@ -75,6 +74,7 @@ from app.models.reference import (
     UserKind,
 )
 from tests.support import transcripts
+from tests.support.environments import add_environment
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.labels import COURSE, declared, work_unit
 from tests.support.supervisor import WAIT_SECONDS
@@ -485,11 +485,8 @@ def commit_record(app: Flask) -> None:
         db.add(person)
         db.flush()
         project = Project(created_by_user_id=person.id)
-        environment = Environment(
-            id=STORE_ENVIRONMENT_ID,
-            name="Example-1",
-            exempt=False,
-            last_seen_at=datetime.now(UTC),
+        environment = add_environment(
+            db, STORE_ENVIRONMENT_ID, "Example-1", last_seen_at=datetime.now(UTC)
         )
         db.add_all([project, environment])
         db.flush()

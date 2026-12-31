@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.agents.controller_shapes import ControllerEnvironment, EnvironmentStatus
 from app.agents.environment_person_start import UNANSWERED
 from app.agents.fleet_view import FleetView
+from app.database import scoped_session
 from app.models import Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
@@ -23,6 +24,7 @@ from tests.support.environments import (
     ENV,
     agent_session,
     committed_column,
+    environment_copy,
     store_environment,
 )
 from tests.support.fake_controller import ControllerClient, ServedFakeController
@@ -202,6 +204,37 @@ class TestStartEnvironment:
         assert response.status_code == 200
         assert response.get_json() == _answer("failed", reason=cap, title=cap)
         _start_ended()
+
+    @pytest.mark.parametrize("refused", [False, True])
+    def test_it_is_a_touch_of_pilots_whatever_comes_of_the_start(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        refused: bool,
+    ) -> None:
+        """The record has a copy of the environment from then on, by its name."""
+        fake_controller.add_environment(ENV, name="RecipeBox-2", status="stopped")
+        if refused:
+            fake_controller.capped()
+
+        committed_app.test_client().post(START)
+
+        _start_ended()
+        with scoped_session(committed_app.container) as db:
+            copy = environment_copy(db)
+            assert copy is not None and copy.name == "RecipeBox-2"
+
+    def test_one_that_kubecoder_has_not_leaves_no_copy(
+        self,
+        committed_app: Flask,
+        committed_controller_client: ControllerClient,
+    ) -> None:
+        response = committed_app.test_client().post(START)
+
+        assert response.get_json()["state"] == "failed"
+        with scoped_session(committed_app.container) as db:
+            assert environment_copy(db) is None
 
     def test_while_the_controller_does_not_answer_it_is_answered_failed_at_once(
         self,

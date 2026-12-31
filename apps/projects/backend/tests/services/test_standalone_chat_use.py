@@ -39,7 +39,7 @@ from app.services.standalone_chat_use import (
 from app.services.start_gate import WorkSlots
 from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
-from tests.support.environments import store_environment
+from tests.support.environments import environment_rows, store_environment
 from tests.support.statements import sent
 from tests.support.store_updates import hold as store_hold
 from tests.support.uses import turn_end
@@ -65,7 +65,7 @@ def _run(
     Session `state`; or, `pilot`, a Pilot chat, its run in `env_id`, None
     before its start takes the store."""
     if env_id is not None and db.get(Environment, env_id) is None:
-        db.add(Environment(id=env_id, name="Camp-1", exempt=False))
+        db.add_all(environment_rows(env_id, "Camp-1"))
     now = datetime.now(UTC)
     cwd = STORE_ROOT if pilot else "/work/Camp"
     chat = StandaloneChat(
@@ -589,8 +589,8 @@ class TestTheSwitch:
     ) -> None:
         replaced = _run(session, state=SessionState.HELD)
         elsewhere = _run(session, env_id="example-other-1", state=SessionState.IDLE)
-        session.add(
-            Environment(id="example-pilot-store-2", name="pilot-store", exempt=True)
+        session.add_all(
+            environment_rows("example-pilot-store-2", "pilot-store", exempt=True)
         )
         session.flush()
 

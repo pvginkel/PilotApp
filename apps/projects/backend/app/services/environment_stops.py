@@ -3,18 +3,18 @@
 
 The relay meets an environment stopped under a turn in flight and tells the
 Session's use so as it ends that turn (`RelayService`); this is the other
-half, for a Session between its turns, which nothing relays. The fleet
-consumer tells of each list and each environment's frame, its row written
-first. For an environment a frame reports `stopping`, `stopped` or
-`deleting`, or gone, the loop `environment-stopped:<id>` runs, once more for
-a report that comes while it runs; a list runs the loop `environment-stopped`
-over every environment the record reads so, the stops made while the stream
-was down among them. Each Session there that its use has the report reach
-(`SessionUse.stop_reaches`), with no Turn in flight, is handed to its use
-(`SessionUse.environment_stopped`), each in a transaction of its own, under
-the rows its use locks before its Session's and its Session's, where the
-environment and the Session are read again. A restart reads `provisioning`
-or `starting`, never stopped, and reaches nothing.
+half, for a Session between its turns, which nothing relays. It goes by the
+copy of the environment (`EnvironmentCopies`), as Agents last told of it. Once
+one says `stopping`, `stopped`, `deleting` or `gone`, behind the commit that
+has it say so, the loop `environment-stopped:<id>` runs, once more for a
+change that comes while it runs. At each start of the app the loop
+`environment-stopped` runs over every environment whose copy reads so, so that
+none is missed where the app ended behind such a commit. Each Session there
+that its use has the report reach (`SessionUse.stop_reaches`), with no Turn in
+flight, is handed to its use (`SessionUse.environment_stopped`), each in a
+transaction of its own, under the rows its use locks before its Session's and
+its Session's, where the environment and the Session are read again. A restart
+reads `provisioning` or `starting`, never stopped, and reaches nothing.
 """
 
 import logging
@@ -26,9 +26,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import ColumnElement, and_, exists, false, or_, select
 from sqlalchemy.orm import Session
 
-from app.agents.controller_shapes import ControllerEnvironment
-from app.agents.environment_service import GONE
-from app.agents.fleet_consumer import FleetConsumer
+from app.agents.calls import GONE
 from app.database import scoped_session
 from app.models import Environment, Turn
 from app.models import Session as AgentSession
@@ -55,37 +53,33 @@ CAUSES = {
 
 class EnvironmentStops:
     """Hands each Session between its turns whose environment stopped or went
-    to its use; a listener of the fleet consumer from its construction on."""
+    to its use."""
 
-    def __init__(
-        self,
-        container: "ServiceContainer",
-        supervisor: Supervisor,
-        fleet_consumer: FleetConsumer,
-    ) -> None:
-        """Register the job, whose loops the fleet consumer's reports start.
+    def __init__(self, container: "ServiceContainer", supervisor: Supervisor) -> None:
+        """Register the job, whose reconcile looks at every environment.
 
         Args:
             container: Gives each run its database session and the lookup
             supervisor: Runs the loops
-            fleet_consumer: Tells of each list and each environment's frame
         """
         self._container = container
         self._supervisor = supervisor
-        supervisor.register_job(STOPS_JOB, needs_controller=True)
-        fleet_consumer.subscribe(self)
+        supervisor.register_job(
+            STOPS_JOB, needs_controller=True, reconcile=self._reconcile
+        )
 
-    def listed(self, environments: list[ControllerEnvironment]) -> None:
-        self._supervisor.start_loop(STOPS_JOB, partial(self.run, None), again=True)
+    def _reconcile(self, db: Session) -> None:
+        self._supervisor.start_loop(STOPS_JOB, partial(self.run, None))
 
-    def changed(self, env_id: str, environment: ControllerEnvironment | None) -> None:
-        if environment is None or environment.status in CAUSES:
-            self._supervisor.start_loop(
-                STOPS_JOB, partial(self.run, env_id), key=env_id, again=True
-            )
+    def stopped(self, env_id: str) -> None:
+        """The environment's copy has come to say that it stopped or went, its
+        commit done."""
+        self._supervisor.start_loop(
+            STOPS_JOB, partial(self.run, env_id), key=env_id, again=True
+        )
 
     def run(self, env_id: str | None, handle: LoopHandle) -> None:
-        """The loop's run: every Session the report reaches in the
+        """The loop's run: every Session the stop reaches in the
         environment `env_id`, or in every environment with None, handed to
         its use, in `created_at` order."""
         with scoped_session(self._container) as db:

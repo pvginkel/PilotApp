@@ -61,8 +61,7 @@ from app.agents.environment_service import (
     started_for_person,
     try_lock_environment,
 )
-from app.models import Environment
-from app.models.reference import EnvironmentUse
+from app.agents.models import Environment
 from app.services.advisory_turn import advisory_turn
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.environment_store import EnvironmentStore
@@ -170,7 +169,7 @@ class EnvironmentRoom:
         due = db.scalars(
             select(Environment.id)
             .where(
-                Environment.use_code == EnvironmentUse.POOL,
+                Environment.pooled,
                 Environment.stop_due_at.is_not(None),
             )
             .order_by(Environment.stop_due_at, Environment.id)

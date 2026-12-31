@@ -8,14 +8,15 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
-from app.agents.environment_service import GONE
+from app.agents.calls import GONE
 from app.app_config import AppSettings
-from app.models import Environment, Project
+from app.models import Project
 from app.models import Session as AgentSession
 from app.models.reference import SessionState, StoreUpdateAct
 from app.services.container import ServiceContainer
 from app.services.environment_store import EnvironmentStore, recorded_store
 from tests.support.environments import (
+    environment_rows,
     pool_environment,
     reported_environment,
     store_environment,
@@ -204,7 +205,7 @@ class TestInStore:
         named and lost keeps its Sessions when a create records another
         (P-558)."""
         store_environment(session, RECORDED)
-        session.add(Environment(id=SETTING, name="Hand-made", exempt=True))
+        session.add_all(environment_rows(SETTING, "Hand-made", exempt=True))
         store_environment(session, LOST, state=GONE, ago=timedelta(days=2))
         recorded = _session(session, project, "job", RECORDED)
         hand_made = _session(session, project, "chat", SETTING)

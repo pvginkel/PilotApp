@@ -8,6 +8,7 @@ from flask import Flask
 from app.agents.fleet_consumer import FleetConsumer, FleetListener
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.agents.fleet_consumer.support import Consume, _connected
+from tests.support.environments import fleet_consumer
 from tests.support.supervisor import LogWaiter, Supervise, listening, wait_until
 
 CONSUMER_LOGGER = "app.agents.fleet_consumer"
@@ -32,11 +33,7 @@ def consume(committed_app: Flask, supervise: Supervise) -> Consume:
         listeners: tuple[FleetListener, ...] = (),
     ) -> tuple[FleetConsumer, LifecycleCoordinator]:
         supervisor, coordinator = supervise(committed_app.container, backoff=backoff)
-        consumer = FleetConsumer(
-            container=committed_app.container,
-            supervisor=supervisor,
-            controller_outage=committed_app.container.controller_outage(),
-        )
+        consumer = fleet_consumer(committed_app.container, supervisor)
         for listener in listeners:
             consumer.subscribe(listener)
         coordinator.fire_startup()

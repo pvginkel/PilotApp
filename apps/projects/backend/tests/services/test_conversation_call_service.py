@@ -24,6 +24,7 @@ from app.services.conversation_call_service import (
 )
 from tests.api.conversations.support import _controller, _on_starts, _read
 from tests.support.chats import open_conversation
+from tests.support.environments import add_environment
 from tests.support.supervisor import Supervise
 
 CALLER = "example-recipebox-1a2b3c"
@@ -64,7 +65,7 @@ def soup(session: Session, project: Project) -> Project:
 @pytest.fixture
 def conversation(session: Session, soup: Project, service_user: User) -> uuid.UUID:
     """One of the calling environment's, idle."""
-    recipebox = Environment(id=CALLER, name="RecipeBox-2", exempt=False)
+    recipebox = add_environment(session, CALLER, "RecipeBox-2")
     session.add(recipebox)
     session.flush()
     return open_conversation(session, soup, recipebox, opener=service_user).id

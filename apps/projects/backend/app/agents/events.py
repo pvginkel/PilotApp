@@ -10,6 +10,7 @@ from pilot_platform.events.stream import EventStream
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from app.agents.environment_rows import everything
 from app.agents.models import EVENTS
 from app.services.supervisor import LoopHandle, Supervisor
 from app.utils.lifecycle_coordinator import (
@@ -28,8 +29,7 @@ class AgentsEventStream:
     def __init__(
         self, engine: Engine, lifecycle_coordinator: LifecycleCoordinatorProtocol
     ) -> None:
-        # Agents has no table that an event tells of, so nothing stands yet.
-        self.stream = EventStream(engine, EVENTS, everything=lambda session: [])
+        self.stream = EventStream(engine, EVENTS, everything=everything)
         lifecycle_coordinator.register_lifecycle_notification(self._on_lifecycle_event)
 
     def _on_lifecycle_event(self, event: LifecycleEvent) -> None:

@@ -2,7 +2,7 @@
 names, frees and deletes, and the delete timer (design 2 §13.5; F143.1, F143.3;
 DB 239 to 242).
 
-An environment of the pool is one of Pilot's own of use `pool` (DB 643, 644);
+An environment of the pool is one of Pilot's own that is `pooled` (DB 643, 644);
 its bring-up, its claim, its reset and its stop are the core's
 (`EnvironmentService`). Which are free, and in what order a start takes them,
 is `environment_free`'s. A start takes a free one of its Work's repository,
@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.controller_shapes import ControllerEnvironment
+from app.agents.environment_answers import GONE, LEAVING, EnvironmentAnswer
 from app.agents.environment_free import (
     awaited_by_new_work,
     free,
@@ -33,18 +34,16 @@ from app.agents.environment_free import (
     take_order,
     takeable,
 )
+from app.agents.environment_rows import as_it_is, write
 from app.agents.environment_service import (
-    GONE,
-    LEAVING,
     ClaimedStart,
     EnvironmentService,
     end_claim,
     lock_environment,
     try_lock_environment,
 )
+from app.agents.models import Environment
 from app.database import scoped_session
-from app.models import Environment
-from app.models.reference import EnvironmentUse
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.supervisor import Supervisor
 
@@ -109,13 +108,13 @@ class EnvironmentPool:
 
     def record_created(
         self, db: Session, created: ControllerEnvironment, repo: str
-    ) -> Environment:
+    ) -> EnvironmentAnswer:
         """The row of the environment the pool's create made from `repo`, in
-        the caller's transaction, of use `pool`
+        the caller's transaction, and how it stands
         (`EnvironmentService.record_created`)."""
-        row = self._environments.record_created(db, created, repo, EnvironmentUse.POOL)
+        answer = self._environments.record_created(db, created, repo, pooled=True)
         logger.info("Created environment %s from %s, pool", created.env_id, repo)
-        return row
+        return answer
 
     def take(self, db: Session, repo: str) -> Environment | None:
         """A free environment of the pool created from `repo`, taken in the
@@ -166,18 +165,18 @@ class EnvironmentPool:
         came to, every pod of Pilot's own being Pilot's (§13.5). Any other is
         left as it is."""
         row = lock_environment(db, env_id)
-        if row.use_code == EnvironmentUse.POOL and row.server_started_at is None:
+        if row.pooled and row.server_started_at is None:
             row.server_started_at = datetime.now(UTC)
             db.flush()
 
-    def name(self, env_id: str, slug: str | None) -> str:
+    def name(self, env_id: str, slug: str | None) -> EnvironmentAnswer:
         """Rename the environment `slug`, or on a `409 name-conflict` the
         first of `slug-2`, `slug-3`, … the fleet does not hold, as the create
         names one (§13.5): at every take, after its commit; with no slug, its
         name is cleared. Its row's name is set from the answer.
 
         Returns:
-            The name it now has
+            The environment as it now is, its name with it
 
         Raises:
             ControllerProblem: The controller refused it: `409 conflict` while
@@ -192,9 +191,11 @@ class EnvironmentPool:
             else _labelled(slug, lambda name: client.rename_environment(env_id, name))
         )
         with scoped_session(self._container) as db:
-            row = lock_environment(db, env_id)
-            row.name = renamed.name or env_id
-            return row.name
+            write(lock_environment(db, env_id), name=renamed.name or env_id)
+        with scoped_session(self._container) as db:
+            answer = as_it_is(db, env_id)
+        assert answer is not None
+        return answer
 
     def stop_untaken(self, env_id: str) -> None:
         """Stop an environment the pool created for a start that moved on
@@ -260,7 +261,7 @@ class EnvironmentPool:
         due = row.delete_due_at
         if free(db, row):
             self._client().delete_environment(env_id)
-            row.last_state = GONE
+            write(row, last_state=GONE)
             end_claim(row)
             logger.info("Deleted environment %s, due %s", env_id, due.isoformat())
         else:
@@ -279,10 +280,10 @@ class EnvironmentPool:
         except ControllerProblem as problem:
             if problem.problem_type is not ControllerProblemType.NOT_FOUND:
                 raise
-            row.last_state = GONE
+            write(row, last_state=GONE)
             logger.info("Environment %s is gone: it has no delete to arm", row.id)
             return
-        row.name = renamed.name or row.id
+        write(row, name=renamed.name or row.id)
         row.delete_due_at = datetime.now(UTC) + self._delete_after
         logger.info(
             "Environment %s is free: its name cleared, its delete due %s",
@@ -293,6 +294,23 @@ class EnvironmentPool:
     def _client(self) -> ControllerEnvironments:
         client: ControllerEnvironments = self._container.controller_environments()
         return client
+
+
+def is_pooled(db: Session, env_id: str) -> bool:
+    """Whether the environment is the pool's."""
+    return bool(db.scalar(select(Environment.pooled).where(Environment.id == env_id)))
+
+
+def awaits_reset(db: Session, env_id: str) -> bool:
+    """Whether the environment is the pool's with no claim, as a take or a fresh
+    Resume leaves it: its rename, its stop and its reset are still to make."""
+    return bool(
+        db.scalar(
+            select(Environment.pooled).where(
+                Environment.id == env_id, Environment.server_started_at.is_(None)
+            )
+        )
+    )
 
 
 def _labelled(

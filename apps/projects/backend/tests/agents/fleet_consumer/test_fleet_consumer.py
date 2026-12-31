@@ -9,13 +9,8 @@ import pytest
 from flask import Flask
 
 from app.agents.controller_shapes import ReportedSession, SessionView
-from app.agents.fleet_consumer import (
-    FLEET_JOB,
-    FLEET_STREAM_CONNECTED,
-    GONE,
-    FleetConsumer,
-)
-from app.models import Environment
+from app.agents.environment_answers import GONE
+from app.agents.fleet_consumer import FLEET_JOB, FLEET_STREAM_CONNECTED
 from app.services.controller_session_shapes import HeadlessCreateRequest
 from tests.agents.fleet_consumer.support import (
     Consume,
@@ -23,9 +18,11 @@ from tests.agents.fleet_consumer.support import (
     _column,
     _columns,
     _connected,
+    _environment,
     _Heard,
     _ListHook,
 )
+from tests.support.environments import fleet_consumer
 from tests.support.fake_controller import (
     ControllerClient,
     ServedFakeController,
@@ -50,8 +47,11 @@ class TestFleetConsumer:
         fake_controller.add_environment("env-c", status="running")
         _add(
             container,
-            Environment(id="env-a", name="Old name", exempt=False),
-            Environment(id="env-b", name="Bravo", exempt=False, last_state="running"),
+            _environment(
+                "env-a",
+                "Old name",
+            ),
+            _environment("env-b", "Bravo", last_state="running"),
         )
         before = datetime.now(UTC)
 
@@ -62,10 +62,9 @@ class TestFleetConsumer:
         assert a is not None
         assert (a["name"], a["last_state"], a["exempt"]) == ("Alpha", "running", True)
         assert a["last_seen_at"] >= before
-        # A row the list does not name is gone; a listed one Pilot has no row
-        # for gets none.
+        # A row the list does not name is gone; a listed one with no row gets one.
         assert _column(container, "env-b", "last_state") == GONE
-        assert _columns(container, "env-c") is None
+        assert _column(container, "env-c", "last_state") == "running"
         assert fleet_log.matching(r"Fleet stream connected.*") == [
             "Fleet stream connected; 2 environments listed"
         ]
@@ -82,7 +81,7 @@ class TestFleetConsumer:
         fake_controller.unprojectable("env-a")
         _add(
             container,
-            Environment(id="env-a", name="Alpha", exempt=False, last_state="running"),
+            _environment("env-a", "Alpha", last_state="running"),
         )
 
         consume()
@@ -102,7 +101,7 @@ class TestFleetConsumer:
         fake_controller.serve_status("env-a", "hibernating")
         _add(
             container,
-            Environment(id="env-a", name="Alpha", exempt=False, last_state="stopped"),
+            _environment("env-a", "Alpha", last_state="stopped"),
         )
 
         consumer, _ = consume()
@@ -124,7 +123,13 @@ class TestFleetConsumer:
     ) -> None:
         container = committed_app.container
         fake_controller.add_environment("env-a", status="running")
-        _add(container, Environment(id="env-a", name="Alpha", exempt=False))
+        _add(
+            container,
+            _environment(
+                "env-a",
+                "Alpha",
+            ),
+        )
         consumer, _ = consume()
         assert consumer.environment("env-a") is not None
 
@@ -195,7 +200,13 @@ class TestFleetConsumer:
     ) -> None:
         container = committed_app.container
         fake_controller.add_environment("env-a", name="Alpha", status="running")
-        _add(container, Environment(id="env-a", name="Alpha", exempt=False))
+        _add(
+            container,
+            _environment(
+                "env-a",
+                "Alpha",
+            ),
+        )
         consume()
         listed_at = _column(container, "env-a", "last_seen_at")
 
@@ -231,7 +242,13 @@ class TestFleetConsumer:
                 }
             ],
         )
-        _add(container, Environment(id="env-a", name="Downloads-2", exempt=False))
+        _add(
+            container,
+            _environment(
+                "env-a",
+                "Downloads-2",
+            ),
+        )
 
         consume()
 
@@ -250,7 +267,13 @@ class TestFleetConsumer:
         fake_controller.add_environment(
             "env-a", name="Downloads-2", repo="example/Downloads", status="running"
         )
-        _add(container, Environment(id="env-a", name="Downloads-2", exempt=False))
+        _add(
+            container,
+            _environment(
+                "env-a",
+                "Downloads-2",
+            ),
+        )
         consume()
 
         fake_controller.remove_environment("env-a")
@@ -281,7 +304,7 @@ class TestFleetConsumer:
             "started_pod_at": fake_controller.environment("env-a").pod_started_at,
             "stop_due_at": datetime.now(UTC) + timedelta(minutes=5),
         }
-        _add(container, Environment(id="env-a", name="Alpha", exempt=False, **claim))
+        _add(container, _environment("env-a", "Alpha", **claim))
         consume()
 
         if report == "stopped":
@@ -307,10 +330,9 @@ class TestFleetConsumer:
         due = datetime.now(UTC) + timedelta(minutes=5)
         _add(
             container,
-            Environment(
-                id="env-a",
-                name="Alpha",
-                exempt=False,
+            _environment(
+                "env-a",
+                "Alpha",
                 server_started_at=started,
                 stop_due_at=due,
             ),
@@ -332,7 +354,13 @@ class TestFleetConsumer:
     ) -> None:
         container = committed_app.container
         fake_controller.add_environment("env-a", status="running")
-        _add(container, Environment(id="env-a", name="Alpha", exempt=False))
+        _add(
+            container,
+            _environment(
+                "env-a",
+                "Alpha",
+            ),
+        )
         consumer, _ = consume()
         wait_until(lambda: consumer.sessions("env-a") == (), "seeded")
 
@@ -355,7 +383,13 @@ class TestFleetConsumer:
         fake_controller.add_environment("env-b")
         fake_controller.add_environment("env-c")
         fake_controller.serve_status("env-c", "hibernating")
-        _add(container, Environment(id="env-b", name="Beta", exempt=False))
+        _add(
+            container,
+            _environment(
+                "env-b",
+                "Beta",
+            ),
+        )
         first, second = _Heard(), _Heard()
         consume(listeners=(first, second))
 
@@ -468,7 +502,13 @@ class TestFleetConsumer:
         any other."""
         container = committed_app.container
         fake_controller.add_environment("env-a", status="running")
-        _add(container, Environment(id="env-a", name="Alpha", exempt=False))
+        _add(
+            container,
+            _environment(
+                "env-a",
+                "Alpha",
+            ),
+        )
         consumer, _ = consume()
 
         def state() -> str | None:
@@ -495,7 +535,13 @@ class TestFleetConsumer:
         try:
             client_of(container, fake)
             fake.add_environment("env-a", status="running")
-            _add(container, Environment(id="env-a", name="Alpha", exempt=False))
+            _add(
+                container,
+                _environment(
+                    "env-a",
+                    "Alpha",
+                ),
+            )
             # The environment departs after the list has read it, before the
             # list reaches the consumer: its `gone` frame waits on the stream.
             fake.during_list = lambda: fake.remove_environment("env-a")
@@ -518,7 +564,13 @@ class TestFleetConsumer:
     ) -> None:
         container = committed_app.container
         fake_controller.add_environment("env-a", status="running")
-        _add(container, Environment(id="env-a", name="Alpha", exempt=False))
+        _add(
+            container,
+            _environment(
+                "env-a",
+                "Alpha",
+            ),
+        )
         consume(backoff=(0.5, 1.0))
 
         fake_controller.drop_streams()
@@ -572,9 +624,7 @@ class TestFleetConsumer:
         outage = container.controller_outage()
         fake_controller.outage()
         supervisor, coordinator = supervise(container, backoff=(0.1, 0.2))
-        FleetConsumer(
-            container=container, supervisor=supervisor, controller_outage=outage
-        )
+        fleet_consumer(container, supervisor)
 
         coordinator.fire_startup()
 
@@ -614,11 +664,7 @@ class TestFleetConsumer:
         supervisor, coordinator = supervise(
             committed_app.container, controller_configured=False
         )
-        FleetConsumer(
-            container=committed_app.container,
-            supervisor=supervisor,
-            controller_outage=committed_app.container.controller_outage(),
-        )
+        fleet_consumer(committed_app.container, supervisor)
 
         coordinator.fire_startup()
 

@@ -39,6 +39,7 @@ from tests.engine.ingest.support import (
     _errors,
     _ingest,
 )
+from tests.support.environments import add_environment
 from tests.support.fake_sidecar import FakeSidecar, Put
 from tests.support.turns import turn_in_flight
 
@@ -493,7 +494,7 @@ class TestIngestServicePlan:
     ) -> None:
         path = _plan_path(project)
         draft = f"draft-{project.number}/project.md"
-        other = Environment(id="example-env-2", name="Example-2", exempt=False)
+        other = add_environment(session, "example-env-2", "Example-2")
         session.add(other)
         session.add_all(
             SaveError(

@@ -19,7 +19,6 @@ from app.models import (
     Block,
     ClaimAssignment,
     Document,
-    Environment,
     Project,
     Turn,
     User,
@@ -61,6 +60,7 @@ from tests.services.session_start.support_runs import (
     _store_tree,
     _turn_ends,
 )
+from tests.support.environments import environment_rows
 from tests.support.fake_controller import raw_turn
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 
@@ -83,7 +83,7 @@ def _claim_of(
     """A claimed action of a document another run registered, read at that
     run's end with no pass after it, that the work item `run` is named for:
     while `run` is in flight, its run holds the Block."""
-    db.add(Environment(id="writer-env", name="Writer-1", exempt=False))
+    db.add_all(environment_rows("writer-env", "Writer-1"))
     db.flush()
     writer = models.Session(
         project_id=project.id,

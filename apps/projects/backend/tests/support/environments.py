@@ -1,5 +1,8 @@
 """Environment rows and the records around them, for the tests of the core
-of Pilot's environments, of its pool and of its store."""
+of Pilot's environments, of its pool and of its store.
+
+An environment has a row on each side: Agents' is the truth, and today's table has
+the copy. A builder writes both, as they stand once Pilot has touched it."""
 
 import uuid
 from collections.abc import Collection
@@ -10,10 +13,14 @@ from dependency_injector import providers
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.agents.calls import GONE
 from app.agents.controller_shapes import ControllerEnvironment, ReportedEnvironment
 from app.agents.environment_claim_stop import ClaimStop
-from app.agents.environment_service import GONE, EnvironmentService, StartUse
+from app.agents.environment_rows import as_it_is
+from app.agents.environment_service import EnvironmentService, StartUse
 from app.agents.environment_upkeep import EnvironmentUpkeep
+from app.agents.fleet_consumer import FleetConsumer
+from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.models import (
     Document,
@@ -28,7 +35,6 @@ from app.models import (
 )
 from app.models import Session as AgentSession
 from app.models.reference import (
-    EnvironmentUse,
     HoldKind,
     ModelFamily,
     ReasoningEffort,
@@ -42,6 +48,7 @@ from app.services.controller_problems import ControllerProblem
 from app.services.environment_store import STORE_REPOSITORY, EnvironmentStore
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import CLIENT_NAME
+from app.services.supervisor import Supervisor
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import Supervise
 
@@ -51,13 +58,106 @@ ENV = "env-a"
 REPO = "example/Example"
 
 
-def environment_row(db: Session, env_id: str = ENV) -> Environment | None:
-    """The environment's row, read afresh; None with no row."""
+def environment_rows(
+    env_id: str,
+    name: str,
+    *,
+    repo: str | None = None,
+    last_state: str | None = None,
+    halt_requested_at: datetime | None = None,
+    **of_agents: Any,
+) -> tuple[Environment, AgentsEnvironment]:
+    """An environment's two rows, for the test to add: the copy, and Agents' with
+    `of_agents` too."""
+    columns = {
+        "last_seen_at": datetime.now(UTC),
+        "exempt": False,
+        "pooled": False,
+    } | of_agents
+    return (
+        Environment(
+            id=env_id,
+            name=name,
+            repo=repo,
+            last_state=last_state,
+            halt_requested_at=halt_requested_at,
+            as_of=0,
+        ),
+        AgentsEnvironment(
+            id=env_id, name=name, repo=repo, last_state=last_state, **columns
+        ),
+    )
+
+
+def named_alone(env_id: str, name: str, **columns: Any) -> Environment:
+    """The copy of an environment that Agents never told of, for the test to add: a
+    transcript or a conversation names it, and Agents has none of it, so that Pilot's
+    first touch asks the controller."""
+    return Environment(id=env_id, name=name, **columns)
+
+
+def told(db: Session, copy: Environment, **of_agents: Any) -> AgentsEnvironment:
+    """Agents has the environment of a `named_alone` copy from here on, as a report of
+    the controller's left it, and has told of it; Agents' row."""
+    row = AgentsEnvironment(
+        id=copy.id,
+        name=copy.name,
+        repo=copy.repo,
+        last_state=copy.last_state,
+        **{
+            "last_seen_at": datetime.now(UTC),
+            "exempt": False,
+            "pooled": False,
+        }
+        | of_agents,
+    )
+    db.add(row)
+    copy.as_of = 0
+    db.flush()
+    return row
+
+
+def brought(db: Session, container: ServiceContainer, env_id: str = ENV) -> None:
+    """The copy as following Agents leaves it: what Agents' row has now."""
+    answer = as_it_is(db, env_id)
+    assert answer is not None
+    container.environment_copies().take(db, answer)
+
+
+def add_environment(db: Session, env_id: str, name: str, **columns: Any) -> Environment:
+    """`environment_rows` added to the record; the copy."""
+    copy, row = environment_rows(env_id, name, **columns)
+    db.add_all((copy, row))
+    db.flush()
+    return copy
+
+
+def environment_row(db: Session, env_id: str = ENV) -> AgentsEnvironment | None:
+    """Agents' row of the environment, read afresh; None with no row."""
+    return db.scalars(
+        select(AgentsEnvironment)
+        .where(AgentsEnvironment.id == env_id)
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+
+
+def environment_copy(db: Session, env_id: str = ENV) -> Environment | None:
+    """The copy of the environment, read afresh; None with none."""
     return db.scalars(
         select(Environment)
         .where(Environment.id == env_id)
         .execution_options(populate_existing=True)
     ).one_or_none()
+
+
+def add_agents_environment(
+    db: Session, env_id: str, name: str, **columns: Any
+) -> AgentsEnvironment:
+    """`environment_rows` added to the record; Agents' row."""
+    copy, row = environment_rows(env_id, name, **columns)
+    db.add_all((copy, row))
+    db.flush()
+    return row
 
 
 def reported_environment(
@@ -69,13 +169,14 @@ def reported_environment(
     due: datetime | None = None,
     exempt: bool = False,
     for_person: datetime | None = None,
-) -> Environment:
-    """An environment's row, as a report of the controller's left it;
+) -> AgentsEnvironment:
+    """An environment as a report of the controller's left it, Agents' row;
     `started` as Pilot's own start leaves it, its claim on the pod that
     started at `pod`; started for a person last at `for_person`."""
-    row = Environment(
-        id=env_id,
-        name=env_id.title(),
+    return add_agents_environment(
+        db,
+        env_id,
+        env_id.title(),
         exempt=exempt,
         last_state="running",
         last_seen_at=datetime.now(UTC) - timedelta(hours=1),
@@ -84,9 +185,6 @@ def reported_environment(
         stop_due_at=due,
         started_for_person_at=for_person,
     )
-    db.add(row)
-    db.flush()
-    return row
 
 
 def agent_session(
@@ -111,7 +209,7 @@ def chat_run(db: Session, state: SessionState, env_id: str = ENV) -> AgentSessio
     open run, the run's Session in `state`: a chat's turn in flight while it
     is `held`, `starting` or `running`, none at rest."""
     if db.get(Environment, env_id) is None:
-        db.add(Environment(id=env_id, name=env_id.title(), exempt=False))
+        add_environment(db, env_id, env_id.title())
     now = datetime.now(UTC)
     chat = StandaloneChat(
         kind_code=StandaloneChatKind.ENVIRONMENT,
@@ -265,24 +363,22 @@ def pool_environment(
     repo: str = REPO,
     claimed: bool = False,
     delete_due: datetime | None = None,
-) -> Environment:
-    """The row of an environment of Pilot's pool made from `repo`, as the fleet
+) -> AgentsEnvironment:
+    """Agents' row of an environment of Pilot's pool made from `repo`, as the fleet
     reports it `state`; `claimed` as Pilot's own bring-up left it."""
     now = datetime.now(UTC)
-    row = Environment(
-        id=env_id,
-        name=env_id,
-        exempt=False,
+    return add_agents_environment(
+        db,
+        env_id,
+        env_id,
         last_state=state,
-        use_code=EnvironmentUse.POOL,
+        last_seen_at=now - timedelta(hours=1),
+        pooled=True,
         server_created_at=now - timedelta(days=1),
         repo=repo,
         server_started_at=now - timedelta(hours=1) if claimed else None,
         delete_due_at=delete_due,
     )
-    db.add(row)
-    db.flush()
-    return row
 
 
 def idle_pool_environment(
@@ -292,7 +388,7 @@ def idle_pool_environment(
     *,
     repo: str = REPO,
     due_in: timedelta = timedelta(minutes=20),
-) -> Environment:
+) -> AgentsEnvironment:
     """An environment of Pilot's pool made from `repo`, running at the fake,
     managed by Pilot's client, and idle under Pilot's claim on its pod: its
     shutdown due `due_in` from now."""
@@ -315,24 +411,26 @@ def store_environment(
     ago: timedelta = timedelta(days=1),
     by: StoreUpdate | None = None,
 ) -> Environment:
-    """The row of the store the record names: Pilot's own, created from the
+    """The copy of the store the record names: Pilot's own, created from the
     store's repository `ago`, as the fleet reports it `state`; not `seen`, no
-    report has reached it. The Store Update that made it is `by`, or one of its
+    report has reached it, and Agents has none of it. The Store Update that made it is `by`, or one of its
     own, lifted at the instant it was made, so that it holds nothing up and
     stopped nothing. Of two stores the record names the one made last."""
-    now = datetime.now(UTC)
-    made_at = now - ago
-    row = Environment(
-        id=env_id,
-        name=name,
-        exempt=exempt,
-        last_state=state,
-        last_seen_at=now if seen else None,
-        server_created_at=made_at,
-        repo=STORE_REPOSITORY,
-    )
-    db.add(row)
-    db.flush()
+    made_at = datetime.now(UTC) - ago
+    if seen:
+        row = add_environment(
+            db,
+            env_id,
+            name,
+            exempt=exempt,
+            last_state=state,
+            server_created_at=made_at,
+            repo=STORE_REPOSITORY,
+        )
+    else:
+        row = named_alone(env_id, name, last_state=state, repo=STORE_REPOSITORY)
+        db.add(row)
+        db.flush()
     if by is None:
         by = StoreUpdate(
             act_code=StoreUpdateAct.CREATE,
@@ -352,7 +450,10 @@ def not_pilots_own(db: Session, store: Environment) -> None:
     """The row `store_environment` made is a hand-made store's: Pilot created
     it at no Store Update."""
     db.execute(delete(StoreUpdate).where(StoreUpdate.environment_id == store.id))
-    store.server_created_at = store.repo = None
+    store.repo = None
+    row = db.get(AgentsEnvironment, store.id)
+    if row is not None:
+        row.server_created_at = row.repo = None
     db.flush()
 
 
@@ -375,16 +476,14 @@ def store_elsewhere(container: ServiceContainer, db: Session, where: str) -> str
     `create` that recorded another left in it (P-558). The record's own store
     is the test's to make."""
     if where == "hand-made":
-        db.add(
-            Environment(
-                id=HAND_MADE_STORE,
-                name="PilotProjects-hand-made",
-                exempt=True,
-                last_state="running",
-                last_seen_at=datetime.now(UTC),
-            )
+        add_environment(
+            db,
+            HAND_MADE_STORE,
+            "PilotProjects-hand-made",
+            exempt=True,
+            last_state="running",
+            last_seen_at=datetime.now(UTC),
         )
-        db.flush()
         names_the_store(container, HAND_MADE_STORE)
         return HAND_MADE_STORE
     store_environment(
@@ -441,10 +540,24 @@ def invented_project(db: Session) -> Project:
 
 
 def committed_column(container: ServiceContainer, column: str) -> Any:
-    """The committed value of the environment's column; None with no row."""
+    """The committed value of the column of Agents' row; None with no row."""
     with scoped_session(container) as db:
         row = environment_row(db)
         return None if row is None else getattr(row, column)
+
+
+def fleet_consumer(
+    container: ServiceContainer, supervisor: Supervisor
+) -> FleetConsumer:
+    """A fleet consumer on `supervisor`, what it hands on taken by the container's own
+    services."""
+    return FleetConsumer(
+        container=container,
+        supervisor=supervisor,
+        controller_outage=container.controller_outage(),
+        take_usage=container.usage_service().receive,
+        take_list=container.environment_copies().listed,
+    )
 
 
 def claim_stop(

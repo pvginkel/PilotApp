@@ -104,6 +104,16 @@ class FleetView:
         else:
             self._send([view], [])
 
+    def read_again(self) -> None:
+        """Have the pages read what they show of an environment beside the fleet once
+        more, a chat's among them, which they do at each change of the fleet: this
+        change moves nothing of the fleet itself. Before the first read there is no
+        fleet to a page yet, and that read is such a change."""
+        with self._lock:
+            if not self._read:
+                return
+        self._send([], [])
+
     def _send(self, came: list[EnvironmentSchema], left: list[str]) -> None:
         payload = FleetChangedSchema(environments=came, left=left).model_dump(
             mode="json"

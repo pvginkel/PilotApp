@@ -11,6 +11,7 @@ from flask.testing import FlaskClient
 from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
+from app.agents.models import Environment as AgentsEnvironment
 from app.models import (
     FOLLOWED_APPS,
     Document,
@@ -76,7 +77,7 @@ class TestCreateEnvironment:
             "name": "Example-2",
             "store": False,
         }
-        environment = session.get_one(Environment, "example-env-2")
+        environment = session.get_one(AgentsEnvironment, "example-env-2")
         assert (environment.name, environment.server_created_at) == (
             "Example-2",
             None,

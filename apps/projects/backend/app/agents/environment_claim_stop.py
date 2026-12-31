@@ -40,7 +40,7 @@ from app.agents.environment_service import (
     try_lock_environment,
 )
 from app.agents.environment_upkeep import EnvironmentUpkeep
-from app.models import Environment
+from app.agents.models import Environment
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 
 if TYPE_CHECKING:

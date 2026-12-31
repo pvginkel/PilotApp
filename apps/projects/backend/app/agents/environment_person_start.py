@@ -68,8 +68,8 @@ from app.agents.environment_service import (
     newest_error,
 )
 from app.agents.fleet_view import CHANNEL
+from app.agents.models import Environment
 from app.core_exceptions import ExternalServiceException
-from app.models import Environment
 from app.schemas.environments import PersonStartSchema, PersonStartState
 from app.services.controller_outage import ControllerOutage
 from app.services.controller_problems import (

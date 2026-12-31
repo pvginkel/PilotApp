@@ -13,7 +13,6 @@ from app.database import scoped_session
 from app.engine.bus import ProjectChanged
 from app.models import (
     AppPage,
-    Environment,
     Item,
     Project,
     ProjectMember,
@@ -43,7 +42,7 @@ from app.services.wait_service import ReportedTransition
 from app.services.wait_timer import WaitTimer
 from app.services.web_push import VapidKey
 from tests.services.container.support import _state
-from tests.support.environments import store_environment
+from tests.support.environments import environment_rows, store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_push_service import ServedFakePushService
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
@@ -402,7 +401,7 @@ class TestNotificationReconcileWiring:
                     )
                 )
                 # A stopped work item waits on Ada.
-                db.add(Environment(id="env-a", name="A", exempt=False))
+                db.add_all(environment_rows("env-a", "A"))
                 run = AgentSession(
                     project_id=project.id,
                     environment_id="env-a",

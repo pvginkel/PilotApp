@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents import environment_rows as rows
 from app.agents.controller_shapes import ControllerEnvironment
 from app.exceptions import (
     NoServiceUserException,
@@ -50,6 +51,7 @@ from tests.services.publication.support import (
 )
 from tests.support.adoption import FIRST_MENUS
 from tests.support.database import Written, writes
+from tests.support.environments import environment_rows
 from tests.support.publications import (
     SPAWNING,
     call,
@@ -70,14 +72,9 @@ class TestScope:
     its publication names (F152.4)."""
 
     def test_an_environment_the_fleet_stream_reports_is_written_as_reported(
-        self,
-        session: DbSession,
-        publications: PublicationService,
-        monkeypatch: pytest.MonkeyPatch,
+        self, session: DbSession, publications: PublicationService
     ) -> None:
-        """Its name and its exemption are the controller's from the row's
-        first moment, so no timer of Pilot's stops an exempt environment a
-        transcript named first."""
+        """Its name is the controller's from the copy's first moment."""
         report = ControllerEnvironment.model_validate(
             {
                 "envId": "env-9c41",
@@ -107,41 +104,39 @@ class TestScope:
                 "lastEnvActivity": None,
             }
         )
-        monkeypatch.setattr(
-            publications.fleet_consumer, "environment", {"env-9c41": report}.get
-        )
-        before = datetime.now(UTC)
+        rows.report(session, report, datetime.now(UTC))
 
         thread = publications.publish(_camp(environment="env-9c41"))
 
         assert thread.environment_id == "env-9c41"
-        row = session.get_one(Environment, "env-9c41")
-        assert (row.name, row.exempt, row.last_state) == ("Recipes-1", True, "stopped")
-        assert row.last_seen_at is not None and row.last_seen_at >= before
-        assert (row.server_created_at, row.server_started_at) == (None, None)
+        copy = session.get_one(Environment, "env-9c41")
+        assert (copy.name, copy.repo, copy.last_state) == (
+            "Recipes-1",
+            "example/RecipeBox",
+            "stopped",
+        )
+        assert copy.as_of is not None
 
-    def test_an_environment_the_fleet_stream_has_not_given_is_written_named_by_its_id(
+    def test_an_environment_the_fleet_has_not_is_written_named_by_its_id(
         self, session: DbSession, publications: PublicationService
     ) -> None:
-        """With no `last_seen_at`: Pilot's first touch of it asks the
-        controller (`TestEnsureEnvironment`)."""
+        """With no number: Pilot's first touch of it asks the controller
+        (`EnvironmentCopies`)."""
         thread = publications.publish(_camp(environment="env-9c41"))
 
         assert thread.environment_id == "env-9c41"
-        assert session.execute(
-            select(
-                Environment.id,
-                Environment.name,
-                Environment.exempt,
-                Environment.server_created_at,
-                Environment.last_seen_at,
-            )
-        ).all() == [("env-9c41", "env-9c41", False, None, None)]
+        copy = session.get_one(Environment, "env-9c41")
+        assert (copy.name, copy.repo, copy.last_state, copy.as_of) == (
+            "env-9c41",
+            None,
+            None,
+            None,
+        )
 
     def test_an_environment_pilot_holds_is_left_as_it_stands(
         self, session: DbSession, publications: PublicationService
     ) -> None:
-        session.add(Environment(id="env-9c41", name="Recipes-1", exempt=True))
+        session.add_all(environment_rows("env-9c41", "Recipes-1"))
         session.flush()
 
         with writes(session) as wrote:
@@ -149,9 +144,7 @@ class TestScope:
 
         assert thread.environment_id == "env-9c41"
         assert "environments" not in wrote
-        assert session.execute(select(Environment.name, Environment.exempt)).all() == [
-            ("Recipes-1", True)
-        ]
+        assert session.scalars(select(Environment.name)).all() == ["Recipes-1"]
 
     def test_a_repository_is_written_by_its_checkouts_name(
         self, session: DbSession, publications: PublicationService

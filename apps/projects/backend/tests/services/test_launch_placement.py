@@ -22,7 +22,6 @@ from app import models
 from app.database import scoped_session
 from app.models import (
     ComponentVersion,
-    Environment,
     Launch,
     ProgressStep,
     Project,
@@ -37,6 +36,7 @@ from app.services.pilot_work_service import Worker
 from tests.support import publications, transcripts
 from tests.support.adoption import adopted_project
 from tests.support.database import writes
+from tests.support.environments import add_environment
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import wait_until
 from tests.support.transcripts import CAMP, OTHER, STARTED, SUB_AGENT
@@ -731,7 +731,7 @@ def _committed_run(db: DbSession) -> uuid.UUID:
     db.add(person)
     db.flush()
     project = Project(created_by_user_id=person.id)
-    environment = Environment(id="recipe-box-1", name="RecipeBox-1", exempt=False)
+    environment = add_environment(db, "recipe-box-1", "RecipeBox-1")
     db.add_all([project, environment])
     db.flush()
     run = models.Session(

@@ -341,10 +341,9 @@ class TestTheCallersEnvironment:
         _open(conversations, opened, service_user)
 
         row = session.get_one(Environment, CALLER)
-        assert (row.name, row.last_state, row.server_created_at, row.repo) == (
+        assert (row.name, row.last_state, row.repo) == (
             CALLER_NAME,
             "running",
-            None,
             "example/Example",
         )
 
@@ -361,7 +360,7 @@ class TestTheCallersEnvironment:
         )
 
         row = session.get_one(Environment, "other-fleet-7c1d")
-        assert (row.name, row.last_state, row.server_created_at) == (
+        assert (row.name, row.last_state, row.as_of) == (
             "other-fleet-7c1d",
             None,
             None,

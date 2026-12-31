@@ -38,7 +38,6 @@ from tests.services.session_start.support import (
     _env,
     _read,
     _Recording,
-    _row,
     _services,
     _turns,
     _usage,
@@ -59,6 +58,7 @@ from tests.services.session_start.support_runs import (
     _turn_ends,
     _walled_end,
 )
+from tests.support.environments import environment_rows
 from tests.support.supervisor import Supervise, wait_until
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -211,7 +211,7 @@ class TestWhenItGoes:
         """The controller may refuse the delete for a while, and a run nudged
         before it lands would stop at the file again."""
         halted = _halted_end(starts, fake, session, project)
-        environment = _row(session, _env(session, halted.id))
+        environment = session.get_one(Environment, _env(session, halted.id))
         environment.halt_requested_at = datetime.now(UTC)
         _usage(session, week=0.5, five_hour=0.1)
         asked = _nudges_asked(starts, monkeypatch)
@@ -222,7 +222,7 @@ class TestWhenItGoes:
         assert asked == []
         assert _read(session, halted.id).nudge_owed_at is not None
 
-        environment = _row(session, environment.id)
+        session.refresh(environment)
         environment.halt_requested_at = None
         session.flush()
         starts.run_nudge_timer(session)
@@ -239,7 +239,9 @@ class TestWhenItGoes:
         project: Project,
     ) -> None:
         halted = _ended(starts, fake, session, project)
-        _row(session, _env(session, halted.id)).halt_requested_at = datetime.now(UTC)
+        session.get_one(
+            Environment, _env(session, halted.id)
+        ).halt_requested_at = datetime.now(UTC)
         session.flush()
 
         starts._nudge_one(session, halted.id)
@@ -254,13 +256,8 @@ class TestWhenItGoes:
         project: Project,
     ) -> None:
         halted = _ended(starts, fake, session, project)
-        session.add(
-            Environment(
-                id="env-other",
-                name="Other",
-                exempt=False,
-                halt_requested_at=datetime.now(UTC),
-            )
+        session.add_all(
+            environment_rows("env-other", "Other", halt_requested_at=datetime.now(UTC))
         )
         session.flush()
 
@@ -284,7 +281,9 @@ class TestWhenItGoes:
         _hard_stop(hard_starts)
         _turn_ends(hard_starts, fake, stopped, "interrupted")
         for run in (walled, stopped):
-            _row(session, _env(session, run.id)).halt_requested_at = datetime.now(UTC)
+            session.get_one(
+                Environment, _env(session, run.id)
+            ).halt_requested_at = datetime.now(UTC)
         _usage(session, week=0.5, five_hour=0.1)
 
         _nudge(hard_starts)

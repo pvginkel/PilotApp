@@ -17,6 +17,7 @@ from app.models.reference import (
     TurnCause,
 )
 from app.services.container import ServiceContainer
+from tests.support.environments import add_environment
 
 SUBJECT = "subject-ada"
 
@@ -62,7 +63,7 @@ def _environment(
     repo: str | None = REPO,
     state: str | None = "running",
 ) -> Environment:
-    row = Environment(id=env_id, name=name, repo=repo, exempt=False, last_state=state)
+    row = add_environment(db, env_id, name, repo=repo, last_state=state)
     db.add(row)
     db.flush()
     return row

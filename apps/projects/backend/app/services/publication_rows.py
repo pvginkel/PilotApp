@@ -4,7 +4,7 @@ the held rows past the last removed in one statement (`bulk_write`), and the
 count of what a replay at rest writes (DB decision 81 point 2)
 (`PublicationService`)."""
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from typing import Any
 
@@ -12,7 +12,6 @@ from sqlalchemy import BigInteger, Select, any_, delete, literal
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 
-from app.agents.fleet_consumer import FleetConsumer
 from app.app_config import AppSettings
 from app.dashboard.assembly import CatalogueService
 from app.models import Call, ToolCall
@@ -68,20 +67,20 @@ class RowsLayer:
         db: Session,
         app_settings: AppSettings,
         adoption_service: AdoptionService,
-        fleet_consumer: FleetConsumer,
+        mention_environment: Callable[[Session, str], None],
         catalogue_service: CatalogueService,
     ) -> None:
         """
         Args:
-            fleet_consumer: The fleet stream's latest report of each
-                environment, for the row of one a call names first
+            mention_environment: Has a row of an environment there, by its id,
+                in the transaction of the call that names it
             catalogue_service: The dashboard's catalogue, which holds the
                 reference entities' rows and is dropped where a call adds one
         """
         self.db = db
         self.app_settings = app_settings
         self.adoption_service = adoption_service
-        self.fleet_consumer = fleet_consumer
+        self.mention_environment = mention_environment
         self.catalogue_service = catalogue_service
         self._labels = LabelWrite(db)
         self._commits = CommitWrite(db)

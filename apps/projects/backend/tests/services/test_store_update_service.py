@@ -14,7 +14,7 @@ from sqlalchemy import ColumnElement, func, select, text
 from sqlalchemy.orm import Session
 
 from app import models
-from app.agents.environment_service import GONE
+from app.agents.calls import GONE
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException
 from app.models import Item, Project, StoreUpdate, User

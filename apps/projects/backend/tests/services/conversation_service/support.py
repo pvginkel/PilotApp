@@ -14,7 +14,7 @@ from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import EnvironmentService
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, _Delivery
-from app.models import Conversation, Environment, Project, Turn, User
+from app.models import Conversation, Project, Turn, User
 from app.models.reference import (
     ProjectState,
     RecordKind,
@@ -37,7 +37,7 @@ from app.services.supervisor import LoopHandle
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
-from tests.support.environments import store_environment
+from tests.support.environments import environment_rows, store_environment
 from tests.support.fake_controller import ServedFakeController, client_of
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import Supervise
@@ -135,6 +135,7 @@ def _starts(
     )
     starts = SessionStartService(
         container=container,
+        environment_copies=container.environment_copies(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,
@@ -164,6 +165,8 @@ def _conversations(
             db=container.db_session(),
             controller_environments=container.controller_environments,
             controller_configured=True,
+            environment_copies=container.environment_copies(),
+            first_reported=container.environment_service().first_reported,
         ),
         chat_close_service=container.chat_close_service(),
         brain_model="opus",
@@ -330,8 +333,8 @@ def _committed_idle(
             slug="soup-club",
             name="Soup club",
         )
-        db.add_all([project, Environment(id=CALLER, name=CALLER_NAME, exempt=False)])
-        store_environment(db, name="PilotProjects", exempt=True, state=None, seen=False)
+        db.add_all([project, *environment_rows(CALLER, CALLER_NAME)])
+        store_environment(db, name="PilotProjects", exempt=True, state=None)
         now = datetime.now(UTC)
         run = models.Session(
             project_id=project.id,

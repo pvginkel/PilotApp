@@ -12,7 +12,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.environment_service import GONE, EnvironmentService
+from app.agents.calls import GONE
+from app.agents.models import Environment as AgentsEnvironment
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ManifestChanged, ProjectChanged, TreeHashMoved
@@ -64,7 +65,7 @@ from tests.services.store_updater.support import (
     _update,
     _work_item,
 )
-from tests.support.environments import names_the_store
+from tests.support.environments import environment_rows, names_the_store, told
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.store_updates import hold, lift, stopped_job
@@ -140,7 +141,7 @@ class TestRestart:
 
         restarted = _update(session, update.id)
         assert (restarted.acted_at is not None, restarted.error) == (True, None)
-        row = session.get_one(Environment, OTHER_ENV)
+        row = session.get_one(AgentsEnvironment, OTHER_ENV)
         assert (row.server_created_at, row.name) == (None, "Example-2")
         assert restarted.environment_id == OTHER_ENV
         assert [call for call in fake.calls if "/restart" in call] == [
@@ -401,6 +402,7 @@ class TestChatsInTheStore:
         session: DbSession,
     ) -> None:
         """A turn still ending then has its close's record at its end."""
+        told(session, session.get_one(Environment, STORE_ENVIRONMENT_ID))
         running = _chat_run(
             session,
             SessionState.RUNNING,
@@ -409,7 +411,7 @@ class TestChatsInTheStore:
         )
         idle = _chat_run(session, SessionState.IDLE, controller_session="claude-idle")
         held = _chat_run(session, SessionState.HELD, pilot=True, env_id=None)
-        session.add(Environment(id=OTHER_ENV, name="Example-2", exempt=False))
+        session.add_all(environment_rows(OTHER_ENV, "Example-2"))
         session.flush()
         elsewhere = _chat_run(
             session,
@@ -489,7 +491,7 @@ class TestChatsInTheStore:
         fake: ServedFakeController,
         session: DbSession,
     ) -> None:
-        session.add(Environment(id=OTHER_ENV, name="Example-2", exempt=False))
+        session.add_all(environment_rows(OTHER_ENV, "Example-2"))
         session.flush()
         run = _chat_run(session, SessionState.RUNNING, env_id=OTHER_ENV)
         update = hold(session, StoreUpdateAct.RESTART)
@@ -599,9 +601,7 @@ class TestChatsInTheStore:
             relay_service=container.relay_service(),
             session_start_service=starts,
             session_record_service=container.session_record_service(),
-            environment_service=EnvironmentService(
-                container=container, stop_after_seconds=1800
-            ),
+            environment_copies=container.environment_copies(),
             controller_configured=True,
             brain_model="opus",
             brain_reasoning_effort="xhigh",

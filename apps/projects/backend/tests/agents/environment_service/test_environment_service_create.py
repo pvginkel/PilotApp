@@ -1,21 +1,20 @@
 """Environments on demand, the core every use of Pilot's own shares: the managed create and the settle (design 2 §13.2, §13.3, §13.5; F88.1, F73.1; DB 233, 239)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 from flask import Flask
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.environment_rows import report
 from app.agents.environment_service import (
     ClaimedStart,
     EnvironmentService,
     EnvironmentStartFailed,
 )
+from app.agents.models import Environment
 from app.database import scoped_session
-from app.models import Environment
-from app.models.reference import EnvironmentUse
-from app.services.container import ServiceContainer
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import CLIENT_NAME
@@ -24,19 +23,16 @@ from tests.agents.environment_service.support import (
     _armed_around,
     _pod,
     _service,
-    _unreported,
 )
 from tests.support.environments import (
     ENV,
     REPO,
-    STOP_AFTER,
     claim_of,
     environment_row,
     idle_pool_environment,
     reported_environment,
 )
 from tests.support.fake_controller import ControllerClient, ServedFakeController
-from tests.support.publications import whole
 
 
 def _stops(fake: FakeController, env_id: str = ENV) -> list[str]:
@@ -92,101 +88,6 @@ class TestEnsureEnvironment:
         assert row is not None and (row.name, row.last_state) == ("Env-A", "running")
         assert fake_controller.calls == []
 
-    def test_a_row_no_report_has_reached_takes_the_controllers_report(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        """The row as a publication or a Conversation's opening writes it
-        with no report: its name and its exemption are the controller's from
-        Pilot's first touch, and what Pilot set on it stays."""
-        claimed = datetime.now(UTC) - timedelta(minutes=5)
-        held = _unreported(session, server_started_at=claimed)
-        fake_controller.add_environment(
-            ENV, name="Alpha", status="running", exempt=True
-        )
-        before = datetime.now(UTC)
-
-        environments.ensure_environment(session, ENV)
-
-        assert (held.name, held.last_state, held.exempt) == ("Alpha", "running", True)
-        assert held.last_seen_at is not None and held.last_seen_at >= before
-        assert held.server_started_at == claimed
-        assert fake_controller.calls == [f"GET /environments/{ENV}"]
-
-    @pytest.mark.parametrize("exempt", [False, True])
-    def test_one_no_report_had_reached_keeps_its_deadline(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-        exempt: bool,
-    ) -> None:
-        due = datetime.now(UTC) + STOP_AFTER
-        _unreported(session, stop_due_at=due)
-        fake_controller.add_environment(ENV, status="running", exempt=exempt)
-
-        environments.ensure_environment(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None
-        assert (row.exempt, row.stop_due_at) == (exempt, due)
-
-    def test_a_reported_row_is_not_asked_about_again(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        _unreported(session)
-        fake_controller.add_environment(ENV, name="Alpha")
-        environments.ensure_environment(session, ENV)
-        fake_controller.set_exempt(ENV, True)
-
-        environments.ensure_environment(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None and (row.name, row.exempt) == ("Alpha", False)
-        assert fake_controller.calls == [f"GET /environments/{ENV}"]
-
-    def test_a_row_no_report_has_reached_of_one_the_controller_lacks_is_not_found(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        _unreported(session)
-
-        with pytest.raises(ControllerProblem) as raised:
-            environments.ensure_environment(session, ENV)
-
-        assert raised.value.problem_type is ControllerProblemType.NOT_FOUND
-        row = environment_row(session)
-        assert row is not None
-        assert (row.name, row.exempt, row.last_seen_at) == (ENV, False, None)
-
-    def test_the_row_a_publication_wrote_takes_the_controllers_report(
-        self,
-        environments: EnvironmentService,
-        container: ServiceContainer,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        """An environment a transcript names before Pilot touched it, the
-        fleet stream down: Pilot's first touch names and exempts it."""
-        container.publication_service().publish(whole(environment=ENV))
-        written = environment_row(session)
-        assert written is not None
-        assert (written.name, written.exempt, written.last_seen_at) == (
-            ENV,
-            False,
-            None,
-        )
-        fake_controller.add_environment(ENV, name="Alpha", exempt=True)
-
-        environments.ensure_environment(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None and (row.name, row.exempt) == ("Alpha", True)
-
     def test_the_row_is_the_callers_to_commit(
         self,
         environments: EnvironmentService,
@@ -212,7 +113,7 @@ class TestEnsureEnvironment:
 
 class TestEnsureReported:
     """The row of an environment a work item is placed in by name: the
-    controller is asked whether Pilot has the row or not (DB 344)."""
+    controller is asked whether there is a row or not (DB 344)."""
 
     def test_the_first_touch_makes_the_row_from_the_controllers_report(
         self,
@@ -229,7 +130,7 @@ class TestEnsureReported:
         row = environment_row(session)
         assert row is not None
         assert (row.name, row.last_state, row.exempt) == ("Alpha", "running", False)
-        assert (row.use_code, row.repo) == (None, "example/Downloads")
+        assert (row.pooled, row.repo) == (False, "example/Downloads")
         assert (row.server_created_at, row.server_started_at) == (None, None)
 
     def test_a_row_a_report_has_reached_is_left_as_it_is_the_controller_asked(
@@ -246,22 +147,6 @@ class TestEnsureReported:
         row = environment_row(session)
         assert row is not None and (row.name, row.last_state) == ("Env-A", "running")
         assert fake_controller.calls == [f"GET /environments/{ENV}"]
-
-    def test_a_row_no_report_has_reached_takes_the_report(
-        self,
-        environments: EnvironmentService,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        held = _unreported(session)
-        fake_controller.add_environment(
-            ENV, name="Alpha", status="stopped", exempt=True
-        )
-
-        environments.ensure_reported(session, ENV)
-
-        assert (held.name, held.last_state, held.exempt) == ("Alpha", "stopped", True)
-        assert held.last_seen_at is not None
 
     def test_a_row_a_report_has_reached_is_left_unlocked(
         self,
@@ -405,23 +290,23 @@ class TestCreate:
 
 
 class TestRecordCreated:
-    @pytest.mark.parametrize("use", [EnvironmentUse.POOL, None])
-    def test_the_row_is_pilots_own_of_its_use_its_claim_the_creates(
+    @pytest.mark.parametrize("pooled", [True, False])
+    def test_the_row_is_pilots_own_and_the_pools_or_not_its_claim_the_creates(
         self,
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
         session: Session,
-        use: EnvironmentUse | None,
+        pooled: bool,
     ) -> None:
         created = environments.create(REPO, "camp", ClaimedStart(environments))
         before = datetime.now(UTC)
 
-        environments.record_created(session, created, REPO, use)
+        environments.record_created(session, created, REPO, pooled=pooled)
 
         row = environment_row(session, created.env_id)
         assert row is not None
-        assert (row.use_code, row.name, row.repo, row.exempt, row.last_state) == (
-            use,
+        assert (row.pooled, row.name, row.repo, row.exempt, row.last_state) == (
+            pooled,
             "camp",
             REPO,
             False,
@@ -443,10 +328,36 @@ class TestRecordCreated:
     ) -> None:
         created = environments.create(REPO, "camp", ClaimedStart(environments))
 
-        environments.record_created(session, created, REPO, None)
+        environments.record_created(session, created, REPO, pooled=False)
         session.rollback()
 
         assert environment_row(session, created.env_id) is None
+
+    def test_what_the_stream_told_of_it_first_stays(
+        self,
+        environments: EnvironmentService,
+        fake_controller: ServedFakeController,
+        session: Session,
+    ) -> None:
+        """Agents has a row of every environment of the fleet, so a frame of the new one
+        can make it before the create's answer is recorded, and is newer than that."""
+        created = environments.create(REPO, "camp", ClaimedStart(environments))
+        running = created.model_copy(
+            update={"status": "running", "repo": "example/Moved", "name": "dune"}
+        )
+        report(session, running, datetime.now(UTC))
+
+        environments.record_created(session, created, REPO, pooled=True)
+
+        row = environment_row(session, created.env_id)
+        assert row is not None
+        assert (row.last_state, row.repo, row.name) == (
+            "running",
+            "example/Moved",
+            "dune",
+        )
+        assert row.pooled
+        assert row.server_started_at == row.server_created_at is not None
 
 
 class TestSettle:
@@ -457,7 +368,7 @@ class TestSettle:
         session: Session,
     ) -> None:
         created = environments.create(REPO, "camp", ClaimedStart(environments))
-        environments.record_created(session, created, REPO, EnvironmentUse.POOL)
+        environments.record_created(session, created, REPO, pooled=True)
 
         settled = environments.settle(created.env_id, ClaimedStart(environments))
 
@@ -470,7 +381,7 @@ class TestSettle:
         (wait,) = fake_controller.calls[1:]
         assert wait.startswith(f"GET /environments/{created.env_id}?wait=settled")
 
-    @pytest.mark.parametrize("use", [EnvironmentUse.POOL, None])
+    @pytest.mark.parametrize("pooled", [True, False])
     @pytest.mark.parametrize("elsewhere", ["stopped-and-started", "recreated"])
     def test_one_of_pilots_own_settled_on_another_pod_keeps_its_claim_on_it(
         self,
@@ -478,12 +389,12 @@ class TestSettle:
         fake_controller: ServedFakeController,
         session: Session,
         elsewhere: str,
-        use: EnvironmentUse | None,
+        pooled: bool,
     ) -> None:
         # Close-out B1: every pod of Pilot's own is Pilot's (§13.5), one
         # KubeCoder replaced among them.
         created = environments.create(REPO, "camp", ClaimedStart(environments))
-        environments.record_created(session, created, REPO, use)
+        environments.record_created(session, created, REPO, pooled=pooled)
         environments.settle(created.env_id, ClaimedStart(environments))
         started, old, _ = claim_of(environment_row(session, created.env_id))
         if elsewhere == "recreated":
@@ -508,7 +419,7 @@ class TestSettle:
     ) -> None:
         fake_controller.settle_creates(status)
         created = environments.create(REPO, "camp", ClaimedStart(environments))
-        environments.record_created(session, created, REPO, EnvironmentUse.POOL)
+        environments.record_created(session, created, REPO, pooled=True)
 
         with pytest.raises(EnvironmentStartFailed, match=f"it settled {status}"):
             environments.settle(created.env_id, ClaimedStart(environments))

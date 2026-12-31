@@ -47,7 +47,7 @@ class TestTestingLineGuardApi:
         [crossing] = taken.get_json()["crossings"]
         assert crossing.startswith("One transaction has touched tables of both sides")
         assert "in app/api/testing_line_guard.py:cross_the_line" in crossing
-        assert "FROM agents.app_events" in crossing
+        assert "FROM agents." in crossing
         assert again.get_json() == {"crossings": []}
         # The app's, to the suite's guard as well.
         assert len(line_guard.drain()) == 1

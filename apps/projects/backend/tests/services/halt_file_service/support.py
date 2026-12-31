@@ -13,6 +13,7 @@ from app.services.container import ServiceContainer
 from app.services.halt_file_service import HALT_FILE, HALT_FILE_JOB, HaltFileService
 from app.services.start_gate import WorkSlots
 from app.services.supervisor import LoopHandle
+from tests.support.environments import add_environment
 from tests.support.fake_controller import ServedFakeController
 from tests.support.supervisor import Supervise
 
@@ -58,7 +59,7 @@ def _environment(
     """An environment the fake runs, its row with it; with `requested`, the
     halt file written there."""
     fake.add_environment(env_id, status="running")
-    row = Environment(id=env_id, name=env_id, exempt=False, last_state="running")
+    row = add_environment(db, env_id, env_id, last_state="running")
     if requested:
         fake.put_file(env_id, HALT_FILE, b"")
         row.halt_requested_at = datetime.now(UTC)

@@ -10,13 +10,14 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.database import scoped_session
-from app.models import Environment, ProgressStep, Project, SessionRecord, Turn, User
+from app.models import ProgressStep, Project, SessionRecord, Turn, User
 from app.models.reference import ProgressState, RecordKind, SessionState, TurnCause
 from app.services.container import ServiceContainer
 from tests.api.external.support import answered, refused, sentence
 from tests.api.projects.support import BASE_URL, _make, _running
 from tests.conftest_infrastructure import wait_for_the_sign_in_check
 from tests.support.core import OwnCore, RunningCore
+from tests.support.environments import add_environment
 from tests.support.estimates import listed, timed
 from tests.support.people import put_person
 from tests.support.working_on import AT, Camp
@@ -441,7 +442,7 @@ class TestWhoAsks:
         with scoped_session(app.container) as db:
             put_person(app.container, "ada", "Ada Example")
             made = _make(app.container, name="Recipe box")
-            environment = Environment(id="env-1", name="Env-1", exempt=False)
+            environment = add_environment(db, "env-1", "Env-1")
             db.add(environment)
             db.flush()
             run = _running(app.container, db, made, environment, "Scale the recipes")

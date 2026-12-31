@@ -18,11 +18,11 @@ from app.agents.environment_claim_stop import ClaimStop
 from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import EnvironmentService
 from app.agents.environment_upkeep import EnvironmentUpkeep
+from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, WorkMoved
 from app.models import Environment, Project, Turn, UsageReading, User, WindowShare, Work
 from app.models.reference import (
-    EnvironmentUse,
     ProjectState,
     RecordKind,
     SessionState,
@@ -46,7 +46,7 @@ from app.services.turn_end_read_service import TurnEndReadService
 from app.services.usage_halts import UsageHalts
 from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
-from tests.support.environments import store_environment
+from tests.support.environments import add_agents_environment, store_environment
 from tests.support.fake_controller import FAKE_CONTROLLER_TOKEN, ServedFakeController
 from tests.support.supervisor import Supervise
 
@@ -267,6 +267,7 @@ def _services(
     )
     starts = SessionStartService(
         container=container,
+        environment_copies=container.environment_copies(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,
@@ -377,8 +378,8 @@ def _env(db: DbSession, run_id: uuid.UUID) -> str:
     return env_id
 
 
-def _row(db: DbSession, env_id: str) -> Environment:
-    return db.get_one(Environment, env_id, populate_existing=True)
+def _row(db: DbSession, env_id: str) -> AgentsEnvironment:
+    return db.get_one(AgentsEnvironment, env_id, populate_existing=True)
 
 
 def _moves(events: list[EngineEvent]) -> list[EngineEvent]:
@@ -468,26 +469,26 @@ def _free(
     name: str | None = None,
     freed_at: datetime | None = None,
     state: EnvironmentStatus = "stopped",
-) -> Environment:
+) -> AgentsEnvironment:
     """An environment of Pilot's own made from the repository, free and
     `state`, running under Pilot's claim on its pod, its row as the fleet
     reports it, its delete deadline set from `freed_at`."""
     fake.add_environment(env_id, name=name, repo=REPO, status=state)
     now = datetime.now(UTC)
-    row = Environment(
-        id=env_id,
-        name=name or env_id,
-        exempt=False,
+    row = add_agents_environment(
+        db,
+        env_id,
+        name or env_id,
+        last_seen_at=now,
         last_state=state,
-        use_code=EnvironmentUse.POOL,
         server_created_at=now - timedelta(days=2),
         repo=REPO,
         delete_due_at=(freed_at or now - timedelta(hours=1)) + DELETE_AFTER,
+        pooled=True,
     )
     if state == "running":
         row.server_started_at = now - timedelta(hours=1)
         row.started_pod_at = fake.environment(env_id).pod_started_at
-    db.add(row)
     db.flush()
     return row
 

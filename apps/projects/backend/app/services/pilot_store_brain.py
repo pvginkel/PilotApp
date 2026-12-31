@@ -10,7 +10,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.calls import Agents
-from app.agents.environment_service import EnvironmentService
 from app.engine.attachments import AttachService
 from app.engine.documents import DocumentService
 from app.engine.ingest import IngestService
@@ -22,6 +21,7 @@ from app.models import Session as AgentSession
 from app.models.reference import ChatKind, ProjectState, Surface, UserKind
 from app.services.brief_service import BriefService
 from app.services.effect_service import EffectService
+from app.services.environment_copies import EnvironmentCopies
 from app.services.pilot_server import bearer_session, no_turn, turn_running
 from app.services.project_service import ProjectService
 from app.services.project_uses import project_id_of
@@ -58,7 +58,7 @@ class BrainLayer:
         ingest_service: IngestService,
         attach_service: AttachService,
         brief_service: BriefService,
-        environment_service: EnvironmentService,
+        environment_copies: EnvironmentCopies,
         wait_service: WaitService,
         agents: Agents,
         session_uses: SessionUses,
@@ -73,7 +73,7 @@ class BrainLayer:
         self.ingest_service = ingest_service
         self.attach_service = attach_service
         self.brief_service = brief_service
-        self.environment_service = environment_service
+        self.environment_copies = environment_copies
         self.wait_service = wait_service
         self.agents = agents
         self.session_uses = session_uses

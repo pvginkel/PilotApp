@@ -18,7 +18,9 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.environment_service import GONE, EnvironmentStartFailed
+from app.agents.calls import GONE
+from app.agents.environment_service import EnvironmentStartFailed
+from app.agents.models import Environment as AgentsEnvironment
 from app.core_exceptions import ExternalServiceException
 from app.models import Chat, Conversation, Environment, Project, User
 from app.models.reference import SessionState
@@ -206,7 +208,7 @@ class TestRun:
         reset = _update(session, update.id)
         assert (reset.acted_at is not None, reset.environment_id) == (True, store.id)
         session.refresh(store)
-        assert (store.name, store.exempt) == ("PilotProjects", True)
+        assert store.name == "PilotProjects"
         assert fake.environment(STORE_ENVIRONMENT_ID).resets == 1
 
     def test_while_the_record_names_none_it_resets_the_settings_store(
@@ -229,7 +231,7 @@ class TestRun:
 
         reset = _update(session, update.id)
         assert (reset.acted_at is not None, reset.environment_id) == (True, OTHER_ENV)
-        row = session.get_one(Environment, OTHER_ENV)
+        row = session.get_one(AgentsEnvironment, OTHER_ENV)
         assert (row.server_created_at, row.name) == (None, "Example-2")
         assert fake.environment(OTHER_ENV).resets == 1
         assert fake.environment(STORE_ENVIRONMENT_ID).resets == 0

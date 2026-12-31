@@ -9,8 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.calls import GONE
 from app.agents.environment_person_start import DELETED
-from app.agents.environment_service import GONE
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, StandaloneChat, Turn, User
 from app.models.reference import (
@@ -66,6 +66,7 @@ from tests.services.standalone_chat.support import (
     _with_folder,
 )
 from tests.support.agents import no_answer, unanswered
+from tests.support.environments import environment_rows
 
 ENV_2 = "example-camp-4d5e6f"
 
@@ -379,7 +380,7 @@ class TestThePick:
         person: User,
     ) -> None:
         chat_id = _gone(services, chats, session, container, fake, person)
-        chats.environment_service.ensure_environment(session, ENV_2)
+        chats.environment_copies.touch_within(session, ENV_2)
         session.get_one(Environment, ENV_2).last_state = GONE
 
         with pytest.raises(InvalidOperationException) as refused:
@@ -611,7 +612,7 @@ class TestItsEnvironmentsName:
         self, session: DbSession, person: User
     ) -> None:
         """As a transcript's publication writes it (`reported_columns`)."""
-        session.add(Environment(id=ENV, name=ENV, exempt=False))
+        session.add_all(environment_rows(ENV, ENV))
         chat = StandaloneChat(
             kind_code=StandaloneChatKind.ENVIRONMENT,
             environment_id=ENV,

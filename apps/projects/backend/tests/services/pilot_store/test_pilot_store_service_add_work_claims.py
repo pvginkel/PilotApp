@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.models import Environment as AgentsEnvironment
 from app.engine.claims import standing
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, Item, Project, ResearchAssignment, Turn, Work
@@ -35,6 +36,7 @@ from tests.services.pilot_store.support import (
     _service,
     _starting,
 )
+from tests.support.environments import environment_rows
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.grants import store_grants
@@ -86,7 +88,7 @@ class TestPilotStoreServiceAddWork:
             started.cwd,
             started.agent,
         ) == (SessionState.STARTING, ELSEWHERE, "/work/Elsewhere", "reviewer")
-        named = session.get_one(Environment, ELSEWHERE)
+        named = session.get_one(AgentsEnvironment, ELSEWHERE)
         assert (named.name, named.server_created_at, named.repo) == (
             "Elsewhere-1",
             None,
@@ -148,7 +150,7 @@ class TestPilotStoreServiceAddWork:
     ) -> None:
         if known_to_pilot:
             # A conversation's caller the controller had no report on.
-            session.add(Environment(id=ELSEWHERE, name=ELSEWHERE, exempt=False))
+            session.add_all(environment_rows(ELSEWHERE, ELSEWHERE))
             session.flush()
         run = _brain(session, _opened(session, project), environment)
 

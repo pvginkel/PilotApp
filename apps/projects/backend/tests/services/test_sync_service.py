@@ -14,7 +14,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.environment_service import GONE, ClaimedStart
+from app.agents.calls import GONE
+from app.agents.environment_service import ClaimedStart
+from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ErrorsResolved
 from app.engine.ingest import PathKind
@@ -41,7 +43,11 @@ from app.services.sync_service import (
     Reconciled,
     SyncService,
 )
-from tests.support.environments import names_the_store, store_environment
+from tests.support.environments import (
+    add_environment,
+    names_the_store,
+    store_environment,
+)
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, SYNC_TOKEN
 from tests.support.locks import in_thread, lock_waits
@@ -213,7 +219,7 @@ class TestSyncService:
         _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
 
         session.refresh(environment)
-        assert (environment.name, environment.exempt) == ("Example-1", False)
+        assert environment.name == "Example-1"
         assert fake_controller.calls == []
 
     def test_admit_with_a_controller_gives_a_row_no_report_has_reached_its_report(
@@ -233,11 +239,7 @@ class TestSyncService:
         _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
 
         session.refresh(store)
-        assert (store.name, store.exempt, store.last_state) == (
-            "Store",
-            True,
-            "running",
-        )
+        assert (store.name, store.last_state) == ("Store", "running")
         assert fake_controller.calls == [f"GET /environments/{STORE_ENVIRONMENT_ID}"]
 
     def test_the_store_the_sync_admits_is_started_and_never_armed(
@@ -259,8 +261,8 @@ class TestSyncService:
 
         assert settled.status == "running"
         store = session.scalars(
-            select(Environment)
-            .where(Environment.id == STORE_ENVIRONMENT_ID)
+            select(AgentsEnvironment)
+            .where(AgentsEnvironment.id == STORE_ENVIRONMENT_ID)
             .execution_options(populate_existing=True)
         ).one()
         assert store.server_started_at is not None
@@ -694,7 +696,7 @@ class TestSyncService:
     ) -> None:
         _open(session, _project(session, person), "camp")
         draft = f"draft-{project.number}"
-        other = Environment(id="example-env-2", name="Example-2", exempt=False)
+        other = add_environment(session, "example-env-2", "Example-2")
         session.add(other)
         session.add_all(
             [
@@ -876,11 +878,7 @@ class TestSyncServiceBySetting:
         _sync(container).admit(BEARER, SETTING_STORE, "2")
 
         store = session.get_one(Environment, SETTING_STORE)
-        assert (store.name, store.exempt, store.server_created_at) == (
-            SETTING_STORE,
-            False,
-            None,
-        )
+        assert (store.name, store.as_of) == (SETTING_STORE, None)
 
     def test_admit_with_a_controller_makes_the_stores_environment_from_its_report(
         self,
@@ -898,11 +896,7 @@ class TestSyncServiceBySetting:
         _sync(container).admit(BEARER, SETTING_STORE, "2")
 
         store = session.get_one(Environment, SETTING_STORE)
-        assert (store.name, store.exempt, store.last_state) == (
-            "Store",
-            True,
-            "running",
-        )
+        assert (store.name, store.last_state) == ("Store", "running")
         assert fake_controller.calls == [f"GET /environments/{SETTING_STORE}"]
 
     def test_admit_with_a_controller_that_does_not_report_the_store_makes_no_row(

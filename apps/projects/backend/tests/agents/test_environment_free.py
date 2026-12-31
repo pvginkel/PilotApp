@@ -8,7 +8,8 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.agents.environment_free import awaited, awaited_by_new_work
-from app.models import Environment, Project, User
+from app.agents.models import Environment
+from app.models import Project, User
 from app.models.reference import HoldKind, SessionState, WorkTrigger
 from app.services.container import ServiceContainer
 from tests.support.environments import (

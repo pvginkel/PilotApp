@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import EnvironmentService
-from app.models import Chat, ChatRead, Environment, Project, Turn, User
+from app.models import Chat, ChatRead, Project, Turn, User
 from app.models.reference import (
     ChatKind,
     CloseCause,
@@ -34,6 +34,7 @@ from app.services.start_gate import WorkSlots
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.chats import ChatWriter, close_chat, open_chat, open_conversation
+from tests.support.environments import add_environment
 from tests.support.sign_in import sign_in
 from tests.support.starts import configured_starts
 from tests.support.store_updates import hold
@@ -103,6 +104,7 @@ def starts(container: ServiceContainer, supervise: Supervise) -> Iterator[None]:
     )
     starting = SessionStartService(
         container=container,
+        environment_copies=container.environment_copies(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,
@@ -641,9 +643,7 @@ class TestListChats:
         service_user: User,
     ) -> None:
         """Nor does Pilot's reply in it leave the project's chat unread."""
-        caller = Environment(
-            id="example-recipebox-1a2b3c", name="RecipeBox-2", exempt=False
-        )
+        caller = add_environment(session, "example-recipebox-1a2b3c", "RecipeBox-2")
         session.add(caller)
         session.flush()
         run = open_conversation(session, opened, caller, state=SessionState.RUNNING)

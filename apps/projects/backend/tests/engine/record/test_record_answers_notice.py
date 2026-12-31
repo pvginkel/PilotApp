@@ -14,7 +14,7 @@ from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, TreeHashMoved
 from app.exceptions import InvalidOperationException
 from app.extensions import db
-from app.models import Environment, Item, Project, User
+from app.models import Item, Project, User
 from app.models.reference import SessionState, UserKind
 from app.services.container import ServiceContainer
 from tests.engine.record.support import (
@@ -26,6 +26,7 @@ from tests.engine.record.support import (
     _notices,
 )
 from tests.support.debriefs import placed_notice
+from tests.support.environments import environment_rows
 
 
 def _committed_notice(app: Flask, *, read: bool) -> tuple[uuid.UUID, uuid.UUID]:
@@ -45,7 +46,7 @@ def _committed_notice(app: Flask, *, read: bool) -> tuple[uuid.UUID, uuid.UUID]:
         session.flush()
         project = Project(created_by_user_id=person.id)
         session.add(project)
-        session.add(Environment(id=ENVIRONMENT_ID, name="Example-1", exempt=False))
+        session.add_all(environment_rows(ENVIRONMENT_ID, "Example-1"))
         session.flush()
         run = models.Session(
             project_id=project.id,

@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.models import Environment as AgentsEnvironment
 from app.exceptions import (
     InvalidOperationException,
     RecordNotFoundException,
@@ -44,7 +45,9 @@ class TestEnvironment:
         container.test_data_service().environment("example-env-2", "Example-2")
 
         environment = session.get_one(Environment, "example-env-2")
-        assert (environment.name, environment.exempt) == ("Example-2", False)
+        assert environment.name == "Example-2"
+        row = session.get_one(AgentsEnvironment, "example-env-2")
+        assert (row.name, row.exempt, row.pooled) == ("Example-2", False, False)
 
     def test_the_store_is_pilots_own_from_the_stores_repository_and_exempt(
         self, container: ServiceContainer, session: DbSession
@@ -55,11 +58,10 @@ class TestEnvironment:
         )
 
         environment = session.get_one(Environment, "example-store-1")
-        assert (
-            environment.repo,
-            environment.exempt,
-            environment.server_created_at is not None,
-        ) == (STORE_REPOSITORY, True, True)
+        assert environment.repo == STORE_REPOSITORY
+        row = session.get_one(AgentsEnvironment, "example-store-1")
+        assert (row.repo, row.exempt, row.pooled) == (STORE_REPOSITORY, True, False)
+        assert row.server_created_at is not None
         assert recorded_store(session) == "example-store-1"
         assert unlifted(session) is None
 

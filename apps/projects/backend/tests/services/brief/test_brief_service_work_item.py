@@ -29,6 +29,7 @@ from app.services.brief_service import (
 )
 from app.services.container import ServiceContainer
 from tests.services.brief.support import ENDED, LINK, WORKER_ENV, _task, _worker_run
+from tests.support.environments import environment_rows
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.grants import GRANTS_OFF, GRANTS_ON, granted, grants_file
 
@@ -274,9 +275,7 @@ class TestRestarted:
             token_hash="9" * 64,
             state_code=SessionState.IDLE,
         )
-        session.add_all(
-            [Environment(id=STORE_ENVIRONMENT_ID, name="Store-1", exempt=False), job]
-        )
+        session.add_all([*environment_rows(STORE_ENVIRONMENT_ID, "Store-1"), job])
         session.flush()
         container.record_service().place_work(
             project,

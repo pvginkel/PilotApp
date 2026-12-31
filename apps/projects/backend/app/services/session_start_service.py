@@ -259,10 +259,9 @@ class SessionStartService(ResumeLayer):
     def named_environment(self, db: Session, environment_id: str) -> None:
         """The environment a work item is to be placed in by name
         (`start_work_in`), asked of the controller before the placing takes a
-        lock: its row is made from the controller's report on Pilot's first
-        touch of it, in the caller's transaction; one a report has reached is
-        left as it is, and one none has takes this one (DB Environment). The
-        controller is asked whether Pilot has the row or not: a
+        lock: its copy is made on Pilot's first touch of it, in the caller's
+        transaction, and brought up to date otherwise (`EnvironmentCopies`). The
+        controller is asked whether Pilot has a copy or not: a
         Conversation's caller has one the controller may not know
         (`CallerEnvironmentService.row`), and the work must start there.
 
@@ -277,7 +276,7 @@ class SessionStartService(ResumeLayer):
                 f"place a work item in {environment_id}", "no controller is configured"
             )
         try:
-            self._environments.ensure_reported(db, environment_id)
+            self._copies.ask_within(db, environment_id)
         except ControllerProblem as problem:
             if problem.problem_type is not ControllerProblemType.NOT_FOUND:
                 raise

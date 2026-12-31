@@ -153,7 +153,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    ```
 
    The environment is the Session's as soon as the create has answered, while it still provisions.
-   Its row is Pilot's own, and the controller reports it named the first project's slug and managed
+   Its row, which is Agents', is Pilot's own, and the controller reports it named the first project's slug and managed
    by Pilot's client, its `managedBy`, under which its list, filtered, shows it:
 
    ```bash
@@ -162,7 +162,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    psql "$(cat tmp/fleet/db)" -Atc "select environment_id from sessions where id = '$SID'" | tee tmp/fleet/env-id
    ENV=$(cat tmp/fleet/env-id)
    grep "Created environment $ENV from pvginkel/KubeCoderTestRepo" logs/backend.log
-   psql "$(cat tmp/fleet/db)" -Atc "select server_created_at is not null, repo, name from environments where id = '$ENV'"   # t|pvginkel/KubeCoderTestRepo|<slug-1>
+   psql "$(cat tmp/fleet/db)" -Atc "select server_created_at is not null, repo, name from agents.environments where id = '$ENV'"   # t|pvginkel/KubeCoderTestRepo|<slug-1>
    curl -s -m 15 -H "Authorization: Bearer $PILOT_DEV_CONTROLLER_TOKEN" "https://kubecoder-dev.home/environments/$ENV" |
      python3 -c 'import json, sys; e = json.load(sys.stdin); print(e["repo"], e["name"], e["status"], e["managedBy"]); open("tmp/fleet/client", "w").write(e["managedBy"] or "")'
    curl -s -m 15 -G -H "Authorization: Bearer $PILOT_DEV_CONTROLLER_TOKEN" https://kubecoder-dev.home/environments \
@@ -207,7 +207,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    ENV=$(cat tmp/fleet/env-id); SECONDS=0
    until grep -q "Environment $ENV is free" logs/backend.log || [ $SECONDS -ge 60 ]; do sleep 1; done
    grep "Environment $ENV is free" logs/backend.log
-   psql "$(cat tmp/fleet/db)" -Atc "select name = id, delete_due_at is not null, server_started_at is not null, last_state from environments where id = '$ENV'"   # t|t|t|running
+   psql "$(cat tmp/fleet/db)" -Atc "select name = id, delete_due_at is not null, server_started_at is not null, last_state from agents.environments where id = '$ENV'"   # t|t|t|running
    curl -s -m 15 -H "Authorization: Bearer $PILOT_DEV_CONTROLLER_TOKEN" "https://kubecoder-dev.home/environments/$ENV" |
      python3 -c 'import json, sys; print(json.load(sys.stdin)["name"])'                     # None
    printf 'Written before the reset.\n' | curl -s -m 15 -o /dev/null -w '%{http_code}\n' -X PUT --data-binary @- \
@@ -285,7 +285,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    ```bash
    ENV=$(cat tmp/fleet/env-id)
    grep "Reset environment $ENV" logs/backend.log
-   psql "$(cat tmp/fleet/db)" -Atc 'select count(*) from environments where server_created_at is not null'   # 1
+   psql "$(cat tmp/fleet/db)" -Atc 'select count(*) from agents.environments where server_created_at is not null'   # 1
    curl -s -m 15 -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $PILOT_DEV_CONTROLLER_TOKEN" \
      "https://kubecoder-dev.home/environments/$ENV/file?path=/work/KubeCoderTestRepo/pilot-fleet-check.txt"   # 404
    ```
@@ -303,10 +303,10 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    until grep -q "Deleted environment $ENV" logs/backend.log || [ $SECONDS -ge 420 ]; do sleep 2; done
    grep -E "(Armed the shutdown of|Stopped|Deleted) environment $ENV|Environment $ENV is free" logs/backend.log
    SECONDS=0
-   until [ "$(psql "$(cat tmp/fleet/db)" -Atc "select last_state from environments where id = '$ENV'")" = gone ] &&
+   until [ "$(psql "$(cat tmp/fleet/db)" -Atc "select last_state from agents.environments where id = '$ENV'")" = gone ] &&
      [ "$(curl -s -m 15 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $PILOT_DEV_CONTROLLER_TOKEN" "https://kubecoder-dev.home/environments/$ENV")" = 404 ] ||
      [ $SECONDS -ge 120 ]; do sleep 2; done
-   psql "$(cat tmp/fleet/db)" -Atc "select last_state, server_started_at, stop_due_at, delete_due_at from environments where id = '$ENV'"   # gone|||
+   psql "$(cat tmp/fleet/db)" -Atc "select last_state, server_started_at, stop_due_at, delete_due_at from agents.environments where id = '$ENV'"   # gone|||
    curl -s -m 15 -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $PILOT_DEV_CONTROLLER_TOKEN" "https://kubecoder-dev.home/environments/$ENV"   # 404
    ```
 
@@ -351,7 +351,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    if [ -e tmp/fleet/no-env ]; then rm -f apps/projects/backend/.env; else cp tmp/fleet/env.orig apps/projects/backend/.env && cmp apps/projects/backend/.env tmp/fleet/env.orig && echo "apps/projects/backend/.env restored"; fi
    SECONDS=0; until r=$(curl -s -m 5 http://localhost:3501/health/readyz) && [ -n "$r" ] && ! printf '%s' "$r" | grep -q '"controller"' || [ $SECONDS -ge 90 ]; do sleep 1; done
    echo "$r"                                                                                # no controller check
-   psql "$(cat tmp/fleet/db)" -Atc 'select id from environments where server_created_at is not null' | while read -r ENV; do
+   psql "$(cat tmp/fleet/db)" -Atc 'select id from agents.environments where server_created_at is not null' | while read -r ENV; do
      code=$(curl -s -m 15 -o tmp/fleet/left.json -w '%{http_code}' -H "Authorization: Bearer $PILOT_DEV_CONTROLLER_TOKEN" "https://kubecoder-dev.home/environments/$ENV")
      if [ "$code" = 200 ] && python3 -c 'import json, sys; sys.exit(not json.load(open("tmp/fleet/left.json"))["managedBy"])'; then
        curl -s -m 15 -o /dev/null -w "$ENV deleted: %{http_code}\n" -X DELETE -H "Authorization: Bearer $PILOT_DEV_CONTROLLER_TOKEN" "https://kubecoder-dev.home/environments/$ENV"

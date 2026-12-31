@@ -103,16 +103,12 @@ from sqlalchemy.orm import Session
 
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.controller_shapes import ControllerEnvironment
-from app.agents.environment_service import (
-    ClaimedStart,
-    EnvironmentService,
-    end_claim,
-)
+from app.agents.environment_service import ClaimedStart, EnvironmentService
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.bus import ManifestChanged, ProjectChanged
 from app.exceptions import InvalidOperationException
-from app.models import Environment, Item, Project, SaveError, StoreUpdate, User, Work
+from app.models import Item, Project, SaveError, StoreUpdate, User, Work
 from app.models import Session as AgentSession
 from app.models.reference import SessionState, StoreUpdateAct, UserKind
 from app.services.advisory_turn import advisory_turn
@@ -121,6 +117,7 @@ from app.services.controller_problems import (
     ControllerProblemType,
     ControllerUnreachable,
 )
+from app.services.environment_copies import EnvironmentCopies
 from app.services.environment_store import (
     NO_STORE,
     STORE_NAME,
@@ -175,6 +172,7 @@ class StoreUpdater:
         environment_service: EnvironmentService,
         session_start_service: SessionStartService,
         environment_store: EnvironmentStore,
+        environment_copies: EnvironmentCopies,
         turn_wait_seconds: float = TURN_WAIT_SECONDS,
         turn_poll_seconds: float = TURN_POLL_SECONDS,
     ) -> None:
@@ -185,12 +183,13 @@ class StoreUpdater:
             container: Gives each phase its database session, and the
                 conditions
             supervisor: Runs the loop and the timer
-            environment_service: Makes the store's row, resets the store, and
-                creates it and awaits its bring-up, for the claim's use
+            environment_service: Resets the store, and creates it and awaits
+                its bring-up, for the claim's use
             session_start_service: Stops the store's sessions, and releases
                 the held starts and sends the nudges at the lift
             environment_store: The store, the one environment the update
                 resets, and the one a create replaces
+            environment_copies: Makes the copy of the store
             turn_wait_seconds: The bound of the wait for the stopped turns
             turn_poll_seconds: The wait between two reads of them
         """
@@ -200,6 +199,7 @@ class StoreUpdater:
         self._claimed = ClaimedStart(environment_service)
         self._starts = session_start_service
         self._stores = environment_store
+        self._copies = environment_copies
         self._turn_wait = turn_wait_seconds
         self._turn_poll = turn_poll_seconds
         self._lock = threading.Lock()
@@ -390,7 +390,7 @@ class StoreUpdater:
         logger.info("The store's update %s: restarted the store %s", update_id, store)
 
     def _acting_on(self, update_id: int, operation: str) -> str:
-        """The store as it stands now, its row made first when it has none,
+        """The store as it stands now, its copy made first when it has none,
         and named on the update that is about to act on it.
 
         Raises:
@@ -398,9 +398,10 @@ class StoreUpdater:
         """
         with scoped_session(self._container) as db:
             store = self._stores.store_id(db)
-            if store is None:
-                raise ExternalServiceException(operation, NO_STORE)
-            self._environments.ensure_environment(db, store)
+        if store is None:
+            raise ExternalServiceException(operation, NO_STORE)
+        self._copies.touch(store)
+        with scoped_session(self._container) as db:
             _locked(db, update_id).environment_id = store
         return store
 
@@ -456,8 +457,8 @@ class StoreUpdater:
     ) -> None:
         """The transaction that takes the create's `202`, holding the store's
         turn alone, so that no sync call of the store it replaces is under
-        way (`store_turn`): the new store recorded, its row made and named on
-        the update, by which it is the store; what of each use's own
+        way (`store_turn`): the new store recorded, its row and its copy made
+        and it named on the update, by which it is the store; what of each use's own
         names the store it replaces bound to the new one, before the Sessions
         move, Chat's chats (`SessionUse.follow_store`); every Session of the
         store it replaces moved to it, the `controller_session` of each not
@@ -466,7 +467,12 @@ class StoreUpdater:
         (DB 647; decision 89, point 8). A moved chat's or conversation's next
         message resumes its conversation in the new store."""
         store_turn(db, switch=True)
-        self._environments.record_created(db, created, STORE_REPOSITORY, None)
+        self._copies.take(
+            db,
+            self._environments.record_created(
+                db, created, STORE_REPOSITORY, pooled=False
+            ),
+        )
         _locked(db, update_id).environment_id = created.env_id
         logger.info(
             "Created environment %s from %s, store", created.env_id, STORE_REPOSITORY
@@ -524,15 +530,7 @@ class StoreUpdater:
             logger.info("The store %s a create replaces is gone already", env_id)
         else:
             logger.info("Stopped %s, the store a create replaces", env_id)
-        with scoped_session(self._container) as db:
-            row = db.scalars(
-                select(Environment)
-                .where(Environment.id == env_id)
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            ).one_or_none()
-            if row is not None:
-                end_claim(row)
+        self._environments.drop_claim(env_id)
 
     def _in_store(self) -> ColumnElement[bool]:
         """Whether a Session is in the store (`EnvironmentStore.in_store`)."""

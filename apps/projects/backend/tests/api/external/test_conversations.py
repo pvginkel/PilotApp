@@ -41,6 +41,7 @@ from tests.api.external.support import answer_of, old_tools
 from tests.api.projects.support import BASE_URL
 from tests.support.chats import ChatWriter
 from tests.support.core import RunningCore
+from tests.support.environments import add_environment
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.store_updates import hold
@@ -116,7 +117,7 @@ def soup(session: Session, project: Project) -> Project:
 @pytest.fixture
 def recipebox(session: Session) -> Environment:
     """The environment that the calls come from, on the record."""
-    caller = Environment(id=CALLER, name="RecipeBox-2", exempt=False)
+    caller = add_environment(session, CALLER, "RecipeBox-2")
     session.add(caller)
     session.commit()
     return caller
@@ -379,7 +380,7 @@ class TestAConversation:
         bikes = Project(
             created_by_user_id=person.id, state_code=ProjectState.OPEN, slug="bike-log"
         )
-        automation = Environment(id=OTHER, name="Automation", exempt=False)
+        automation = add_environment(session, OTHER, "Automation")
         session.add_all([bikes, automation])
         session.flush()
         early = MONDAY.replace(hour=8)

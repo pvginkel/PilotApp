@@ -14,7 +14,7 @@ from pilot_core_client import list_sender
 from sqlalchemy import func, select
 
 from app.database import scoped_session
-from app.models import Environment, StandaloneChatRun, Turn, User
+from app.models import StandaloneChatRun, Turn, User
 from app.models.reference import StandaloneChatKind, TurnCause
 from app.services.container import ServiceContainer
 from app.services.core_badges import ENTRY, SOURCE, CoreBadges
@@ -25,7 +25,7 @@ from tests.support.clock import AppClock
 from tests.support.core import OwnCore, RunningCore
 from tests.support.core_pages import page_of_core
 from tests.support.dashboard import chat_run
-from tests.support.environments import ENV
+from tests.support.environments import ENV, environment_rows
 from tests.support.supervisor import WAIT_SECONDS, listening, wait_until
 
 SENDS = f"list-of-{SOURCE}"
@@ -41,7 +41,7 @@ class ChattingApp:
         self.runs = LifecycleCoordinator(graceful_shutdown_timeout=20)
         self.clock = AppClock(datetime.now(UTC) - timedelta(hours=1))
         with scoped_session(self.container) as db:
-            db.add(Environment(id=ENV, name="Camp-1", exempt=False))
+            db.add_all(environment_rows(ENV, "Camp-1"))
 
     def start(self, every: float = list_sender.EVERY_SECONDS) -> None:
         badges = CoreBadges(

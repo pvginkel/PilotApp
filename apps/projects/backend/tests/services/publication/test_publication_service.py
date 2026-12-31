@@ -431,7 +431,7 @@ class TestAdmitted:
             session,
             settings,
             container.adoption_service(),
-            container.fleet_consumer(),
+            container.environment_copies().mention,
             container.catalogue_service(),
         )
 
@@ -551,7 +551,7 @@ class TestInventory:
             session,
             settings,
             container.adoption_service(),
-            container.fleet_consumer(),
+            container.environment_copies().mention,
             container.catalogue_service(),
         )
 

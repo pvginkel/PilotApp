@@ -209,7 +209,7 @@ class ServiceContainer(ProcessLayer):
         ingest_service=ingest_service,
         tree_service=tree_service,
         plan_service=plan_service,
-        environment_service=ProcessLayer.environment_service,
+        environment_copies=ProcessLayer.environment_copies,
         environment_store=ProcessLayer.environment_store,
         store_updater=ProcessLayer.store_updater,
     )
@@ -368,7 +368,7 @@ class ServiceContainer(ProcessLayer):
         db=ProcessLayer.db_session,
         app_settings=ProcessLayer.app_config,
         adoption_service=adoption_service,
-        fleet_consumer=ProcessLayer.fleet_consumer,
+        mention_environment=ProcessLayer.environment_copies.provided.mention,
         catalogue_service=catalogue_service,
     )
 
@@ -456,6 +456,8 @@ class ServiceContainer(ProcessLayer):
         controller_configured=providers.Callable(
             lambda url: url is not None, ProcessLayer.app_config.provided.controller_url
         ),
+        environment_copies=ProcessLayer.environment_copies,
+        first_reported=ProcessLayer.environment_service.provided.first_reported,
     )
     # Where each repository of the fleet sits (F173), read from the controller
     # at each call; the client is built at the call, so the service is built
@@ -725,7 +727,7 @@ class ServiceContainer(ProcessLayer):
         ingest_service=ingest_service,
         attach_service=attach_service,
         brief_service=brief_service,
-        environment_service=ProcessLayer.environment_service,
+        environment_copies=ProcessLayer.environment_copies,
         wait_service=wait_service,
         agents=ProcessLayer.agents,
         session_uses=ProcessLayer.session_uses,
@@ -769,7 +771,7 @@ class ServiceContainer(ProcessLayer):
         relay_service=ProcessLayer.relay_service,
         session_start_service=ProcessLayer.session_start_service,
         session_record_service=session_record_service,
-        environment_service=ProcessLayer.environment_service,
+        environment_copies=ProcessLayer.environment_copies,
         controller_configured=providers.Callable(
             lambda url: url is not None, ProcessLayer.app_config.provided.controller_url
         ),
@@ -838,6 +840,8 @@ class ServiceContainer(ProcessLayer):
         wait_service=wait_service,
         job_service=job_service,
         scenario_service=scenario_service,
+        agents=ProcessLayer.agents,
+        environment_copies=ProcessLayer.environment_copies,
     )
 
 

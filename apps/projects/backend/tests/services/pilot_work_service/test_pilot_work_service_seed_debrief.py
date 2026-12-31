@@ -15,7 +15,7 @@ from app.engine.bus import EngineEvent
 from app.exceptions import AuthorizationException, InvalidOperationException
 from app.extensions import db
 from app.models import DebriefEntry, Environment, Project, StepTiming, Work
-from app.models.reference import EnvironmentUse, SessionState
+from app.models.reference import SessionState
 from app.schemas.pilot_work import DebriefEntryRequestSchema, StepTimingRequestSchema
 from app.services.container import ServiceContainer
 from app.services.pilot_server import token_hash
@@ -25,7 +25,6 @@ from tests.services.pilot_work_service.support import (
     ACTIVE,
     CODE_WRITER,
     DONE,
-    EARLIER,
     ENVIRONMENT_ID,
     PENDING,
     REVIEW,
@@ -43,7 +42,7 @@ from tests.services.pilot_work_service.support import (
     _worker,
 )
 from tests.support.debriefs import FIGURES
-from tests.support.environments import reported_environment
+from tests.support.environments import ENV, add_environment
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import wait_until
 
@@ -201,8 +200,6 @@ class TestPilotWorkServiceSeedStepTimings:
     ) -> None:
         run = _session(session, container, project, environment)
         session.get_one(Work, run.id).repo = None
-        environment.use_code = EnvironmentUse.POOL
-        environment.server_created_at = EARLIER
         environment.repo = "example/Other"
         session.flush()
 
@@ -221,7 +218,7 @@ class TestPilotWorkServiceSeedStepTimings:
         project: Project,
     ) -> None:
         """Neither its own nor its environment's; no kind met."""
-        environment = reported_environment(session)
+        environment = add_environment(session, ENV, "Env-A")
         run = _session(session, container, project, environment)
         session.get_one(Work, run.id).repo = None
         session.flush()
