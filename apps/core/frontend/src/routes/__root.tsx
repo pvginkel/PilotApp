@@ -1,10 +1,14 @@
 /**
  * Root layout component.
- * Composes provider groups and renders the app shell.
+ * Composes provider groups and renders the page's frame, in the theme and the size that its person has it in.
  */
 
 import { createRootRoute, Outlet } from '@tanstack/react-router';
+import { WindowFrame } from '@/components/shell/window-frame';
+import { startLook } from '@/lib/look';
 import { Providers } from '@/providers';
+
+startLook();
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -13,12 +17,9 @@ export const Route = createRootRoute({
 function RootLayout() {
   return (
     <Providers>
-      <div
-        className="flex h-screen flex-col overflow-hidden"
-        data-testid="app-shell.root"
-      >
+      <WindowFrame>
         <Outlet />
-      </div>
+      </WindowFrame>
     </Providers>
   );
 }
