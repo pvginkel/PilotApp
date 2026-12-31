@@ -1,4 +1,4 @@
-/** What the shell tells a frame of one thing again and again, as whether it is shown, by what it told last. */
+/** One thing that is told again and again, as the shell tells a frame whether it is shown, by what was told last. */
 
 /** It fits what a page of pilot-ui's goes by, a `Setting`. */
 export interface Told<Value> {
@@ -7,7 +7,7 @@ export interface Told<Value> {
   onChange: (listener: () => void) => () => void;
 }
 
-/** One that begins at what the shell's answer has, and `tell`, which takes what it tells from there. */
+/** One that begins at `first`, and `tell`, which takes what is told from there. */
 export function told<Value>(first: Value): Told<Value> & { tell: (value: Value) => void } {
   let last = first;
   const listeners = new Set<() => void>();

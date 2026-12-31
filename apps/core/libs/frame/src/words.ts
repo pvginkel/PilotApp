@@ -5,6 +5,9 @@
  * The shell owns the address bar and the browser's history. A frame says where somebody moved in it, and hears
  * where it is to be. It hears too whether it is shown: a hidden one has no size, and nobody sees what is new in it.
  * The navigation is the shell's as well, and a frame can say where a press on an entry of its app's leads.
+ *
+ * The page's one stream from Core is the shell's too. A frame names the channels that it wants, and gets the events of
+ * those, hidden or not. An event that comes while the stream is broken is lost, so a frame hears of that as well.
  */
 
 /**
@@ -30,6 +33,18 @@ export type ShellWords = {
    */
   follow: (link: Link) => void;
   /**
+   * The frame wants the events of this channel of Core's. The answer comes once Core has it, however long that takes:
+   * what the app reads from then on misses nothing. A frame names a channel once, however many of its parts want it.
+   */
+  listen: (channel: string) => Promise<void>;
+  /** It wants them no longer. */
+  unlisten: (channel: string) => void;
+  /**
+   * Whether a call of the frame's has waited for so long that the connection counts as slow, said as that changes. It
+   * counts while the frame is shown.
+   */
+  slow: (slow: boolean) => void;
+  /**
    * The shell's own page says that it stands in an app's frame, at this address, as after a link that no router
    * took. The shell around it goes to that address, and puts the app's page back in the frame.
    */
@@ -47,6 +62,13 @@ export type FrameWords = {
    * says where that leads. Without one the shell leads to where the person was in the entry.
    */
   wayTo: (entry: string) => Way | undefined;
+  /** An event of a channel that the frame wants. */
+  hear: (event: ChannelEvent) => void;
+  /**
+   * Whether the page's stream stands from now on, with every channel that the frame wants, or is broken. Each time it is
+   * back the app reads its data again, since nothing says what it missed.
+   */
+  stream: (stands: boolean) => void;
 };
 
 /** The answer to a frame that connects. */
@@ -57,6 +79,18 @@ export type Welcome = {
   loadedAt: number;
   /** Whether it is shown. The person may have gone to another app as it loaded. */
   shown: boolean;
+  /** Whether the page's stream stands. */
+  stream: boolean;
+};
+
+/** An event that an app's backend sent to a channel of Core's, for the open pages. */
+export type ChannelEvent = {
+  /** The channel's name, which begins with the name of the app that sent it. */
+  channel: string;
+  /** What happened, a word that the listener knows. */
+  name: string;
+  /** What there is to know of it. */
+  data: unknown;
 };
 
 /**

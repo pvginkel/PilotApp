@@ -2,8 +2,10 @@
 
 import type { RouterHistory } from '@tanstack/react-router';
 import { connect, WindowMessenger, type Messenger } from 'penpal';
+import { channelsBy, type Channels } from './channels';
 import { frameHistory } from './history';
 import { addressAt, type AppRoutes } from './routes';
+import { callTimes, type CallTimes } from './slow-calls';
 import { told, type Told } from './told';
 import { VERSION, type Arrival, type FrameWords, type Place, type ShellWords, type Way } from './words';
 
@@ -25,34 +27,53 @@ export interface Frame {
    * its removal. An app that has none leaves each to the shell.
    */
   onEntry: (wayTo: WayTo) => () => void;
+  /** Listens to a channel of Core's from here on, whether or not the frame is shown. */
+  listen: Channels['listen'];
+  /**
+   * Whether the page's stream stands. An event that comes while it is broken is lost, so an app reads its data again
+   * each time it is back.
+   */
+  stream: Told<boolean>;
+  /** The answer to a call of the app's, which has the shell show a slow connection where it takes too long. */
+  timed: CallTimes['timed'];
 }
 
 /** Connects the app at `address` to the shell that listens at the other end of `messenger`. */
 export async function connectOver(messenger: Messenger, address: string): Promise<Frame> {
   // The shell can go on while it answers, and says so before its answer is here. What came so is the newer.
-  const early: { place?: Place; shown?: boolean } = {};
-  let words: Pick<FrameWords, 'goTo' | 'show'> = {
+  const early: { place?: Place; shown?: boolean; stream?: boolean } = {};
+  let words: Pick<FrameWords, 'goTo' | 'show' | 'stream'> = {
     goTo: (place) => void (early.place = place),
     show: (shown) => void (early.shown = shown),
+    stream: (stands) => void (early.stream = stands),
   };
   let wayTo: WayTo | undefined;
   const methods: FrameWords = {
     goTo: (place) => words.goTo(place),
     show: (shown) => words.show(shown),
     wayTo: (entry) => wayTo?.(entry),
+    hear: (event) => channels.hear(event),
+    stream: (stands) => words.stream(stands),
   };
 
   const shell = await connect<ShellWords>({ messenger, methods }).promise;
+  const channels = channelsBy(
+    (channel) => shell.listen(channel),
+    (channel) => void shell.unlisten(channel),
+  );
   const welcome = await shell.connect(VERSION);
   const { history, arrival, take } = frameHistory(shell, address, welcome.place);
   const { tell, ...shown } = told(early.shown ?? welcome.shown);
-  words = { goTo: take, show: tell };
+  const { tell: tellStream, ...stream } = told(early.stream ?? welcome.stream);
+  words = { goTo: take, show: tell, stream: tellStream };
   if (early.place !== undefined) take(early.place);
   const onEntry = (said: WayTo) => {
     wayTo = said;
     return () => void (wayTo = undefined);
   };
-  return { history, arrival, loadedAt: welcome.loadedAt, shown, onEntry };
+  const { timed, slow } = callTimes();
+  slow.onChange(() => void shell.slow(slow.read()));
+  return { history, arrival, loadedAt: welcome.loadedAt, shown, onEntry, listen: channels.listen, stream, timed };
 }
 
 /**

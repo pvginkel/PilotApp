@@ -5,9 +5,10 @@
 
 import { connect, PortMessenger } from 'penpal';
 import { expect, test, vi, type TestContext } from 'vitest';
+import { advance, stopClock } from 'pilot-ui/testing/clock';
 import { place } from '../tests/place';
 import { connectOver } from './connect';
-import { VERSION, type FrameWords, type Move, type ShellWords } from './words';
+import { VERSION, type ChannelEvent, type FrameWords, type Move, type ShellWords } from './words';
 
 /** A frame that connects to the functions of `answers`. */
 function connected({ onTestFinished }: TestContext, answers: Partial<ShellWords>) {
@@ -18,7 +19,7 @@ function connected({ onTestFinished }: TestContext, answers: Partial<ShellWords>
 }
 
 test('A frame says its version as it connects, and begins at the place of the answer', async (context) => {
-  const answer = vi.fn(() => ({ place: place({ arrival: 'reloaded' }), loadedAt: 7, shown: true }));
+  const answer = vi.fn(() => ({ place: place({ arrival: 'reloaded' }), loadedAt: 7, shown: true, stream: true }));
 
   const { history, arrival, loadedAt, shown } = await connected(context, { connect: answer }).frame;
 
@@ -34,7 +35,7 @@ test('A frame begins at the newest place, where the shell moved on while it answ
     // The answer is made first and comes last.
     connect: async () => {
       await (await other).goTo(place({ move: 5, href: '/harbour/ships/9', key: 'nine', index: 8, arrival: 'moved' }));
-      return { place: place(), loadedAt: 7, shown: true };
+      return { place: place(), loadedAt: 7, shown: true, stream: true };
     },
   });
 
@@ -48,7 +49,7 @@ test('A frame hears that it is hidden and shown, and that it was hidden while th
   const { frame, other } = connected(context, {
     connect: async () => {
       await (await other).show(false);
-      return { place: place(), loadedAt: 7, shown: true };
+      return { place: place(), loadedAt: 7, shown: true, stream: true };
     },
   });
   const { shown } = await frame;
@@ -65,7 +66,7 @@ test('Moves arrive in the order they were made, and a note of 200 kB goes over w
   const log = Array.from({ length: 5_000 }, (_, line) => `Line ${line} of the log, invented — ünïcode too`);
   const moves: Move[] = [];
   const { frame, other } = connected(context, {
-    connect: () => ({ place: place(), loadedAt: 7, shown: true }),
+    connect: () => ({ place: place(), loadedAt: 7, shown: true, stream: true }),
     move: (move) => void moves.push(move),
   });
   const { history } = await frame;
@@ -85,7 +86,7 @@ test('Moves arrive in the order they were made, and a note of 200 kB goes over w
 });
 
 test('The app says where a press on an entry of its own leads, for as long as it wants to, and before that nothing', async (context) => {
-  const { frame, other } = connected(context, { connect: () => ({ place: place(), loadedAt: 7, shown: true }) });
+  const { frame, other } = connected(context, { connect: () => ({ place: place(), loadedAt: 7, shown: true, stream: true }) });
   const { onEntry } = await frame;
   const { wayTo } = await other;
   expect(await wayTo('/harbour/ships')).toBeUndefined();
@@ -96,4 +97,66 @@ test('The app says where a press on an entry of its own leads, for as long as it
 
   stop();
   expect(await wayTo('/harbour')).toBeUndefined();
+});
+
+test('A frame hears that the stream broke and is back, and that it broke while the shell answered', async (context) => {
+  const { frame, other } = connected(context, {
+    connect: async () => {
+      await (await other).stream(false);
+      return { place: place(), loadedAt: 7, shown: true, stream: true };
+    },
+  });
+  const { stream } = await frame;
+  expect(stream.read()).toBe(false);
+
+  const heard: boolean[] = [];
+  stream.onChange(() => heard.push(stream.read()));
+  await (await other).stream(true);
+  await (await other).stream(false);
+  expect(heard).toEqual([true, false]);
+});
+
+test('A frame asks the shell for a channel, is ready once that answers, and hears its events until it stops', async (context) => {
+  const said: string[] = [];
+  let have!: () => void;
+  const { frame, other } = connected(context, {
+    connect: () => ({ place: place(), loadedAt: 7, shown: true, stream: true }),
+    listen: (channel) => {
+      said.push(`listen ${channel}`);
+      return new Promise((resolve) => (have = resolve));
+    },
+    unlisten: (channel) => void said.push(`unlisten ${channel}`),
+  });
+  const { listen } = await frame;
+  const events: ChannelEvent[] = [];
+  const ready = vi.fn();
+  const { ready: there, stop } = listen('harbour/log', (event) => events.push(event));
+  void there.then(ready);
+  await expect.poll(() => said).toEqual(['listen harbour/log']);
+
+  // One that comes before the answer is heard too.
+  const { hear } = await other;
+  await hear({ channel: 'harbour/log', name: 'log_grew', data: { up_to: 1 } });
+  expect(events).toEqual([{ channel: 'harbour/log', name: 'log_grew', data: { up_to: 1 } }]);
+  expect(ready).not.toHaveBeenCalled();
+  have();
+  await there;
+
+  stop();
+  await expect.poll(() => said).toEqual(['listen harbour/log', 'unlisten harbour/log']);
+  await hear({ channel: 'harbour/log', name: 'log_grew', data: { up_to: 2 } });
+  expect(events).toHaveLength(1);
+});
+
+test('A frame tells the shell of a call that takes too long, and that none does any more', async (context) => {
+  stopClock('2026-05-04T10:00:00Z', { performance: true });
+  const slow = vi.fn();
+  const { frame } = connected(context, { connect: () => ({ place: place(), loadedAt: 7, shown: true, stream: true }), slow });
+  const { timed } = await frame;
+  let answer!: () => void;
+  const answered = timed(new Promise<void>((resolve) => (answer = resolve)));
+  await advance(8000);
+  answer();
+  await answered;
+  await vi.waitFor(() => expect(slow.mock.calls).toEqual([[true], [false]]));
 });
