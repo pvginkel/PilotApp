@@ -55,6 +55,8 @@ from app.services.frontend_version_service import FrontendVersionService
 from app.services.halt_file_service import HaltFileService
 from app.services.health_service import HealthService
 from app.services.job_use import JobUse
+from app.services.lease_registrations import LeaseRegistrations
+from app.services.lease_sender import LeaseSender
 from app.services.metrics_service import MetricsService
 from app.services.page_events import PageEvents
 from app.services.pilot_server import PilotServer
@@ -161,6 +163,14 @@ def start_controller_transport(container: "ServiceContainer") -> None:
         )
     if app_config.controller_url is not None:
         container.controller_transport()
+
+
+def start_lease_sender(container: "ServiceContainer") -> None:
+    """Build what sends Agents the leases, which registers its job and its timer,
+    and have it follow what the app commits. The CLI never gets here, as
+    `start_controller_transport` says: what a command changes is in the server's
+    next list."""
+    container.lease_sender().follow(container.session_maker())
 
 
 def require_vapid_key(container: "ServiceContainer") -> None:
@@ -538,6 +548,21 @@ class ProcessLayer(containers.DeclarativeContainer):
         EnvironmentStore,
         store_environment_id=app_config.provided.store_environment_id,
     )
+    # The leases that the app holds at Agents, worked out from the record, and what
+    # sends Agents the list of them; its job and its timer register when built.
+    lease_registrations = providers.Singleton(
+        LeaseRegistrations,
+        container=__self__,
+        environment_store=environment_store,
+        environment_copies=environment_copies,
+    )
+    lease_sender = providers.Singleton(
+        LeaseSender,
+        supervisor=supervisor,
+        lease_registrations=lease_registrations,
+        agents=agents,
+    )
+    register_for_background_startup(lambda c: start_lease_sender(c))
     environment_idle_stop = providers.Singleton(
         IdleStop,
         container=__self__,

@@ -21,11 +21,13 @@ Session by where it runs (DB decision 96; `in_store`).
 """
 
 from collections.abc import Iterable
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     ColumnElement,
     Integer,
+    Select,
     and_,
     cast,
     exists,
@@ -58,19 +60,30 @@ STORE_LOCK = 645
 """The advisory lock's class of the store's turn, its second key 0."""
 
 
-def recorded_store(db: Session) -> str | None:
-    """The id of the store the record names, the Environment the latest Store
-    Update of act `create` made, unless that is gone; None while it names
-    none. An update that has made none yet, or never did, names no store, and
-    leaves the one before it the store."""
-    made = db.execute(
-        select(Environment.id, Environment.last_state)
+def the_recorded_store() -> Select[str, datetime]:
+    """The store the record names, its `id` and when it was `made`: the
+    Environment the latest Store Update of act `create` made, unless that is
+    gone, and no row while it names none. An update that has made none yet, or
+    never did, names no store, and leaves the one before it the store."""
+    latest = (
+        select(
+            Environment.id, Environment.last_state, StoreUpdate.made_at.label("made")
+        )
         .join(StoreUpdate, StoreUpdate.environment_id == Environment.id)
         .where(StoreUpdate.act_code == StoreUpdateAct.CREATE)
         .order_by(StoreUpdate.made_at.desc(), StoreUpdate.id.desc())
         .limit(1)
-    ).one_or_none()
-    return None if made is None or made.last_state == GONE else made.id
+        .subquery()
+    )
+    return select(latest.c.id, latest.c.made).where(
+        latest.c.last_state.is_distinct_from(GONE)
+    )
+
+
+def recorded_store(db: Session) -> str | None:
+    """The id of the store the record names (`the_recorded_store`); None while
+    it names none."""
+    return db.scalars(the_recorded_store()).one_or_none()
 
 
 def store_turn(db: Session, *, switch: bool = False) -> None:
@@ -93,6 +106,12 @@ class EnvironmentStore:
                 record names none; empty for none
         """
         self._setting = store_environment_id
+
+    @property
+    def named_by_the_setting(self) -> str | None:
+        """The store the setting names, whatever the record names; None where
+        it names none."""
+        return self._setting or None
 
     def store_id(self, db: Session) -> str | None:
         """The store's environment id: the record's store, else the

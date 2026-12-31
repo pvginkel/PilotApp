@@ -77,6 +77,7 @@ def _rows(session: DbSession) -> dict[str, dict[str, Any]]:
 def _record_of_every_kind(session: DbSession) -> dict[str, dict[str, Any]]:
     """Revision 0081's schema with the environments of `REPORTED` and `UNREPORTED`; the
     rows."""
+    run_revision(session, "0083", "downgrade")
     run_revision(session, "0082", "downgrade")
     rows = {
         env_id: {"id": env_id, "name": f"The {env_id}"} | NOTHING | columns
@@ -99,6 +100,7 @@ class TestRevision0082:
     def test_its_way_down_puts_the_table_together_and_its_way_up_splits_it(
         self, session: DbSession
     ) -> None:
+        run_revision(session, "0083", "downgrade")
         run_revision(session, "0082", "downgrade")
 
         database = inspect(session.connection())
@@ -107,6 +109,7 @@ class TestRevision0082:
         assert columns == {"id", "name", *NOTHING}
 
         run_revision(session, "0082", "upgrade")
+        run_revision(session, "0083", "upgrade")
 
         assert schema_differences(session) == []
 
@@ -188,6 +191,7 @@ class TestRevision0082:
         )
         session.flush()
 
+        run_revision(session, "0083", "downgrade")
         run_revision(session, "0082", "downgrade")
 
         assert _rows(session) == {

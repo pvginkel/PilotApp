@@ -19,6 +19,7 @@ class TestRevision0074:
     def test_its_downgrade_takes_chats_tables_and_its_upgrade_adds_them(
         self, session: DbSession
     ) -> None:
+        run_revision(session, "0083", "downgrade")
         run_revision(session, "0082", "downgrade")
         run_revision(session, "0080", "downgrade")
         run_revision(session, "0074", "downgrade")
@@ -39,12 +40,14 @@ class TestRevision0074:
         run_revision(session, "0074", "upgrade")
         run_revision(session, "0080", "upgrade")
         run_revision(session, "0082", "upgrade")
+        run_revision(session, "0083", "upgrade")
 
         assert schema_differences(session) == []
 
     def test_every_session_keeps_its_project(
         self, session: DbSession, project_session: AgentSession, project: Project
     ) -> None:
+        run_revision(session, "0083", "downgrade")
         run_revision(session, "0082", "downgrade")
         run_revision(session, "0080", "downgrade")
         run_revision(session, "0074", "downgrade")
@@ -61,6 +64,7 @@ class TestRevision0074:
         """No row of an environment Pilot did not create has one before the
         upgrade; the fleet consumer's next report fills it."""
         reported_environment(session)
+        run_revision(session, "0083", "downgrade")
         run_revision(session, "0082", "downgrade")
         run_revision(session, "0080", "downgrade")
         run_revision(session, "0074", "downgrade")
@@ -80,6 +84,7 @@ class TestRevision0074:
         environment.repo = "example/Downloads"
         session.flush()
 
+        run_revision(session, "0083", "downgrade")
         run_revision(session, "0082", "downgrade")
         run_revision(session, "0080", "downgrade")
         run_revision(session, "0074", "downgrade")

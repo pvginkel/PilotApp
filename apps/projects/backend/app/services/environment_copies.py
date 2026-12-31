@@ -4,7 +4,8 @@ state of each that Pilot has touched, as Agents last told of it.
 **This app has a copy of an environment from its own first touch of it on, and of no
 other,** though Agents tells of the whole fleet: a text's names are read from every copy
 (`LinkService`). A work item placed there by name, a chat's folder there, a person's
-start, a call from there or a transcript of it is such a touch.
+start, a call from there or a transcript of it is such a touch, and so is the lease on the
+store that the deployment names.
 
 **A copy only goes forward.** Each event of Agents' has its number, and so has each
 answer, that of the newest event when it was read. The copy has the number of the last

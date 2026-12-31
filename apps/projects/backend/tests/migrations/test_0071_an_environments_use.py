@@ -21,6 +21,7 @@ class TestRevision0071:
     def test_its_downgrade_takes_the_use_and_its_upgrade_adds_it(
         self, session: DbSession
     ) -> None:
+        run_revision(session, "0083", "downgrade")
         run_revision(session, "0082", "downgrade")
         run_revision(session, "0080", "downgrade")
         run_revision(session, "0071", "downgrade")
@@ -33,6 +34,7 @@ class TestRevision0071:
         run_revision(session, "0071", "upgrade")
         run_revision(session, "0080", "upgrade")
         run_revision(session, "0082", "upgrade")
+        run_revision(session, "0083", "upgrade")
 
         assert schema_differences(session) == []
 
@@ -41,6 +43,7 @@ class TestRevision0071:
     ) -> None:
         """`ENV` is a row of the controller's report, Pilot's own none."""
         reported_environment(session)
+        run_revision(session, "0083", "downgrade")
         run_revision(session, "0082", "downgrade")
         run_revision(session, "0080", "downgrade")
         run_revision(session, "0071", "downgrade")

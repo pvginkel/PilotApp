@@ -2,7 +2,7 @@
 of it that a module outside may import, and what Agents' client package holds once
 Agents is an app of its own."""
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -42,6 +42,8 @@ from app.agents.fleet_shapes import (
     SetupOverall,
     SetupStepStatus,
 )
+from app.agents.lease_answers import LeasesAnswer, LeaseStrength, ListedLease
+from app.agents.lease_rows import take_list
 from app.agents.models import EVENTS
 from app.agents.repository_index_service import RepositoryIndex, RepositoryIndexService
 from app.services.controller_problems import ControllerUnreachable
@@ -73,6 +75,9 @@ __all__ = [
     "FleetAnswer",
     "FleetEnvironment",
     "IssueSeverity",
+    "LeaseStrength",
+    "LeasesAnswer",
+    "ListedLease",
     "PersonStartAnswer",
     "PersonStartFailed",
     "PersonStartState",
@@ -275,6 +280,18 @@ class Agents:
         """Create an environment of `repo`, `owner/Name`, that no client manages, with no
         name. A second call makes a second one."""
         return self._reported(self._acts().create(repo))
+
+    def take_leases(
+        self, holder: str, number: int, leases: Collection[ListedLease]
+    ) -> LeasesAnswer:
+        """These are all the leases of the app `holder`: each that it had and that isn't
+        among them is released, all of them where there are none. There is no other call
+        for a lease.
+
+        `number` is above that of each earlier list of the holder's. One that isn't
+        changes nothing, and the answer says so: a newer one was taken meanwhile."""
+        with self._transaction() as db:
+            return take_list(db, holder, number, leases)
 
     def put_environment(
         self, env_id: str, name: str, *, own_from: str | None = None

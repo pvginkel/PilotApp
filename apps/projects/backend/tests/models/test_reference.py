@@ -34,20 +34,21 @@ class TestEnumTypes:
             text(
                 "SELECT t.typname, array_agg(e.enumlabel ORDER BY e.enumsortorder)"
                 " FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid"
+                " WHERE t.typnamespace = 'public'::regnamespace"
                 " GROUP BY t.typname"
             )
         ).all()
 
         assert dict(rows) == {enum.name: list(enum.enums) for enum in ENUM_TYPES}
 
-    def test_the_enums_are_twenty_nine(self) -> None:
+    def test_the_enums_are_thirty(self) -> None:
         """Twenty-one of the reference entities outside the analysis
         dashboard's, five more being tables, and Turn Cause, Hold Kind,
         Favourite Menu, Origin and Number Format, Pilot's own of the analysis
         dashboard's (`design/database/physical-appendix.md`, Enum or table);
         Store Update Act, the store update's act (decision 89, point 3); and
         Standalone Chat Kind, Model Family and Reasoning Effort, Chat's
-        (decision 93)."""
+        (decision 93); and Lease Strength, a Lease Registration's."""
         assert {enum.name for enum in ENUM_TYPES} == {
             "user_kind",
             "overrule_kind",
@@ -78,6 +79,7 @@ class TestEnumTypes:
             "standalone_chat_kind",
             "model_family",
             "reasoning_effort",
+            "lease_strength",
         }
 
     def test_a_chats_model_and_effort_are_the_records(self) -> None:

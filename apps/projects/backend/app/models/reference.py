@@ -4,8 +4,9 @@ A reference entity with a fact about the category is a table: Item Kind, Done
 Cause, Confirmation Reason, Session Kind and Token Kind. The other twenty-five
 are PostgreSQL enums (`design/database/physical-appendix.md`, Enum or table),
 as are Turn Cause, Hold Kind, Favourite Menu and Origin, Pilot's own of the
-analysis dashboard's (DB Turns, Usage and The stored configuration). The
-revisions are the one place a value is added, a table's rows included.
+analysis dashboard's (DB Turns, Usage and The stored configuration), and Lease
+Strength, whose values are Agents'. The revisions are the one place a value is
+added, a table's rows included.
 """
 
 from enum import StrEnum
@@ -13,6 +14,7 @@ from enum import StrEnum
 from sqlalchemy import Boolean, CheckConstraint, Enum, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.agents.calls import LeaseStrength
 from app.extensions import db
 
 
@@ -363,6 +365,7 @@ HOLD_KIND = _enum_type(HoldKind, "hold_kind")
 FAVOURITE_MENU = _enum_type(FavouriteMenu, "favourite_menu")
 ORIGIN = _enum_type(Origin, "origin")
 NUMBER_FORMAT = _enum_type(NumberFormat, "number_format")
+LEASE_STRENGTH = _enum_type(LeaseStrength, "lease_strength")
 
 # Autogenerate compares no enum type, so the schema tests check these against
 # the database's.
@@ -396,6 +399,7 @@ ENUM_TYPES = (
     FAVOURITE_MENU,
     ORIGIN,
     NUMBER_FORMAT,
+    LEASE_STRENGTH,
 )
 
 
