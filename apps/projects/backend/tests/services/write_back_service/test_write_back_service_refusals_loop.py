@@ -14,7 +14,6 @@ from app.models import Document, Item, Project, User
 from app.models.reference import UserKind
 from app.services import refusal_waits
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.fake_controller_records import FakeControllerProblem
 from app.services.write_back_service import WRITE_BACK_JOB
 from tests.services.write_back_service.support import (
@@ -41,7 +40,11 @@ from tests.services.write_back_service.support import (
     _WriteWatched,
 )
 from tests.support.clock import clock_by_hand
-from tests.support.fake_controller import ServedFakeController, client_of
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+)
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import LogWaiter, Supervise, listening, wait_until
 

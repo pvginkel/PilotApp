@@ -6,27 +6,25 @@ from typing import Any
 
 import pytest
 
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import (
-    ControllerProblem,
-    ControllerProblemType,
-    HeadlessCreateRequest,
-    LaunchFolders,
-)
-from app.services.controller_stream import ResultFrame
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
+from app.services.controller_session_shapes import HeadlessCreateRequest, ResultFrame
 from app.services.health_service import HealthService
-from tests.services.controller.support import ENV, _scripted
-from tests.support.fake_controller import ServedFakeController
+from tests.support.controller_answers import ENV, scripted
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_at,
+)
 
 
-class TestControllerClient:
+class TestControllerSessions:
     # -- Headless sessions --------------------------------------------------
 
     def test_create_headless_session(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        snapshot = controller_client.create_headless_session(
+        snapshot = controller_client.sessions.create_headless_session(
             ENV, HeadlessCreateRequest()
         )
 
@@ -41,7 +39,7 @@ class TestControllerClient:
     def test_create_headless_session_resumes_a_conversation(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        snapshot = controller_client.create_headless_session(
+        snapshot = controller_client.sessions.create_headless_session(
             ENV, HeadlessCreateRequest(cwd="Example/docs", resume="conversation-1")
         )
 
@@ -69,7 +67,7 @@ class TestControllerClient:
         running.put_file(ENV, "/work/Example/out/notes.md", b"Notes.")
 
         # The fake refuses a field the controller does not know.
-        name = controller_client.create_headless_session(ENV, request).name
+        name = controller_client.sessions.create_headless_session(ENV, request).name
 
         assert running.session(ENV, name).create_body == {
             "cwd": "Example",
@@ -111,7 +109,9 @@ class TestControllerClient:
         arrange(fake_controller)
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.create_headless_session(ENV, HeadlessCreateRequest())
+            controller_client.sessions.create_headless_session(
+                ENV, HeadlessCreateRequest()
+            )
 
         assert caught.value.problem_type == problem_type
 
@@ -163,7 +163,7 @@ class TestControllerClient:
         running.put_file(ENV, "/work/Projects/a.md", b"A file.")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.create_headless_session(ENV, request_)
+            controller_client.sessions.create_headless_session(ENV, request_)
 
         assert caught.value.problem_type is ControllerProblemType.VALIDATION_ERROR
         # Whole, as the worker wrote it: a failed start shows it (F125).
@@ -189,7 +189,7 @@ class TestControllerClient:
         running.no_sandbox_profile(ENV)
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.create_headless_session(ENV, request_)
+            controller_client.sessions.create_headless_session(ENV, request_)
 
         assert caught.value.problem_type is ControllerProblemType.CAPABILITY_UNAVAILABLE
         assert caught.value.title == (
@@ -213,7 +213,7 @@ class TestControllerClient:
         )
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.create_headless_session(ENV, request)
+            controller_client.sessions.create_headless_session(ENV, request)
 
         assert caught.value.problem_type is ControllerProblemType.CAPABILITY_UNAVAILABLE
         assert running.sessions(ENV) == []
@@ -227,7 +227,7 @@ class TestControllerClient:
         )
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.create_headless_session(ENV, request)
+            controller_client.sessions.create_headless_session(ENV, request)
 
         assert caught.value.problem_type is ControllerProblemType.VALIDATION_ERROR
         assert caught.value.title == (
@@ -246,7 +246,7 @@ class TestControllerClient:
             sandbox_writable_dirs=[],
         )
 
-        snapshot = controller_client.create_headless_session(ENV, request)
+        snapshot = controller_client.sessions.create_headless_session(ENV, request)
 
         assert running.session(ENV, snapshot.name).box is None
 
@@ -263,14 +263,14 @@ class TestControllerClient:
             sandbox_read_only_cwd=True,
             sandbox_writable_dirs=["/work/Projects/acme"],
         )
-        return controller_client.create_headless_session(ENV, request).name
+        return controller_client.sessions.create_headless_session(ENV, request).name
 
     def test_a_boxed_session_runs_a_turn_while_its_folders_are_there(
         self, controller_client: ControllerClient, boxed_name: str
     ) -> None:
-        controller_client.send_message(ENV, boxed_name, "Check the badge.")
+        controller_client.sessions.send_message(ENV, boxed_name, "Check the badge.")
 
-        assert controller_client.get_session(ENV, boxed_name).status == "busy"
+        assert controller_client.sessions.get_session(ENV, boxed_name).status == "busy"
 
     @pytest.mark.parametrize(
         ("removed", "put", "result"),
@@ -309,13 +309,15 @@ class TestControllerClient:
         if put is not None:
             running.put_file(ENV, put, b"A file.")
 
-        controller_client.send_message(ENV, boxed_name, "Check the badge.")
+        controller_client.sessions.send_message(ENV, boxed_name, "Check the badge.")
 
-        with controller_client.open_response_stream(ENV, boxed_name, 0) as stream:
+        with controller_client.sessions.open_response_stream(
+            ENV, boxed_name, 0
+        ) as stream:
             (frame,) = list(stream)
         assert isinstance(frame, ResultFrame)
         assert (frame.is_error, frame.result) == (True, result)
-        snapshot = controller_client.get_session(ENV, boxed_name)
+        snapshot = controller_client.sessions.get_session(ENV, boxed_name)
         # It never ran unboxed: no conversation began.
         assert (snapshot.status, snapshot.session_id) == ("error", "")
 
@@ -326,12 +328,14 @@ class TestControllerClient:
         boxed_name: str,
     ) -> None:
         running.remove_file(ENV, "/work/Projects/acme/notes.md")
-        controller_client.send_message(ENV, boxed_name, "Check the badge.")
+        controller_client.sessions.send_message(ENV, boxed_name, "Check the badge.")
         running.put_file(ENV, "/work/Projects/acme/notes.md", b"Notes.")
 
-        controller_client.send_message(ENV, boxed_name, "Check the badge again.")
+        controller_client.sessions.send_message(
+            ENV, boxed_name, "Check the badge again."
+        )
 
-        snapshot = controller_client.get_session(ENV, boxed_name)
+        snapshot = controller_client.sessions.get_session(ENV, boxed_name)
         assert (snapshot.status, snapshot.turn) == ("busy", 1)
 
     def test_send_message_makes_the_session_busy(
@@ -340,9 +344,9 @@ class TestControllerClient:
         controller_client: ControllerClient,
         session_name: str,
     ) -> None:
-        controller_client.send_message(ENV, session_name, "Check the badge.")
+        controller_client.sessions.send_message(ENV, session_name, "Check the badge.")
 
-        snapshot = controller_client.get_session(ENV, session_name)
+        snapshot = controller_client.sessions.get_session(ENV, session_name)
         assert snapshot.status == "busy"
 
     def test_a_sessions_snapshot_carries_its_title(
@@ -353,12 +357,12 @@ class TestControllerClient:
     ) -> None:
         """The worker's: its name where nothing resolves, then the last
         prompt, whole."""
-        untitled = controller_client.get_session(ENV, session_name).title
+        untitled = controller_client.sessions.get_session(ENV, session_name).title
 
-        controller_client.send_message(ENV, session_name, "Check\nthe badge.")
+        controller_client.sessions.send_message(ENV, session_name, "Check\nthe badge.")
 
         assert untitled == session_name
-        assert controller_client.get_session(ENV, session_name).title == (
+        assert controller_client.sessions.get_session(ENV, session_name).title == (
             "Check\nthe badge."
         )
 
@@ -371,7 +375,9 @@ class TestControllerClient:
         running.busy(ENV, session_name)
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.send_message(ENV, session_name, "Check the badge.")
+            controller_client.sessions.send_message(
+                ENV, session_name, "Check the badge."
+            )
 
         assert caught.value.problem_type is ControllerProblemType.SESSION_BUSY
         assert caught.value.cause.startswith("the controller answered 409 session-busy")
@@ -380,7 +386,7 @@ class TestControllerClient:
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.send_message(ENV, "claude-9", "Check the badge.")
+            controller_client.sessions.send_message(ENV, "claude-9", "Check the badge.")
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
 
@@ -393,7 +399,9 @@ class TestControllerClient:
         running.restart(ENV)
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.send_message(ENV, session_name, "Check the badge.")
+            controller_client.sessions.send_message(
+                ENV, session_name, "Check the badge."
+            )
 
         assert caught.value.problem_type is ControllerProblemType.CONFLICT
 
@@ -403,11 +411,13 @@ class TestControllerClient:
         controller_client: ControllerClient,
         session_name: str,
     ) -> None:
-        controller_client.send_message(ENV, session_name, "Check the badge.")
+        controller_client.sessions.send_message(ENV, session_name, "Check the badge.")
 
-        controller_client.interrupt(ENV, session_name)
+        controller_client.sessions.interrupt(ENV, session_name)
 
-        assert controller_client.get_session(ENV, session_name).status == "idle"
+        assert (
+            controller_client.sessions.get_session(ENV, session_name).status == "idle"
+        )
         assert running.session(ENV, session_name).result == {
             "turn": 1,
             "result": "",
@@ -421,15 +431,15 @@ class TestControllerClient:
         controller_client: ControllerClient,
         session_name: str,
     ) -> None:
-        controller_client.interrupt(ENV, session_name)
+        controller_client.sessions.interrupt(ENV, session_name)
 
-        assert controller_client.get_session(ENV, session_name).turn == 0
+        assert controller_client.sessions.get_session(ENV, session_name).turn == 0
 
     def test_interrupt_of_an_unknown_session_is_not_found(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.interrupt(ENV, "claude-9")
+            controller_client.sessions.interrupt(ENV, "claude-9")
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
 
@@ -439,10 +449,10 @@ class TestControllerClient:
         controller_client: ControllerClient,
         session_name: str,
     ) -> None:
-        controller_client.end_session(ENV, session_name)
-        controller_client.end_session(ENV, session_name)
+        controller_client.sessions.end_session(ENV, session_name)
+        controller_client.sessions.end_session(ENV, session_name)
 
-        assert controller_client.list_sessions(ENV) == []
+        assert controller_client.environments.list_sessions(ENV) == []
 
     def test_end_session_in_an_environment_not_running_is_a_conflict(
         self,
@@ -453,7 +463,7 @@ class TestControllerClient:
         running.set_status(ENV, "stopped")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.end_session(ENV, session_name)
+            controller_client.sessions.end_session(ENV, session_name)
 
         assert caught.value.problem_type is ControllerProblemType.CONFLICT
 
@@ -461,18 +471,20 @@ class TestControllerClient:
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.get_session(ENV, "claude-9")
+            controller_client.sessions.get_session(ENV, "claude-9")
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
 
     def test_get_session_holding_answers_the_session_of_the_conversation(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        name = controller_client.create_headless_session(
+        name = controller_client.sessions.create_headless_session(
             ENV, HeadlessCreateRequest(resume="conversation-1")
         ).name
 
-        snapshot = controller_client.get_session_holding(ENV, name, "conversation-1")
+        snapshot = controller_client.sessions.get_session_holding(
+            ENV, name, "conversation-1"
+        )
 
         assert (snapshot.name, snapshot.session_id) == (name, "conversation-1")
         assert running.calls[-1] == f"GET /environments/{ENV}/sessions/{name}"
@@ -485,13 +497,15 @@ class TestControllerClient:
     ) -> None:
         """A Session whose first turn has named no conversation yet: its
         session holds none, or the one that turn minted."""
-        assert controller_client.get_session_holding(ENV, session_name, None).name == (
-            session_name
-        )
-        controller_client.send_message(ENV, session_name, "Check the badge.")
+        assert controller_client.sessions.get_session_holding(
+            ENV, session_name, None
+        ).name == (session_name)
+        controller_client.sessions.send_message(ENV, session_name, "Check the badge.")
         running.play(ENV, session_name, [json.dumps({"session_id": "minted-1"})])
 
-        snapshot = controller_client.get_session_holding(ENV, session_name, None)
+        snapshot = controller_client.sessions.get_session_holding(
+            ENV, session_name, None
+        )
 
         assert snapshot.session_id == "minted-1"
 
@@ -508,12 +522,12 @@ class TestControllerClient:
     ) -> None:
         """KubeCoder gave the freed name to another create: the Session's
         controller session is gone, as a `404` says (F59.2)."""
-        name = controller_client.create_headless_session(
+        name = controller_client.sessions.create_headless_session(
             ENV, HeadlessCreateRequest(resume=resume)
         ).name
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.get_session_holding(ENV, name, "conversation-1")
+            controller_client.sessions.get_session_holding(ENV, name, "conversation-1")
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
         assert caught.value.operation == f"read session {name} in environment {ENV}"
@@ -531,10 +545,10 @@ class TestControllerClient:
             "sessionId": None,
         }
         answer = ("200 OK", [("Content-Type", "application/json")])
-        with _scripted(*answer, [json.dumps(snapshot).encode()]) as url:
-            client = ControllerClient(url, "t", health_service, ControllerOutage())
+        with scripted(*answer, [json.dumps(snapshot).encode()]) as url:
+            client = client_at(url, "t", health_service, ControllerOutage())
             with pytest.raises(ControllerProblem) as caught:
-                client.get_session_holding(ENV, "claude-1", None)
+                client.sessions.get_session_holding(ENV, "claude-1", None)
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
         assert caught.value.cause == "session claude-1 is an interactive session"
@@ -543,106 +557,12 @@ class TestControllerClient:
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.get_session_holding(ENV, "claude-9", "conversation-1")
+            controller_client.sessions.get_session_holding(
+                ENV, "claude-9", "conversation-1"
+            )
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
         assert "404 not-found" in caught.value.cause
-
-    def test_list_sessions(
-        self,
-        running: ServedFakeController,
-        controller_client: ControllerClient,
-        session_name: str,
-    ) -> None:
-        assert controller_client.list_sessions(ENV)[0].working is False
-
-        controller_client.send_message(ENV, session_name, "Check the badge.")
-
-        (view,) = controller_client.list_sessions(ENV)
-        assert (view.name, view.mode, view.state, view.working) == (
-            session_name,
-            "headless",
-            "running",
-            True,
-        )
-        assert view.title
-
-    def test_list_sessions_of_an_unreachable_worker(
-        self, running: ServedFakeController, controller_client: ControllerClient
-    ) -> None:
-        running.unreachable(ENV)
-
-        with pytest.raises(ControllerProblem) as caught:
-            controller_client.list_sessions(ENV)
-
-        assert caught.value.problem_type is ControllerProblemType.WORKER_UNREACHABLE
-        assert caught.value.cause.startswith(
-            "the controller answered 502 worker-unreachable"
-        )
-
-    def test_list_launch_folders_answers_the_environments_folders(
-        self, running: ServedFakeController, controller_client: ControllerClient
-    ) -> None:
-        default = controller_client.list_launch_folders(ENV)
-        running.set_folders(
-            ENV, ["Example/docs", "Example", "/opt/tools"], configured_cwd="Example"
-        )
-
-        assert default == LaunchFolders(cwds=["Example"], configured_cwd="Example")
-        assert controller_client.list_launch_folders(ENV) == LaunchFolders(
-            cwds=["Example/docs", "Example", "/opt/tools"], configured_cwd="Example"
-        )
-        assert running.calls[-1] == f"GET /environments/{ENV}/sessions/cwds"
-
-    @pytest.mark.parametrize(
-        "arrange",
-        [
-            lambda fake: fake.add_environment(ENV, status="stopped"),
-            lambda fake: fake.add_environment(ENV, status="starting"),
-            lambda fake: fake.add_environment(ENV, status="error"),
-            lambda fake: (
-                fake.add_environment(ENV, status="running"),
-                fake.unreachable(ENV),
-            ),
-        ],
-        ids=["stopped", "starting", "error", "worker-unreachable"],
-    )
-    def test_list_launch_folders_in_every_status_and_off_no_worker(
-        self,
-        fake_controller: ServedFakeController,
-        controller_client: ControllerClient,
-        arrange: Callable[[ServedFakeController], Any],
-    ) -> None:
-        arrange(fake_controller)
-
-        assert controller_client.list_launch_folders(ENV) == LaunchFolders(
-            cwds=["Example"], configured_cwd="Example"
-        )
-
-    @pytest.mark.parametrize(
-        "arrange",
-        [
-            lambda fake: None,
-            lambda fake: (
-                fake.add_environment(ENV, status="running"),
-                fake.unreadable(ENV),
-            ),
-        ],
-        ids=["absent", "unreadable"],
-    )
-    def test_list_launch_folders_of_one_it_does_not_have_is_not_found(
-        self,
-        fake_controller: ServedFakeController,
-        controller_client: ControllerClient,
-        arrange: Callable[[ServedFakeController], Any],
-    ) -> None:
-        arrange(fake_controller)
-
-        with pytest.raises(ControllerProblem) as caught:
-            controller_client.list_launch_folders(ENV)
-
-        assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
-        assert caught.value.operation == f"list the launch folders of environment {ENV}"
 
     def test_read_log(
         self,
@@ -654,13 +574,15 @@ class TestControllerClient:
             ENV, session_name, ["[init]", "[text] hello", "[result] done"]
         )
 
-        assert controller_client.read_log(ENV, session_name) == [
+        assert controller_client.sessions.read_log(ENV, session_name) == [
             "[init]",
             "[text] hello",
             "[result] done",
         ]
-        assert controller_client.read_log(ENV, session_name, head=1) == ["[init]"]
-        assert controller_client.read_log(ENV, session_name, tail=2) == [
+        assert controller_client.sessions.read_log(ENV, session_name, head=1) == [
+            "[init]"
+        ]
+        assert controller_client.sessions.read_log(ENV, session_name, tail=2) == [
             "[text] hello",
             "[result] done",
         ]
@@ -669,6 +591,6 @@ class TestControllerClient:
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.read_log(ENV, "claude-9")
+            controller_client.sessions.read_log(ENV, "claude-9")
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND

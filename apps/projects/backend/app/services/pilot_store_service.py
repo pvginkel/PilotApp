@@ -39,7 +39,7 @@ from app.services.brief_service import (
     switch_grants,
     topic_branch,
 )
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.effect_service import Change, EffectLine
 from app.services.handing import hand_over, sides
 from app.services.pilot_store_asks import ADDED
@@ -576,7 +576,7 @@ class PilotStoreService(NotesLayer):
         return _Outside(
             environment_id,
             path,
-            material(self.controller_client(), environment_id, path, operation),
+            material(self.agents, environment_id, path, operation),
         )
 
 

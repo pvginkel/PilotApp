@@ -28,7 +28,6 @@ from app.models import (
 )
 from app.models.reference import SessionState, TaskStatus, UsageWindow, WorkTrigger
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.session_record_service import read_records
 from pilot_mcp.server import STORE_PATH
 from pilot_mcp.tools import TOOL_USE_ID_META
@@ -39,7 +38,7 @@ from tests.pilot_mcp.tools.support import (
     _registered_document,
 )
 from tests.support.debriefs import give_debrief
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.pilot_mcp import API_URL, ApiRoutes, call, error_text, mcp_session
 
 pytestmark = pytest.mark.usefixtures("store")

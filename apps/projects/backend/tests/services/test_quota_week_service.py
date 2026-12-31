@@ -10,9 +10,9 @@ import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
 
+from app.agents.controller_shapes import ControllerUsageReading
 from app.models import QuotaWeek
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import ControllerUsageReading
 from app.services.quota_week_service import (
     Period,
     QuotaWeekService,

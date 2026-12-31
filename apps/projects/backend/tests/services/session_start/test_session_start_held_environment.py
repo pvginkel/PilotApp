@@ -129,7 +129,7 @@ def _lost_before_its_reset(
     stop before its reset: held there by the outage, its claim cleared."""
     _free(db, fake, state="running")
     run = _start(starts, db, project)
-    client = container.controller_client()
+    client = container.controller_environments()
     stop = client.stop_environment
 
     def unanswered(env_id: str) -> Any:
@@ -243,7 +243,7 @@ class TestClaimCleared:
     ) -> None:
         _free(session, fake, state="running")
         run = _start(starts, session, project)
-        client = container.controller_client()
+        client = container.controller_environments()
         rename = client.rename_environment
 
         def paused_then_unanswered(env_id: str, name: str) -> Any:
@@ -322,7 +322,7 @@ class TestClaimCleared:
         # Its rows no longer tell whether its claim is the reset's.
         _free(session, fake)
         run = _start(starts, session, project)
-        client = container.controller_client()
+        client = container.controller_environments()
         reset = client.reset_environment
 
         def then_down(env_id: str) -> Any:

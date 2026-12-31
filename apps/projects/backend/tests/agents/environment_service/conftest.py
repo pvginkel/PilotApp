@@ -4,8 +4,8 @@ import pytest
 
 from app.agents.environment_service import EnvironmentService
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from tests.support.environments import STOP_AFTER
+from tests.support.fake_controller import ControllerClient
 
 
 @pytest.fixture

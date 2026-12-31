@@ -12,10 +12,10 @@ import pytest
 from dependency_injector import providers
 from sqlalchemy.orm import Session
 
+from app.agents.controller_shapes import ControllerUsageReading
 from app.models import User
 from app.models.reference import OverruleKind
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import ControllerUsageReading
 from app.services.quota_wall import quota_back, verdict
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.services.usage_halts import Halt, Offer, UsageWatcher

@@ -23,7 +23,7 @@ from app.models.reference import (
 )
 from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import ControllerUnreachable
+from app.services.controller_problems import ControllerUnreachable
 from app.services.fake_controller_records import FakeControllerProblem, Issue
 from app.services.relay_service import STOPPED_UNSENT, RelayService
 from app.services.session_start_held import START_FAILED

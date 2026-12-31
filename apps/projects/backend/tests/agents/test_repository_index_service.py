@@ -5,6 +5,7 @@ environments at each call and kept nowhere (F173.1, F173.2), with its find
 
 import pytest
 
+from app.agents.controller_environments import ControllerEnvironments
 from app.agents.repository_index_service import (
     HolderGroup,
     IndexedRepository,
@@ -14,11 +15,10 @@ from app.agents.repository_index_service import (
 )
 from app.exceptions import InvalidOperationException
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import ControllerUnreachable
+from app.services.controller_problems import ControllerUnreachable
 from app.services.fake_controller_records import ExtraRepo
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 
 SPECS: ExtraRepo = {
     "url": "https://github.com/example/RecipeBoxSpecs",
@@ -41,7 +41,8 @@ def index(
     """The service with a controller configured, the fake one, on an outage
     of the test's own."""
     return RepositoryIndexService(
-        controller_client=container.controller_client, controller_configured=True
+        controller_environments=container.controller_environments,
+        controller_configured=True,
     )
 
 
@@ -367,11 +368,11 @@ class TestRepositoryIndexService:
     def test_with_no_controller_configured_it_refuses_and_asks_none(
         self, fake_controller: ServedFakeController
     ) -> None:
-        def no_client() -> ControllerClient:
+        def no_client() -> ControllerEnvironments:
             raise AssertionError("no controller is asked")
 
         unconfigured = RepositoryIndexService(
-            controller_client=no_client, controller_configured=False
+            controller_environments=no_client, controller_configured=False
         )
 
         with pytest.raises(InvalidOperationException) as caught:

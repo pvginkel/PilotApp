@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 from werkzeug.wrappers import Request, Response
 
 from app import models
+from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_person_start import PersonStart
 from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import EnvironmentService
@@ -19,7 +20,6 @@ from app.models import StandaloneChat, StandaloneChatRun, Turn, User
 from app.models.reference import SessionState
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import EnvironmentStatus
 from app.services.environment_store import STORE_REPOSITORY
 from app.services.fake_controller_records import FakeControllerProblem
 from app.services.pilot_server import PilotServer

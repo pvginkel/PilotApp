@@ -6,12 +6,12 @@ from datetime import UTC, datetime
 import pytest
 from werkzeug.test import Client
 
+from app.agents.controller_shapes import EnvironmentStatus
 from app.services import (
     fake_controller_environment_routes,
     fake_controller_session_routes,
 )
-from app.services.controller_client import WAIT_HEADER
-from app.services.controller_shapes import EnvironmentStatus
+from app.services.controller_transport import WAIT_HEADER
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import ComposedImage, FakeControllerProblem
 from tests.services.fake_controller.support import BEARER, _create, _state

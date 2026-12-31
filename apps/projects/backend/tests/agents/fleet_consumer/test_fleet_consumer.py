@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from flask import Flask
 
+from app.agents.controller_shapes import ReportedSession, SessionView
 from app.agents.fleet_consumer import (
     FLEET_JOB,
     FLEET_STREAM_CONNECTED,
@@ -15,12 +16,7 @@ from app.agents.fleet_consumer import (
     FleetConsumer,
 )
 from app.models import Environment
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
-    HeadlessCreateRequest,
-    ReportedSession,
-    SessionView,
-)
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from tests.agents.fleet_consumer.support import (
     Consume,
     _add,
@@ -30,7 +26,11 @@ from tests.agents.fleet_consumer.support import (
     _Heard,
     _ListHook,
 )
-from tests.support.fake_controller import ServedFakeController, client_of
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+)
 from tests.support.supervisor import LogWaiter, Supervise, metric_value, wait_until
 
 
@@ -159,7 +159,7 @@ class TestFleetConsumer:
     ) -> None:
         fake_controller.add_environment("env-a", status="running")
         consumer, _ = consume()
-        created = committed_controller_client.create_headless_session(
+        created = committed_controller_client.sessions.create_headless_session(
             "env-a", HeadlessCreateRequest(cwd="/work/Example")
         )
         wait_until(lambda: bool(consumer.sessions("env-a")), "the new session set")
@@ -389,7 +389,7 @@ class TestFleetConsumer:
         wait_until(lambda: consumer.sessions("env-a") == (), "seeded")
         assert consumer.sessions("env-x") is None
 
-        created = committed_controller_client.create_headless_session(
+        created = committed_controller_client.sessions.create_headless_session(
             "env-a", HeadlessCreateRequest(cwd="/work/Example")
         )
 

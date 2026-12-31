@@ -11,8 +11,8 @@ from pilot_core_client.apps import AppToldSchema
 
 from app.services import core_telling, health_service
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
+from app.services.controller_transport import ControllerTransport
 from app.services.core_service import CoreService
 from app.services.core_telling import CoreTelling
 from app.services.health_service import CheckResult, CheckStatus, HealthService
@@ -24,7 +24,9 @@ from tests.support.core import (
     RunningCore,
     a_port_where_nobody_answers,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import (
+    ServedFakeController,
+)
 from tests.support.supervisor import WAIT_SECONDS, Supervise, listening, wait_until
 
 type MoveOn = Callable[[float], None]
@@ -108,7 +110,7 @@ def test_so_does_each_of_its_checks_that_fails(
     fake_controller: ServedFakeController,
     name: str,
 ) -> None:
-    ControllerClient(fake_controller.url, "a-token", health, ControllerOutage())
+    ControllerTransport(fake_controller.url, "a-token", health, ControllerOutage())
     register_collector_check(container)
 
     def look() -> dict[str, object]:

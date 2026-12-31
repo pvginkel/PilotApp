@@ -21,6 +21,7 @@ import pytest
 from flask import Flask
 from sqlalchemy import func, select
 
+from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_person_start import (
     DELETED,
     FAILED,
@@ -30,8 +31,6 @@ from app.agents.environment_person_start import (
 from app.database import scoped_session
 from app.models import Session as AgentSession
 from app.models.reference import SessionState
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import EnvironmentStatus
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import Issue
 from tests.agents.environment_person_start.support import (
@@ -57,7 +56,7 @@ from tests.support.environments import (
     invented_project,
     reported_environment,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.locks import in_thread
 from tests.support.supervisor import WAIT_SECONDS, listening
 

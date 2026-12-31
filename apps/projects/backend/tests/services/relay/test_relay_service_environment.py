@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.controller_shapes import EnvironmentStatus
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, WorkMoved
 from app.models import (
@@ -27,8 +28,6 @@ from app.models import (
 from app.models.reference import RecordKind, SessionState, TurnCause, VersionCause
 from app.schemas.timeline_work import StopCause
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import EnvironmentStatus
 from app.services.pilot_server import token_hash
 from app.services.relay_send import SESSION_GONE
 from app.services.relay_service import (
@@ -72,7 +71,12 @@ from tests.services.relay.support import (
     _token,
     _turn_of,
 )
-from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+    raw_turn,
+)
 from tests.support.supervisor import LogWaiter, Supervise, listening, wait_until
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -603,7 +607,7 @@ class TestEnvironmentRestartUnderARun:
         container = committed_app.container
         name, run_id, lines, offsets = relaying
 
-        committed_controller_client.end_session(ENV, name)
+        committed_controller_client.sessions.end_session(ENV, name)
 
         relay_log.wait_for(rf"Session {run_id} lost controller session {name}; .*")
         wait_until(
@@ -637,7 +641,7 @@ class TestEnvironmentRestartUnderARun:
                 (sent, _read(container, run_id).token_hash)
             )
 
-            client.end_session(ENV, name)
+            client.sessions.end_session(ENV, name)
 
             relay_log.wait_for(rf"Session {run_id} lost controller session {name}; .*")
             wait_until(
@@ -733,7 +737,7 @@ class TestEnvironmentRestartUnderARun:
         container = committed_app.container
         name, run_id, lines, offsets = relaying
 
-        committed_controller_client.stop_environment(ENV)
+        committed_controller_client.environments.stop_environment(ENV)
 
         wait_until(
             lambda: _read(container, run_id).state_code == SessionState.STOPPED,

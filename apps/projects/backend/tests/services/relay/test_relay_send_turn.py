@@ -13,8 +13,7 @@ from app.exceptions import RecordNotFoundException
 from app.models import Project, Turn, User
 from app.models.reference import RecordKind, SessionState, TurnCause
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.relay_send import SEND_FAILED, SESSION_GONE, STARTING
 from app.services.relay_service import RelayService
 from app.services.supervisor import LoopHandle
@@ -36,7 +35,12 @@ from tests.services.relay.support import (
     _SendWatched,
     _turn_of,
 )
-from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+    raw_turn,
+)
 from tests.support.supervisor import Supervise
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -152,7 +156,7 @@ class TestSendTurn:
         )
         brief = self._brief(session, run)
         # The brief went out before a cut that lost its commit (§8.2).
-        controller_client.send_message(ENV, controller_session, brief.message)
+        controller_client.sessions.send_message(ENV, controller_session, brief.message)
         before = len(fake_controller.calls)
 
         relays.send_turn(session, brief.id)
@@ -179,7 +183,7 @@ class TestSendTurn:
             _send(relays, session, idle, message)
             _turn_of(fake_controller, controller_session, raw_turn("turn_text"))
             _relay(relays, idle)
-        controller_client.end_session(ENV, controller_session)
+        controller_client.sessions.end_session(ENV, controller_session)
         _send(relays, session, idle, "Three")
         assert idle.controller_session == controller_session
         # The new session's first turn went out and ended before the relay
@@ -226,7 +230,7 @@ class TestSendTurn:
                 fake.finish(ENV, name, "spawn-failure", "claude did not start")
                 _relay(relays, run)
             assert run.conversation_id is None
-            client.end_session(ENV, name)
+            client.sessions.end_session(ENV, name)
             # The fresh start: its phase, its create given the freed name, and
             # the Resume's Turn sent.
             container.session_record_service().append(
@@ -234,7 +238,9 @@ class TestSendTurn:
                 RecordKind.SERVER,
                 payload={"type": STARTING, "text": "Creating the session…"},
             )
-            created = client.create_headless_session(ENV, HeadlessCreateRequest())
+            created = client.sessions.create_headless_session(
+                ENV, HeadlessCreateRequest()
+            )
             assert created.name == name
             run.token_hash = uuid.uuid4().hex
             run.state_code = SessionState.STARTING
@@ -385,7 +391,7 @@ class TestSendTurn:
             session, project, controller_session, SessionState.STARTING
         )
         brief = self._brief(session, run)
-        controller_client.send_message(ENV, controller_session, brief.message)
+        controller_client.sessions.send_message(ENV, controller_session, brief.message)
         # Another process's send of it committed, and its relay wrote a line.
         working = {
             "state": "working",
@@ -453,7 +459,7 @@ class TestSendTurn:
         _environment_row(session)
         run = _agent_session(session, project, controller_session, SessionState.STOPPED)
         brief = self._brief(session, run)
-        controller_client.send_message(ENV, controller_session, brief.message)
+        controller_client.sessions.send_message(ENV, controller_session, brief.message)
         _turn_of(fake_controller, controller_session, raw_turn("turn_text"))
         run.state_code = SessionState.RUNNING
         _relay(relays, run)

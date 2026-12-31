@@ -24,6 +24,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
+from app.agents.controller_environments import ControllerEnvironments
+from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.environment_free import (
     awaited_by_new_work,
     free,
@@ -43,12 +45,7 @@ from app.agents.environment_service import (
 from app.database import scoped_session
 from app.models import Environment
 from app.models.reference import EnvironmentUse
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
-    ControllerEnvironment,
-    ControllerProblem,
-    ControllerProblemType,
-)
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.supervisor import Supervisor
 
 if TYPE_CHECKING:
@@ -291,8 +288,8 @@ class EnvironmentPool:
             row.delete_due_at.isoformat(),
         )
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
+    def _client(self) -> ControllerEnvironments:
+        client: ControllerEnvironments = self._container.controller_environments()
         return client
 
 

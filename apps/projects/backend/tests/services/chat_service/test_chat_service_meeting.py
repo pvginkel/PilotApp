@@ -25,7 +25,7 @@ from app.models.reference import (
 )
 from app.services.chat_close_service import CLOSED
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.pilot_store_brain import Brain
 from tests.services.chat_service.support import (
     CONVERSATION,
@@ -124,7 +124,7 @@ def _committed_idle_chat(
     person_id, project_id = _committed(container, state)
     name = (
         client_of(container, fake)
-        .create_headless_session(
+        .sessions.create_headless_session(
             STORE_ENVIRONMENT_ID, HeadlessCreateRequest(resume=CONVERSATION)
         )
         .name

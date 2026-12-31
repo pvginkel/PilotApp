@@ -13,7 +13,6 @@ from app.models import Environment, Item, Project, ResearchAssignment, Turn, Wor
 from app.models.reference import EffectKind, SessionState
 from app.schemas.timeline_work import HeldReason
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.session_start_service import SessionStartService
 from app.services.start_gate import Held
 from app.utils.after_commit import clear_after_commit_callbacks
@@ -36,7 +35,7 @@ from tests.services.pilot_store.support import (
     _service,
     _starting,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.grants import store_grants
 

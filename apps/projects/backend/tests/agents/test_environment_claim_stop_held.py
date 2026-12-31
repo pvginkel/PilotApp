@@ -12,7 +12,6 @@ from app.agents.environment_claim_stop import ClaimStop
 from app.models import Project
 from app.models.reference import HoldKind, SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from tests.support.environments import (
     ENV,
     LETS_GO,
@@ -31,7 +30,7 @@ from tests.support.environments import (
     pool_environment,
     reported_environment,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.supervisor import Supervise
 
 

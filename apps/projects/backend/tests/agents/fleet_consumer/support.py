@@ -7,11 +7,11 @@ from typing import Any
 from sqlalchemy import select
 from werkzeug.wrappers import Request, Response
 
+from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.fleet_consumer import FLEET_STREAM_CONNECTED, FleetConsumer
 from app.database import scoped_session
 from app.models import Environment
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import ControllerEnvironment
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.fake_controller import ServedFakeController
 from tests.support.supervisor import metric_value

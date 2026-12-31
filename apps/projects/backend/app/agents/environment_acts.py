@@ -17,6 +17,7 @@ they are Pilot's start for a person (`PersonStart`).
 import logging
 from collections.abc import Callable
 
+from app.agents.controller_environments import ControllerEnvironments
 from app.agents.environment_person_start import UNANSWERED
 from app.core_exceptions import ExternalServiceException
 from app.schemas.environments import (
@@ -24,8 +25,7 @@ from app.schemas.environments import (
     EnvironmentCreatedSchema,
     RepositoriesSchema,
 )
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerProblem, ControllerUnreachable
+from app.services.controller_problems import ControllerProblem, ControllerUnreachable
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +33,8 @@ logger = logging.getLogger(__name__)
 class EnvironmentActs:
     """Passes the popup's acts and Create's reads to the controller."""
 
-    def __init__(self, controller_client: ControllerClient) -> None:
-        self._client = controller_client
+    def __init__(self, controller_environments: ControllerEnvironments) -> None:
+        self._client = controller_environments
 
     def stop(self, env_id: str) -> EnvironmentActSchema:
         return self._act("stop", env_id, self._client.stop_environment)

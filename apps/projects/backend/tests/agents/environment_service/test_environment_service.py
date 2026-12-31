@@ -19,6 +19,8 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.agents import environment_service
+from app.agents.controller_environments import ControllerEnvironments
+from app.agents.controller_shapes import EnvironmentStatus, RestartOutcome
 from app.agents.environment_service import EnvironmentService, in_use_now
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
@@ -26,13 +28,7 @@ from app.models import Project
 from app.models import Session as AgentSession
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
-    ControllerProblem,
-    ControllerProblemType,
-    EnvironmentStatus,
-    RestartOutcome,
-)
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from tests.agents.environment_service.support import (
     OTHER,
     WAIT,
@@ -58,7 +54,12 @@ from tests.support.environments import (
     reported_environment,
     store_environment,
 )
-from tests.support.fake_controller import ServedFakeController, SlowStop, client_of
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    SlowStop,
+    client_of,
+)
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import Supervise, wait_until
 
@@ -317,9 +318,9 @@ class TestRestart:
         fake_controller.add_environment(ENV, status="running")
         old = _pod(fake_controller)
         _unreported(session, server_started_at=datetime.now(UTC), started_pod_at=old)
-        snapshot = ControllerClient.get_environment
+        snapshot = ControllerEnvironments.get_environment
         monkeypatch.setattr(
-            ControllerClient,
+            ControllerEnvironments,
             "restart_environment",
             lambda client, env_id, wait, wait_ms=0: RestartOutcome(
                 snapshot(client, env_id), answered=False
@@ -521,7 +522,7 @@ class TestInUseNow:
         fake_controller.add_environment(ENV, status="running")
         fake_controller.last_use(ENV, at=read_at - behind)
 
-        environment = controller_client.get_environment(ENV)
+        environment = controller_client.environments.get_environment(ENV)
 
         assert in_use_now(environment, read_at) is in_use
 
@@ -536,7 +537,7 @@ class TestInUseNow:
         )
         read_at = datetime.now(UTC)
 
-        environment = controller_client.get_environment(ENV)
+        environment = controller_client.environments.get_environment(ENV)
 
         assert in_use_now(environment, read_at)
 
@@ -547,7 +548,7 @@ class TestInUseNow:
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
 
-        environment = controller_client.get_environment(ENV)
+        environment = controller_client.environments.get_environment(ENV)
 
         assert environment.last_env_activity is None
         assert not in_use_now(environment, datetime.now(UTC))

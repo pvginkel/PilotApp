@@ -19,7 +19,7 @@ from app.models.reference import (
     StoreUpdateAct,
 )
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.environment_store import STORE_NAME, STORE_REPOSITORY, recorded_store
 from app.services.fake_controller_records import CLIENT_NAME
 from app.services.store_updater import STORE_UPDATE_JOB, StoreUpdater

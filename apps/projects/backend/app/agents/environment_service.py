@@ -48,18 +48,14 @@ from sqlalchemy import Exists, Select, exists, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
+from app.agents.controller_environments import ControllerEnvironments
+from app.agents.controller_shapes import ControllerEnvironment, ReportedEnvironment
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.models import Environment
 from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse, SessionState
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
-    ControllerEnvironment,
-    ControllerProblem,
-    ControllerProblemType,
-    ReportedEnvironment,
-)
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 
 if TYPE_CHECKING:
     from app.agents.environment_room import EnvironmentRoom
@@ -488,8 +484,8 @@ class EnvironmentService:
             row.server_started_at = datetime.now(UTC)
             row.started_pod_at = None
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
+    def _client(self) -> ControllerEnvironments:
+        client: ControllerEnvironments = self._container.controller_environments()
         return client
 
     def _room(self) -> "EnvironmentRoom":

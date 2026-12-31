@@ -23,7 +23,6 @@ from app.models import (
 )
 from app.models.reference import SessionState, UsageWindow, WorkTrigger
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.fake_controller_state import FinishOutcome
 from app.services.halt_file_service import HaltFileService
 from app.services.job_service import NEXT_TITLE
@@ -54,7 +53,11 @@ from tests.services.relay.support import (
     _send,
     _turn_of,
 )
-from tests.support.fake_controller import ServedFakeController, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    raw_turn,
+)
 from tests.support.supervisor import Supervise
 
 pytestmark = pytest.mark.usefixtures("store")

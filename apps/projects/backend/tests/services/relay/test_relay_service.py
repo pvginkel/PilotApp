@@ -22,7 +22,6 @@ from app.models import DocumentVersion, Launch, Project, Turn, User
 from app.models.reference import RecordKind, SessionState, TurnCause, VersionCause
 from app.schemas.timeline_work import StopCause
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.fake_controller_state import FinishOutcome
 from app.services.relay_send import Words
 from app.services.relay_service import (
@@ -56,7 +55,13 @@ from tests.services.relay.support import (
     _turns,
 )
 from tests.support import publications
-from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_in,
+    client_of,
+    raw_turn,
+)
 from tests.support.statements import row_locks, sent
 from tests.support.supervisor import Supervise, metric_value
 from tests.support.uses import PROBE_KIND
@@ -785,7 +790,7 @@ class TestRelaySkip:
         connect: Any,
     ) -> None:
         relays, _ = _relay_service(container, supervise)
-        name = _headless(replaying, container.controller_client())
+        name = _headless(replaying, client_in(container))
         _environment_row(session)
         run = _agent_session(session, project, name)
         turn = _send(relays, session, run, author=person)

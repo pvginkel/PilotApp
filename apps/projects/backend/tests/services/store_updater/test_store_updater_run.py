@@ -23,7 +23,7 @@ from app.core_exceptions import ExternalServiceException
 from app.models import Chat, Conversation, Environment, Project, User
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import ControllerUnreachable
+from app.services.controller_problems import ControllerUnreachable
 from app.services.environment_store import NO_STORE
 from app.services.session_start_held import RELEASE_KEY, START_JOB
 from app.services.session_start_resume import NUDGE_KEY

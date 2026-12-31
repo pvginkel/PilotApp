@@ -16,7 +16,6 @@ from app import models
 from app.models import Document, Environment, Item, Project, ResearchAssignment, Work
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
 from app.services.fake_controller_records import CLIENT_NAME
 from app.services.supervisor import LoopHandle
@@ -31,7 +30,7 @@ from tests.api.testing_record.support import (
     _within,
     _work_path,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import Supervise
 

@@ -7,7 +7,7 @@ that KubeCoder's worker derives for the run's controller session, in Claude
 Code's own order: on a loop of its own, `chat-title:<chat id>`, once the end
 commits, so that no read holds a turn's end on the controller. The read
 takes the chat's latest run's controller session while its name still holds
-the run's conversation (`ControllerClient.get_session_holding`).
+the run's conversation (`ControllerSessions.get_session_holding`).
 
 KubeCoder reports a title as a string alone, never its source, so Pilot tells
 what it is from what it holds itself. The session's name, the worker's
@@ -37,7 +37,7 @@ from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.models import Session as AgentSession
 from app.models import StandaloneChatRun, Turn
-from app.services.controller_client import ControllerClient
+from app.services.controller_sessions import ControllerSessions
 from app.services.standalone_chat_service import prompt_title
 from app.services.standalone_chat_use import chat_changed, lock_chat
 from app.services.supervisor import LoopHandle, Supervisor
@@ -109,8 +109,8 @@ class StandaloneChatTitles:
             chat_changed(self._container, chat_id, "titled")
             logger.info("Chat %s titled from its session %s", chat_id, titled.name)
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
+    def _client(self) -> ControllerSessions:
+        client: ControllerSessions = self._container.controller_sessions()
         return client
 
 

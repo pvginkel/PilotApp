@@ -8,10 +8,11 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.controller_shapes import EnvironmentStatus
 from app.models import Document, Environment, Project, User
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import ControllerUnreachable, EnvironmentStatus
+from app.services.controller_problems import ControllerUnreachable
 from app.services.write_back_service import WriteBackService
 from tests.services.write_back_service.support import (
     DECISION,
@@ -34,6 +35,7 @@ from tests.services.write_back_service.support import (
     _writes,
     _WriteWatched,
 )
+from tests.support.agents import no_answer, unanswered
 from tests.support.fake_controller import ServedFakeController
 from tests.support.supervisor import Supervise
 
@@ -385,6 +387,45 @@ class TestWriteBackServiceRetried:
             None,
         )
         assert _servers(session, run.id) == []
+
+    @no_answer
+    def test_a_write_that_agents_does_not_answer_raises_and_is_made_again(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        write_backs: WriteBackService,
+        fake_controller: ServedFakeController,
+        controller_outage: ControllerOutage,
+        project: Project,
+        person: User,
+        run: models.Session,
+        arrived: bool,
+    ) -> None:
+        item = _registered(session, container, project, run)
+        before = fake_controller.file_text(ENV, PATH)
+        _answer(session, container, item, person, "The hill")
+
+        with (
+            unanswered(container, "write_file", arrived=arrived) as asked,
+            pytest.raises(ControllerUnreachable),
+        ):
+            _write_back(write_backs, run.id)
+
+        assert [call[:2] for call in asked] == [(ENV, PATH)]
+        assert controller_outage.holds
+        written = fake_controller.file_text(ENV, PATH)
+        assert (written != before) is arrived
+        document = _document(session, item)
+        assert (document.written_back_at, document.write_back_refused_at) == (
+            None,
+            None,
+        )
+        assert _servers(session, run.id) == []
+        # The loop's run after the one that raised.
+        _write_back(write_backs, run.id)
+        text = fake_controller.file_text(ENV, PATH)
+        assert text is not None and "answer: The hill" in text
+        assert _document(session, item).written_back_at is not None
 
     def test_a_write_the_controller_does_not_answer_counts_toward_no_wait(
         self,

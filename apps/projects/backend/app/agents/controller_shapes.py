@@ -1,108 +1,26 @@
-"""The KubeCoder controller's answers as Pilot reads them: the problems it
-answers with, and the shapes of what it answers (`ControllerClient`)."""
+"""What the KubeCoder controller answers of environments, as Agents reads it
+(`ControllerEnvironments`): an environment and its parts, the files in one, the
+sets of sessions that a stop goes by, and the usage reading that the fleet's
+stream carries."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from pydantic.alias_generators import to_camel
+from pydantic import ConfigDict, Field
 
-from app.core_exceptions import ExternalServiceException
+from app.services.controller_transport import ControllerModel
 
 EnvironmentStatus = Literal[
     "provisioning", "starting", "running", "stopping", "stopped", "deleting", "error"
 ]
-HeadlessStatus = Literal["starting", "idle", "busy", "interrupting", "ended", "error"]
 EnvironmentWait = Literal["ready", "settled"]
 UsageWindowCode = Literal["five_hour", "seven_day"]
 
 
-class ControllerProblemType(StrEnum):
-    """The controller's problem types its callers switch on."""
-
-    NOT_FOUND = "not-found"
-    CONFLICT = "conflict"
-    NAME_CONFLICT = "name-conflict"
-    SESSION_BUSY = "session-busy"
-    ADMISSION_BLOCKED = "admission-blocked"
-    NAMESPACE_NOT_WHITELISTED = "namespace-not-whitelisted"
-    VALIDATION_ERROR = "validation-error"
-    CAPABILITY_UNAVAILABLE = "capability-unavailable"
-    WORKER_UNREACHABLE = "worker-unreachable"
-    ENVIRONMENT_UNREADABLE = "environment-unreadable"
-    PATH_OUTSIDE_WORK = "path-outside-work"
-    NOT_A_FILE = "not-a-file"
-    NOT_A_DIRECTORY = "not-a-directory"
-    FILE_TOO_LARGE = "file-too-large"
-    GITHUB_UNREACHABLE = "github-unreachable"
-
-
-_PROBLEM_STATUS = {
-    ControllerProblemType.NOT_FOUND: 404,
-    ControllerProblemType.CONFLICT: 409,
-    ControllerProblemType.NAME_CONFLICT: 409,
-    ControllerProblemType.SESSION_BUSY: 409,
-    ControllerProblemType.ADMISSION_BLOCKED: 409,
-    ControllerProblemType.NAMESPACE_NOT_WHITELISTED: 403,
-    ControllerProblemType.VALIDATION_ERROR: 422,
-    ControllerProblemType.CAPABILITY_UNAVAILABLE: 409,
-    ControllerProblemType.WORKER_UNREACHABLE: 502,
-    ControllerProblemType.ENVIRONMENT_UNREADABLE: 503,
-    ControllerProblemType.PATH_OUTSIDE_WORK: 403,
-    ControllerProblemType.NOT_A_FILE: 409,
-    ControllerProblemType.NOT_A_DIRECTORY: 409,
-    ControllerProblemType.FILE_TOO_LARGE: 413,
-    ControllerProblemType.GITHUB_UNREACHABLE: 502,
-}
-
-
-class ControllerProblem(ExternalServiceException):
-    """The controller answered with a problem its callers switch on.
-
-    A request that lets it through is answered 502, as for any failing upstream.
-    """
-
-    def __init__(
-        self,
-        operation: str,
-        problem_type: ControllerProblemType,
-        title: str,
-        detail: str | None = None,
-        *,
-        cause: str | None = None,
-    ) -> None:
-        """`cause` replaces the controller's answer as what went wrong, for a
-        problem Pilot reads from an answer that is no problem."""
-        self.problem_type = problem_type
-        self.title = title
-        self.detail = detail
-        super().__init__(
-            operation,
-            cause
-            or f"the controller answered {_PROBLEM_STATUS[problem_type]} "
-            f"{problem_type}: {_reason(title, detail)}",
-        )
-
-
-class ControllerUnreachable(ExternalServiceException):
-    """The controller did not answer: a connection error, a timeout, or a 5xx
-    without its own problem+json, which an ingress in front of it writes. The
-    call turned the outage on (review O2)."""
-
-
-class _ControllerModel(BaseModel):
-    """A shape of the controller's: camelCase on the wire, fields Pilot reads."""
-
-    model_config = ConfigDict(
-        alias_generator=to_camel, populate_by_name=True, extra="ignore", frozen=True
-    )
-
-
-class ControllerPod(_ControllerModel):
+class ControllerPod(ControllerModel):
     started_at: datetime | None = None
     """When the pod started, the kubelet's stamp: one pod's identity, which a
     container's restart in it leaves as it is."""
@@ -110,11 +28,11 @@ class ControllerPod(_ControllerModel):
     restart_reason: str | None = None
 
 
-class _Enabled(_ControllerModel):
+class _Enabled(ControllerModel):
     enabled: bool
 
 
-class EnvironmentEditor(_ControllerModel):
+class EnvironmentEditor(ControllerModel):
     """VS Code's web server in the environment, behind KubeCoder's gate. Its
     token is on no read."""
 
@@ -131,12 +49,12 @@ class EnvironmentEditor(_ControllerModel):
     `.code-workspace` file; None unless `running`."""
 
 
-class _Capabilities(_ControllerModel):
+class _Capabilities(ControllerModel):
     capacity_exempt: _Enabled
     editor: EnvironmentEditor
 
 
-class DeclaredRepo(_ControllerModel):
+class DeclaredRepo(ControllerModel):
     """A repository an environment declares: its primary, or an extra its
     `.kubecoder/config.yaml` lists."""
 
@@ -152,7 +70,7 @@ class DeclaredRepo(_ControllerModel):
     the primary."""
 
 
-class EnvironmentIssue(_ControllerModel):
+class EnvironmentIssue(ControllerModel):
     """An entry of the environment's one channel of errors and warnings: prose,
     with nothing to branch on but its severity."""
 
@@ -164,7 +82,7 @@ class EnvironmentIssue(_ControllerModel):
     """When it was recorded; None for one derived afresh at each read."""
 
 
-class SetupStep(_ControllerModel):
+class SetupStep(ControllerModel):
     command: str
     status: str
     """`running`, `succeeded`, `failed` or `skipped`."""
@@ -172,7 +90,7 @@ class SetupStep(_ControllerModel):
     """The end of its output, as the worker cut it."""
 
 
-class SetupStatus(_ControllerModel):
+class SetupStatus(ControllerModel):
     """The setup the worker runs in a new pod: advisory, it holds nothing back."""
 
     overall: str
@@ -181,7 +99,7 @@ class SetupStatus(_ControllerModel):
     steps: list[SetupStep] = Field(default_factory=list)
 
 
-class ExposedPort(_ControllerModel):
+class ExposedPort(ControllerModel):
     port: int
     url: str | None = None
     """`http(s)://…` for an `http` or `https` port; None for one addressed as
@@ -194,14 +112,14 @@ class ApplicationPort(ExposedPort):
     name: str
 
 
-class ServicePorts(_ControllerModel):
+class ServicePorts(ControllerModel):
     """A service of the environment's pod, by the ports it exposes."""
 
     name: str
     exposed_ports: list[ExposedPort] = Field(default_factory=list)
 
 
-class ReportedEnvironment(_ControllerModel):
+class ReportedEnvironment(ControllerModel):
     """An environment as the controller projects it, its status in the
     controller's words. The fleet stream and its connect's list give one in a
     status Pilot does not know as this alone, every other as a
@@ -267,20 +185,20 @@ class ControllerEnvironment(ReportedEnvironment):
     status: EnvironmentStatus
 
 
-_Environment = Annotated[
+AnyEnvironment = Annotated[
     ControllerEnvironment | ReportedEnvironment, Field(union_mode="left_to_right")
 ]
 """An environment in a status Pilot knows, else one in any other: a projection
 that is neither fails the parse."""
 
 
-class EnvironmentList(_ControllerModel):
-    items: list[_Environment]
+class EnvironmentList(ControllerModel):
+    items: list[AnyEnvironment]
     unprojectable: list[str]
     """Environments still there that the controller could not describe."""
 
 
-class ReportedSession(_ControllerModel):
+class ReportedSession(ControllerModel):
     """A row of an environment's session set, its state and mode in the
     controller's words. A `sessions` frame gives one in a state or a mode Pilot
     does not know as this alone, every other as a SessionView."""
@@ -301,53 +219,11 @@ class SessionView(ReportedSession):
     mode: Literal["interactive", "headless"]
 
 
-class SessionSnapshot(_ControllerModel):
-    """A session's status snapshot; the headless fields are null on an interactive one."""
-
-    name: str
-    title: str
-    """The worker's display title: the session's transcript's, in Claude
-    Code's own order, else its name; never empty."""
-    mode: Literal["interactive", "headless"]
-    status: HeadlessStatus | None = None
-    turn: int | None = None
-    session_id: str | None = None
-
-
-class _SessionList(_ControllerModel):
+class SessionList(ControllerModel):
     sessions: list[SessionView]
 
 
-class _SessionLog(_ControllerModel):
-    lines: list[str]
-
-
-class HeadlessCreateRequest(_ControllerModel):
-    """The headless create's body; a field left None is not sent."""
-
-    cwd: str | None = None
-    resume: str | None = None
-    """A Claude conversation id: the Session's `conversation_id`."""
-    agent: str | None = None
-    model: str | None = None
-    reasoning_effort: str | None = None
-    env: list[str] | None = None
-    mcp_config: list[str] | None = None
-    strict_mcp_config: bool | None = None
-    disable_slash_commands: bool | None = None
-    enable_cross_session_messaging: bool | None = None
-    sandbox: bool | None = None
-    """Box every turn in a kernel-enforced write scope: `$HOME`, `/tmp`, the
-    cwd and each of `sandbox_writable_dirs` writable, every other mount
-    read-only. A turn whose box cannot be built fails at its spawn."""
-    sandbox_read_only_cwd: bool | None = None
-    """The cwd a read-only root of the box; True implies `sandbox`."""
-    sandbox_writable_dirs: list[str] | None = None
-    """Absolute paths of existing folders, writable roots of the box; a
-    non-empty list implies `sandbox`."""
-
-
-class ReportedUsageWindow(_ControllerModel):
+class ReportedUsageWindow(ControllerModel):
     """One window's figure in a usage reading, its code in the controller's
     words. A reading gives a window whose code Pilot does not know as this
     alone, every other as a ControllerUsageWindow."""
@@ -364,7 +240,7 @@ class ControllerUsageWindow(ReportedUsageWindow):
     window: UsageWindowCode
 
 
-class ControllerUsageReading(_ControllerModel):
+class ControllerUsageReading(ControllerModel):
     """The subscription's usage, as the controller's poll last read it. Neither
     its `repr` nor an error of its parse shows any of `answer`."""
 
@@ -391,7 +267,7 @@ class ControllerUsageReading(_ControllerModel):
     than; None before the first, and from a controller that sends none."""
 
 
-class DriftedImage(_ControllerModel):
+class DriftedImage(ControllerModel):
     """An image of the environment's pod, named by what carries it there."""
 
     kind: str
@@ -402,7 +278,7 @@ class DriftedImage(_ControllerModel):
     """The catalog's reference, repository and tag."""
 
 
-class ImageDrift(_ControllerModel):
+class ImageDrift(ControllerModel):
     """The environment's pod's images against the registry as it stands; both
     lists are empty while it has no pod."""
 
@@ -412,21 +288,21 @@ class ImageDrift(_ControllerModel):
     """The images whose tag the registry did not answer for: no verdict."""
 
 
-class _TimerRun(_ControllerModel):
+class _TimerRun(ControllerModel):
     env_id: str | None = None
     """None until the run has picked an environment, as while it waits for a
     slot."""
 
 
-class _Timer(_ControllerModel):
+class _Timer(ControllerModel):
     running: _TimerRun | None
 
 
-class _TimerList(_ControllerModel):
+class TimerList(ControllerModel):
     items: list[_Timer]
 
 
-class LaunchFolders(_ControllerModel):
+class LaunchFolders(ControllerModel):
     """The folders a session of the environment may launch in, each in
     KubeCoder's display form: relative to `/work` where it is under it, else
     absolute."""
@@ -437,11 +313,11 @@ class LaunchFolders(_ControllerModel):
     """Where a session given no folder launches; it need not be among `cwds`."""
 
 
-class _Repository(_ControllerModel):
+class _Repository(ControllerModel):
     repo: str
 
 
-class _RepositoryList(_ControllerModel):
+class RepositoryList(ControllerModel):
     items: list[_Repository]
 
 
@@ -454,14 +330,14 @@ class FileContent:
     """The controller's lowercase hex SHA-256 of `data`."""
 
 
-class _FileEntry(_ControllerModel):
+class FileEntry(ControllerModel):
     path: str
     """Its absolute path under the listed folder's resolved path; a folder's ends in `/`."""
     is_directory: bool
 
 
-class _FileListing(_ControllerModel):
-    files: list[_FileEntry]
+class FileListing(ControllerModel):
+    files: list[FileEntry]
     limit_hit: bool
 
 
@@ -480,16 +356,3 @@ class RestartOutcome:
     """True when `environment` is the restart's own bring-up's, there or come
     to rest (`error`, `stopped`, `deleting`). False when the wait ran out
     first: `environment` may then be the old pod's, still `running`."""
-
-
-def _parse[ModelT: BaseModel](model: type[ModelT], data: str, operation: str) -> ModelT:
-    try:
-        return model.model_validate_json(data)
-    except ValidationError as error:
-        raise ExternalServiceException(
-            operation, f"the controller's answer does not parse: {error}"
-        ) from error
-
-
-def _reason(title: str, detail: str | None) -> str:
-    return title if detail is None else f"{title}; {detail}"

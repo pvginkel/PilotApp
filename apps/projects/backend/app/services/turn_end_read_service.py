@@ -46,6 +46,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.orm import Session, aliased
 
+from app.agents.calls import Agents
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.documents import awaiting_read, awaits_read, listed
@@ -54,8 +55,7 @@ from app.engine.record_work_items import ended_its_turn
 from app.models import Document, Item, Project
 from app.models import Session as AgentSession
 from app.models.reference import RecordKind
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
+from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
@@ -138,7 +138,7 @@ class TurnEndReadService:
 
         Args:
             container: Gives each read's transaction its database session, and
-                the client
+                Agents
             supervisor: Runs the reads, and runs one again whose call raised
             session_streams: Woken by a failed read's `server` record
             refusal_wait_seconds: How long a read the controller refuses for
@@ -236,7 +236,7 @@ class TurnEndReadService:
             ControllerUnreachable: The controller did not answer
         """
         try:
-            return self._client().read_file(owed.environment_id, owed.path).data
+            return self._agents().read_file(owed.environment_id, owed.path).data
         except ExternalServiceException as error:
             if isinstance(error, ControllerUnreachable):
                 raise
@@ -350,9 +350,9 @@ class TurnEndReadService:
         ):
             self._container.job_service().worker_turn_ended(project, session_id)
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
-        return client
+    def _agents(self) -> Agents:
+        agents: Agents = self._container.agents()
+        return agents
 
 
 def _owed_read() -> ColumnElement[bool]:

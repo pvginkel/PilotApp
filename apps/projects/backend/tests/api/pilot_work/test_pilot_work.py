@@ -23,7 +23,6 @@ from app.models import (
 )
 from app.models.reference import SessionState, TurnCause
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.session_record_service import read_records
 from tests.api.pilot_work.support import (
     ATTACHMENTS,
@@ -34,7 +33,11 @@ from tests.api.pilot_work.support import (
     _bearer,
     _session,
 )
-from tests.support.fake_controller import ServedFakeController, client_of
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+)
 
 PATH = "/work/Example/docs/refinement.md"
 

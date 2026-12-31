@@ -12,21 +12,20 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_service import GONE
 from app.agents.fleet_consumer import FleetConsumer
 from app.models import Environment, StandaloneChat, StandaloneChatRun
 from app.models.reference import RecordKind, SessionState
 from app.services.chat_close_service import CLOSED
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import EnvironmentStatus
 from app.services.environment_stops import STOPS_JOB, EnvironmentStops
 from app.services.session_record_service import read_records
 from app.services.session_use import SessionUse
 from app.services.supervisor import LoopHandle
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.environments import ENV, agent_session, chat_run
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.supervisor import Supervise
 from tests.support.turns import turn_in_flight
 
@@ -106,7 +105,7 @@ class TestTheReport:
         stops, keys = started
         fake_controller.add_environment(ENV, status=status)
 
-        stops.changed(ENV, controller_client.get_environment(ENV))
+        stops.changed(ENV, controller_client.environments.get_environment(ENV))
 
         assert keys == [ENV]
 
@@ -130,7 +129,7 @@ class TestTheReport:
         stops, keys = started
         fake_controller.add_environment(ENV, status=status)
 
-        stops.changed(ENV, controller_client.get_environment(ENV))
+        stops.changed(ENV, controller_client.environments.get_environment(ENV))
 
         assert keys == []
 

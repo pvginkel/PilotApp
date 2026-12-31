@@ -71,7 +71,7 @@ from app.models import Session as AgentSession
 from app.models import SessionKind, Turn
 from app.models.reference import CloseCause, RecordKind, Surface, TurnCause
 from app.schemas.timeline_work import HeldReason, StopCause
-from app.services.controller_shapes import ControllerProblem
+from app.services.controller_problems import ControllerProblem
 
 if TYPE_CHECKING:
     from app.services.handing import Sides

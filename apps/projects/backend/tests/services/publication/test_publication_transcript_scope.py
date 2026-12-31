@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.controller_shapes import ControllerEnvironment
 from app.exceptions import (
     NoServiceUserException,
     PublicationInvalidException,
@@ -36,7 +37,6 @@ from app.models import (
     User,
 )
 from app.models.reference import ProjectState, UserKind
-from app.services.controller_shapes import ControllerEnvironment
 from app.services.publication_service import PublicationService
 from tests.services.publication.support import (
     DEEPER,

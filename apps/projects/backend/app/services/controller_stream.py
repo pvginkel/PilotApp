@@ -1,127 +1,32 @@
-"""The controller's two SSE streams, a session's response stream on
-`format=raw` and the fleet `/stream`: their frames, and `ControllerStream`,
-which yields them (`ControllerClient`)."""
+"""One of the KubeCoder controller's SSE streams, open: `ControllerStream`, which
+yields the frames its opener decodes. Each half of the client opens one of its
+own, Agents' the fleet's and the other a session's response stream."""
 
 from __future__ import annotations
 
-import json
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from types import TracebackType
-from typing import Annotated, Any
 
 import requests
-from pydantic import Field, RootModel
 from urllib3.exceptions import HTTPError
 
 from app.core_exceptions import ExternalServiceException
-from app.services.controller_shapes import (
-    ControllerUsageReading,
-    HeadlessStatus,
-    ReportedEnvironment,
-    ReportedSession,
-    SessionView,
-    _ControllerModel,
-    _Environment,
-    _parse,
-)
 
 _READ_CHUNK_BYTES = 65536
 
 
 @dataclass(frozen=True)
-class RawFrame:
-    """One line of the session's raw file, as `claude` printed it."""
+class StreamEvent:
+    """One event of the stream, as it was sent."""
 
-    offset: int
-    """The raw file's byte offset after the line: the `offset` that resumes after it."""
-    line: str
-
-
-@dataclass(frozen=True)
-class ResultFrame:
-    """The worker's terminal frame of a turn. It carries no offset."""
-
-    turn: int
-    result: str | None
-    is_error: bool
-    interrupted: bool
-    payload: dict[str, Any]
-    """The frame's data, as the worker sent it."""
-
-
-@dataclass(frozen=True)
-class IncompleteFrame:
-    """A bounded stream's end before the turn's result."""
-
-    status: HeadlessStatus
-
-
-ResponseFrame = RawFrame | ResultFrame | IncompleteFrame
-
-
-@dataclass(frozen=True)
-class StateFrame:
-    environment: ReportedEnvironment
-    """A ControllerEnvironment, unless its status is one Pilot does not know."""
-
-
-@dataclass(frozen=True)
-class GoneFrame:
-    env_id: str
-
-
-@dataclass(frozen=True)
-class SessionsFrame:
-    """An environment's whole session set."""
-
-    env_id: str
-    sessions: tuple[ReportedSession, ...]
-    """Each a SessionView, unless its state or mode is one Pilot does not know."""
-
-
-@dataclass(frozen=True)
-class UsageFrame:
-    """The subscription's usage reading, whole: the seed on connect, then one
-    at each poll."""
-
-    reading: ControllerUsageReading
-
-
-FleetFrame = StateFrame | GoneFrame | SessionsFrame | UsageFrame
-
-
-@dataclass(frozen=True)
-class _Event:
     name: str
     data: str
     id: str | None
 
 
-class _ResultData(_ControllerModel):
-    turn: int
-    result: str | None = None
-    is_error: bool = False
-    interrupted: bool = False
-
-
-class _GoneData(_ControllerModel):
-    env_id: str
-
-
-class _SessionsData(_ControllerModel):
-    env_id: str
-    sessions: list[
-        Annotated[SessionView | ReportedSession, Field(union_mode="left_to_right")]
-    ]
-
-
-class _StateData(RootModel[_Environment]):
-    pass
-
-
-def _events(chunks: Iterator[bytes]) -> Iterator[_Event]:
+def _events(chunks: Iterator[bytes]) -> Iterator[StreamEvent]:
     """The SSE events of a byte stream. A line ends at `\\n` alone: a raw line's
     data is `claude`'s line as printed, carriage returns included."""
     pending: list[bytes] = []
@@ -136,7 +41,7 @@ def _events(chunks: Iterator[bytes]) -> Iterator[_Event]:
             line = raw.decode()
             if not line:
                 if seen_data:
-                    yield _Event(name, "\n".join(data), event_id)
+                    yield StreamEvent(name, "\n".join(data), event_id)
                 name, data, event_id, seen_data = "message", [], None, False
             elif not line.startswith(":"):
                 field, _, value = line.partition(":")
@@ -163,7 +68,7 @@ class ControllerStream[FrameT]:
         self,
         response: requests.Response,
         operation: str,
-        decode: Callable[[_Event], FrameT | None],
+        decode: Callable[[StreamEvent], FrameT | None],
         is_terminal: Callable[[FrameT], bool],
         end_cause: str,
     ) -> None:
@@ -233,40 +138,3 @@ class ControllerStream[FrameT]:
                 return
             self._released = True
             self._response.close()
-
-
-def _response_frame(event: _Event, operation: str) -> ResponseFrame:
-    if event.name == "raw":
-        if event.id is None:
-            raise ExternalServiceException(operation, "a raw frame came without its id")
-        return RawFrame(int(event.id), event.data)
-    if event.name == "result":
-        result = _parse(_ResultData, event.data, operation)
-        return ResultFrame(
-            result.turn,
-            result.result,
-            result.is_error,
-            result.interrupted,
-            json.loads(event.data),
-        )
-    if event.name == "incomplete":
-        status: HeadlessStatus = json.loads(event.data)
-        return IncompleteFrame(status)
-    raise ExternalServiceException(
-        operation, f"the stream sent a {event.name!r} frame, not one of format=raw's"
-    )
-
-
-def _fleet_frame(event: _Event, operation: str) -> FleetFrame | None:
-    if event.name == "state":
-        return StateFrame(_parse(_StateData, event.data, operation).root)
-    if event.name == "gone":
-        return GoneFrame(_parse(_GoneData, event.data, operation).env_id)
-    if event.name == "sessions":
-        sessions = _parse(_SessionsData, event.data, operation)
-        return SessionsFrame(sessions.env_id, tuple(sessions.sessions))
-    if event.name == "usage":
-        return UsageFrame(_parse(ControllerUsageReading, event.data, operation))
-    # An `enrollment` frame carries the one secret of an enrolling machine's
-    # handoff: it is skipped unread, never logged.
-    return None

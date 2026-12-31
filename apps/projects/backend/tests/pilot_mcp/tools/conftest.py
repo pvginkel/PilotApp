@@ -13,7 +13,6 @@ from app.models import Project, User
 from app.models.reference import ProjectState
 from app.schemas.testing_record import InventedProjectCreateSchema
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from tests.pilot_mcp.tools.support import (
     _ITS_SESSION_ALONE,
     GATHERED,
@@ -21,7 +20,7 @@ from tests.pilot_mcp.tools.support import (
     Supper,
     _make,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.grants import store_grants
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise

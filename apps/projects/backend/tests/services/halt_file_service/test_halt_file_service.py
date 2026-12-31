@@ -21,8 +21,12 @@ from app.core_exceptions import ExternalServiceException
 from app.models import User
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_outage import ControllerOutage
+from app.services.controller_problems import (
+    ControllerProblem,
+    ControllerProblemType,
+    ControllerUnreachable,
+)
 from app.services.halt_file_service import HALT_FILE, HaltFileService
 from tests.services.halt_file_service.support import (
     COOPERATIVE,
@@ -37,7 +41,8 @@ from tests.services.halt_file_service.support import (
     _settle,
     _usage,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.agents import no_answer, unanswered
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import LogWaiter, Supervise, listening
 
@@ -338,7 +343,7 @@ class TestHaltFileServiceSettle:
     ) -> None:
         _environment(session, fake_controller)
         run = _run(session, _project(session, person, paused=True))
-        write = controller_client.write_file
+        write = controller_client.environments.write_file
 
         def ending_during(env_id: str, path: str, data: bytes) -> str:
             # The work item's turn ends while the controller writes.
@@ -347,7 +352,7 @@ class TestHaltFileServiceSettle:
             session.flush()
             return written
 
-        monkeypatch.setattr(controller_client, "write_file", ending_during)
+        monkeypatch.setattr(controller_client.environments, "write_file", ending_during)
 
         _settle(halt_files)
 
@@ -432,29 +437,26 @@ class TestHaltFileServiceSettle:
             b"",
         )
 
+    @no_answer
     def test_a_write_whose_answer_never_came_is_deleted_once_nothing_holds_it(
         self,
         session: DbSession,
+        container: ServiceContainer,
         halt_files: HaltFileService,
-        controller_client: ControllerClient,
         fake_controller: ServedFakeController,
+        controller_outage: ControllerOutage,
         person: User,
-        monkeypatch: pytest.MonkeyPatch,
+        arrived: bool,
     ) -> None:
         _environment(session, fake_controller)
         run = _run(session, _project(session, person, paused=True))
         session.commit()
-        write = controller_client.write_file
 
-        def unanswered(env_id: str, path: str, data: bytes) -> str:
-            # The controller writes the file; its answer never arrives.
-            write(env_id, path, data)
-            raise ExternalServiceException("write the halt file", "timed out")
-
-        monkeypatch.setattr(controller_client, "write_file", unanswered)
-        with pytest.raises(ExternalServiceException):
+        with (
+            unanswered(container, "write_file", arrived=arrived) as asked,
+            pytest.raises(ControllerUnreachable),
+        ):
             _settle(halt_files)
-        monkeypatch.setattr(controller_client, "write_file", write)
         left = _file(fake_controller)
         run.state_code = SessionState.IDLE
         session.commit()
@@ -462,40 +464,41 @@ class TestHaltFileServiceSettle:
         owed = halt_files.owed(session)
         _settle(halt_files)
 
-        assert (left, owed) == (b"", [ENV])
+        assert asked == [(ENV, HALT_FILE, b"")]
+        assert controller_outage.holds
+        assert (left, owed) == (b"" if arrived else None, [ENV])
         assert (_file(fake_controller), _requested(session)) == (None, None)
 
+    @no_answer
     def test_a_delete_whose_answer_never_came_is_written_again_while_wanted(
         self,
         session: DbSession,
+        container: ServiceContainer,
         halt_files: HaltFileService,
-        controller_client: ControllerClient,
         fake_controller: ServedFakeController,
         person: User,
-        monkeypatch: pytest.MonkeyPatch,
+        arrived: bool,
     ) -> None:
         _environment(session, fake_controller, requested=True)
         run = _run(
             session, _project(session, person, paused=True), state=SessionState.IDLE
         )
         session.commit()
-        delete = controller_client.delete_file
 
-        def unanswered(env_id: str, path: str) -> None:
-            # The controller deletes the file; its answer never arrives.
-            delete(env_id, path)
-            raise ExternalServiceException("delete the halt file", "timed out")
-
-        monkeypatch.setattr(controller_client, "delete_file", unanswered)
-        with pytest.raises(ExternalServiceException):
+        with (
+            unanswered(container, "delete_file", arrived=arrived) as asked,
+            pytest.raises(ControllerUnreachable),
+        ):
             _settle(halt_files)
-        monkeypatch.setattr(controller_client, "delete_file", delete)
+        left = _file(fake_controller)
         run.state_code = SessionState.RUNNING
         session.commit()
 
         # The loop's run after the one that raised.
         _settle(halt_files)
 
+        assert asked == [(ENV, HALT_FILE)]
+        assert left == (None if arrived else b"")
         assert _file(fake_controller) == b""
         assert _requested(session) is not None
 

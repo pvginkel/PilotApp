@@ -1,4 +1,5 @@
-"""The helpers the controller's client's tests share."""
+"""What the tests of both halves of the controller's client share: the
+environment, and a server's scripted answers."""
 
 import json
 from collections.abc import Callable, Iterable, Iterator
@@ -11,8 +12,7 @@ from tests.support.serving import Serving
 
 ENV = "example-env-1"
 
-
-_ENVIRONMENT = {
+ENVIRONMENT = {
     "envId": ENV,
     "repo": "example/Example",
     "repos": [
@@ -38,18 +38,14 @@ _ENVIRONMENT = {
     },
     "lastEnvActivity": None,
 }
-
-
 """An environment as the controller writes it, for a scripted answer."""
 
-
-_OUTDATED: Issue = {
+OUTDATED: Issue = {
     "severity": "warning",
     "title": "The environment runs an outdated worker",
 }
 
-
-_CANNOT_START: Issue = {
+CANNOT_START: Issue = {
     "severity": "error",
     "title": "The environment's pod cannot start",
     "detail": "image pull backoff",
@@ -58,7 +54,7 @@ _CANNOT_START: Issue = {
 
 
 @contextmanager
-def _scripted(
+def scripted(
     status: str, headers: list[tuple[str, str]], body: Iterable[bytes]
 ) -> Iterator[str]:
     """A server answering every request with one canned response; its base URL."""
@@ -76,7 +72,7 @@ def _scripted(
         serving.close()
 
 
-def _problem(
+def problem(
     status: int, problem_type: str
 ) -> tuple[str, list[tuple[str, str]], list[bytes]]:
     body = json.dumps(
@@ -89,7 +85,7 @@ def _problem(
     )
 
 
-def _offsets(lines: list[str]) -> list[int]:
+def offsets(lines: list[str]) -> list[int]:
     offsets, size = [], 0
     for line in lines:
         size += len(line.encode()) + 1

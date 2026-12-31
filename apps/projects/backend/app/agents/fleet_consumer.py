@@ -24,26 +24,26 @@ from prometheus_client import Gauge
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.agents.environment_service import GONE, reported_columns
-from app.core_exceptions import ExternalServiceException
-from app.database import scoped_session
-from app.models import Environment
-from app.services.controller_client import ControllerClient
-from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import (
-    ControllerEnvironment,
-    EnvironmentList,
-    ReportedEnvironment,
-    ReportedSession,
-    SessionView,
-)
-from app.services.controller_stream import (
+from app.agents.controller_environments import ControllerEnvironments
+from app.agents.controller_fleet_stream import (
     FleetFrame,
     GoneFrame,
     SessionsFrame,
     StateFrame,
     UsageFrame,
 )
+from app.agents.controller_shapes import (
+    ControllerEnvironment,
+    EnvironmentList,
+    ReportedEnvironment,
+    ReportedSession,
+    SessionView,
+)
+from app.agents.environment_service import GONE, reported_columns
+from app.core_exceptions import ExternalServiceException
+from app.database import scoped_session
+from app.models import Environment
+from app.services.controller_outage import ControllerOutage
 from app.services.supervisor import LoopHandle, Supervisor
 
 if TYPE_CHECKING:
@@ -130,7 +130,7 @@ class FleetConsumer:
             raise
 
     def _connect(self, handle: LoopHandle) -> None:
-        client: ControllerClient = self._container.controller_client()
+        client: ControllerEnvironments = self._container.controller_environments()
         # The list is applied before the frames that came while it was in
         # flight: a `gone` frame carries no state, and a list applied after it
         # would bring the departed environment back (controller-api.md, the

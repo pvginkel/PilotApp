@@ -24,7 +24,7 @@ from app.models.reference import (
 )
 from app.services.brief_service import create_refused
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.fake_controller_state import FinishOutcome
 from app.services.project_uses import project_folder
 from app.services.relay_service import RelayService
@@ -708,7 +708,7 @@ class TestCreateAtTheTurnEnd:
             session,
             draft,
             client_of(container, fake)
-            .create_headless_session(ENV, HeadlessCreateRequest())
+            .sessions.create_headless_session(ENV, HeadlessCreateRequest())
             .name,
         )
         _send(relays, session, second, "Go on.", author=person)

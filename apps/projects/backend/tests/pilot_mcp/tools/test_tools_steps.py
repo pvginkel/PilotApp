@@ -15,13 +15,12 @@ from starlette.applications import Starlette
 from app import models
 from app.models import DebriefEntry, Environment, Turn, Work
 from app.models.reference import TurnCause
-from app.services.controller_client import ControllerClient
 from app.services.session_record_service import read_records
 from pilot_mcp.tools import TOOL_USE_ID_META
 from tests.pilot_mcp.tools.support import _PUBLISHED, _WHY, PATH, _file, _refusal
 from tests.support.debriefs import FIGURES
 from tests.support.environments import reported_environment
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.pilot_mcp import (
     API_URL,
     BEARER,

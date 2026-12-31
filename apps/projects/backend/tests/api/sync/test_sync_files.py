@@ -25,7 +25,6 @@ from app.models import (
 )
 from app.models.reference import ErrorKind, VersionCause
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.start_gate import CHAT_KIND, JOB_KIND, WORK_KIND
 from app.services.sync_service import SYNC_PROTOCOL_MAX, SYNC_PROTOCOL_MIN
 from tests.api.sync.support import (
@@ -39,7 +38,7 @@ from tests.api.sync.support import (
     _told,
 )
 from tests.support.environments import names_the_store
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import (
     STORE_ENVIRONMENT_ID,
     SYNC_TOKEN,

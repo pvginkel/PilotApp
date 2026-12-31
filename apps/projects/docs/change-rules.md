@@ -156,8 +156,8 @@ What holds each of these:
 - **Its list of exceptions only gets shorter.** It names the imports across the line that there still
   are, one by one, and the change that settles one takes its line out.
 - **What a module takes off the container is no import, so the check does not see it.** The rule is the
-  same for it: outside, `container.controller_client()` is a crossing as much as the import of its
-  class.
+  same for it: outside, `container.controller_environments()` is a crossing as much as the import of
+  its class.
 - **A test of what calls Agents is on `committed_app`**, whose sessions are real. On `session` they are
   all one, so a call within the caller's transaction passes there, and the pool guard sees nothing.
 

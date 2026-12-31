@@ -23,7 +23,6 @@ from app.agents.environment_service import EnvironmentService
 from app.database import scoped_session
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.fake_controller_records import FakeControllerProblem
 from app.services.sse_connection_manager import SSEConnection
 from tests.agents.environment_person_start.support import (
@@ -45,7 +44,11 @@ from tests.support.environments import (
     invented_project,
     reported_environment,
 )
-from tests.support.fake_controller import ServedFakeController, client_of
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+)
 from tests.support.people import put_person
 from tests.support.supervisor import WAIT_SECONDS, listening, wait_until
 

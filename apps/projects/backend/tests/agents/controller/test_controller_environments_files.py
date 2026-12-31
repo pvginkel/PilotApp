@@ -7,44 +7,29 @@ from typing import Any
 
 import pytest
 
+from app.agents.controller_shapes import EnvironmentStatus, FileContent
 from app.core_exceptions import ExternalServiceException
-from app.services.controller_client import (
+from app.services.controller_outage import ControllerOutage
+from app.services.controller_problems import (
+    ControllerProblem,
+    ControllerProblemType,
+    ControllerUnreachable,
+)
+from app.services.controller_transport import (
     CONTENT_SHA256_HEADER,
     FILE_SIZE_CAP,
     LISTING_PAGE_CAP,
-    ControllerClient,
-)
-from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import (
-    ControllerProblem,
-    ControllerProblemType,
-    EnvironmentStatus,
-    FileContent,
-    HeadlessCreateRequest,
 )
 from app.services.health_service import HealthService
-from tests.services.controller.support import ENV, _scripted
-from tests.support.fake_controller import ServedFakeController
+from tests.support.controller_answers import ENV, scripted
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_at,
+)
 
 
-class TestControllerClient:
-    @pytest.fixture
-    def boxed_name(
-        self, running: ServedFakeController, controller_client: ControllerClient
-    ) -> str:
-        """A boxed session in ``ENV``, idle: ``/work/Example`` its read-only
-        cwd and ``/work/Projects/acme`` its one writable folder."""
-        running.put_file(ENV, "/work/Example/notes.md", b"Notes.")
-        running.put_file(ENV, "/work/Projects/acme/notes.md", b"Notes.")
-        request = HeadlessCreateRequest(
-            cwd="Example",
-            sandbox_read_only_cwd=True,
-            sandbox_writable_dirs=["/work/Projects/acme"],
-        )
-        return controller_client.create_headless_session(ENV, request).name
-
-    # -- Files ----------------------------------------------------------------
-
+class TestControllerEnvironments:
     @pytest.mark.parametrize("status", ["running", "stopped", "starting", "error"])
     def test_read_file_answers_its_bytes_and_their_sha256_in_any_status(
         self,
@@ -56,7 +41,9 @@ class TestControllerClient:
         data = "# Example\n\nä line\n".encode()
         fake_controller.put_file(ENV, "/work/Example/docs/example.md", data)
 
-        content = controller_client.read_file(ENV, "/work/Example/docs/example.md")
+        content = controller_client.environments.read_file(
+            ENV, "/work/Example/docs/example.md"
+        )
 
         assert content == FileContent(data, hashlib.sha256(data).hexdigest())
 
@@ -66,7 +53,10 @@ class TestControllerClient:
         data = b"x" * FILE_SIZE_CAP
         running.put_file(ENV, "/work/large.bin", data)
 
-        assert controller_client.read_file(ENV, "/work/large.bin").data == data
+        assert (
+            controller_client.environments.read_file(ENV, "/work/large.bin").data
+            == data
+        )
 
     @pytest.mark.parametrize(
         ("path", "problem_type"),
@@ -92,7 +82,7 @@ class TestControllerClient:
         running.put_file(ENV, "/work/large.bin", b"x" * (FILE_SIZE_CAP + 1))
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.read_file(ENV, path)
+            controller_client.environments.read_file(ENV, path)
 
         assert caught.value.problem_type is problem_type
         assert caught.value.operation == f"read {path} in environment {ENV}"
@@ -102,7 +92,7 @@ class TestControllerClient:
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.read_file(ENV, "/work/a.md")
+            controller_client.environments.read_file(ENV, "/work/a.md")
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
 
@@ -112,7 +102,7 @@ class TestControllerClient:
         running.put_file(ENV, "/work/large.bin", b"x" * (FILE_SIZE_CAP + 1))
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.read_file(ENV, "/work/large.bin")
+            controller_client.environments.read_file(ENV, "/work/large.bin")
 
         detail = (
             f"the file surface reads and writes files of at most {FILE_SIZE_CAP} bytes"
@@ -134,7 +124,9 @@ class TestControllerClient:
         fake_controller.add_environment(ENV, status=status)
         data = b"# Answered\n"
 
-        written = controller_client.write_file(ENV, "/work/Example/new/a.md", data)
+        written = controller_client.environments.write_file(
+            ENV, "/work/Example/new/a.md", data
+        )
 
         assert written == hashlib.sha256(data).hexdigest()
         assert fake_controller.environment(ENV).files == {
@@ -146,7 +138,9 @@ class TestControllerClient:
     ) -> None:
         running.put_file(ENV, "/work/Example/a.md", b"# Asked\n")
 
-        controller_client.write_file(ENV, "/work/Example/a.md", b"# Answered\n")
+        controller_client.environments.write_file(
+            ENV, "/work/Example/a.md", b"# Answered\n"
+        )
 
         assert running.file_text(ENV, "/work/Example/a.md") == "# Answered\n"
         # The fake refuses an expectedSha256, so the write sent none.
@@ -159,7 +153,7 @@ class TestControllerClient:
     ) -> None:
         data = b"x" * FILE_SIZE_CAP
 
-        controller_client.write_file(ENV, "/work/large.bin", data)
+        controller_client.environments.write_file(ENV, "/work/large.bin", data)
 
         assert running.environment(ENV).files["/work/large.bin"] == data
 
@@ -183,7 +177,7 @@ class TestControllerClient:
         running.put_file(ENV, "/work/Example/a.md", b"a")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.write_file(ENV, path, b"x" * size)
+            controller_client.environments.write_file(ENV, path, b"x" * size)
 
         assert caught.value.problem_type is problem_type
         assert caught.value.operation == f"write {path} in environment {ENV}"
@@ -200,24 +194,24 @@ class TestControllerClient:
         fake_controller.put_file(ENV, "/work/a.md", b"a")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.write_file(ENV, "/work/a.md", b"b")
+            controller_client.environments.write_file(ENV, "/work/a.md", b"b")
 
         assert caught.value.problem_type is ControllerProblemType.CONFLICT
         assert fake_controller.environment(ENV).files == {"/work/a.md": b"a"}
         # Reads are unaffected.
-        assert controller_client.read_file(ENV, "/work/a.md").data == b"a"
+        assert controller_client.environments.read_file(ENV, "/work/a.md").data == b"a"
 
     def test_write_file_once_the_bring_up_has_settled_is_written(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         fake_controller.add_environment(ENV)
         fake_controller.settle_starts(ENV, None)
-        controller_client.start_environment(ENV)
+        controller_client.environments.start_environment(ENV)
         with pytest.raises(ControllerProblem):
-            controller_client.write_file(ENV, "/work/a.md", b"a")
+            controller_client.environments.write_file(ENV, "/work/a.md", b"a")
 
         fake_controller.set_status(ENV, "running")
-        controller_client.write_file(ENV, "/work/a.md", b"a")
+        controller_client.environments.write_file(ENV, "/work/a.md", b"a")
 
         assert fake_controller.file_text(ENV, "/work/a.md") == "a"
 
@@ -232,7 +226,7 @@ class TestControllerClient:
         fake_controller.put_file(ENV, "/work/.halt", b"")
         fake_controller.put_file(ENV, "/work/a.md", b"a")
 
-        controller_client.delete_file(ENV, "/work/.halt")
+        controller_client.environments.delete_file(ENV, "/work/.halt")
 
         assert fake_controller.environment(ENV).files == {"/work/a.md": b"a"}
         assert fake_controller.calls == [
@@ -242,8 +236,8 @@ class TestControllerClient:
     def test_delete_file_of_nothing_at_the_path_or_of_an_environment_gone_is_deleted(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        controller_client.delete_file(ENV, "/work/.halt")
-        controller_client.delete_file("gone-env", "/work/.halt")
+        controller_client.environments.delete_file(ENV, "/work/.halt")
+        controller_client.environments.delete_file("gone-env", "/work/.halt")
 
         assert running.calls == [
             f"DELETE /environments/{ENV}/file?path=%2Fwork%2F.halt",
@@ -267,7 +261,7 @@ class TestControllerClient:
         running.put_file(ENV, "/work/Example/a.md", b"a")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.delete_file(ENV, path)
+            controller_client.environments.delete_file(ENV, path)
 
         assert caught.value.problem_type is problem_type
         assert caught.value.operation == f"delete {path} in environment {ENV}"
@@ -284,7 +278,7 @@ class TestControllerClient:
         fake_controller.put_file(ENV, "/work/.halt", b"")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.delete_file(ENV, "/work/.halt")
+            controller_client.environments.delete_file(ENV, "/work/.halt")
 
         assert caught.value.problem_type is ControllerProblemType.CONFLICT
         assert fake_controller.environment(ENV).files == {"/work/.halt": b""}
@@ -306,7 +300,7 @@ class TestControllerClient:
         ):
             fake_controller.put_file(ENV, path, b"x")
 
-        files = controller_client.list_folder_files(ENV, folder)
+        files = controller_client.environments.list_folder_files(ENV, folder)
 
         assert files == [
             "/work/Example/docs/A.md",
@@ -322,7 +316,7 @@ class TestControllerClient:
         for name in names:
             running.put_file(ENV, f"/work/many/{name}", b"x")
 
-        files = controller_client.list_folder_files(ENV, "/work/many")
+        files = controller_client.environments.list_folder_files(ENV, "/work/many")
 
         assert files == [f"/work/many/{name}" for name in names]
         assert running.calls == [
@@ -333,7 +327,7 @@ class TestControllerClient:
     def test_list_folder_files_of_an_empty_tree_is_empty(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        assert controller_client.list_folder_files(ENV, "/work") == []
+        assert controller_client.environments.list_folder_files(ENV, "/work") == []
 
     @pytest.mark.parametrize(
         ("path", "problem_type"),
@@ -353,7 +347,7 @@ class TestControllerClient:
         running.put_file(ENV, "/work/a.md", b"a")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.list_folder_files(ENV, path)
+            controller_client.environments.list_folder_files(ENV, path)
 
         assert caught.value.problem_type is problem_type
         assert caught.value.operation == f"list {path} in environment {ENV}"
@@ -369,7 +363,7 @@ class TestControllerClient:
         fake_controller.put_file(ENV, "/work/Example/a.md", b"a")
         fake_controller.put_file(ENV, "/work/Example/b.md", b"b")
 
-        controller_client.check_folder(ENV, "/work/Example")
+        controller_client.environments.check_folder(ENV, "/work/Example")
 
         assert fake_controller.calls[-1] == (
             f"GET /environments/{ENV}/files?path=%2Fwork%2FExample&offset=0&limit=1"
@@ -393,7 +387,7 @@ class TestControllerClient:
         running.put_file(ENV, "/work/a.md", b"a")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.check_folder(ENV, path)
+            controller_client.environments.check_folder(ENV, path)
 
         assert caught.value.problem_type is problem_type
         assert caught.value.operation == f"list {path} in environment {ENV}"
@@ -401,8 +395,11 @@ class TestControllerClient:
     @pytest.mark.parametrize(
         ("status", "call"),
         [
-            ("200 OK", lambda client: client.read_file(ENV, "/work/a.md")),
-            ("204 No Content", lambda client: client.write_file(ENV, "/a", b"a")),
+            ("200 OK", lambda client: client.environments.read_file(ENV, "/work/a.md")),
+            (
+                "204 No Content",
+                lambda client: client.environments.write_file(ENV, "/a", b"a"),
+            ),
         ],
         ids=["read", "write"],
     )
@@ -413,8 +410,8 @@ class TestControllerClient:
         call: Callable[[ControllerClient], Any],
     ) -> None:
         headers = [("Content-Type", "application/octet-stream")]
-        with _scripted(status, headers, [b""]) as url:
-            client = ControllerClient(url, "t", health_service, ControllerOutage())
+        with scripted(status, headers, [b""]) as url:
+            client = client_at(url, "t", health_service, ControllerOutage())
             with pytest.raises(ExternalServiceException) as caught:
                 call(client)
 
@@ -436,10 +433,59 @@ class TestControllerClient:
                 "limitHit": False,
             }
         )
-        with _scripted(
+        with scripted(
             "200 OK", [("Content-Type", "application/json")], [body.encode()]
         ) as url:
-            client = ControllerClient(url, "t", health_service, ControllerOutage())
-            files = client.list_folder_files(ENV, "/work/Example/docs")
+            client = client_at(url, "t", health_service, ControllerOutage())
+            files = client.environments.list_folder_files(ENV, "/work/Example/docs")
 
         assert files == ["/work/Example/docs/a.md", "/work/Example/docs/b.md"]
+
+    @pytest.mark.parametrize(
+        "call",
+        [
+            lambda client: client.environments.read_file(ENV, "/work/a.md"),
+            lambda client: client.environments.write_file(ENV, "/work/a.md", b"a"),
+            lambda client: client.environments.delete_file(ENV, "/work/a.md"),
+            lambda client: client.environments.list_folder_files(ENV, "/work"),
+        ],
+        ids=["read", "write", "delete", "list"],
+    )
+    def test_a_file_route_of_an_unreadable_environment_turns_no_outage_on(
+        self,
+        running: ServedFakeController,
+        controller_client: ControllerClient,
+        controller_outage: ControllerOutage,
+        call: Callable[[ControllerClient], Any],
+    ) -> None:
+        running.unreadable(ENV)
+
+        with pytest.raises(ControllerProblem) as caught:
+            call(controller_client)
+
+        assert caught.value.problem_type is ControllerProblemType.ENVIRONMENT_UNREADABLE
+        assert not controller_outage.holds
+
+    @pytest.mark.parametrize(
+        "call",
+        [
+            lambda client: client.environments.read_file(ENV, "/work/a.md"),
+            lambda client: client.environments.write_file(ENV, "/work/a.md", b"a"),
+            lambda client: client.environments.delete_file(ENV, "/work/a.md"),
+            lambda client: client.environments.list_folder_files(ENV, "/work"),
+        ],
+        ids=["read", "write", "delete", "list"],
+    )
+    def test_a_file_route_of_a_controller_out_is_unreachable(
+        self,
+        running: ServedFakeController,
+        controller_client: ControllerClient,
+        controller_outage: ControllerOutage,
+        call: Callable[[ControllerClient], Any],
+    ) -> None:
+        running.outage()
+
+        with pytest.raises(ControllerUnreachable):
+            call(controller_client)
+
+        assert controller_outage.holds

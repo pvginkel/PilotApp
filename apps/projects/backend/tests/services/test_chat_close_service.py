@@ -31,11 +31,11 @@ from app.models.reference import (
 )
 from app.services.chat_close_service import CLOSED, ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerUnreachable, HeadlessCreateRequest
+from app.services.controller_problems import ControllerUnreachable
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.session_record_service import SessionRecordService, read_records
 from app.utils.after_commit import clear_after_commit_callbacks
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.locks import in_thread
 from tests.support.supervisor import WAIT_SECONDS, Supervise
@@ -92,7 +92,7 @@ def running_store(
 
 def _headless(client: ControllerClient, conversation: str = CONVERSATION) -> str:
     """An idle headless session in the store holding `conversation`; its name."""
-    return client.create_headless_session(
+    return client.sessions.create_headless_session(
         STORE_ENVIRONMENT_ID, HeadlessCreateRequest(resume=conversation)
     ).name
 

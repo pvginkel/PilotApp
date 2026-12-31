@@ -37,10 +37,10 @@ from prometheus_client import Gauge
 from sqlalchemy import ColumnElement, and_, func, select, text
 from sqlalchemy.orm import Session
 
+from app.agents.controller_shapes import ControllerUsageReading, ControllerUsageWindow
 from app.database import scoped_session
 from app.models import UsageReading, WindowShare
 from app.models.reference import UsageWindow
-from app.services.controller_shapes import ControllerUsageReading, ControllerUsageWindow
 from app.utils.jsonb import storable
 
 if TYPE_CHECKING:

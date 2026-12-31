@@ -23,7 +23,6 @@ from app.models import (
 )
 from app.models.reference import ProgressState, SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.session_record_service import read_records
 from tests.api.testing_record.support import (
     REGISTERED,
@@ -34,7 +33,7 @@ from tests.api.testing_record.support import (
     _turn_in_flight,
     _worker_attachments_path,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 
 
 @pytest.mark.usefixtures("person")

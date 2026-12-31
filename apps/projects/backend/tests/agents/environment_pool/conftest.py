@@ -4,8 +4,8 @@ import pytest
 
 from app.agents.environment_pool import EnvironmentPool
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from tests.agents.environment_pool.support import _services
+from tests.support.fake_controller import ControllerClient
 from tests.support.supervisor import Supervise
 
 

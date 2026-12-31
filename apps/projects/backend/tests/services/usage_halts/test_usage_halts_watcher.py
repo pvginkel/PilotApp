@@ -14,11 +14,11 @@ from dependency_injector import providers
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.agents.controller_shapes import ControllerUsageReading
 from app.models import Environment, Project, UsageReading, User
 from app.models import Session as AgentSession
 from app.models.reference import ProjectState, SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import ControllerUsageReading
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.services.supervisor import Supervisor
 from app.services.usage_halts import TIMER, UsageWatcher, overrule

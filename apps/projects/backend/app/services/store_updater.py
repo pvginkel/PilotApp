@@ -100,6 +100,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
+from app.agents.controller_environments import ControllerEnvironments
+from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.environment_service import (
     ClaimedStart,
     EnvironmentService,
@@ -118,9 +120,7 @@ from app.models.reference import (
     UserKind,
 )
 from app.services.advisory_turn import advisory_turn
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
-    ControllerEnvironment,
+from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
@@ -532,8 +532,8 @@ class StoreUpdater:
         """Whether a Session is in the store (`EnvironmentStore.in_store`)."""
         return self._stores.in_store(self._container.session_uses())
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
+    def _client(self) -> ControllerEnvironments:
+        client: ControllerEnvironments = self._container.controller_environments()
         return client
 
     def _lift(self, update_id: int) -> None:

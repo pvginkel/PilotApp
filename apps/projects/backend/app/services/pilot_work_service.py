@@ -10,7 +10,7 @@ their keys (F156.3), which writes none and moves nothing, and
 nothing (F85.5; DB 328, 329)."""
 
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
@@ -19,6 +19,7 @@ from sqlalchemy import delete, insert, select, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.agents.calls import Agents
 from app.engine.attachments import (
     MAX_CALL_FILES,
     MAX_CALL_SIZE,
@@ -54,8 +55,7 @@ from app.schemas.pilot_work import (
     ProgressStepRequestSchema,
     StepTimingRequestSchema,
 )
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.effect_service import Change, EffectLine, EffectService
 from app.services.launch_placement import conversation_named
 from app.services.pilot_server import bearer_session, no_turn, turn_running
@@ -95,7 +95,7 @@ class PilotWorkService:
     def __init__(
         self,
         db: Session,
-        controller_client: Callable[[], ControllerClient],
+        agents: Agents,
         document_service: DocumentService,
         ingest_service: IngestService,
         attach_service: AttachService,
@@ -104,7 +104,7 @@ class PilotWorkService:
         session_uses: SessionUses,
     ) -> None:
         self.db = db
-        self.controller_client = controller_client
+        self.agents = agents
         self.document_service = document_service
         self.ingest_service = ingest_service
         self.attach_service = attach_service
@@ -163,7 +163,7 @@ class PilotWorkService:
         """
         operation = f"register document {path}"
         try:
-            content = self.controller_client().read_file(worker.environment_id, path)
+            content = self.agents.read_file(worker.environment_id, path)
         except ControllerProblem as problem:
             if problem.problem_type not in _UNREADABLE_FILE:
                 raise
@@ -233,9 +233,7 @@ class PilotWorkService:
         item = self.db.get(Item, worker.work_item_id if to is None else to)
         if item is None or item.project_id != worker.project_id:
             raise RecordNotFoundException("Item", str(to))
-        copies = material(
-            self.controller_client(), worker.environment_id, path, f"attach {path}"
-        )
+        copies = material(self.agents, worker.environment_id, path, f"attach {path}")
         attachments = self.attach_service.attach(
             item,
             self.db.get_one(AgentSession, worker.session_id),
@@ -673,10 +671,10 @@ def _shown(
 
 
 def material(
-    client: ControllerClient, environment_id: str, path: str, operation: str
+    agents: Agents, environment_id: str, path: str, operation: str
 ) -> list[Copy]:
     """The file at `path` in the environment, else every file under the folder
-    at `path`, read through the controller as one attach call copies them
+    at `path`, read through Agents as one attach call copies them
     (F36.1, F36.6): a file one copy, a folder one per file under it, named by
     its path relative to the folder, in path order.
 
@@ -689,12 +687,12 @@ def material(
             for a reason of its own.
     """
     try:
-        content = client.read_file(environment_id, path)
+        content = agents.read_file(environment_id, path)
     except ControllerProblem as problem:
         if problem.problem_type is not ControllerProblemType.NOT_A_FILE:
             _refuse(operation, problem)
             raise
-        return _folder(client, environment_id, path, operation, problem)
+        return _folder(agents, environment_id, path, operation, problem)
     return [copied(_name(path), path, content.data)]
 
 
@@ -707,14 +705,14 @@ def attached_label(path: str, attachments: Sequence[Attachment]) -> str:
 
 
 def _folder(
-    client: ControllerClient,
+    agents: Agents,
     environment_id: str,
     path: str,
     operation: str,
     not_a_file: ControllerProblem,
 ) -> list[Copy]:
     try:
-        files = client.list_folder_files(environment_id, path)
+        files = agents.list_folder_files(environment_id, path)
     except ControllerProblem as problem:
         if problem.problem_type is ControllerProblemType.NOT_A_DIRECTORY:
             # Neither a file nor a folder: a FIFO, a socket, a device.
@@ -732,7 +730,7 @@ def _folder(
     size = 0
     for file in files:
         try:
-            content = client.read_file(environment_id, file)
+            content = agents.read_file(environment_id, file)
         except ControllerProblem as problem:
             _refuse(operation, problem)
             raise

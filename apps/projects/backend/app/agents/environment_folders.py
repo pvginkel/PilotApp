@@ -11,10 +11,10 @@ itself, in every status and with no call to the worker: `404 not-found` for an
 environment it does not have.
 """
 
+from app.agents.controller_environments import ControllerEnvironments
 from app.agents.environment_acts import failure_words
 from app.core_exceptions import ExternalServiceException
 from app.schemas.environments import LaunchFoldersSchema
-from app.services.controller_client import ControllerClient
 
 WORK = "/work"
 
@@ -22,8 +22,8 @@ WORK = "/work"
 class EnvironmentFolders:
     """Reads an environment's folders from the controller."""
 
-    def __init__(self, controller_client: ControllerClient) -> None:
-        self._client = controller_client
+    def __init__(self, controller_environments: ControllerEnvironments) -> None:
+        self._client = controller_environments
 
     def read(self, env_id: str) -> LaunchFoldersSchema:
         """The folders a session of the environment may launch in, each an

@@ -9,7 +9,7 @@ from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Attachment, Environment, Item, ItemAttachment, Project, User
 from app.models.reference import ChatKind, EffectKind
 from app.services.container import ServiceContainer
-from app.services.controller_client import FILE_SIZE_CAP, ControllerClient
+from app.services.controller_transport import FILE_SIZE_CAP
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.services.pilot_store.support import (
     DECISION,
@@ -27,7 +27,7 @@ from tests.services.pilot_store.support import (
     _other_project,
     _service,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 
 DESIGN = "/work/Elsewhere/design"
 

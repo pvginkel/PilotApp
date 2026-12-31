@@ -8,11 +8,10 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.models import Project
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.services.turn_end_read_service.support import ENV, PATH, TEXT, _run, _service
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.supervisor import Supervise
 
 

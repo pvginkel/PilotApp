@@ -16,8 +16,7 @@ from app.database import scoped_session
 from app.models import Environment
 from app.models.reference import EnvironmentUse
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import CLIENT_NAME
 from tests.agents.environment_service.support import (
@@ -36,7 +35,7 @@ from tests.support.environments import (
     idle_pool_environment,
     reported_environment,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.publications import whole
 
 

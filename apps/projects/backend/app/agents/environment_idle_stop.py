@@ -31,6 +31,8 @@ from typing import TYPE_CHECKING
 from prometheus_client import Counter
 from sqlalchemy.orm import Session
 
+from app.agents.controller_environments import ControllerEnvironments
+from app.agents.controller_shapes import ReportedEnvironment
 from app.agents.environment_service import (
     last_use,
     pilot_holds,
@@ -38,12 +40,7 @@ from app.agents.environment_service import (
 )
 from app.agents.environment_upkeep import EnvironmentUpkeep
 from app.models import Environment
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
-    ControllerProblem,
-    ControllerProblemType,
-    ReportedEnvironment,
-)
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.environment_store import EnvironmentStore
 
 if TYPE_CHECKING:
@@ -178,8 +175,8 @@ class IdleStop:
             "Stopped idle environment %s, last used %s", env_id, used.isoformat()
         )
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
+    def _client(self) -> ControllerEnvironments:
+        client: ControllerEnvironments = self._container.controller_environments()
         return client
 
 

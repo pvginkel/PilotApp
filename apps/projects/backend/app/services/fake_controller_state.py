@@ -13,7 +13,8 @@ from typing import Any, Literal
 
 from werkzeug.wrappers import Response
 
-from app.services.controller_shapes import EnvironmentStatus, HeadlessStatus
+from app.agents.calls import EnvironmentStatus
+from app.services.controller_session_shapes import HeadlessStatus
 from app.services.fake_controller_records import (
     _BRINGING_UP,
     FakeControllerProblem,

@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.controller_shapes import EnvironmentStatus
 from app.app_config import HaltSetting
 from app.models import (
     Block,
@@ -39,7 +40,6 @@ from app.models.reference import (
 )
 from app.schemas.timeline_work import HeldReason
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import EnvironmentStatus
 from app.services.fake_controller_state import FinishOutcome
 from app.services.session_start_held import START_JOB
 from app.services.session_start_resume import NUDGE_KEY

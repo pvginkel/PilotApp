@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session as DbSession
 from werkzeug.wrappers import Request, Response
 
 from app import models
+from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_claim_stop import ClaimStop
 from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import EnvironmentService
@@ -33,7 +34,6 @@ from app.models.reference import (
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import EnvironmentStatus
 from app.services.fake_controller_records import CLIENT_NAME, FakeControllerProblem
 from app.services.pilot_server import PilotServer
 from app.services.relay_send import STARTING

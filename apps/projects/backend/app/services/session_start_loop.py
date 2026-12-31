@@ -12,6 +12,7 @@ from functools import partial
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.environment_person_start import FAILED, PersonStartFailed
 from app.agents.environment_service import EnvironmentStartFailed
 from app.core_exceptions import ExternalServiceException
@@ -19,11 +20,12 @@ from app.database import scoped_session
 from app.models import Document, Environment, Item, Turn
 from app.models import Session as AgentSession
 from app.models.reference import RecordKind, SessionState
-from app.services.controller_shapes import (
-    ControllerEnvironment,
+from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
+)
+from app.services.controller_session_shapes import (
     HeadlessCreateRequest,
     SessionSnapshot,
 )
@@ -502,7 +504,7 @@ class StartLoopLayer(HeldLayer):
             ExternalServiceException: The controller failed otherwise
         """
         try:
-            self._client().check_folder(env_id, cwd)
+            self._container.agents().check_folder(env_id, cwd)
         except ControllerProblem as problem:
             if problem.problem_type in _NO_FOLDER:
                 raise MissingFolder(problem) from problem

@@ -3,11 +3,10 @@
 import pytest
 
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.health_service import HealthService
-from tests.services.controller.support import ENV
-from tests.support.fake_controller import ServedFakeController
+from tests.support.controller_answers import ENV
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 
 
 @pytest.fixture
@@ -30,4 +29,6 @@ def session_name(
     running: ServedFakeController, controller_client: ControllerClient
 ) -> str:
     """A headless session in ``ENV``, idle."""
-    return controller_client.create_headless_session(ENV, HeadlessCreateRequest()).name
+    return controller_client.sessions.create_headless_session(
+        ENV, HeadlessCreateRequest()
+    ).name

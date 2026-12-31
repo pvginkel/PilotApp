@@ -11,7 +11,7 @@ from app.database import scoped_session
 from app.models import Chat, Project, StoreUpdate, Work
 from app.models.reference import SessionState, TurnCause
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.session_start_service import SessionStartService
 from app.services.store_updater import STORE_UPDATE_JOB
 from app.services.supervisor import JOB_RESTARTS_TOTAL, TIMER_RUNS_TOTAL
@@ -46,7 +46,7 @@ def _in_flight(
     """A Chat's or a job's Session in the store with a turn in flight, its
     relay running."""
     name = (
-        container.controller_client()
+        container.controller_sessions()
         .create_headless_session(STORE_ENVIRONMENT_ID, HeadlessCreateRequest())
         .name
     )

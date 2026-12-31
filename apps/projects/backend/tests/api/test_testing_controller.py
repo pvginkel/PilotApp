@@ -6,21 +6,20 @@ import pytest
 from dependency_injector import providers
 from flask import Flask
 
+from app.agents.controller_fleet_stream import SessionsFrame, UsageFrame
 from app.app_config import AppSettings
 from app.config import Settings, Stage
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import HeadlessCreateRequest
-from app.services.controller_stream import (
+from app.services.controller_session_shapes import (
+    HeadlessCreateRequest,
     RawFrame,
     ResultFrame,
-    SessionsFrame,
-    UsageFrame,
 )
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import FakeControllerProblem
 from app.services.health_service import HealthService
 from tests.conftest_infrastructure import _create_test_app, _dispose_app
+from tests.support.fake_controller import client_at
 from tests.support.serving import Serving
 
 PREFIX = "/api/projects/testing/controller"
@@ -100,7 +99,7 @@ class TestTestingControllerApi:
         self, app: Flask, mounted: FakeController, backend_url: str
     ) -> None:
         mounted.add_environment("env-1")
-        client = ControllerClient(
+        client = client_at(
             f"{backend_url}{PREFIX}",
             TOKEN,
             HealthService(
@@ -110,15 +109,17 @@ class TestTestingControllerApi:
         )
 
         mounted.usage(seven_day=0.5)
-        with client.open_fleet_stream() as fleet:
+        with client.environments.open_fleet_stream() as fleet:
             frames = iter(fleet)
             usage, seed = next(frames), next(frames)
-        assert client.start_environment("env-1").started is True
-        name = client.create_headless_session("env-1", HeadlessCreateRequest()).name
-        client.send_message("env-1", name, "Check the badge.")
+        assert client.environments.start_environment("env-1").started is True
+        name = client.sessions.create_headless_session(
+            "env-1", HeadlessCreateRequest()
+        ).name
+        client.sessions.send_message("env-1", name, "Check the badge.")
         mounted.play("env-1", name, ["a line"])
         mounted.finish("env-1", name)
-        with client.open_response_stream("env-1", name, 0) as stream:
+        with client.sessions.open_response_stream("env-1", name, 0) as stream:
             frames = list(stream)
 
         assert isinstance(usage, UsageFrame)
@@ -126,13 +127,13 @@ class TestTestingControllerApi:
         assert seed == SessionsFrame("env-1", ())
         assert frames[0] == RawFrame(7, "a line")
         assert isinstance(frames[1], ResultFrame)
-        assert client.check_readiness().passed
+        assert client.transport.check_readiness().passed
 
     def test_the_client_writes_reads_and_lists_files_through_the_mount(
         self, app: Flask, mounted: FakeController, backend_url: str
     ) -> None:
         mounted.add_environment("env-1")
-        client = ControllerClient(
+        client = client_at(
             f"{backend_url}{PREFIX}",
             TOKEN,
             HealthService(
@@ -141,9 +142,9 @@ class TestTestingControllerApi:
             ControllerOutage(),
         )
 
-        client.write_file("env-1", "/work/Example/a.md", b"# Answered\n")
-        content = client.read_file("env-1", "/work/Example/a.md")
-        files = client.list_folder_files("env-1", "/work")
+        client.environments.write_file("env-1", "/work/Example/a.md", b"# Answered\n")
+        content = client.environments.read_file("env-1", "/work/Example/a.md")
+        files = client.environments.list_folder_files("env-1", "/work")
 
         assert content.data == b"# Answered\n"
         assert mounted.file_text("env-1", "/work/Example/a.md") == "# Answered\n"

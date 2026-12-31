@@ -20,8 +20,7 @@ from app.database import scoped_session
 from app.models import Project, User
 from app.models.reference import SessionState, UserKind
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.halt_file_service import (
     HALT_FILE,
     HALT_FILE_JOB,
@@ -45,7 +44,7 @@ from tests.services.halt_file_service.support import (
     _settle,
     _usage,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.supervisor import (
     LogWaiter,
     Supervise,

@@ -36,11 +36,10 @@ from app.models.reference import ProgressState, SessionState, TurnCause, WorkTri
 from app.schemas.pilot_work import DebriefEntryRequestSchema, ProgressStepRequestSchema
 from app.schemas.testing_record import InventedWriterQuestionSchema
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.session_record_service import read_records
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.debriefs import DEBRIEF, FIGURES
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise
 

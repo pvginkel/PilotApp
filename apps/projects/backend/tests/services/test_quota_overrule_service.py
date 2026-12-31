@@ -13,13 +13,13 @@ from flask import Flask
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.agents.controller_shapes import ControllerUsageReading
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import QuotaOverrule, UsageReading, User, WindowShare
 from app.models.reference import OverruleKind, UsageWindow, UserKind
 from app.services.auth_service import AuthContext
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import ControllerUsageReading
 from app.services.usage_halts import overrule
 from app.services.usage_service import UsageService
 from tests.services.usage_halts.support import HALTS

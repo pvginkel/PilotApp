@@ -20,10 +20,9 @@ from app.agents.fleet_consumer import FLEET_STREAM_CONNECTED, FleetConsumer
 from app.agents.fleet_view import EVENT_NAME, FleetView
 from app.database import scoped_session
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.sse_connection_manager import SSEConnection
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.people import put_person
 from tests.support.supervisor import (
     WAIT_SECONDS,
@@ -294,7 +293,9 @@ class TestFleetView:
         fake_controller.last_use("env-a", in_use=True)
         fake_controller.set_exempt("env-a", True)
         fake_controller.set_editor("env-a", address="10.42.3.18:44558")
-        committed_controller_client.rename_environment("env-a", "RecipeBox-2")
+        committed_controller_client.environments.rename_environment(
+            "env-a", "RecipeBox-2"
+        )
 
         renamed = _environment(
             "env-a",

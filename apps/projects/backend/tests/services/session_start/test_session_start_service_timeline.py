@@ -309,7 +309,7 @@ def _created(
     """The start loop's run told to stop once the controller has created the
     Session's headless session: the controller session recorded, the Session
     still `starting`, its Turn not sent."""
-    client = container.controller_client()
+    client = container.controller_sessions()
     create = client.create_headless_session
     handle = LoopHandle(f"start:{run.id}")
 

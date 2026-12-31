@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.models import Project
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.relay_service import RelayService
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.services.relay.support import (
@@ -19,7 +18,7 @@ from tests.services.relay.support import (
     _headless,
     _relay_service,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.supervisor import Supervise
 
 

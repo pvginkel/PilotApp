@@ -18,7 +18,7 @@ from app.models import Environment, Project, Turn, User
 from app.models.reference import SessionState, TurnCause, WorkTrigger
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.pilot_server import token_hash
 from app.services.relay_send import STARTING
 from app.services.relay_service import STOPPED_UNSENT
@@ -216,7 +216,7 @@ class TestPilotServerHanded:
         run = _brought_up(starts, session, project)
         env_id = _env(session, run.id)
         name = (
-            container.controller_client()
+            container.controller_sessions()
             .create_headless_session(env_id, HeadlessCreateRequest())
             .name
         )
@@ -492,7 +492,7 @@ class TestRunTakes:
     ) -> None:
         _free(session, fake)
         work = _start_work(starts, session, project)
-        client = container.controller_client()
+        client = container.controller_environments()
         rename = client.rename_environment
 
         def stopped_meanwhile(*args: Any) -> Any:
@@ -531,7 +531,7 @@ class TestRunTakes:
     ) -> None:
         _free(session, fake)
         run = _start(starts, session, project)
-        client = container.controller_client()
+        client = container.controller_environments()
         rename = client.rename_environment
 
         def unanswered(*args: Any) -> Any:

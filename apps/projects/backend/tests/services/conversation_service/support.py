@@ -26,7 +26,7 @@ from app.models.reference import (
 from app.services.caller_environment_service import CallerEnvironmentService
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.conversation_service import ConversationService
 from app.services.pilot_server import PilotServer
 from app.services.relay_service import RelayService
@@ -162,7 +162,7 @@ def _conversations(
         session_record_service=container.session_record_service(),
         caller_environment_service=CallerEnvironmentService(
             db=container.db_session(),
-            controller_client=container.controller_client,
+            controller_environments=container.controller_environments,
             controller_configured=True,
         ),
         chat_close_service=container.chat_close_service(),
@@ -303,7 +303,7 @@ def _committed_idle(
     user's id, the conversation's, the person's and the project's."""
     name = (
         client_of(container, fake)
-        .create_headless_session(
+        .sessions.create_headless_session(
             STORE_ENVIRONMENT_ID, HeadlessCreateRequest(resume=THREAD)
         )
         .name

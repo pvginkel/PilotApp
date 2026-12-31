@@ -48,7 +48,7 @@ Each run first asks the controller whether it has the turn in flight (§8.2): a
 Turn written before its send that the controller never got is sent then. That
 read, and every send, interrupt and end of an existing controller session,
 first confirms that its name still holds the Session's conversation
-(`ControllerClient.get_session_holding`): KubeCoder gives a name an end or a
+(`ControllerSessions.get_session_holding`): KubeCoder gives a name an end or a
 restart freed to the next create, and a send names no conversation, so a name
 holding another is the controller session gone, as a `404` is (F59.2). A
 controller session that is gone is resumed (§9.6, F71): re-created with the
@@ -78,6 +78,7 @@ from prometheus_client import Counter, Gauge
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.controller_shapes import EnvironmentWait
 from app.database import scoped_session
 from app.models import Environment, Turn
 from app.models import Session as AgentSession
@@ -87,12 +88,8 @@ from app.models.reference import (
     TurnCause,
 )
 from app.schemas.timeline_work import StopCause
-from app.services.controller_shapes import (
-    ControllerProblem,
-    ControllerProblemType,
-    EnvironmentWait,
-)
-from app.services.controller_stream import RawFrame, ResultFrame
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
+from app.services.controller_session_shapes import RawFrame, ResultFrame
 from app.services.current_line import (
     CurrentLine,
     after_line,
@@ -337,7 +334,8 @@ class RelayService(SendLayer):
         wait: EnvironmentWait | None = None
         while not handle.stopping:
             try:
-                environment = self._client().get_environment(
+                environments = self._container.controller_environments()
+                environment = environments.get_environment(
                     env_id, wait=wait, wait_ms=SETTLE_WAIT_MS
                 )
             except ControllerProblem as problem:

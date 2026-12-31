@@ -17,6 +17,7 @@ from flask import Flask
 from sqlalchemy.orm import Session
 from werkzeug.wrappers import Request, Response
 
+from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_idle_stop import IDLE_STOPS_TOTAL, IdleStop
 from app.agents.environment_service import lock_environment
 from app.agents.environment_upkeep import EnvironmentUpkeep
@@ -24,14 +25,12 @@ from app.database import scoped_session
 from app.models import Environment, Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
+from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
-    EnvironmentStatus,
-    HeadlessCreateRequest,
 )
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import CLIENT_NAME
 from tests.support.environments import (
@@ -44,7 +43,11 @@ from tests.support.environments import (
     reported_environment,
     store_environment,
 )
-from tests.support.fake_controller import ServedFakeController, client_of
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+)
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.supervisor import Supervise, listening, metric_value
 
@@ -391,7 +394,7 @@ class TestIdleStop:
     ) -> None:
         # A turn the list's last use does not show yet: the live read does.
         last_use = _unused_for(fake_controller)
-        name = controller_client.create_headless_session(
+        name = controller_client.sessions.create_headless_session(
             ENV, HeadlessCreateRequest()
         ).name
         fake_controller.busy(ENV, name)

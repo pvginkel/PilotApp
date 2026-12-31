@@ -17,7 +17,7 @@ from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Item, PlanTask, Project, User, Work
 from app.models.reference import SessionState, TaskStatus, TurnCause
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.fake_controller_records import CLIENT_NAME
 from app.services.relay_send import STARTING
 from app.services.relay_service import STOPPED_UNSENT
@@ -492,7 +492,7 @@ class TestRun:
         run = _brought_up(starts, session, project)
         env_id = _env(session, run.id)
         name = (
-            container.controller_client()
+            container.controller_sessions()
             .create_headless_session(env_id, HeadlessCreateRequest())
             .name
         )
@@ -593,7 +593,7 @@ class TestRun:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         work = _start_work(starts, session, project)
-        client = container.controller_client()
+        client = container.controller_environments()
         create = client.create_environment
 
         def stopped_meanwhile(*args: Any) -> Any:

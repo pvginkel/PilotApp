@@ -19,12 +19,17 @@ from app.app import App
 from app.models import Item, Project, StoreUpdate, User, Work
 from app.models.reference import ProjectState, StoreUpdateAct, UserKind
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.health_service import HealthService
 from app.services.store_update_service import unlifted, utc_time
 from app.store_update_cli import POLL_SECONDS, handle_update_store, update_store
+from tests.support.agents import no_answer, unanswered
 from tests.support.environments import names_the_store, store_environment
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_at,
+    give_client,
+)
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.store_updates import stopped_job
 
@@ -430,6 +435,25 @@ class TestUpdateStore:
             "Lifted at 2026-10-13 06:03:31 UTC: Pilot's chats and jobs go on."
         )
 
+    @no_answer
+    def test_a_commit_that_agents_does_not_answer_for_leaves_the_trees_line_without_it(
+        self,
+        cli_app: App,
+        container: ServiceContainer,
+        session: Session,
+        checkout: ServedFakeController,
+        capsys: pytest.CaptureFixture[str],
+        arrived: bool,
+    ) -> None:
+        store_environment(session)
+        _tree_written(session, StoreUpdateAct.RESET)
+
+        with unanswered(container, "read_file", arrived=arrived) as asked:
+            handle_update_store(cli_app, lift=True, wait=False, sleep=_no_sleep)
+
+        assert asked == [(STORE_ENVIRONMENT_ID, REFLOG)]
+        assert _tree_lines(capsys.readouterr().out) == [f"{TREE}."]
+
     @pytest.mark.parametrize(
         "reflog",
         [
@@ -466,7 +490,7 @@ class TestUpdateStore:
     ) -> None:
         store_environment(session)
         _tree_written(session, StoreUpdateAct.RESET)
-        client = ControllerClient(
+        client = client_at(
             base_url=checkout.url.replace("http://", "https://"),
             token="a-token",
             health_service=HealthService(
@@ -476,7 +500,7 @@ class TestUpdateStore:
             outage=container.controller_outage(),
             ca_file=tmp_path / "ca.crt",
         )
-        container.controller_client.override(providers.Object(client))
+        give_client(container, client)
 
         handle_update_store(cli_app, lift=True, wait=False, sleep=_no_sleep)
 

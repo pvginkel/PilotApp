@@ -21,7 +21,6 @@ from app.models.reference import (
 )
 from app.services.chat_close_service import CLOSED
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.fake_controller_state import FinishOutcome
 from app.services.relay_send import SESSION_GONE
 from app.services.relay_service import CONTINUE, ENVIRONMENT_STOPPED, RelayService
@@ -47,7 +46,11 @@ from tests.services.relay.support import (
     _stopped,
     _turn_of,
 )
-from tests.support.fake_controller import ServedFakeController, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    raw_turn,
+)
 
 pytestmark = pytest.mark.usefixtures("store")
 

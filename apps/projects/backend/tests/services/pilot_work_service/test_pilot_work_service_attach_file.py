@@ -8,18 +8,18 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.controller_shapes import FileContent
 from app.engine.attachments import MAX_CALL_FILES, MAX_CALL_SIZE
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Attachment, Effect, Environment, Item, ItemAttachment, Project
 from app.models.reference import EffectKind, RecordKind
 from app.services.container import ServiceContainer
-from app.services.controller_client import FILE_SIZE_CAP, ControllerClient
-from app.services.controller_shapes import (
+from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
-    FileContent,
 )
+from app.services.controller_transport import FILE_SIZE_CAP
 from app.services.session_record_service import read_records
 from tests.services.pilot_work_service.support import (
     PATH,
@@ -30,7 +30,8 @@ from tests.services.pilot_work_service.support import (
     _turn_in_flight,
     _worker,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.agents import no_answer, unanswered
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 
 FOLDER = "/work/Example/docs/survey"
 
@@ -265,7 +266,7 @@ class TestPilotWorkServiceAttachFile:
         problem = ControllerProblem(
             f"read {PATH} in environment {environment.id}", read, "a scripted refusal"
         )
-        container.controller_client.override(
+        container.controller_environments.override(
             providers.Object(
                 _Refusing(
                     problem,
@@ -377,6 +378,48 @@ class TestPilotWorkServiceAttachFile:
             container.pilot_work_service().attach_file(_worker(run), PATH, None, None)
 
         assert _attachments(session) == 0
+
+    @no_answer
+    @pytest.mark.parametrize(
+        ("path", "call", "after", "asked"),
+        [
+            pytest.param(PATH, "read_file", 0, PATH, id="a file"),
+            pytest.param(FOLDER, "list_folder_files", 0, FOLDER, id="a folder"),
+            # Its first read says that the path is no file.
+            pytest.param(FOLDER, "read_file", 2, f"{FOLDER}/b.md", id="a file of it"),
+        ],
+    )
+    def test_a_call_that_agents_does_not_answer_attaches_nothing(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        project: Project,
+        environment: Environment,
+        path: str,
+        call: str,
+        after: int,
+        asked: str,
+        arrived: bool,
+    ) -> None:
+        run = _session(session, container, project, environment)
+        fake_controller.add_environment(environment.id)
+        for file in (PATH, f"{FOLDER}/a.md", f"{FOLDER}/b.md"):
+            fake_controller.put_file(environment.id, file, TEXT.encode())
+        service = container.pilot_work_service()
+
+        with (
+            unanswered(container, call, arrived=arrived, after=after) as lost,
+            pytest.raises(ControllerUnreachable),
+        ):
+            service.attach_file(_worker(run), path, None, None)
+        attached = _attachments(session)
+        again = service.attach_file(_worker(run), path, None, None)
+
+        assert lost == [(environment.id, asked)]
+        assert attached == 0
+        assert len(again) == (1 if path == PATH else 2)
 
 
 TOOL_USE_ID = "toolu_01ABC"

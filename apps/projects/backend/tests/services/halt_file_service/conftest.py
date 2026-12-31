@@ -5,10 +5,10 @@ from collections.abc import Iterator
 import pytest
 
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.halt_file_service import HaltFileService
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.services.halt_file_service.support import _service
+from tests.support.fake_controller import ControllerClient
 from tests.support.supervisor import Supervise
 
 

@@ -8,18 +8,14 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.orm import Session
 
+from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.environment_person_start import ForPerson, StartUnderWay
 from app.agents.environment_room import EnvironmentRoom
 from app.agents.environment_service import ClaimedStart, StartUse
 from app.models import Session as AgentSession
 from app.models.reference import HoldKind
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
-    ControllerEnvironment,
-    ControllerProblem,
-    ControllerUnreachable,
-)
+from app.services.controller_problems import ControllerProblem, ControllerUnreachable
 from app.services.fake_controller import FakeController
 from tests.support.environments import (
     LETS_GO,
@@ -30,7 +26,7 @@ from tests.support.environments import (
     invented_project,
     new_work,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 
 SOONER = "pool-sooner"
 LATER = "pool-later"
@@ -53,7 +49,7 @@ def _create(
     """A create of Pilot's for `use`, of its own work unless given, admitted
     through the room."""
     _room(container).admitted(
-        lambda: client.create_environment(REPO), use or _use(container)
+        lambda: client.environments.create_environment(REPO), use or _use(container)
     )
 
 
@@ -192,7 +188,7 @@ class TestHeldStarts:
 
         def while_the_first_creates() -> ControllerEnvironment:
             return room.admitted(
-                lambda: controller_client.create_environment(REPO),
+                lambda: controller_client.environments.create_environment(REPO),
                 _creating(container, second),
             )
 
@@ -221,7 +217,7 @@ class TestHeldStarts:
 
         with pytest.raises(ControllerProblem):
             room.admitted(
-                lambda: controller_client.create_environment(REPO),
+                lambda: controller_client.environments.create_environment(REPO),
                 ClaimedStart(container.environment_service()),
             )
 

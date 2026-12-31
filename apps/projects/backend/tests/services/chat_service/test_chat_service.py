@@ -28,7 +28,7 @@ from app.services.brief_service import Call
 from app.services.chat_service import ChatService
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.relay_service import RelayService
 from app.services.session_start_service import SessionStartService
 from app.services.supervisor import LoopHandle
@@ -488,7 +488,7 @@ class TestSendToTheOpenChat:
         name = run.controller_session
         fake.restart(STORE_ENVIRONMENT_ID)
         fake.set_status(STORE_ENVIRONMENT_ID, "running")
-        job = container.controller_client().create_headless_session(
+        job = container.controller_sessions().create_headless_session(
             STORE_ENVIRONMENT_ID, HeadlessCreateRequest(resume="conversation-of-a-job")
         )
         assert job.name == name

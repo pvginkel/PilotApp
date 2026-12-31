@@ -6,10 +6,9 @@ import pytest
 from dependency_injector import providers
 
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.session_start_service import SessionStartService
 from app.utils.after_commit import clear_after_commit_callbacks
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.grants import store_grants
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise

@@ -54,6 +54,12 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.agents.controller_environments import ControllerEnvironments
+from app.agents.controller_shapes import (
+    ControllerEnvironment,
+    EnvironmentStatus,
+    ReportedEnvironment,
+)
 from app.agents.environment_service import (
     EnvironmentService,
     StartUse,
@@ -65,15 +71,11 @@ from app.agents.fleet_view import CHANNEL
 from app.core_exceptions import ExternalServiceException
 from app.models import Environment
 from app.schemas.environments import PersonStartSchema, PersonStartState
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import (
-    ControllerEnvironment,
+from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
-    EnvironmentStatus,
-    ReportedEnvironment,
 )
 from app.services.every_person import tell_every_person
 
@@ -374,8 +376,8 @@ class PersonStart:
             return self._environments.settle(env_id, use)
         return self._environments.start(env_id, use)
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
+    def _client(self) -> ControllerEnvironments:
+        client: ControllerEnvironments = self._container.controller_environments()
         return client
 
 

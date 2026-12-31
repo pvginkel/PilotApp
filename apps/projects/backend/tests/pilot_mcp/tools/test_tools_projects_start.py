@@ -49,7 +49,7 @@ def fleet(
     container.repository_index_service.override(
         providers.Factory(
             RepositoryIndexService,
-            controller_client=container.controller_client.provider,
+            controller_environments=container.controller_environments.provider,
             controller_configured=True,
         )
     )

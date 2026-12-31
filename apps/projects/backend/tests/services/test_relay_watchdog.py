@@ -18,6 +18,7 @@ from flask import Flask
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.controller_shapes import ControllerEnvironment, SessionView
 from app.agents.environment_service import EnvironmentService
 from app.agents.fleet_consumer import FLEET_STREAM_CONNECTED, FleetConsumer
 from app.database import scoped_session
@@ -25,12 +26,7 @@ from app.models import Environment, Project, Turn, User
 from app.models.reference import RecordKind, SessionState, TurnCause, UserKind
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
-    ControllerEnvironment,
-    HeadlessCreateRequest,
-    SessionView,
-)
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.fake_controller_records import FakeSession
 from app.services.relay_send import RELAY_JOB
 from app.services.relay_service import RELAYS_RUNNING, RelayService
@@ -40,7 +36,13 @@ from app.services.start_gate import WorkSlots
 from app.services.supervisor import TIMER_RUNS_TOTAL, LoopHandle, Supervisor
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
-from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_in,
+    client_of,
+    raw_turn,
+)
 from tests.support.supervisor import (
     WAIT_SECONDS,
     LogWaiter,
@@ -219,7 +221,7 @@ def _has_busy(fake: ServedFakeController, name: str) -> bool:
 
 def _client(container: ServiceContainer) -> ControllerClient:
     """The container's client, on the wedged fake."""
-    client: ControllerClient = container.controller_client()
+    client: ControllerClient = client_in(container)
     return client
 
 
@@ -241,7 +243,7 @@ class TestRelayWatchdog:
         container = committed_app.container
         name = (
             _client(container)
-            .create_headless_session(ENV, HeadlessCreateRequest())
+            .sessions.create_headless_session(ENV, HeadlessCreateRequest())
             .name
         )
         run_id = _session_rows(container, name)
@@ -321,7 +323,7 @@ class TestRelayWatchdog:
         container = committed_app.container
         name, run_id, _, _ = relaying
 
-        _client(container).end_session(ENV, name)
+        _client(container).sessions.end_session(ENV, name)
 
         watch_log.wait_for(
             rf"Restarted the relay of session {run_id}: environment {ENV} has no "
@@ -372,7 +374,7 @@ class TestRelayWatchdog:
         _, run_id, _, _ = relaying
 
         # The wedged stream outlives the pod: only the watchdog moves it on.
-        _client(container).stop_environment(ENV)
+        _client(container).environments.stop_environment(ENV)
 
         watch_log.wait_for(
             rf"Restarted the relay of session {run_id}: environment {ENV} is "
@@ -406,7 +408,7 @@ class TestRelayWatchdog:
         container = committed_app.container
         name = (
             _client(container)
-            .create_headless_session(ENV, HeadlessCreateRequest())
+            .sessions.create_headless_session(ENV, HeadlessCreateRequest())
             .name
         )
         run_id = _session_rows(container, name)

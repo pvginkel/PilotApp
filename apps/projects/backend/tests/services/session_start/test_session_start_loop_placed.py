@@ -15,11 +15,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.controller_shapes import EnvironmentStatus
 from app.models import Environment, Project, User
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import EnvironmentStatus
 from app.services.relay_send import SEND_FAILED, STARTING
 from app.services.relay_service import CONTINUE
 from app.services.session_start_held import START_FAILED
@@ -223,7 +223,7 @@ class TestRunResets:
     ) -> None:
         _free(session, fake)
         run = _start(starts, session, project)
-        client = container.controller_client()
+        client = container.controller_environments()
         reset = client.reset_environment
 
         def then_down(env_id: str) -> Any:
@@ -277,7 +277,7 @@ class TestRunResets:
         )
         _free(session, fake, state="running")
         run = _start(starts, session, project)
-        client = container.controller_client()
+        client = container.controller_environments()
         stop = client.stop_environment
 
         def unanswered(env_id: str) -> Any:

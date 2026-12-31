@@ -21,9 +21,8 @@ from app.engine.documents import awaits_read
 from app.models import Document, Item, Project, User
 from app.models.reference import ProjectState, SessionState, UserKind
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import ControllerUnreachable
+from app.services.controller_problems import ControllerUnreachable
 from app.services.fake_controller_records import FakeControllerProblem
 from app.services.turn_end_read_service import TurnEndReadService
 from tests.services.turn_end_read_service.support import (
@@ -46,7 +45,11 @@ from tests.services.turn_end_read_service.support import (
     _service,
 )
 from tests.support.environments import store_environment
-from tests.support.fake_controller import ServedFakeController, client_of
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+)
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import LogWaiter, Supervise, listening, wait_until
 

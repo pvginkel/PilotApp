@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 from werkzeug.wrappers import Request, Response
 
 from app import models
+from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_service import EnvironmentService
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, WorkMoved
@@ -36,8 +37,7 @@ from app.models.reference import (
 )
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import EnvironmentStatus, HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.fake_controller_state import FinishOutcome
 from app.services.pilot_server import PilotServer
 from app.services.project_chat_use import ProjectChatUse
@@ -51,7 +51,11 @@ from app.services.turn_end_read_service import READ_JOB, TurnEndReadService
 from app.utils.after_commit import clear_after_commit_callbacks
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.environments import store_environment
-from tests.support.fake_controller import ServedFakeController, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    raw_turn,
+)
 from tests.support.starts import configured_starts
 from tests.support.supervisor import Supervise, wait_until
 
@@ -132,13 +136,13 @@ def _relay_service(
 def _headless(fake: ServedFakeController, client: ControllerClient) -> str:
     """A running environment with one idle headless session; its name."""
     fake.add_environment(ENV, status="running")
-    return client.create_headless_session(ENV, HeadlessCreateRequest()).name
+    return client.sessions.create_headless_session(ENV, HeadlessCreateRequest()).name
 
 
 def _carrying_on(client: ControllerClient, conversation: str) -> str:
     """A headless session created to carry `conversation` on, in the running
     environment; its name."""
-    return client.create_headless_session(
+    return client.sessions.create_headless_session(
         ENV, HeadlessCreateRequest(resume=conversation)
     ).name
 

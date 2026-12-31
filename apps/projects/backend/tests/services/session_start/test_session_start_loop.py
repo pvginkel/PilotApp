@@ -18,7 +18,7 @@ from app.database import scoped_session
 from app.models import Environment, Item, User
 from app.models.reference import RecordKind, SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.pilot_server import token_hash
 from app.services.session_start_held import START_FAILED
 from app.services.session_start_service import SessionStartService
@@ -64,7 +64,7 @@ def _created_elsewhere(
     """The environment a process now gone created for the Session's start,
     its row and the Session's Environment committed, its bring-up's settle
     never read."""
-    created = container.controller_client().create_environment(REPO, SLUG)
+    created = container.controller_environments().create_environment(REPO, SLUG)
     with scoped_session(container) as db:
         pool.record_created(db, created, REPO)
         db.get_one(models.Session, run_id).environment_id = created.env_id
@@ -192,7 +192,7 @@ class TestStartLoop:
         # The cut process created the environment and the session and sent
         # the brief; the send's commit was lost.
         env_id = _created_elsewhere(container, pool, run_id)
-        client = container.controller_client()
+        client = container.controller_sessions()
         name = client.create_headless_session(env_id, HeadlessCreateRequest()).name
         with scoped_session(container) as db:
             db.get_one(models.Session, run_id).controller_session = name
@@ -221,7 +221,7 @@ class TestStartLoop:
         starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         run_id = _committed_work(starts, container, project_id)
-        client = container.controller_client()
+        client = container.controller_sessions()
         other: list[str] = []
 
         def another_process_creates() -> None:
@@ -316,7 +316,7 @@ class TestStartLoop:
         starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         run_id = _committed_work(starts, container, project_id)
-        client = container.controller_client()
+        client = container.controller_sessions()
         other: list[str] = []
         lines: list[dict[str, Any] | None] = []
 
@@ -366,7 +366,7 @@ class TestStartLoop:
         starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         run_id = _committed_work(starts, container, project_id)
-        client = container.controller_client()
+        client = container.controller_sessions()
         other: list[str] = []
 
         def another_process_creates_and_stops() -> None:

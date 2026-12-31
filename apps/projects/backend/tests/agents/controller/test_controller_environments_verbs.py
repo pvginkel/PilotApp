@@ -6,45 +6,45 @@ from typing import Any
 
 import pytest
 
+from app.agents.controller_shapes import EnvironmentStatus
 from app.core_exceptions import ExternalServiceException
-from app.services import controller_client as controller_client_module
-from app.services.controller_client import WAIT_HEADER, ControllerClient
+from app.services import controller_transport
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import (
-    ControllerProblem,
-    ControllerProblemType,
-    EnvironmentStatus,
-    HeadlessCreateRequest,
-)
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
+from app.services.controller_transport import WAIT_HEADER
 from app.services.fake_controller_records import CLIENT_NAME
 from app.services.health_service import HealthService
-from tests.services.controller.support import (
-    _CANNOT_START,
-    _ENVIRONMENT,
-    _OUTDATED,
+from tests.support.controller_answers import (
+    CANNOT_START,
     ENV,
-    _problem,
-    _scripted,
+    ENVIRONMENT,
+    OUTDATED,
+    problem,
+    scripted,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_at,
+)
 
 
-class TestControllerClient:
+class TestControllerEnvironments:
     def test_start_environment_of_a_stopped_one_is_started(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         fake_controller.add_environment(ENV)
 
-        outcome = controller_client.start_environment(ENV)
+        outcome = controller_client.environments.start_environment(ENV)
 
         assert outcome.started is True
         assert outcome.environment.status == "starting"
-        assert controller_client.get_environment(ENV).status == "running"
+        assert controller_client.environments.get_environment(ENV).status == "running"
 
     def test_start_environment_of_a_running_one_was_not_started_by_the_call(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        outcome = controller_client.start_environment(ENV)
+        outcome = controller_client.environments.start_environment(ENV)
 
         assert outcome.started is False
         assert outcome.environment.status == "running"
@@ -56,7 +56,7 @@ class TestControllerClient:
         fake_controller.capped(ENV)
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.start_environment(ENV)
+            controller_client.environments.start_environment(ENV)
 
         assert caught.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
         assert fake_controller.environment(ENV).status == "stopped"
@@ -67,7 +67,7 @@ class TestControllerClient:
         fake_controller.add_environment(ENV, exempt=True)
         fake_controller.capped(ENV)
 
-        assert controller_client.start_environment(ENV).started is True
+        assert controller_client.environments.start_environment(ENV).started is True
 
     def test_start_environment_of_a_deleting_one_is_a_conflict(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
@@ -75,7 +75,7 @@ class TestControllerClient:
         fake_controller.add_environment(ENV, status="deleting")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.start_environment(ENV)
+            controller_client.environments.start_environment(ENV)
 
         assert caught.value.problem_type is ControllerProblemType.CONFLICT
 
@@ -83,7 +83,7 @@ class TestControllerClient:
         self, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.start_environment("no-such-env")
+            controller_client.environments.start_environment("no-such-env")
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
 
@@ -95,18 +95,18 @@ class TestControllerClient:
         fake_controller.capped()
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.start_environment(ENV)
-        controller_client.stop_environment("env-a")
+            controller_client.environments.start_environment(ENV)
+        controller_client.environments.stop_environment("env-a")
 
         assert caught.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
-        assert controller_client.start_environment(ENV).started is True
+        assert controller_client.environments.start_environment(ENV).started is True
 
     def test_stop_environment(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        assert controller_client.stop_environment(ENV).status == "stopping"
-        assert controller_client.get_environment(ENV).status == "stopped"
-        assert controller_client.stop_environment(ENV).status == "stopped"
+        assert controller_client.environments.stop_environment(ENV).status == "stopping"
+        assert controller_client.environments.get_environment(ENV).status == "stopped"
+        assert controller_client.environments.stop_environment(ENV).status == "stopped"
 
     def test_stop_environment_of_a_deleting_one_is_a_conflict(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
@@ -114,7 +114,7 @@ class TestControllerClient:
         fake_controller.add_environment(ENV, status="deleting")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.stop_environment(ENV)
+            controller_client.environments.stop_environment(ENV)
 
         assert caught.value.problem_type is ControllerProblemType.CONFLICT
 
@@ -122,7 +122,7 @@ class TestControllerClient:
         self, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.stop_environment("no-such-env")
+            controller_client.environments.stop_environment("no-such-env")
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
 
@@ -137,10 +137,10 @@ class TestControllerClient:
     ) -> None:
         fake_controller.add_environment(ENV, status=status)
 
-        killed = controller_client.kill_environment(ENV)
+        killed = controller_client.environments.kill_environment(ENV)
 
         assert killed.status == "stopping"
-        assert controller_client.get_environment(ENV).status == "stopped"
+        assert controller_client.environments.get_environment(ENV).status == "stopped"
         assert fake_controller.calls[0] == f"POST /environments/{ENV}/kill"
 
     def test_kill_environment_of_a_stopped_one_answers_it_unchanged(
@@ -148,7 +148,7 @@ class TestControllerClient:
     ) -> None:
         fake_controller.add_environment(ENV)
 
-        assert controller_client.kill_environment(ENV).status == "stopped"
+        assert controller_client.environments.kill_environment(ENV).status == "stopped"
 
     @pytest.mark.parametrize(
         ("arrange", "problem_type"),
@@ -167,7 +167,7 @@ class TestControllerClient:
         arrange(fake_controller)
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.kill_environment(ENV)
+            controller_client.environments.kill_environment(ENV)
 
         assert caught.value.problem_type == problem_type
         assert caught.value.operation == f"kill environment {ENV}"
@@ -180,31 +180,33 @@ class TestControllerClient:
         halt: str,
     ) -> None:
         fake_controller.add_environment(ENV, status="error")
-        fake_controller.add_issue(ENV, _OUTDATED)
-        fake_controller.add_issue(ENV, _CANNOT_START)
+        fake_controller.add_issue(ENV, OUTDATED)
+        fake_controller.add_issue(ENV, CANNOT_START)
 
-        halted = getattr(controller_client, halt)(ENV)
+        halted = getattr(controller_client.environments, halt)(ENV)
 
         assert halted.status_reason is None
-        assert [issue.title for issue in halted.issues] == [_OUTDATED["title"]]
+        assert [issue.title for issue in halted.issues] == [OUTDATED["title"]]
 
     def test_create_environment_is_managed_by_pilots_client(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        created = controller_client.create_environment("example/Example")
+        created = controller_client.environments.create_environment("example/Example")
 
         assert created.status == "provisioning"
         assert created.env_id.startswith("example-example-")
         assert (created.name, created.repo) == (None, "example/Example")
         assert created.managed_by == CLIENT_NAME
         assert fake_controller.calls == ["POST /environments"]
-        environment = controller_client.get_environment(created.env_id)
+        environment = controller_client.environments.get_environment(created.env_id)
         assert (environment.status, environment.managed_by) == ("running", CLIENT_NAME)
 
     def test_create_environment_gives_it_its_name(
         self, controller_client: ControllerClient
     ) -> None:
-        created = controller_client.create_environment("example/Example", "example")
+        created = controller_client.environments.create_environment(
+            "example/Example", "example"
+        )
 
         assert created.name == "example"
 
@@ -215,15 +217,17 @@ class TestControllerClient:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         sent: list[Any] = []
-        request = controller_client_module.requests.request
+        request = controller_transport.requests.request
 
         def recorded(*args: Any, **kwargs: Any) -> Any:
             sent.append(kwargs["json"])
             return request(*args, **kwargs)
 
-        monkeypatch.setattr(controller_client_module.requests, "request", recorded)
+        monkeypatch.setattr(controller_transport.requests, "request", recorded)
 
-        created = controller_client.create_environment("example/Example", managed=False)
+        created = controller_client.environments.create_environment(
+            "example/Example", managed=False
+        )
 
         assert sent == [{"repo": "example/Example"}]
         assert (created.status, created.name, created.managed_by) == (
@@ -231,12 +235,15 @@ class TestControllerClient:
             None,
             None,
         )
-        assert controller_client.get_environment(created.env_id).managed_by is None
+        assert (
+            controller_client.environments.get_environment(created.env_id).managed_by
+            is None
+        )
 
     def test_an_environment_pilot_did_not_create_is_managed_by_none(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        assert controller_client.get_environment(ENV).managed_by is None
+        assert controller_client.environments.get_environment(ENV).managed_by is None
 
     @pytest.mark.parametrize(
         ("repo", "name"),
@@ -257,11 +264,11 @@ class TestControllerClient:
         name: str | None,
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.create_environment(repo, name)
+            controller_client.environments.create_environment(repo, name)
 
         assert caught.value.problem_type is ControllerProblemType.VALIDATION_ERROR
         assert caught.value.operation == f"create an environment of {repo}"
-        assert controller_client.list_environments().items == []
+        assert controller_client.environments.list_environments().items == []
 
     def test_create_environment_of_an_owner_not_whitelisted_is_refused(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
@@ -269,7 +276,7 @@ class TestControllerClient:
         fake_controller.not_whitelisted("Elsewhere")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.create_environment("elsewhere/Example")
+            controller_client.environments.create_environment("elsewhere/Example")
 
         assert (
             caught.value.problem_type is ControllerProblemType.NAMESPACE_NOT_WHITELISTED
@@ -277,7 +284,7 @@ class TestControllerClient:
         assert caught.value.cause.startswith(
             "the controller answered 403 namespace-not-whitelisted"
         )
-        assert controller_client.list_environments().items == []
+        assert controller_client.environments.list_environments().items == []
 
     @pytest.mark.parametrize("name", ["  EXAMPLE ", "example-env-2"])
     def test_create_environment_under_another_ones_label_is_a_name_conflict(
@@ -289,10 +296,10 @@ class TestControllerClient:
         running.add_environment("example-env-2")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.create_environment("example/Example", name)
+            controller_client.environments.create_environment("example/Example", name)
 
         assert caught.value.problem_type is ControllerProblemType.NAME_CONFLICT
-        assert len(controller_client.list_environments().items) == 2
+        assert len(controller_client.environments.list_environments().items) == 2
 
     def test_create_environment_on_a_capped_node_is_admission_blocked(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
@@ -300,10 +307,10 @@ class TestControllerClient:
         fake_controller.capped()
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.create_environment("example/Example")
+            controller_client.environments.create_environment("example/Example")
 
         assert caught.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
-        assert controller_client.list_environments().items == []
+        assert controller_client.environments.list_environments().items == []
 
     def test_create_environment_at_the_cap_is_counted_whatever_its_exemption(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
@@ -313,25 +320,28 @@ class TestControllerClient:
         fake_controller.capped()
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.create_environment("example/Store")
-        controller_client.stop_environment("env-a")
-        created = controller_client.create_environment("example/Store")
+            controller_client.environments.create_environment("example/Store")
+        controller_client.environments.stop_environment("env-a")
+        created = controller_client.environments.create_environment("example/Store")
 
         assert caught.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
         assert created.exempt is False
-        assert controller_client.get_environment(created.env_id).exempt is True
+        assert (
+            controller_client.environments.get_environment(created.env_id).exempt
+            is True
+        )
 
     def test_reset_environment_of_a_stopped_one_brings_it_up_cleared(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         fake_controller.add_environment(ENV)
 
-        reset = controller_client.reset_environment(ENV)
+        reset = controller_client.environments.reset_environment(ENV)
 
         assert reset.status == "starting"
         assert fake_controller.calls == [f"POST /environments/{ENV}/reset"]
         assert fake_controller.environment(ENV).resets == 1
-        environment = controller_client.get_environment(ENV)
+        environment = controller_client.environments.get_environment(ENV)
         assert environment.status == "running"
         assert environment.pod is not None and environment.pod.started_at is not None
 
@@ -339,11 +349,11 @@ class TestControllerClient:
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
         fake_controller.add_environment(ENV)
-        fake_controller.add_issue(ENV, _OUTDATED)
-        fake_controller.add_issue(ENV, _CANNOT_START)
+        fake_controller.add_issue(ENV, OUTDATED)
+        fake_controller.add_issue(ENV, CANNOT_START)
 
-        reset = controller_client.reset_environment(ENV)
-        settled = controller_client.get_environment(ENV)
+        reset = controller_client.environments.reset_environment(ENV)
+        settled = controller_client.environments.get_environment(ENV)
 
         assert (reset.status, reset.issues) == ("starting", [])
         assert (settled.status, settled.issues) == ("running", [])
@@ -361,7 +371,7 @@ class TestControllerClient:
         fake_controller.add_environment(ENV, status=status)
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.reset_environment(ENV)
+            controller_client.environments.reset_environment(ENV)
 
         assert caught.value.problem_type is ControllerProblemType.CONFLICT
         assert fake_controller.environment(ENV).resets == 0
@@ -378,7 +388,7 @@ class TestControllerClient:
         fake_controller.capped(None if node else ENV)
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.reset_environment(ENV)
+            controller_client.environments.reset_environment(ENV)
 
         assert caught.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
         assert fake_controller.environment(ENV).resets == 0
@@ -390,13 +400,15 @@ class TestControllerClient:
         fake_controller.add_environment(ENV, exempt=True)
         fake_controller.capped()
 
-        assert controller_client.reset_environment(ENV).status == "starting"
+        assert (
+            controller_client.environments.reset_environment(ENV).status == "starting"
+        )
 
     def test_reset_environment_of_an_unknown_one_is_not_found(
         self, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.reset_environment("no-such-env")
+            controller_client.environments.reset_environment("no-such-env")
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
         assert caught.value.operation == "reset environment no-such-env"
@@ -406,7 +418,7 @@ class TestControllerClient:
     ) -> None:
         old = running.environment(ENV).pod_started_at
 
-        outcome = controller_client.restart_environment(
+        outcome = controller_client.environments.restart_environment(
             ENV, wait="settled", wait_ms=10_000
         )
 
@@ -424,7 +436,9 @@ class TestControllerClient:
     ) -> None:
         running.settle_starts(ENV, None)
 
-        outcome = controller_client.restart_environment(ENV, wait="ready", wait_ms=100)
+        outcome = controller_client.environments.restart_environment(
+            ENV, wait="ready", wait_ms=100
+        )
 
         assert outcome.answered is False
         assert outcome.environment.status == "starting"
@@ -435,7 +449,7 @@ class TestControllerClient:
         fake_controller.add_environment(ENV)
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.restart_environment(ENV, wait="settled")
+            controller_client.environments.restart_environment(ENV, wait="settled")
 
         assert caught.value.problem_type is ControllerProblemType.CONFLICT
         assert caught.value.operation == f"restart environment {ENV}"
@@ -448,7 +462,7 @@ class TestControllerClient:
         running.capped(ENV)
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.restart_environment(ENV, wait="settled")
+            controller_client.environments.restart_environment(ENV, wait="settled")
 
         assert caught.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED
         environment = running.environment(ENV)
@@ -458,7 +472,9 @@ class TestControllerClient:
         self, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.restart_environment("no-such-env", wait="settled")
+            controller_client.environments.restart_environment(
+                "no-such-env", wait="settled"
+            )
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
 
@@ -468,7 +484,7 @@ class TestControllerClient:
         old = running.environment(ENV).pod_started_at
         running.settle_starts(ENV, None)
 
-        answered = controller_client.schedule_restart(ENV)
+        answered = controller_client.environments.schedule_restart(ENV)
 
         assert answered.status == "running"
         assert answered.pod is not None and answered.pod.started_at == old
@@ -483,12 +499,12 @@ class TestControllerClient:
     ) -> None:
         """KubeCoder's restart answers its start's snapshot, taken after the
         start clears the issues, while the old pod still runs."""
-        running.add_issue(ENV, _OUTDATED)
+        running.add_issue(ENV, OUTDATED)
 
-        answered = controller_client.schedule_restart(ENV)
+        answered = controller_client.environments.schedule_restart(ENV)
 
         assert (answered.status, answered.issues) == ("running", [])
-        assert controller_client.get_environment(ENV).issues == []
+        assert controller_client.environments.get_environment(ENV).issues == []
 
     @pytest.mark.parametrize(
         ("arrange", "problem_type"),
@@ -514,7 +530,7 @@ class TestControllerClient:
         arrange(fake_controller)
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.schedule_restart(ENV)
+            controller_client.environments.schedule_restart(ENV)
 
         assert caught.value.problem_type == problem_type
         assert caught.value.operation == f"restart environment {ENV}"
@@ -523,15 +539,15 @@ class TestControllerClient:
     def test_a_restart_answer_without_its_wait_verdict_is_a_failing_upstream(
         self, health_service: HealthService, header: str | None
     ) -> None:
-        environment = {**_ENVIRONMENT, "status": "running"}
+        environment = {**ENVIRONMENT, "status": "running"}
         headers = [("Content-Type", "application/json")]
         if header is not None:
             headers.append((WAIT_HEADER, header))
         body = [json.dumps(environment).encode()]
-        with _scripted("202 Accepted", headers, body) as url:
-            client = ControllerClient(url, "t", health_service, ControllerOutage())
+        with scripted("202 Accepted", headers, body) as url:
+            client = client_at(url, "t", health_service, ControllerOutage())
             with pytest.raises(ExternalServiceException) as caught:
-                client.restart_environment(ENV, wait="settled")
+                client.environments.restart_environment(ENV, wait="settled")
 
         assert not isinstance(caught.value, ControllerProblem)
         assert caught.value.cause == (
@@ -555,7 +571,7 @@ class TestControllerClient:
             ],
         )
 
-        drift = controller_client.image_drift(ENV)
+        drift = controller_client.environments.image_drift(ENV)
 
         assert [(i.kind, i.name, i.image) for i in drift.stale] == [
             ("image-volume", "home-local", "registry.example/home-local:latest")
@@ -570,7 +586,7 @@ class TestControllerClient:
     ) -> None:
         fake_controller.add_environment(ENV)
 
-        drift = controller_client.image_drift(ENV)
+        drift = controller_client.environments.image_drift(ENV)
 
         assert (drift.stale, drift.unchecked) == ([], [])
 
@@ -578,7 +594,7 @@ class TestControllerClient:
         self, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.image_drift("no-such-env")
+            controller_client.environments.image_drift("no-such-env")
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
         assert (
@@ -588,26 +604,29 @@ class TestControllerClient:
     def test_timer_run_environments_names_each_run_in_flight_where_it_runs(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        assert controller_client.timer_run_environments() == frozenset()
+        assert controller_client.environments.timer_run_environments() == frozenset()
         fake_controller.timer_run("timer-1", "env-a")
         fake_controller.timer_run("timer-2")
         fake_controller.timer_run("timer-3", "env-c")
         fake_controller.timer_run("timer-3", on=False)
         fake_controller.timer_run("timer-4", "env-d", repo="example/Other")
 
-        assert controller_client.timer_run_environments() == {"env-a", "env-d"}
+        assert controller_client.environments.timer_run_environments() == {
+            "env-a",
+            "env-d",
+        }
         assert fake_controller.calls[-1] == "GET /timers"
 
     def test_recent_repositories_are_the_last_created_for_the_latest_first(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        assert controller_client.recent_repositories() == []
+        assert controller_client.environments.recent_repositories() == []
         fake_controller.recent_repositories(["example/A", "example/B"])
 
-        controller_client.create_environment("example/B", managed=False)
-        controller_client.create_environment("example/C")
+        controller_client.environments.create_environment("example/B", managed=False)
+        controller_client.environments.create_environment("example/C")
 
-        assert controller_client.recent_repositories() == [
+        assert controller_client.environments.recent_repositories() == [
             "example/C",
             "example/B",
             "example/A",
@@ -619,9 +638,9 @@ class TestControllerClient:
     ) -> None:
         fake_controller.recent_repositories([f"example/R{n}" for n in range(10)])
 
-        controller_client.create_environment("example/New", managed=False)
+        controller_client.environments.create_environment("example/New", managed=False)
 
-        recent = controller_client.recent_repositories()
+        recent = controller_client.environments.recent_repositories()
         assert recent == ["example/New", *(f"example/R{n}" for n in range(9))]
 
     @pytest.mark.parametrize(
@@ -651,7 +670,7 @@ class TestControllerClient:
             ]
         )
 
-        assert controller_client.search_repositories(query) == found
+        assert controller_client.environments.search_repositories(query) == found
         assert fake_controller.calls[-1].startswith("GET /repos?q=")
 
     def test_search_repositories_while_github_does_not_answer_is_a_problem(
@@ -664,7 +683,7 @@ class TestControllerClient:
         fake_controller.github_unreachable()
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.search_repositories("example")
+            controller_client.environments.search_repositories("example")
 
         assert caught.value.problem_type is ControllerProblemType.GITHUB_UNREACHABLE
         assert (caught.value.title, caught.value.detail) == (
@@ -684,10 +703,10 @@ class TestControllerClient:
         name: str,
         stored: str | None,
     ) -> None:
-        renamed = controller_client.rename_environment(ENV, name)
+        renamed = controller_client.environments.rename_environment(ENV, name)
 
         assert renamed.name == stored
-        assert controller_client.get_environment(ENV).name == stored
+        assert controller_client.environments.get_environment(ENV).name == stored
         assert running.calls[0] == f"POST /environments/{ENV}/rename"
 
     @pytest.mark.parametrize("name", ["OTHER", "example-env-3"])
@@ -701,7 +720,7 @@ class TestControllerClient:
         running.add_environment("example-env-3")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.rename_environment(ENV, name)
+            controller_client.environments.rename_environment(ENV, name)
 
         assert caught.value.problem_type is ControllerProblemType.NAME_CONFLICT
         assert running.environment(ENV).name == "Example"
@@ -711,9 +730,9 @@ class TestControllerClient:
     ) -> None:
         fake_controller.add_environment(ENV)
 
-        assert controller_client.rename_environment(ENV, ENV.upper()).name == (
-            ENV.upper()
-        )
+        assert controller_client.environments.rename_environment(
+            ENV, ENV.upper()
+        ).name == (ENV.upper())
 
     @pytest.mark.parametrize("name", ["x" * 65, "a\tb"])
     def test_rename_environment_to_a_name_that_does_not_validate_is_refused(
@@ -723,7 +742,7 @@ class TestControllerClient:
         name: str,
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.rename_environment(ENV, name)
+            controller_client.environments.rename_environment(ENV, name)
 
         assert caught.value.problem_type is ControllerProblemType.VALIDATION_ERROR
 
@@ -733,7 +752,7 @@ class TestControllerClient:
         fake_controller.add_environment(ENV, status="deleting")
 
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.rename_environment(ENV, "")
+            controller_client.environments.rename_environment(ENV, "")
 
         assert caught.value.problem_type is ControllerProblemType.CONFLICT
 
@@ -741,47 +760,32 @@ class TestControllerClient:
         self, controller_client: ControllerClient
     ) -> None:
         with pytest.raises(ControllerProblem) as caught:
-            controller_client.rename_environment("no-such-env", "Example")
+            controller_client.environments.rename_environment("no-such-env", "Example")
 
         assert caught.value.problem_type is ControllerProblemType.NOT_FOUND
 
     def test_delete_environment(
         self, running: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        controller_client.delete_environment(ENV)
+        controller_client.environments.delete_environment(ENV)
 
         assert running.calls == [f"DELETE /environments/{ENV}"]
-        assert controller_client.list_environments().items == []
+        assert controller_client.environments.list_environments().items == []
 
     def test_delete_environment_of_one_already_gone_is_done(
         self, fake_controller: ServedFakeController, controller_client: ControllerClient
     ) -> None:
-        controller_client.delete_environment("no-such-env")
+        controller_client.environments.delete_environment("no-such-env")
 
         assert fake_controller.calls == ["DELETE /environments/no-such-env"]
 
     def test_delete_environment_refused_otherwise_raises(
         self, health_service: HealthService
     ) -> None:
-        with _scripted(*_problem(409, "conflict")) as url:
-            client = ControllerClient(url, "t", health_service, ControllerOutage())
+        with scripted(*problem(409, "conflict")) as url:
+            client = client_at(url, "t", health_service, ControllerOutage())
             with pytest.raises(ControllerProblem) as caught:
-                client.delete_environment(ENV)
+                client.environments.delete_environment(ENV)
 
         assert caught.value.problem_type is ControllerProblemType.CONFLICT
         assert caught.value.operation == f"delete environment {ENV}"
-
-    @pytest.fixture
-    def boxed_name(
-        self, running: ServedFakeController, controller_client: ControllerClient
-    ) -> str:
-        """A boxed session in ``ENV``, idle: ``/work/Example`` its read-only
-        cwd and ``/work/Projects/acme`` its one writable folder."""
-        running.put_file(ENV, "/work/Example/notes.md", b"Notes.")
-        running.put_file(ENV, "/work/Projects/acme/notes.md", b"Notes.")
-        request = HeadlessCreateRequest(
-            cwd="Example",
-            sandbox_read_only_cwd=True,
-            sandbox_writable_dirs=["/work/Projects/acme"],
-        )
-        return controller_client.create_headless_session(ENV, request).name

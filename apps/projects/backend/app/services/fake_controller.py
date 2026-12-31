@@ -1,6 +1,6 @@
 """A fake of the KubeCoder controller, for the suites (design 2 §12, Q6).
 
-A WSGI application the real ControllerClient reaches by URL: served on a thread
+A WSGI application Pilot's real client of it reaches by URL: served on a thread
 under pytest (`tests/support/fake_controller.py`), and mounted for Playwright
 under `/api/projects/testing/controller` (`app/api/testing_controller.py`). It holds
 environments and headless sessions with the controller's state machines,
@@ -86,7 +86,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.routing import Map, Rule
 from werkzeug.wrappers import Request, Response
 
-from app.services.controller_shapes import EnvironmentStatus
+from app.agents.calls import EnvironmentStatus
 from app.services.fake_controller_environment_routes import _json
 from app.services.fake_controller_records import (
     FakeControllerProblem,

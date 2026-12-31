@@ -33,7 +33,7 @@ from app.services.container_process import (
     require_core,
     require_pilot_server,
     require_vapid_key,
-    start_controller_client,
+    start_controller_transport,
 )
 from app.services.environment_store_refresh import StoreRefresh
 from app.services.supervisor import JOB_UP, TIMER_RUNS_TOTAL, Supervisor
@@ -77,7 +77,7 @@ def _checks(app: Flask, container: ServiceContainer) -> dict[str, object]:
     return checks
 
 
-class TestStartControllerClient:
+class TestStartControllerTransport:
     @pytest.mark.parametrize(
         "app_settings",
         [
@@ -97,7 +97,7 @@ class TestStartControllerClient:
         with pytest.raises(
             ConfigurationError, match="CONTROLLER_URL and CONTROLLER_TOKEN"
         ):
-            start_controller_client(container)
+            start_controller_transport(container)
 
     @pytest.mark.usefixtures("ample_checks")
     def test_production_with_a_controller_builds_its_client_and_check(
@@ -111,7 +111,7 @@ class TestStartControllerClient:
             ),
         )
 
-        start_controller_client(container)
+        start_controller_transport(container)
 
         assert _checks(app, container)["controller"] == {
             "status": "ok",
@@ -123,9 +123,11 @@ class TestStartControllerClient:
     ) -> None:
         container = _container(test_settings, AppSettings())
 
-        start_controller_client(container)
+        start_controller_transport(container)
 
         assert "controller" not in _checks(app, container)
+        # A service that calls Agents is built all the same.
+        container.agents()
 
     def test_outside_production_a_url_is_enough(
         self, app: Flask, test_settings: Settings, fake_controller: ServedFakeController
@@ -135,7 +137,7 @@ class TestStartControllerClient:
             AppSettings(controller_url=fake_controller.url),
         )
 
-        start_controller_client(container)
+        start_controller_transport(container)
 
         assert "controller" in _checks(app, container)
 
@@ -154,7 +156,7 @@ class TestStartControllerClient:
             AppSettings(controller_url=fake_controller.url, controller_token="t"),
         )
 
-        start_controller_client(container)
+        start_controller_transport(container)
 
         assert "controller" in _checks(app, container)
 
@@ -173,7 +175,7 @@ class TestStartControllerClient:
                 ),
             )
 
-            start_controller_client(container)
+            start_controller_transport(container)
 
             assert _checks(app, container)["controller"] == {
                 "status": "ok",

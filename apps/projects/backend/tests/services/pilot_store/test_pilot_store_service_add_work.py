@@ -14,9 +14,8 @@ from app.models import Environment, Item, Project, Turn, Work
 from app.models.reference import EffectKind, ProjectState, SessionState
 from app.schemas.timeline_work import HeldReason
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import (
+from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
@@ -40,7 +39,8 @@ from tests.services.pilot_store.support import (
     _plan_task,
     _starting,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.agents import no_answer, unanswered
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.grants import (
     GRANTS_OFF,
@@ -316,6 +316,39 @@ class TestPilotStoreServiceAddWork:
                 TOOL_USE_ID,
             )
 
+        assert controller_outage.holds
+        assert session.scalars(select(Item)).all() == []
+
+    @no_answer
+    def test_grants_that_agents_does_not_answer_for_refuse_the_add(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        starts: SessionStartService,
+        controller_outage: ControllerOutage,
+        project: Project,
+        environment: Environment,
+        arrived: bool,
+    ) -> None:
+        run = _brain(session, _opened(session, project), environment)
+
+        with (
+            unanswered(container, "read_file", arrived=arrived) as asked,
+            pytest.raises(ControllerUnreachable),
+        ):
+            _starting(container, starts).add_item(
+                _admitted(run),
+                _added(
+                    kind="work",
+                    title="Renaming the badge",
+                    repo=REPO,
+                    cwd="/work/Example",
+                    brief=BRIEF,
+                ),
+                TOOL_USE_ID,
+            )
+
+        assert asked == [(STORE_ENVIRONMENT_ID, GRANTS_FILE)]
         assert controller_outage.holds
         assert session.scalars(select(Item)).all() == []
 

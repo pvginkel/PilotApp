@@ -33,7 +33,7 @@ from app.models.reference import (
 )
 from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.halt_file_service import HALT_FILE, HaltFileService
 from app.services.quota_week_service import QuotaWeekService
 from app.services.relay_service import RelayService
@@ -62,7 +62,9 @@ class TestRelayWiring:
         )
         client = client_of(container, fake_controller)
         fake_controller.add_environment("env-a", status="running")
-        name = client.create_headless_session("env-a", HeadlessCreateRequest()).name
+        name = client.sessions.create_headless_session(
+            "env-a", HeadlessCreateRequest()
+        ).name
         with scoped_session(container) as db:
             person = User(
                 kind_code=UserKind.PERSON,
@@ -113,7 +115,9 @@ class TestHaltFileWiring:
         )
         client = client_of(container, fake_controller)
         fake_controller.add_environment("env-a", status="running")
-        name = client.create_headless_session("env-a", HeadlessCreateRequest()).name
+        name = client.sessions.create_headless_session(
+            "env-a", HeadlessCreateRequest()
+        ).name
         with scoped_session(container) as db:
             person = User(
                 kind_code=UserKind.PERSON,
@@ -183,7 +187,9 @@ class TestHardStopWiring:
         )
         client = client_of(container, fake_controller)
         fake_controller.add_environment("env-a", status="running")
-        name = client.create_headless_session("env-a", HeadlessCreateRequest()).name
+        name = client.sessions.create_headless_session(
+            "env-a", HeadlessCreateRequest()
+        ).name
         with scoped_session(container) as db:
             person = User(
                 kind_code=UserKind.PERSON,
@@ -255,7 +261,7 @@ class TestNudgeWiring:
         fake_controller.add_environment(
             STORE_ENVIRONMENT_ID, name="PilotProjects", status="running", exempt=True
         )
-        name = client.create_headless_session(
+        name = client.sessions.create_headless_session(
             "env-a", HeadlessCreateRequest(resume="conv-1")
         ).name
         now = datetime.now(UTC)

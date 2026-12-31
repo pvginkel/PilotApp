@@ -9,12 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
+from app.agents.controller_shapes import EnvironmentStatus
 from app.models import Block, ClarificationRun, Item, Project, Turn, User, Work
 from app.models.reference import ProjectState, SessionState, TurnCause, WorkTrigger
 from app.services.brief_service import is_restarted
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import EnvironmentStatus, HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.fake_controller_state import FinishOutcome
 from app.services.pilot_store_brain import Brain
 from app.services.relay_service import CONTINUE, RelayService
@@ -45,7 +45,11 @@ from tests.services.relay.support import (
     _turns,
 )
 from tests.support.debriefs import give_debrief
-from tests.support.fake_controller import ServedFakeController, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    raw_turn,
+)
 from tests.support.supervisor import loops_asked
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -145,7 +149,7 @@ class TestDebriefNoticeAtThePassEnd:
         assert asking.state_code is SessionState.STOPPED
         assert _debrief_notices(session, project) == []
 
-        retried = controller_client.create_headless_session(
+        retried = controller_client.sessions.create_headless_session(
             ENV, HeadlessCreateRequest()
         ).name
         retrying = _pass_of(session, container, project, run, retried)
@@ -182,7 +186,7 @@ class TestDebriefNoticeAtThePassEnd:
         [notice] = _debrief_notices(session, project)
         assert _notable(container, project, notice) == []
 
-        retried = controller_client.create_headless_session(
+        retried = controller_client.sessions.create_headless_session(
             ENV, HeadlessCreateRequest()
         ).name
         retrying = _pass_of(session, container, project, run, retried)

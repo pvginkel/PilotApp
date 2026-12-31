@@ -164,7 +164,7 @@ from app.models.reference import (
     SessionState,
     TurnCause,
 )
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.environment_store import NO_STORE
 from app.services.holds import turn_hold
 from app.services.pilot_server import unheld_token_hash
@@ -302,7 +302,7 @@ class SessionStartService(ResumeLayer):
         store = self._stores.store_id(db)
         if store is None:
             raise InvalidOperationException("place a work item", NO_STORE)
-        return self._client().read_file(store, GRANTS_FILE).data.decode()
+        return self._container.agents().read_file(store, GRANTS_FILE).data.decode()
 
     def start_work_in(
         self,

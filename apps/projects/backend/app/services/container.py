@@ -427,12 +427,11 @@ class ServiceContainer(ProcessLayer):
         session_record_service=session_record_service,
     )
 
-    # A worker session's tools, under its bearer (TD §4.5, F85); the client is
-    # built at the call, so the service is built without a controller
+    # A worker session's tools, under its bearer (TD §4.5, F85)
     pilot_work_service = providers.Factory(
         PilotWorkService,
         db=ProcessLayer.db_session,
-        controller_client=ProcessLayer.controller_client.provider,
+        agents=ProcessLayer.agents,
         document_service=document_service,
         ingest_service=ingest_service,
         attach_service=attach_service,
@@ -453,7 +452,7 @@ class ServiceContainer(ProcessLayer):
     caller_environment_service = providers.Factory(
         CallerEnvironmentService,
         db=ProcessLayer.db_session,
-        controller_client=ProcessLayer.controller_client.provider,
+        controller_environments=ProcessLayer.controller_environments.provider,
         controller_configured=providers.Callable(
             lambda url: url is not None, ProcessLayer.app_config.provided.controller_url
         ),
@@ -463,7 +462,7 @@ class ServiceContainer(ProcessLayer):
     # without a controller
     repository_index_service = providers.Factory(
         RepositoryIndexService,
-        controller_client=ProcessLayer.controller_client.provider,
+        controller_environments=ProcessLayer.controller_environments.provider,
         controller_configured=providers.Callable(
             lambda url: url is not None, ProcessLayer.app_config.provided.controller_url
         ),
@@ -728,7 +727,7 @@ class ServiceContainer(ProcessLayer):
         brief_service=brief_service,
         environment_service=ProcessLayer.environment_service,
         wait_service=wait_service,
-        controller_client=ProcessLayer.controller_client.provider,
+        agents=ProcessLayer.agents,
         session_uses=ProcessLayer.session_uses,
     )
 

@@ -3,13 +3,13 @@ turn runs, and what of its project every tool reads, the Project's row locked
 first (`PilotStoreService`)."""
 
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.calls import Agents
 from app.agents.environment_service import EnvironmentService
 from app.engine.attachments import AttachService
 from app.engine.documents import DocumentService
@@ -21,7 +21,6 @@ from app.models import Chat, Document, Item, Project, Turn, User
 from app.models import Session as AgentSession
 from app.models.reference import ChatKind, ProjectState, Surface, UserKind
 from app.services.brief_service import BriefService
-from app.services.controller_client import ControllerClient
 from app.services.effect_service import EffectService
 from app.services.pilot_server import bearer_session, no_turn, turn_running
 from app.services.project_service import ProjectService
@@ -61,7 +60,7 @@ class BrainLayer:
         brief_service: BriefService,
         environment_service: EnvironmentService,
         wait_service: WaitService,
-        controller_client: Callable[[], ControllerClient],
+        agents: Agents,
         session_uses: SessionUses,
     ) -> None:
         self.db = db
@@ -76,7 +75,7 @@ class BrainLayer:
         self.brief_service = brief_service
         self.environment_service = environment_service
         self.wait_service = wait_service
-        self.controller_client = controller_client
+        self.agents = agents
         self.session_uses = session_uses
 
     def admit(self, authorization: str | None) -> Brain:

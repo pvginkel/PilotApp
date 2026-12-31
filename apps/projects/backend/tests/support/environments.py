@@ -10,6 +10,7 @@ from dependency_injector import providers
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.controller_shapes import ControllerEnvironment, ReportedEnvironment
 from app.agents.environment_claim_stop import ClaimStop
 from app.agents.environment_service import GONE, EnvironmentService, StartUse
 from app.agents.environment_upkeep import EnvironmentUpkeep
@@ -35,11 +36,7 @@ from app.models.reference import (
     UserKind,
 )
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import (
-    ControllerEnvironment,
-    ControllerProblem,
-    ReportedEnvironment,
-)
+from app.services.controller_problems import ControllerProblem
 from app.services.environment_store import STORE_REPOSITORY, EnvironmentStore
 from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import CLIENT_NAME

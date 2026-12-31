@@ -18,8 +18,7 @@ from app.models import Document, Item, Project
 from app.models.reference import RecordKind, SessionState, TurnCause, WorkTrigger
 from app.services.brief_service import RESTARTED
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import HeadlessCreateRequest
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.fake_controller_records import FakeControllerProblem
 from app.services.project_uses import project_folder
 from app.services.relay_send import Words
@@ -50,7 +49,12 @@ from tests.services.relay.support import (
     _turn_of,
     _turn_saying,
 )
-from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+    raw_turn,
+)
 from tests.support.supervisor import (
     LogWaiter,
     Supervise,
@@ -121,7 +125,7 @@ class TestRestartRecovery:
         container = committed_app.container
         name, run_id, _ = rows
         _running_committed(container, run_id)
-        committed_controller_client.send_message(ENV, name, "Rename the badge")
+        committed_controller_client.sessions.send_message(ENV, name, "Rename the badge")
         lines = raw_turn("turn_text")
         offsets = _turn_of(fake_controller, name, lines)
         _, coordinator = _relay_service(container, supervise)
@@ -219,7 +223,7 @@ class TestRestartRecovery:
         coordinator.fire_startup()
         # A turn in flight whose relay this process does not run.
         _running_committed(container, run_id)
-        committed_controller_client.send_message(ENV, name, "Rename the badge")
+        committed_controller_client.sessions.send_message(ENV, name, "Rename the badge")
 
         with scoped_session(container) as db:
             with pytest.raises(InvalidOperationException):
@@ -250,7 +254,7 @@ class TestRestartRecovery:
         name, run_id, _ = rows
         # A Stop committed, and the process gone before its interrupt.
         _running_committed(container, run_id)
-        committed_controller_client.send_message(ENV, name, "Rename the badge")
+        committed_controller_client.sessions.send_message(ENV, name, "Rename the badge")
         lines = raw_turn("turn_text")
         offsets = fake_controller.play(ENV, name, lines)
         with scoped_session(container) as db:
@@ -463,7 +467,7 @@ class TestTwoProcesses:
         name = _headless(fake_controller, committed_controller_client)
         run_id, _ = _committed_session(container, name)
         _running_committed(container, run_id)
-        committed_controller_client.send_message(ENV, name, "Rename the badge")
+        committed_controller_client.sessions.send_message(ENV, name, "Rename the badge")
         _, one = _relay_service(container, supervise)
         _, other = _relay_service(container, supervise)
 
@@ -492,7 +496,7 @@ class TestTwoProcesses:
         name = _headless(fake_controller, committed_controller_client)
         run_id, _ = _committed_session(container, name)
         _running_committed(container, run_id)
-        committed_controller_client.send_message(ENV, name, "Rename the badge")
+        committed_controller_client.sessions.send_message(ENV, name, "Rename the badge")
         _, one = _relay_service(container, supervise)
         _, other = _relay_service(container, supervise)
         one.fire_startup()
@@ -501,7 +505,7 @@ class TestTwoProcesses:
 
         with listening(SEND_LOGGER) as log:
             ended = len(fake_controller.calls)
-            committed_controller_client.end_session(ENV, name)
+            committed_controller_client.sessions.end_session(ENV, name)
             # A relay opens the stream only once its send was made or refused,
             # and a send after the turn's end starts a turn of its own.
             wait_until(
@@ -539,12 +543,14 @@ class TestTwoProcesses:
             relays, _ = _relay_service(container, supervise)
             name = _headless(fake, client)
             run_id, _ = _committed_session(container, name)
-            client.end_session(ENV, name)
+            client.sessions.end_session(ENV, name)
 
             def another_process_resumes() -> None:
                 # Its resume committed between this send's 404 and its lock,
                 # its create given the freed name and minting a token.
-                created = client.create_headless_session(ENV, HeadlessCreateRequest())
+                created = client.sessions.create_headless_session(
+                    ENV, HeadlessCreateRequest()
+                )
                 with scoped_session(container) as db:
                     run = db.get_one(models.Session, run_id)
                     run.controller_session = created.name

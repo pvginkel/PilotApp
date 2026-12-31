@@ -10,9 +10,8 @@ from flask.testing import FlaskClient
 from app.agents.repository_index_service import RepositoryIndexService
 from app.models import User
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.sign_in import sign_in
 
 REPOSITORIES = "/api/projects/repositories"
@@ -29,7 +28,7 @@ def configured(
     container.repository_index_service.override(
         providers.Factory(
             RepositoryIndexService,
-            controller_client=container.controller_client.provider,
+            controller_environments=container.controller_environments.provider,
             controller_configured=True,
         )
     )

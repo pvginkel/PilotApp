@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session as DbSession
 from app import models
 from app.models import Project
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.write_back_service import WriteBackService
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.services.write_back_service.support import (
@@ -19,7 +18,11 @@ from tests.services.write_back_service.support import (
     _service,
     _WriteWatched,
 )
-from tests.support.fake_controller import ServedFakeController, client_of
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+)
 from tests.support.supervisor import Supervise
 
 

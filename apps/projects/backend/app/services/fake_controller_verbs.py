@@ -12,7 +12,7 @@ from typing import Annotated, Any
 
 from pydantic import AfterValidator, AwareDatetime, NonNegativeInt, validate_call
 
-from app.services.controller_shapes import EnvironmentStatus
+from app.agents.calls import EnvironmentStatus
 from app.services.fake_controller_records import (
     _WORK,
     ComposedImage,

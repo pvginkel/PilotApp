@@ -34,9 +34,8 @@ from app.dashboard.readings import ReadingsService
 from app.engine.bus import EngineEvent
 from app.models import Document, Environment, Item, Project, User
 from app.models.reference import DocumentRole, SessionState, UserKind
-from app.services import controller_client as controller_client_module
+from app.services import controller_transport
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
 from app.services.health_service import HealthService
 from app.services.supervisor import Supervisor
@@ -56,6 +55,7 @@ from tests.support.environments import store_environment
 from tests.support.failed_tests import FailedTests, take_failed_tests_file
 from tests.support.fake_collector import ServedFakeCollector
 from tests.support.fake_controller import (
+    ControllerClient,
     ServedFakeController,
     client_of,
 )
@@ -443,7 +443,7 @@ def ample_checks(monkeypatch: pytest.MonkeyPatch) -> None:
     defaults = HealthService.register_check.__kwdefaults__
     monkeypatch.setitem(defaults, "timeout", WAIT_SECONDS)
     monkeypatch.setattr(
-        controller_client_module, "_READINESS_TIMEOUT_SECONDS", WAIT_SECONDS
+        controller_transport, "_READINESS_TIMEOUT_SECONDS", WAIT_SECONDS
     )
 
 

@@ -28,14 +28,13 @@ from app.services.caller_environment_service import (
     CallerEnvironmentService,
 )
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from tests.api.projects.support import (
     BASE_URL,
     EXTERNAL_PROJECTS,
     PROJECTS,
     _sign_in,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, FakeSidecar
 from tests.support.people import put_person
 from tests.support.starts import configured_starts
@@ -544,7 +543,7 @@ class TestCreateProjectByCall:
             providers.Factory(
                 CallerEnvironmentService,
                 db=container.db_session,
-                controller_client=container.controller_client.provider,
+                controller_environments=container.controller_environments.provider,
                 controller_configured=True,
             )
         )

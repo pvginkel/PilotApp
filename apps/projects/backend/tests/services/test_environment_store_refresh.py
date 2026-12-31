@@ -14,7 +14,6 @@ from app.models import Project, StoreUpdate, User
 from app.models import Session as AgentSession
 from app.models.reference import ProjectState, SessionState, StoreUpdateAct, UserKind
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.environment_store_refresh import (
     OWED_TOO_LONG,
     REFRESH_EVERY,
@@ -23,7 +22,7 @@ from app.services.environment_store_refresh import (
 from app.services.fake_controller_records import ComposedImage
 from app.services.store_update_service import unlifted
 from tests.support.environments import names_the_store
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.store_updates import hold
 from tests.support.supervisor import Supervise, listening

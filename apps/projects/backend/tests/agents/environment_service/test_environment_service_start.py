@@ -7,6 +7,7 @@ import pytest
 from flask import Flask
 from sqlalchemy.orm import Session
 
+from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_service import (
     ClaimedStart,
     EnvironmentService,
@@ -17,12 +18,7 @@ from app.database import scoped_session
 from app.models import Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
-    ControllerProblem,
-    ControllerProblemType,
-    EnvironmentStatus,
-)
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.fake_controller import FakeController
 from tests.agents.environment_service.support import (
     OTHER,
@@ -42,7 +38,12 @@ from tests.support.environments import (
     pool_environment,
     reported_environment,
 )
-from tests.support.fake_controller import ServedFakeController, SlowStop, client_of
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    SlowStop,
+    client_of,
+)
 from tests.support.locks import in_thread
 from tests.support.supervisor import Supervise, wait_until
 

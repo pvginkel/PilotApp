@@ -13,10 +13,9 @@ from app.database import scoped_session
 from app.models import UsageReading, WindowShare
 from app.models.reference import UsageWindow
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.usage_service import READING_AGE
 from tests.agents.fleet_consumer.support import Consume
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.supervisor import LogWaiter, metric_value, wait_until
 
 TAKEN_AT = datetime(2026, 10, 8, 23, 40, tzinfo=UTC)

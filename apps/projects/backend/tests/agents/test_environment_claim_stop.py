@@ -28,8 +28,7 @@ from app.database import scoped_session
 from app.models import Environment, Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.fake_controller import FakeController
 from tests.support.environments import (
     ENV,
@@ -48,7 +47,11 @@ from tests.support.environments import (
     reported_environment,
     store_environment,
 )
-from tests.support.fake_controller import ServedFakeController, client_of
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+)
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.locks import Outcome, in_thread
 from tests.support.supervisor import Supervise, listening, metric_value, wait_until

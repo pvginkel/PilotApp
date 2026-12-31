@@ -21,8 +21,7 @@ from app.models import Project, User
 from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse, HoldKind, SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
+from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
@@ -57,7 +56,7 @@ from tests.support.environments import (
     reported_environment,
     store_environment,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.supervisor import Supervise
 
 

@@ -16,12 +16,12 @@ from app.extensions import db
 from app.models import Document, Environment, Item, Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import FILE_SIZE_CAP, ControllerClient
-from app.services.controller_shapes import (
+from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
 )
+from app.services.controller_transport import FILE_SIZE_CAP
 from app.services.pilot_server import token_hash
 from app.services.pilot_work_service import Worker
 from tests.services.pilot_work_service.support import (
@@ -33,7 +33,8 @@ from tests.services.pilot_work_service.support import (
     _session,
     _worker,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.agents import no_answer, unanswered
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import wait_until
 
@@ -359,6 +360,34 @@ class TestPilotWorkServiceRegisterDocument:
             container.pilot_work_service().register_document(_worker(run), PATH, None)
 
         assert _items(session) == 1
+
+    @no_answer
+    def test_a_read_that_agents_does_not_answer_mints_nothing(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        project: Project,
+        environment: Environment,
+        arrived: bool,
+    ) -> None:
+        run = _session(session, container, project, environment)
+        fake_controller.add_environment(environment.id)
+        fake_controller.put_file(environment.id, PATH, TEXT.encode())
+        service = container.pilot_work_service()
+
+        with (
+            unanswered(container, "read_file", arrived=arrived) as asked,
+            pytest.raises(ControllerUnreachable),
+        ):
+            service.register_document(_worker(run), PATH, None)
+        minted = _items(session) - 1
+        again = service.register_document(_worker(run), PATH, None)
+
+        assert asked == [(environment.id, PATH)]
+        assert minted == 0
+        assert again.minted
 
     def test_a_registration_that_waited_out_a_finish_mints_nothing(
         self,

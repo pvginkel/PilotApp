@@ -23,7 +23,6 @@ from app.models.reference import (
     WorkTrigger,
 )
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.fake_controller_records import FakeControllerProblem
 from app.services.pilot_server import token_hash
 from app.services.relay_send import SEND_FAILED, SESSION_GONE, STORE_REPLACED, Words
@@ -45,7 +44,12 @@ from tests.services.relay.support import (
     _token,
     _turn_of,
 )
-from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+    raw_turn,
+)
 from tests.support.supervisor import Supervise
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -308,7 +312,7 @@ class TestSend:
         idle.conversation_id = "conversation-1"
         idle.agent, idle.model = "worker", "claude-example-1"
         # The reaper took the idle session (§9.6).
-        controller_client.end_session(ENV, controller_session)
+        controller_client.sessions.end_session(ENV, controller_session)
         before = len(fake_controller.calls)
 
         turn = _send(relays, session, idle, "Rename the badge", author=person)

@@ -20,9 +20,10 @@ from app.models.reference import (
     SessionState,
     StandaloneChatKind,
 )
-from app.schemas.timeline_work import StopCause
+from app.schemas.timeline_work import HeldReason, StopCause
 from app.services.chat_close_service import CLOSED
 from app.services.container import ServiceContainer
+from app.services.controller_outage import ControllerOutage
 from app.services.fake_controller_records import FakeControllerProblem, Issue
 from app.services.relay_service import RESTARTING, RelayService
 from app.services.session_record_service import read_records
@@ -33,6 +34,7 @@ from app.services.standalone_chat_service import (
     StandaloneChatService,
     chat_environment,
 )
+from app.services.start_gate import Held
 from app.services.supervisor import LoopHandle
 from app.utils.after_commit import (
     clear_after_commit_callbacks,
@@ -54,6 +56,7 @@ from tests.services.standalone_chat.support import (
     _chat_of,
     _Chats,
     _closed_at,
+    _first,
     _idle,
     _last,
     _read,
@@ -62,6 +65,7 @@ from tests.services.standalone_chat.support import (
     _up,
     _with_folder,
 )
+from tests.support.agents import no_answer, unanswered
 
 ENV_2 = "example-camp-4d5e6f"
 
@@ -418,6 +422,46 @@ class TestThePick:
             "environment"
         )
         assert chat_environment(session, _chat_of(session, turn.session_id)) is None
+
+
+class TestItsFolderAsked:
+    """The chat's folder is asked of Agents before its run's create (DB 676)."""
+
+    @no_answer
+    def test_a_folder_that_agents_does_not_answer_for_holds_the_start_until_it_does(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        fake: _Chats,
+        controller_outage: ControllerOutage,
+        person: User,
+        arrived: bool,
+    ) -> None:
+        """Held as at KubeCoder's silence, for that reason: a release while it
+        lasts moves nothing, so the start does not go round and round."""
+        starts, _ = services
+        turn = _first(chats, person)
+        clear_after_commit_callbacks()
+
+        with unanswered(container, "check_folder", arrived=arrived) as asked:
+            run = _up(services, session, turn.session_id)
+            starts.release(LoopHandle("start:held"))
+            run = _read(session, run.id)
+
+            assert (run.state_code, asked) == (SessionState.HELD, [(ENV, CWD)])
+            assert starts.held(session, run) == Held(HeldReason.CONTROLLER_UNREACHABLE)
+            assert (controller_outage.holds, fake.create_bodies) == (True, [])
+
+        # KubeCoder answers the gate's probe, which lets the start go on.
+        starts.run_probe(session)
+        starts.release(LoopHandle("start:held"))
+        clear_after_commit_callbacks()
+        run = _up(services, session, run.id)
+
+        assert (run.state_code, run.environment_id) == (SessionState.RUNNING, ENV)
+        assert (len(fake.create_bodies), len(fake.sent)) == (1, 1)
 
 
 class TestTheBindBack:

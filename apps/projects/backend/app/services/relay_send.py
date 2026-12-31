@@ -21,13 +21,13 @@ from app.models import Session as AgentSession
 from app.models import Turn
 from app.models.reference import RecordKind, SessionState, TurnCause
 from app.services.chat_close_service import ChatCloseService
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
+from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
-    SessionSnapshot,
 )
+from app.services.controller_session_shapes import SessionSnapshot
+from app.services.controller_sessions import ControllerSessions
 from app.services.current_line import at_send
 from app.services.pilot_server import PilotServer, hold_send
 from app.services.session_record_service import SessionRecordService, read_records
@@ -555,8 +555,8 @@ class SendLayer:
     def _records(self, db: Session) -> SessionRecordService:
         return SessionRecordService(db, self._streams, self._uses())
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
+    def _client(self) -> ControllerSessions:
+        client: ControllerSessions = self._container.controller_sessions()
         return client
 
     def _uses(self) -> SessionUses:

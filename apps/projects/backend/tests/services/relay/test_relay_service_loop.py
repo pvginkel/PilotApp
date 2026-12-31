@@ -28,8 +28,7 @@ from app.models.reference import (
 )
 from app.schemas.timeline_work import StopCause
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerProblem
+from app.services.controller_problems import ControllerProblem
 from app.services.job_service import NEXT_TITLE
 from app.services.pilot_server import token_hash
 from app.services.pilot_store_brain import Brain
@@ -59,7 +58,12 @@ from tests.services.relay.support import (
     _turn_of,
 )
 from tests.support.environments import store_environment
-from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+    raw_turn,
+)
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import (
     WAIT_SECONDS,
@@ -238,7 +242,7 @@ class TestRelayLoop:
             run_id, person_id = _committed_session(container, name)
             before = _read(container, run_id).token_hash
             coordinator.fire_startup()
-            client.end_session(ENV, name)
+            client.sessions.end_session(ENV, name)
             hashes: list[str] = []
             fake.on_send = lambda to: hashes.append(_read(container, run_id).token_hash)
 
@@ -400,9 +404,9 @@ class TestRelayLoop:
         container = committed_app.container
         relays, name, run_id, _ = running
         _running_committed(container, run_id)
-        committed_controller_client.end_session(ENV, name)
+        committed_controller_client.sessions.end_session(ENV, name)
         with pytest.raises(ControllerProblem) as gone:
-            committed_controller_client.send_message(ENV, name, "continue")
+            committed_controller_client.sessions.send_message(ENV, name, "continue")
         with scoped_session(container) as db:
             opening = _opening(db, run_id)
             project_id = db.get_one(models.Session, run_id).project_id

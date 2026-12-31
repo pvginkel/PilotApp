@@ -19,13 +19,13 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
+from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.fleet_consumer import FleetConsumer
 from app.schemas.environments import (
     EnvironmentSchema,
     FleetChangedSchema,
     FleetSchema,
 )
-from app.services.controller_shapes import ControllerEnvironment
 from app.services.every_person import tell_every_person
 
 if TYPE_CHECKING:

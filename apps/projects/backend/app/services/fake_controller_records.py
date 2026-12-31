@@ -12,7 +12,8 @@ from typing import Any, Literal, NotRequired, TypedDict
 from pydantic import AwareDatetime
 from werkzeug.wrappers import Response
 
-from app.services.controller_shapes import EnvironmentStatus, HeadlessStatus
+from app.agents.calls import EnvironmentStatus
+from app.services.controller_session_shapes import HeadlessStatus
 
 _LAST_PROMPT_MAX = 200
 """The UTF-16 code units of a slash command's last prompt past which Claude

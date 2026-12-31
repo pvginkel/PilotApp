@@ -45,12 +45,12 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Exists, and_, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
+from app.agents.calls import Agents
 from app.app_config import HaltSetting
 from app.database import scoped_session
 from app.models import Environment, Project
 from app.models import Session as AgentSession
 from app.models.reference import SessionState, UsageWindow
-from app.services.controller_client import ControllerClient
 from app.services.start_gate import WORK_KIND, WorkSlots
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.usage_halts import UsageHalts
@@ -92,7 +92,7 @@ class HaltFileService:
         its timer, and hear each work item's run's end.
 
         Args:
-            container: Gives each run its database session, and the client
+            container: Gives each run its database session, and Agents
             supervisor: Runs the sweep and each environment's loop, again
                 after one raised, and the timer on its tick
             usage_halts: Decides which halts hold
@@ -225,7 +225,7 @@ class HaltFileService:
             self._landed.discard(env_id)
             return _Step.MARKED
         if wanted and not written:
-            self._client().write_file(env_id, HALT_FILE, b"")
+            self._agents().write_file(env_id, HALT_FILE, b"")
             # The first write to land after a mark is INFO, a write retried
             # after a refusal in a settle of its own among them; the timer's
             # re-writes after it are DEBUG.
@@ -238,7 +238,7 @@ class HaltFileService:
             )
             return _Step.WRITTEN
         if not wanted and requested:
-            self._client().delete_file(env_id, HALT_FILE)
+            self._agents().delete_file(env_id, HALT_FILE)
             row.halt_requested_at = None
             self._landed.discard(env_id)
             logger.info("Deleted the halt file from environment %s", env_id)
@@ -254,9 +254,9 @@ class HaltFileService:
             quiet=quiet,
         )
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
-        return client
+    def _agents(self) -> Agents:
+        agents: Agents = self._container.agents()
+        return agents
 
 
 def halt_file_in(env_id: InstrumentedAttribute[str | None] | str | None) -> Exists:

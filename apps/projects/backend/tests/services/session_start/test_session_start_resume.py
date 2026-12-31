@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
+from app.agents.controller_shapes import EnvironmentStatus
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, WorkMoved
 from app.exceptions import InvalidOperationException, RecordNotFoundException
@@ -16,11 +17,8 @@ from app.models.reference import ProjectState, SessionState, TurnCause
 from app.schemas.timeline_work import HeldReason
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import (
-    ControllerProblem,
-    EnvironmentStatus,
-    HeadlessCreateRequest,
-)
+from app.services.controller_problems import ControllerProblem
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.relay_send import SESSION_GONE
 from app.services.relay_service import CONTINUE
 from app.services.session_start_held import START_FAILED
@@ -492,7 +490,7 @@ class TestResume:
         fake.set_status(env_id, "running")
         run = starts.resume(session, stopped.id)
         clear_after_commit_callbacks()
-        client = container.controller_client()
+        client = container.controller_sessions()
         holding = client.get_session_holding
         written: list[tuple[int | None, Any]] = []
 

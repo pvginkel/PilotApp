@@ -19,19 +19,14 @@ from flask import Flask
 from sqlalchemy.orm import Session
 from werkzeug.wrappers import Request, Response
 
+from app.agents.controller_shapes import ControllerEnvironment, EnvironmentStatus
 from app.agents.environment_room import EnvironmentRoom
 from app.agents.environment_service import ClaimedStart
 from app.database import scoped_session
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
-    ControllerEnvironment,
-    ControllerProblem,
-    ControllerProblemType,
-    EnvironmentStatus,
-    HeadlessCreateRequest,
-)
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
+from app.services.controller_session_shapes import HeadlessCreateRequest
 from app.services.fake_controller import FakeController
 from tests.support.environments import (
     NO_CLAIM,
@@ -46,7 +41,12 @@ from tests.support.environments import (
     names_the_store,
     reported_environment,
 )
-from tests.support.fake_controller import ServedFakeController, SlowStop, client_of
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    SlowStop,
+    client_of,
+)
 from tests.support.locks import Outcome, in_thread, lock_waits
 from tests.support.supervisor import listening, wait_until
 
@@ -79,7 +79,7 @@ def _create(
     """A create of Pilot's, admitted through the room made by the claim's
     use's rule."""
     return _room(container).admitted(
-        lambda: client.create_environment(REPO),
+        lambda: client.environments.create_environment(REPO),
         ClaimedStart(container.environment_service()),
     )
 
@@ -127,7 +127,7 @@ def _stops(fake: FakeController) -> list[str]:
 def _working(client: ControllerClient, fake: FakeController, env_id: str) -> str:
     """A session working in the environment: a turn in flight there; its
     name."""
-    name = client.create_headless_session(env_id, HeadlessCreateRequest()).name
+    name = client.sessions.create_headless_session(env_id, HeadlessCreateRequest()).name
     fake.busy(env_id, name)
     return name
 
@@ -760,7 +760,7 @@ class TestTheUsesRule:
         use = UnclaimedUse(kept=[SOONER])
 
         _room(container).admitted(
-            lambda: controller_client.create_environment(REPO), use
+            lambda: controller_client.environments.create_environment(REPO), use
         )
 
         assert use.asked == [(SOONER, "running"), (LATER, "running")]
@@ -779,7 +779,7 @@ class TestTheUsesRule:
         use = UnclaimedUse(kept=[OLDER])
 
         _room(container).admitted(
-            lambda: controller_client.create_environment(REPO), use
+            lambda: controller_client.environments.create_environment(REPO), use
         )
 
         assert use.asked == [(OLDER, "running"), (NEWER, "running")]
@@ -799,7 +799,7 @@ class TestTheUsesRule:
 
         with pytest.raises(ControllerProblem) as raised:
             _room(container).admitted(
-                lambda: controller_client.create_environment(REPO), use
+                lambda: controller_client.environments.create_environment(REPO), use
             )
 
         assert raised.value.problem_type is ControllerProblemType.ADMISSION_BLOCKED

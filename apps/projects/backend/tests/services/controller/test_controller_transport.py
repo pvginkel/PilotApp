@@ -1,4 +1,4 @@
-"""The controller's client's failures, its probe and readiness, against the fake over real HTTP (design 2 §12, §14)."""
+"""The transport of the controller's client, its failures, its probe and its readiness, against the fake over real HTTP (design 2 §12, §14)."""
 
 import json
 import threading
@@ -10,98 +10,36 @@ from typing import Any
 import pytest
 from flask import Flask
 
+from app.agents.controller_fleet_stream import SessionsFrame
 from app.core_exceptions import ExternalServiceException
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import (
+from app.services.controller_problems import (
     ControllerProblem,
-    ControllerProblemType,
     ControllerUnreachable,
-    HeadlessCreateRequest,
 )
-from app.services.controller_stream import SessionsFrame
 from app.services.health_service import CheckStatus, HealthService
-from tests.services.controller.support import ENV, _problem, _scripted
-from tests.support.fake_controller import FAKE_CONTROLLER_TOKEN, ServedFakeController
+from tests.support.controller_answers import ENV, problem, scripted
+from tests.support.fake_controller import (
+    FAKE_CONTROLLER_TOKEN,
+    ControllerClient,
+    ServedFakeController,
+    client_at,
+)
 from tests.support.serving import Serving
 from tests.support.tls import InventedCa, invent_ca
 
 
-class TestControllerClient:
-    @pytest.fixture
-    def boxed_name(
-        self, running: ServedFakeController, controller_client: ControllerClient
-    ) -> str:
-        """A boxed session in ``ENV``, idle: ``/work/Example`` its read-only
-        cwd and ``/work/Projects/acme`` its one writable folder."""
-        running.put_file(ENV, "/work/Example/notes.md", b"Notes.")
-        running.put_file(ENV, "/work/Projects/acme/notes.md", b"Notes.")
-        request = HeadlessCreateRequest(
-            cwd="Example",
-            sandbox_read_only_cwd=True,
-            sandbox_writable_dirs=["/work/Projects/acme"],
-        )
-        return controller_client.create_headless_session(ENV, request).name
-
-    @pytest.mark.parametrize(
-        "call",
-        [
-            lambda client: client.read_file(ENV, "/work/a.md"),
-            lambda client: client.write_file(ENV, "/work/a.md", b"a"),
-            lambda client: client.delete_file(ENV, "/work/a.md"),
-            lambda client: client.list_folder_files(ENV, "/work"),
-        ],
-        ids=["read", "write", "delete", "list"],
-    )
-    def test_a_file_route_of_an_unreadable_environment_turns_no_outage_on(
-        self,
-        running: ServedFakeController,
-        controller_client: ControllerClient,
-        controller_outage: ControllerOutage,
-        call: Callable[[ControllerClient], Any],
-    ) -> None:
-        running.unreadable(ENV)
-
-        with pytest.raises(ControllerProblem) as caught:
-            call(controller_client)
-
-        assert caught.value.problem_type is ControllerProblemType.ENVIRONMENT_UNREADABLE
-        assert not controller_outage.holds
-
-    @pytest.mark.parametrize(
-        "call",
-        [
-            lambda client: client.read_file(ENV, "/work/a.md"),
-            lambda client: client.write_file(ENV, "/work/a.md", b"a"),
-            lambda client: client.delete_file(ENV, "/work/a.md"),
-            lambda client: client.list_folder_files(ENV, "/work"),
-        ],
-        ids=["read", "write", "delete", "list"],
-    )
-    def test_a_file_route_of_a_controller_out_is_unreachable(
-        self,
-        running: ServedFakeController,
-        controller_client: ControllerClient,
-        controller_outage: ControllerOutage,
-        call: Callable[[ControllerClient], Any],
-    ) -> None:
-        running.outage()
-
-        with pytest.raises(ControllerUnreachable):
-            call(controller_client)
-
-        assert controller_outage.holds
-
+class TestControllerTransport:
     # -- What the controller answers that no fake does ------------------------
 
     def test_a_problem_no_caller_switches_on_is_a_failing_upstream(
         self, health_service: HealthService
     ) -> None:
         outage = ControllerOutage()
-        with _scripted(*_problem(500, "internal")) as url:
-            client = ControllerClient(url, "t", health_service, outage)
+        with scripted(*problem(500, "internal")) as url:
+            client = client_at(url, "t", health_service, outage)
             with pytest.raises(ExternalServiceException) as caught:
-                client.list_environments()
+                client.environments.list_environments()
 
         assert not isinstance(caught.value, ControllerProblem | ControllerUnreachable)
         assert (
@@ -119,10 +57,10 @@ class TestControllerClient:
         self, health_service: HealthService, status: int, problem_type: str
     ) -> None:
         outage = ControllerOutage()
-        with _scripted(*_problem(status, problem_type)) as url:
-            client = ControllerClient(url, "t", health_service, outage)
+        with scripted(*problem(status, problem_type)) as url:
+            client = client_at(url, "t", health_service, outage)
             with pytest.raises(ExternalServiceException) as caught:
-                client.list_sessions(ENV)
+                client.environments.list_sessions(ENV)
 
         assert not isinstance(caught.value, ControllerUnreachable)
         assert not outage.holds
@@ -140,10 +78,10 @@ class TestControllerClient:
     ) -> None:
         outage = ControllerOutage()
         body = [b"<html><body><h1>Bad Gateway</h1></body></html>"]
-        with _scripted(status, [("Content-Type", content_type)], body) as url:
-            client = ControllerClient(url, "t", health_service, outage)
+        with scripted(status, [("Content-Type", content_type)], body) as url:
+            client = client_at(url, "t", health_service, outage)
             with pytest.raises(ControllerUnreachable) as caught:
-                client.start_environment(ENV)
+                client.environments.start_environment(ENV)
 
         assert caught.value.cause == (
             f"the controller did not answer: {status}, not the controller's own"
@@ -153,10 +91,10 @@ class TestControllerClient:
     def test_a_problem_type_under_another_status_is_not_switched_on(
         self, health_service: HealthService
     ) -> None:
-        with _scripted(*_problem(500, "not-found")) as url:
-            client = ControllerClient(url, "t", health_service, ControllerOutage())
+        with scripted(*problem(500, "not-found")) as url:
+            client = client_at(url, "t", health_service, ControllerOutage())
             with pytest.raises(ExternalServiceException) as caught:
-                client.get_environment(ENV)
+                client.environments.get_environment(ENV)
 
         assert not isinstance(caught.value, ControllerProblem)
 
@@ -164,12 +102,12 @@ class TestControllerClient:
         self, health_service: HealthService
     ) -> None:
         body = [b'{"detail":"Not Found"}']
-        with _scripted(
+        with scripted(
             "404 Not Found", [("Content-Type", "application/json")], body
         ) as url:
-            client = ControllerClient(url, "t", health_service, ControllerOutage())
+            client = client_at(url, "t", health_service, ControllerOutage())
             with pytest.raises(ExternalServiceException) as caught:
-                client.get_environment(ENV)
+                client.environments.get_environment(ENV)
 
         assert not isinstance(caught.value, ControllerProblem)
         assert caught.value.cause == "the controller answered 404: Not Found"
@@ -177,12 +115,10 @@ class TestControllerClient:
     def test_an_unexpected_success_status_is_a_failing_upstream(
         self, health_service: HealthService
     ) -> None:
-        with _scripted(
-            "200 OK", [("Content-Type", "application/json")], [b"{}"]
-        ) as url:
-            client = ControllerClient(url, "t", health_service, ControllerOutage())
+        with scripted("200 OK", [("Content-Type", "application/json")], [b"{}"]) as url:
+            client = client_at(url, "t", health_service, ControllerOutage())
             with pytest.raises(ExternalServiceException) as caught:
-                client.send_message(ENV, "claude-1", "Check the badge.")
+                client.sessions.send_message(ENV, "claude-1", "Check the badge.")
 
         assert caught.value.cause.startswith("the controller answered 200")
 
@@ -192,14 +128,14 @@ class TestControllerClient:
         body = json.dumps(
             {"type": "internal", "title": "a fault", "detail": "the log holds it"}
         )
-        with _scripted(
+        with scripted(
             "500 Internal Server Error",
             [("Content-Type", "application/problem+json")],
             [body.encode()],
         ) as url:
-            client = ControllerClient(url, "t", health_service, ControllerOutage())
+            client = client_at(url, "t", health_service, ControllerOutage())
             with pytest.raises(ExternalServiceException) as caught:
-                client.read_file(ENV, "/work/a.md")
+                client.environments.read_file(ENV, "/work/a.md")
 
         assert caught.value.cause == (
             "the controller answered 500 internal: a fault; the log holds it"
@@ -209,10 +145,10 @@ class TestControllerClient:
         self, health_service: HealthService
     ) -> None:
         body = [b'{"items": [{"envId": "x"}], "unprojectable": []}']
-        with _scripted("200 OK", [("Content-Type", "application/json")], body) as url:
-            client = ControllerClient(url, "t", health_service, ControllerOutage())
+        with scripted("200 OK", [("Content-Type", "application/json")], body) as url:
+            client = client_at(url, "t", health_service, ControllerOutage())
             with pytest.raises(ExternalServiceException) as caught:
-                client.list_environments()
+                client.environments.list_environments()
 
         assert caught.value.cause.startswith("the controller's answer does not parse")
 
@@ -220,10 +156,10 @@ class TestControllerClient:
         self, health_service: HealthService
     ) -> None:
         outage = ControllerOutage()
-        client = ControllerClient("http://127.0.0.1:9", "t", health_service, outage)
+        client = client_at("http://127.0.0.1:9", "t", health_service, outage)
 
         with pytest.raises(ControllerUnreachable) as caught:
-            client.list_environments()
+            client.environments.list_environments()
 
         assert caught.value.cause.startswith("the controller did not answer")
         assert outage.holds
@@ -239,10 +175,10 @@ class TestControllerClient:
         outage = ControllerOutage()
         serving = Serving(silent)
         try:
-            client = ControllerClient(serving.url, "t", health_service, outage)
+            client = client_at(serving.url, "t", health_service, outage)
             # The probe waits 2 s for its answer.
             with pytest.raises(ControllerUnreachable) as caught:
-                client.probe()
+                client.transport.probe()
         finally:
             serving.close()
 
@@ -260,7 +196,7 @@ class TestControllerClient:
         fake_controller.outage(answer=answer)
 
         with pytest.raises(ControllerUnreachable) as caught:
-            controller_client.list_environments()
+            controller_client.environments.list_environments()
 
         assert caught.value.cause.startswith("the controller did not answer")
         assert controller_outage.holds
@@ -272,8 +208,8 @@ class TestControllerClient:
         controller_outage: ControllerOutage,
         session_name: str,
     ) -> None:
-        controller_client.send_message(ENV, session_name, "Check the badge.")
-        stream = controller_client.open_response_stream(ENV, session_name, 0)
+        controller_client.sessions.send_message(ENV, session_name, "Check the badge.")
+        stream = controller_client.sessions.open_response_stream(ENV, session_name, 0)
         threading.Timer(0.3, running.drop_streams).start()
 
         with stream, pytest.raises(ExternalServiceException) as caught:
@@ -288,7 +224,7 @@ class TestControllerClient:
         controller_client: ControllerClient,
         controller_outage: ControllerOutage,
     ) -> None:
-        controller_client.probe()
+        controller_client.transport.probe()
 
         assert not controller_outage.holds
 
@@ -301,7 +237,7 @@ class TestControllerClient:
         fake_controller.outage(answer="ingress")
 
         with pytest.raises(ControllerUnreachable):
-            controller_client.probe()
+            controller_client.transport.probe()
 
         assert controller_outage.holds
 
@@ -314,7 +250,7 @@ class TestControllerClient:
         fake_controller: ServedFakeController,
         health_service: HealthService,
     ) -> None:
-        ControllerClient(
+        client_at(
             fake_controller.url,
             FAKE_CONTROLLER_TOKEN,
             health_service,
@@ -330,7 +266,7 @@ class TestControllerClient:
     def test_a_controller_down_degrades_readiness_without_failing_it(
         self, app: Flask, health_service: HealthService
     ) -> None:
-        ControllerClient("http://127.0.0.1:9", "t", health_service, ControllerOutage())
+        client_at("http://127.0.0.1:9", "t", health_service, ControllerOutage())
 
         with app.app_context():
             body, status = health_service.check_readyz()
@@ -343,12 +279,12 @@ class TestControllerClient:
         self, health_service: HealthService
     ) -> None:
         body = [b'{"status":"not-ready","checks":{}}']
-        with _scripted(
+        with scripted(
             "503 Unavailable", [("Content-Type", "application/json")], body
         ) as url:
-            result = ControllerClient(
+            result = client_at(
                 url, "t", health_service, ControllerOutage()
-            ).check_readiness()
+            ).transport.check_readiness()
 
         assert result.status is CheckStatus.ERROR
         assert result.detail == "the controller answered 503"
@@ -379,7 +315,7 @@ class TestControllerTls:
         health_service: HealthService,
     ) -> None:
         tls_controller.add_environment(ENV, name="Example", status="running")
-        client = ControllerClient(
+        client = client_at(
             tls_controller.url,
             FAKE_CONTROLLER_TOKEN,
             health_service,
@@ -387,8 +323,8 @@ class TestControllerTls:
             ca_file=authority.ca_file,
         )
 
-        environments = client.list_environments().items
-        with client.open_fleet_stream() as stream:
+        environments = client.environments.list_environments().items
+        with client.environments.open_fleet_stream() as stream:
             frames = iter(stream)
             next(frames)
             seed = next(frames)
@@ -414,7 +350,7 @@ class TestControllerTls:
             directory = tmp_path / "other"
             directory.mkdir()
             other = invent_ca(directory).ca_file
-        client = ControllerClient(
+        client = client_at(
             tls_controller.url,
             FAKE_CONTROLLER_TOKEN,
             health_service,
@@ -423,6 +359,6 @@ class TestControllerTls:
         )
 
         with pytest.raises(ExternalServiceException) as caught:
-            client.list_environments()
+            client.environments.list_environments()
 
         assert "CERTIFICATE_VERIFY_FAILED" in caught.value.cause

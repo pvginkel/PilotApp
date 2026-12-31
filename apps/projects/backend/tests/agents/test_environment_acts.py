@@ -12,9 +12,8 @@ from app.agents.environment_acts import EnvironmentActs
 from app.agents.environment_person_start import UNANSWERED
 from app.schemas.environments import EnvironmentActSchema
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.fake_controller_records import CLIENT_NAME, FakeControllerProblem
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 
 ENV = "env-a"
 DONE = {"done": True, "reason": None, "detail": None}
@@ -247,7 +246,7 @@ class TestCreate:
             "reason": "namespace 'elsewhere' is not whitelisted",
             "detail": None,
         }
-        assert controller_client.list_environments().items == []
+        assert controller_client.environments.list_environments().items == []
 
     def test_one_at_the_nodes_cap_is_refused(
         self, acts: EnvironmentActs, fake_controller: ServedFakeController

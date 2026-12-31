@@ -10,14 +10,14 @@ from typing import Any, get_args
 
 from werkzeug.wrappers import Request, Response
 
-from app.services.controller_client import (
+from app.agents.calls import EnvironmentStatus
+from app.services.controller_transport import (
     CONTENT_SHA256_HEADER,
     FILE_SIZE_CAP,
     LISTING_PAGE_CAP,
     WAIT_HEADER,
     WAIT_MS_CAP,
 )
-from app.services.controller_shapes import EnvironmentStatus
 from app.services.fake_controller_records import (
     _WORK,
     CLIENT_NAME,

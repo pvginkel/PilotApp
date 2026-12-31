@@ -22,9 +22,9 @@ from app.engine.documents import awaits_read
 from app.models import Block, DocumentVersion, Item, Project, Turn, User
 from app.models.reference import SessionState, TurnCause, VersionCause
 from app.services.container import ServiceContainer
-from app.services.controller_client import FILE_SIZE_CAP
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import ControllerUnreachable
+from app.services.controller_problems import ControllerUnreachable
+from app.services.controller_transport import FILE_SIZE_CAP
 from app.services.job_service import NEXT_TITLE
 from app.services.turn_end_read_service import TurnEndReadService
 from app.utils import after_commit as after_commit_module
@@ -47,6 +47,7 @@ from tests.services.turn_end_read_service.support import (
     _register,
     _servers,
 )
+from tests.support.agents import no_answer, unanswered
 from tests.support.debriefs import give_debrief
 from tests.support.fake_controller import ServedFakeController
 
@@ -273,6 +274,36 @@ class TestTurnEndReadServiceRead:
         assert controller_outage.holds
         assert awaits_read(item, _document(session, item))
         assert _servers(session, run.id) == []
+
+    @no_answer
+    def test_a_read_that_agents_does_not_answer_raises_and_is_made_again(
+        self,
+        session: DbSession,
+        container: ServiceContainer,
+        reads: TurnEndReadService,
+        controller_outage: ControllerOutage,
+        project: Project,
+        run: models.Session,
+        arrived: bool,
+    ) -> None:
+        item = _register(container, project, run)
+        _end(session, container, run)
+
+        with (
+            unanswered(container, "read_file", arrived=arrived) as asked,
+            pytest.raises(ControllerUnreachable),
+        ):
+            _read(reads, run.id)
+
+        assert asked == [(ENV, PATH)]
+        assert controller_outage.holds
+        assert awaits_read(item, _document(session, item))
+        assert _servers(session, run.id) == []
+        # The loop's run after the one that raised.
+        _read(reads, run.id)
+        document = _document(session, item)
+        assert not awaits_read(item, document)
+        assert document.read_failed_at is None
 
     def test_an_environment_the_controller_cannot_read_is_made_again_then_fails_the_read(
         self,

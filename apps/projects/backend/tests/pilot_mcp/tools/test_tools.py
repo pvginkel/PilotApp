@@ -15,10 +15,9 @@ from starlette.applications import Starlette
 from app import models
 from app.models import Attachment, Document, Environment, Item, ItemAttachment
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from pilot_mcp.tools import TOOL_USE_ID_META
 from tests.pilot_mcp.tools.support import _PUBLISHED, _WHY, PATH, _file, _refusal
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.pilot_mcp import (
     API_URL,
     BEARER,

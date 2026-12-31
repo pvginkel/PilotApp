@@ -18,8 +18,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
+from app.agents.controller_environments import ControllerEnvironments
 from app.agents.environment_upkeep import EnvironmentUpkeep
-from app.services.controller_client import ControllerClient
 from app.services.environment_store import EnvironmentStore
 from app.services.store_update_service import StoreUpdateService
 from app.services.store_updater import StoreUpdater
@@ -106,6 +106,6 @@ class StoreRefresh:
                 self._owed_since.isoformat(),
             )
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
+    def _client(self) -> ControllerEnvironments:
+        client: ControllerEnvironments = self._container.controller_environments()
         return client

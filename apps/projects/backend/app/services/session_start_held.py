@@ -22,9 +22,9 @@ from app.models import Environment, Hold, Turn
 from app.models import Session as AgentSession
 from app.models.reference import EnvironmentUse, RecordKind, SessionState
 from app.schemas.timeline_work import HeldReason
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_shapes import ControllerProblem, ControllerUnreachable
+from app.services.controller_problems import ControllerProblem, ControllerUnreachable
+from app.services.controller_sessions import ControllerSessions
 from app.services.current_line import while_starting
 from app.services.environment_store import EnvironmentStore
 from app.services.handing import hand_over
@@ -271,7 +271,7 @@ class HeldLayer:
         if not self._outage.holds:
             return
         try:
-            self._client().probe()
+            self._container.controller_transport().probe()
         except ExternalServiceException as error:
             logger.debug("The probe found the controller unreachable: %s", error)
             return
@@ -567,8 +567,8 @@ class HeldLayer:
     def _records(self, db: Session) -> SessionRecordService:
         return SessionRecordService(db, self._streams, self._uses())
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
+    def _client(self) -> ControllerSessions:
+        client: ControllerSessions = self._container.controller_sessions()
         return client
 
     def _uses(self) -> SessionUses:

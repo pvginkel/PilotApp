@@ -17,12 +17,12 @@ from pilot_core_client.lists import ConditionSchema
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
+from app.agents.controller_shapes import ControllerUsageReading
 from app.database import scoped_session
 from app.models.reference import UsageWindow
 from app.services.condition_service import ConditionService
 from app.services.condition_words import condition_at_core
 from app.services.container import ServiceContainer
-from app.services.controller_shapes import ControllerUsageReading
 from app.services.core_conditions import SOURCE, CoreConditions
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.conftest_infrastructure import wait_for_the_sign_in_check

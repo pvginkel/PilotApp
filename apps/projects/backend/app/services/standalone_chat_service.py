@@ -98,7 +98,7 @@ from app.models.reference import (
     StandaloneChatKind,
     TurnCause,
 )
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.environment_store import NO_STORE
 from app.services.pilot_server import unheld_token_hash
 from app.services.relay_send import Words

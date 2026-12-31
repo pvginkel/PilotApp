@@ -11,9 +11,9 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from app.agents.controller_environments import ControllerEnvironments
+from app.agents.controller_shapes import DeclaredRepo, ReportedEnvironment
 from app.exceptions import InvalidOperationException
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import DeclaredRepo, ReportedEnvironment
 
 _GITHUB_URL = re.compile(
     r"(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)"
@@ -74,15 +74,15 @@ _Holding = tuple[ReportedEnvironment, DeclaredRepo]
 class RepositoryIndexService:
     def __init__(
         self,
-        controller_client: Callable[[], ControllerClient],
+        controller_environments: Callable[[], ControllerEnvironments],
         controller_configured: bool,
     ) -> None:
         """
         Args:
-            controller_client: Builds the controller's client, at the call
+            controller_environments: Builds the controller's client, at the call
             controller_configured: False refuses every read
         """
-        self._controller_client = controller_client
+        self._controller_environments = controller_environments
         self._controller_configured = controller_configured
 
     def index(self, text: str | None = None) -> RepositoryIndex:
@@ -100,7 +100,7 @@ class RepositoryIndexService:
                 "read the index of the fleet's repositories",
                 "no controller is configured",
             )
-        listing = self._controller_client().list_environments()
+        listing = self._controller_environments().list_environments()
         names: dict[str, str] = {}
         for environment in listing.items:
             names.setdefault(environment.repo.casefold(), environment.repo)

@@ -23,7 +23,7 @@ instant; a controller that does not answer leaves the session open for the
 next tick. A close made on demand as the timer would make it, for the dev
 stage's checks, takes the same path (`close_timeout`). A name that holds another
 conversation than the session's is another session's, which the tick never
-ends (`ControllerClient.get_session_holding`). Create project, Finish, Reopen
+ends (`ControllerSessions.get_session_holding`). Create project, Finish, Reopen
 and Archive call no controller: a chat they close keeps its controller
 session, idle or interrupted, and nothing sends to it again.
 
@@ -44,8 +44,8 @@ from sqlalchemy.orm import Session
 from app.models import Chat, Conversation, Project, Turn
 from app.models import Session as AgentSession
 from app.models.reference import CloseCause, RecordKind, SessionState
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
+from app.services.controller_sessions import ControllerSessions
 from app.services.session_record_service import SessionRecordService, read_records
 from app.services.session_stream_service import SessionStreamService
 from app.services.session_use import ClosedWith, SessionUses
@@ -290,8 +290,8 @@ class ChatCloseService:
         uses: SessionUses = self._container.session_uses()
         return uses
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
+    def _client(self) -> ControllerSessions:
+        client: ControllerSessions = self._container.controller_sessions()
         return client
 
 

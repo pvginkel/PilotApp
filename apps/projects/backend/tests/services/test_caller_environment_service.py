@@ -9,12 +9,12 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
+from app.agents.controller_environments import ControllerEnvironments
 from app.models import Environment
 from app.services.caller_environment_service import CallerEnvironmentService
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 
 CALLER = "example-recipebox-1a2b3c"
 
@@ -30,7 +30,7 @@ def names(
     of the test's own."""
     return CallerEnvironmentService(
         db=session,
-        controller_client=container.controller_client,
+        controller_environments=container.controller_environments,
         controller_configured=True,
     )
 
@@ -87,11 +87,11 @@ class TestName:
     def test_with_no_controller_configured_none_is_asked(
         self, session: DbSession
     ) -> None:
-        def no_client() -> ControllerClient:
+        def no_client() -> ControllerEnvironments:
             raise AssertionError("no controller is configured")
 
         names = CallerEnvironmentService(
-            db=session, controller_client=no_client, controller_configured=False
+            db=session, controller_environments=no_client, controller_configured=False
         )
 
         assert names.name(CALLER) == CALLER
@@ -181,11 +181,11 @@ class TestRow:
     def test_with_no_controller_configured_none_is_asked(
         self, session: DbSession
     ) -> None:
-        def no_client() -> ControllerClient:
+        def no_client() -> ControllerEnvironments:
             raise AssertionError("no controller is configured")
 
         names = CallerEnvironmentService(
-            db=session, controller_client=no_client, controller_configured=False
+            db=session, controller_environments=no_client, controller_configured=False
         )
 
         assert names.row(CALLER, names.reported(CALLER)).name == CALLER

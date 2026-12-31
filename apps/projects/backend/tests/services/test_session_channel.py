@@ -19,8 +19,7 @@ from app.database import scoped_session
 from app.models import Chat, Project, SessionRecord, Turn, User
 from app.models.reference import ChatKind, RecordKind, SessionState, TurnCause
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerUnreachable
+from app.services.controller_problems import ControllerUnreachable
 from app.services.relay_service import RelayService
 from app.services.session_record_service import read_records, to_record_schema
 from app.services.session_stream_service import STREAM_VIEWS, SessionStreamService
@@ -39,7 +38,12 @@ from tests.services.relay.support import (
 from tests.support.core import OwnCore
 from tests.support.core_pages import CorePage, SendingApp, page_of_core
 from tests.support.dashboard import engine_of
-from tests.support.fake_controller import ServedFakeController, client_of, raw_turn
+from tests.support.fake_controller import (
+    ControllerClient,
+    ServedFakeController,
+    client_of,
+    raw_turn,
+)
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.session_lines import (
     HeldTime,

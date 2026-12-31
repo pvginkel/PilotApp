@@ -8,11 +8,11 @@ from datetime import UTC, datetime
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.agents.controller_environments import ControllerEnvironments
+from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.environment_service import reported_columns
 from app.core_exceptions import ExternalServiceException
 from app.models import Environment
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerEnvironment
 
 CALLER_ENVIRONMENT_HEADER = "X-Pilot-Environment"
 """The header of a request Pilot's MCP process makes for a call to its
@@ -29,16 +29,16 @@ class CallerEnvironmentService:
     def __init__(
         self,
         db: Session,
-        controller_client: Callable[[], ControllerClient],
+        controller_environments: Callable[[], ControllerEnvironments],
         controller_configured: bool,
     ) -> None:
         """
         Args:
-            controller_client: Builds the controller's client, at the call
+            controller_environments: Builds the controller's client, at the call
             controller_configured: False asks the controller nothing
         """
         self.db = db
-        self._controller_client = controller_client
+        self._controller_environments = controller_environments
         self._controller_configured = controller_configured
 
     def name(self, env_id: str) -> str:
@@ -97,6 +97,6 @@ class CallerEnvironmentService:
         if not self._controller_configured:
             return None
         try:
-            return self._controller_client().get_environment(env_id)
+            return self._controller_environments().get_environment(env_id)
         except ExternalServiceException:
             return None

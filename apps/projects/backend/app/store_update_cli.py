@@ -191,7 +191,7 @@ def _checkout_commit(container: ServiceContainer, store: str) -> str | None:
     if container.app_config().controller_url is None:
         return None
     try:
-        reflog = container.controller_client().read_file(store, _REFLOG).data
+        reflog = container.agents().read_file(store, _REFLOG).data
     except (ExternalServiceException, OSError):  # OSError: no CA file to read
         return None
     moves = reflog.splitlines()

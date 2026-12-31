@@ -13,20 +13,19 @@ from flask import Flask
 from flask.testing import FlaskClient
 from sqlalchemy.orm import Session
 
+from app.agents.controller_shapes import ControllerEnvironment, EnvironmentStatus
 from app.agents.environment_person_start import UNANSWERED
 from app.agents.fleet_view import FleetView
 from app.models import Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerEnvironment, EnvironmentStatus
 from tests.support.environments import (
     ENV,
     agent_session,
     committed_column,
     store_environment,
 )
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.sign_in import sign_in
 from tests.support.supervisor import wait_until
 
@@ -70,7 +69,7 @@ class TestGetEnvironments:
         fake_controller.add_environment(
             ENV, name="RecipeBox-2", repo="example/RecipeBox", managed_by="pilot"
         )
-        listed = controller_client.list_environments().items
+        listed = controller_client.environments.list_environments().items
         fleet_view.listed([e for e in listed if isinstance(e, ControllerEnvironment)])
 
         response = client.get(ENVIRONMENTS)
@@ -111,7 +110,7 @@ class TestGetEnvironments:
         fake_controller.set_editor(
             ENV, address="10.42.3.17:44558", token="an-editor-token"
         )
-        listed = controller_client.list_environments().items
+        listed = controller_client.environments.list_environments().items
         fleet_view.listed([e for e in listed if isinstance(e, ControllerEnvironment)])
 
         response = client.get(ENVIRONMENTS)

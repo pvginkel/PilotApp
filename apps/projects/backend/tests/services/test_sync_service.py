@@ -29,8 +29,7 @@ from app.exceptions import (
 from app.models import Environment, Project, SaveError, User
 from app.models.reference import ErrorKind, ProjectState, StoreUpdateAct
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import ControllerProblem, ControllerProblemType
+from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.environment_store import store_turn
 from app.services.sync_service import (
     FAULTS_TOTAL,
@@ -43,7 +42,7 @@ from app.services.sync_service import (
     SyncService,
 )
 from tests.support.environments import names_the_store, store_environment
-from tests.support.fake_controller import ServedFakeController
+from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, SYNC_TOKEN
 from tests.support.locks import in_thread, lock_waits
 from tests.support.store_updates import hold

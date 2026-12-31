@@ -270,7 +270,7 @@ class TestStop:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         work = _start_work(starts, session, project)
-        client = container.controller_client()
+        client = container.controller_sessions()
         create = client.create_headless_session
 
         def stopped_meanwhile(*args: Any) -> Any:

@@ -42,14 +42,14 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agents.calls import Agents
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.bus import EngineBus, EngineEvent, WriteBackOwed
 from app.engine.record_close import owes_write_back, write_back_owed
 from app.models import Document, Environment, Item, Project
 from app.models.reference import RecordKind
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import (
+from app.services.controller_problems import (
     ControllerProblem,
     ControllerProblemType,
     ControllerUnreachable,
@@ -141,7 +141,7 @@ class WriteBackService:
 
         Args:
             container: Gives each write's transaction its database session,
-                and the client
+                and Agents
             supervisor: Runs the writes, and runs one again whose call raised
             session_streams: Woken by a refused write's `server` record
             engine_bus: Tells of each close that owes a write-back, once it
@@ -240,7 +240,7 @@ class WriteBackService:
             ControllerUnreachable: The controller did not answer
         """
         try:
-            self._client().write_file(
+            self._agents().write_file(
                 owed.environment_id, owed.path, owed.text.encode()
             )
         except ExternalServiceException as error:
@@ -328,9 +328,9 @@ class WriteBackService:
             refused.reason,
         )
 
-    def _client(self) -> ControllerClient:
-        client: ControllerClient = self._container.controller_client()
-        return client
+    def _agents(self) -> Agents:
+        agents: Agents = self._container.agents()
+        return agents
 
 
 def _owed(db: Session, session_ids: Sequence[uuid.UUID]) -> list[_Owed]:

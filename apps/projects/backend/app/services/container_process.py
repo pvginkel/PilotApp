@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, Any
 from dependency_injector import containers, providers
 from sqlalchemy.orm import sessionmaker
 
+from app.agents.calls import Agents
+from app.agents.controller_environments import ControllerEnvironments
 from app.agents.environment_acts import EnvironmentActs
 from app.agents.environment_claim_stop import ClaimStop
 from app.agents.environment_folders import EnvironmentFolders
@@ -27,8 +29,9 @@ from app.engine.references import References
 from app.exceptions import ConfigurationError
 from app.services.auth_service import AuthService
 from app.services.chat_close_service import ChatCloseService
-from app.services.controller_client import ControllerClient
 from app.services.controller_outage import ControllerOutage
+from app.services.controller_sessions import ControllerSessions
+from app.services.controller_transport import ControllerTransport
 from app.services.conversation_use import ConversationUse
 from app.services.core_channels import CoreChannels
 from app.services.core_following import CoreFollowing
@@ -119,9 +122,9 @@ def install_statement_cap(container: "ServiceContainer") -> None:
     container.statement_cap().install()
 
 
-def start_controller_client(container: "ServiceContainer") -> None:
-    """Build the controller's client, which registers its readiness check, when
-    a controller is configured.
+def start_controller_transport(container: "ServiceContainer") -> None:
+    """Build the transport of the controller's client, which registers its
+    readiness check, when a controller is configured.
 
     Production refuses to start without one. The CLI builds the app without
     its background services and never gets here, so a migration needs no
@@ -135,13 +138,13 @@ def start_controller_client(container: "ServiceContainer") -> None:
             "CONTROLLER_URL and CONTROLLER_TOKEN must be set in production"
         )
     if app_config.controller_url is not None:
-        container.controller_client()
+        container.controller_transport()
 
 
 def require_vapid_key(container: "ServiceContainer") -> None:
     """Production refuses to start without the stage's VAPID key, which signs
     every push (F94, F142). The CLI never gets here, as
-    `start_controller_client` says."""
+    `start_controller_transport` says."""
     if (
         container.config().is_production
         and container.app_config().vapid_private_key is None
@@ -152,7 +155,7 @@ def require_vapid_key(container: "ServiceContainer") -> None:
 def require_pilot_server(container: "ServiceContainer") -> None:
     """Production refuses to start without Pilot's MCP server's endpoint,
     which every session it creates is handed (TD §4.5). The CLI never gets
-    here, as `start_controller_client` says."""
+    here, as `start_controller_transport` says."""
     if (
         container.config().is_production
         and container.app_config().mcp_server_url is None
@@ -164,7 +167,7 @@ def require_core(container: "ServiceContainer") -> None:
     """Production refuses to start without Core's address, without the name and
     the secret this app signs in with there, and with sign-in off, where every
     caller would be the local admin. It starts while Core is away. The CLI never
-    gets here, as `start_controller_client` says."""
+    gets here, as `start_controller_transport` says."""
     if not container.config().is_production:
         return
     app_config = container.app_config()
@@ -267,17 +270,29 @@ class ProcessLayer(containers.DeclarativeContainer):
         slow_factor=app_config.provided.estimate_run_slow_factor,
     )
 
-    # The KubeCoder controller's client (design 2 §14). Its starter is
-    # registered before any that starts a thread, so a refusal starts none.
-    controller_client = providers.Singleton(
-        ControllerClient,
+    # The KubeCoder controller's client (design 2 §14): its transport, and the
+    # two halves on it, Agents' on environments and files, and the one on
+    # sessions. The transport's starter is registered before any that starts a
+    # thread, so a refusal starts none.
+    controller_transport = providers.Singleton(
+        ControllerTransport,
         base_url=app_config.provided.controller_url,
         token=app_config.provided.controller_token,
         health_service=health_service,
         outage=controller_outage,
         ca_file=app_config.provided.controller_ca_file,
     )
-    register_for_background_startup(lambda c: start_controller_client(c))
+    register_for_background_startup(lambda c: start_controller_transport(c))
+    controller_environments = providers.Singleton(
+        ControllerEnvironments, transport=controller_transport
+    )
+    controller_sessions = providers.Singleton(
+        ControllerSessions, transport=controller_transport
+    )
+    # Agents, as the rest of the app calls it
+    agents = providers.Singleton(
+        Agents, controller_environments=controller_environments.provider
+    )
 
     # Pilot's MCP server, handed to every headless session the start and the
     # relay create (TD §4.5); its check, too, starts no thread.
@@ -521,12 +536,12 @@ class ProcessLayer(containers.DeclarativeContainer):
     register_for_background_startup(lambda c: c.fleet_view())
     # An environment's folders, read for the picker's folder screen (F176.6)
     environment_folders = providers.Factory(
-        EnvironmentFolders, controller_client=controller_client
+        EnvironmentFolders, controller_environments=controller_environments
     )
     # The Environments popup's acts and Create's repositories (F177.6, F177.7,
     # F177.10, F177.11), passed to the controller at a person's press
     environment_acts = providers.Factory(
-        EnvironmentActs, controller_client=controller_client
+        EnvironmentActs, controller_environments=controller_environments
     )
     # The facts of Pilot's warnings on the popup's acts (F177.9, F177.13)
     environment_warnings = providers.Factory(

@@ -1,14 +1,18 @@
 """The fake controller served over real HTTP, as the client meets the real one."""
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 from dependency_injector import providers
 from werkzeug.wrappers import Request, Response
 
+from app.agents.controller_environments import ControllerEnvironments
+from app.agents.controller_shapes import EnvironmentStatus
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
-from app.services.controller_shapes import EnvironmentStatus
+from app.services.controller_outage import ControllerOutage
+from app.services.controller_sessions import ControllerSessions
+from app.services.controller_transport import ControllerTransport
 from app.services.fake_controller import FakeController
 from app.services.health_service import HealthService
 from tests.support.serving import Serving
@@ -71,19 +75,60 @@ class SlowStop(ServedFakeController):
         return super()._get_environment(request, env_id)
 
 
+@dataclass(frozen=True)
+class ControllerClient:
+    """The real client of the controller, whole: its two halves and the transport
+    that they stand on."""
+
+    transport: ControllerTransport
+    environments: ControllerEnvironments
+    """Agents' half, on environments and the files in them."""
+    sessions: ControllerSessions
+
+
+def client_at(
+    base_url: str,
+    token: str,
+    health_service: HealthService,
+    outage: ControllerOutage,
+    ca_file: Path | None = None,
+) -> ControllerClient:
+    """The real client on the controller at ``base_url``, no container's."""
+    transport = ControllerTransport(base_url, token, health_service, outage, ca_file)
+    return ControllerClient(
+        transport, ControllerEnvironments(transport), ControllerSessions(transport)
+    )
+
+
 def client_of(
     container: ServiceContainer, fake_controller: ServedFakeController
 ) -> ControllerClient:
     """The real client on ``fake_controller``, made ``container``'s client. Its
     readiness check is on a health service of its own."""
-    client = ControllerClient(
-        base_url=fake_controller.url,
-        token=FAKE_CONTROLLER_TOKEN,
-        health_service=HealthService(
+    client = client_at(
+        fake_controller.url,
+        FAKE_CONTROLLER_TOKEN,
+        HealthService(
             lifecycle_coordinator=container.lifecycle_coordinator(),
             settings=container.config(),
         ),
-        outage=container.controller_outage(),
+        container.controller_outage(),
     )
-    container.controller_client.override(providers.Object(client))
+    give_client(container, client)
     return client
+
+
+def give_client(container: ServiceContainer, client: ControllerClient) -> None:
+    """``client`` made ``container``'s."""
+    container.controller_transport.override(providers.Object(client.transport))
+    container.controller_environments.override(providers.Object(client.environments))
+    container.controller_sessions.override(providers.Object(client.sessions))
+
+
+def client_in(container: ServiceContainer) -> ControllerClient:
+    """The client ``container`` has now."""
+    return ControllerClient(
+        container.controller_transport(),
+        container.controller_environments(),
+        container.controller_sessions(),
+    )

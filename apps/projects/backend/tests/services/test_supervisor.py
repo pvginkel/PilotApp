@@ -16,7 +16,6 @@ from app.database import scoped_session
 from app.exceptions import InvalidOperationException
 from app.models import Environment
 from app.services.container import ServiceContainer
-from app.services.controller_client import ControllerClient
 from app.services.supervisor import (
     JOB_RESTARTS_TOTAL,
     JOB_UP,
@@ -25,6 +24,7 @@ from app.services.supervisor import (
     Supervisor,
 )
 from app.utils.lifecycle_coordinator import LifecycleCoordinator, LifecycleEvent
+from tests.support.fake_controller import ControllerClient
 from tests.support.supervisor import (
     WAIT_SECONDS,
     LogWaiter,
@@ -580,7 +580,7 @@ class TestSupervisorShutdown:
 
         def fleet(handle: LoopHandle) -> None:
             with (
-                controller_client.open_fleet_stream() as stream,
+                controller_client.environments.open_fleet_stream() as stream,
                 handle.holding(stream),
             ):
                 streaming.set()
