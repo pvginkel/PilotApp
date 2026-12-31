@@ -1,6 +1,7 @@
-/** Starts the tiny app's page, for whichever app its own route names. */
+/** Starts the tiny app's page, for whichever app its own route names, with a router on the history that the shell has. */
 
 import { createRoot } from 'react-dom/client';
+import { createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { connectToShell } from 'pilot-core-frame';
 import './page.css';
 import { Page } from './page';
@@ -9,4 +10,8 @@ const name = window.location.pathname.split('/')[2];
 
 const frame = await connectToShell({ address: `/${name}`, page: `/ui/${name}` });
 
-createRoot(document.getElementById('root')!).render(<Page name={name} frame={frame} />);
+// Every address has the one page.
+const page = () => <Page name={name} frame={frame} />;
+const routeTree = createRootRoute({ component: page, notFoundComponent: () => null });
+
+createRoot(document.getElementById('root')!).render(<RouterProvider router={createRouter({ routeTree, history: frame.history })} />);

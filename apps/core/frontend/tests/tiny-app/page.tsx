@@ -1,20 +1,41 @@
 /**
- * The tiny app's page, which says what an app in a frame knows and keeps: where it is, whether it is shown, whether
- * it is on a phone and by which width, and a field whose words are there for as long as the page is.
+ * The tiny app's page, which says what an app in a frame knows and keeps: where it is, how the person came there and
+ * with which note, whether it is shown, whether it is on a phone and by which width, and a field whose words are there
+ * for as long as the page is. Its links and its buttons move in the browser's history as an app does (history.ts).
  */
 
-import { useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { Link, type HistoryState } from '@tanstack/react-router';
 import type { Frame } from 'pilot-core-frame';
 import { usePhone } from 'pilot-ui';
+import { LOG, useShipsHistory } from './history';
 
-export function Page({ name, frame: { history, shown } }: { name: string; frame: Frame }) {
+/** What the app keeps at an entry, in its own order, without what the router does; a long log by whether it is whole. */
+function noteIn({ overHome, overList, over, picker, tab, log }: HistoryState): string {
+  const whole = log && (JSON.stringify(log) === JSON.stringify(LOG) ? 'whole' : 'not whole');
+  return JSON.stringify({ overHome, overList, over, picker, tab, log: whole });
+}
+
+export function Page({ name, frame }: { name: string; frame: Frame }) {
+  const { history, arrival, loadedAt, shown } = frame;
   const phone = usePhone();
   const [width] = useState(() => window.innerWidth);
   const isShown = useSyncExternalStore(shown.onChange, shown.read);
+  const { href, state } = useSyncExternalStore(history.subscribe, () => history.location);
+  const { next, openPicker, keepTab, openLog, goInstead } = useShipsHistory(name, frame);
+  const elsewhere = name === 'harbour' ? '/lighthouse/lamp?by=night#log/{a}' : '/harbour/ships/9';
+  const goElsewhere = (event: MouseEvent) => {
+    event.preventDefault();
+    history.push(elsewhere, {});
+  };
   return (
     <div className="page">
       <h1 data-testid="tiny.name">{name}</h1>
-      <p data-testid="tiny.address">{history.location.href}</p>
+      <p data-testid="tiny.address">{href}</p>
+      <p data-testid="tiny.came">
+        {arrival()} at {state.__TSR_index}, loaded at {loadedAt}
+      </p>
+      <p data-testid="tiny.note">{noteIn(state)}</p>
       <p data-testid="tiny.shown">{isShown ? 'shown' : 'hidden'}</p>
       <p data-testid="tiny.screen">
         {phone ? 'on a phone' : 'not on a phone'}, {width} wide at first
@@ -26,6 +47,29 @@ export function Page({ name, frame: { history, shown } }: { name: string; frame:
       {/* Plain ones, which no router takes. */}
       <a href="/harbour/ships/7">Ship 7</a>
       <a href="/lighthouse/lamp">The lamp</a>
+      <Link to={`/${name}/ships/8`} state={next(phone && state.overHome === true ? { overList: true } : {})}>
+        Ship 8
+      </Link>
+      <a href={elsewhere} onClick={goElsewhere}>
+        Elsewhere
+      </a>
+      <button type="button" onClick={() => history.back()}>
+        Back
+      </button>
+      <button type="button" onClick={openPicker}>
+        Open the picker
+      </button>
+      <button type="button" onClick={keepTab}>
+        Keep the tab
+      </button>
+      <button type="button" onClick={openLog}>
+        Open the log
+      </button>
+      {state.over !== undefined && (
+        <button type="button" onClick={() => goInstead(`/${name}/ships/6`)}>
+          Ship 6 instead
+        </button>
+      )}
     </div>
   );
 }

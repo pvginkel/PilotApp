@@ -2,8 +2,8 @@
  * The navigation, by the entries of the apps in their list (apps.ts), in its two forms: icons in the top bar, white,
  * each one's name its tooltip and what a screen reader says, with a line under the one that the page is in and a
  * faint one under a hovered one (F160.1); and on a phone the tab line at the foot, with the entries that are for one
- * (F175.5). A press on another entry adds one to the browser's history. A press with a key held or the middle button
- * is the browser's own, which opens the entry's address where it opens a link.
+ * (F175.5). A press on the entry that the page is in does nothing. A press with a key held or the middle button is the
+ * browser's own, which opens the address where the person was in the entry last where it opens a link.
  */
 
 import { useMemo, type MouseEvent, type SVGAttributes } from 'react';
@@ -22,7 +22,12 @@ interface EntriesProps {
   onGo: (entry: Entry) => void;
 }
 
-export function BarEntries({ entries, current, onGo }: EntriesProps) {
+interface BarEntriesProps extends EntriesProps {
+  /** The address of an entry's link. */
+  addressOf: (entry: Entry) => string;
+}
+
+export function BarEntries({ entries, current, onGo, addressOf }: BarEntriesProps) {
   const press = (event: MouseEvent, entry: Entry) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -33,7 +38,7 @@ export function BarEntries({ entries, current, onGo }: EntriesProps) {
       {entries.map((entry) => (
         <a
           key={entry.address}
-          href={entry.address}
+          href={addressOf(entry)}
           className={entry === current ? 'active' : undefined}
           aria-current={entry === current ? 'page' : undefined}
           title={entry.title}

@@ -23,14 +23,15 @@ const entry = (title: string, address: string, d: string): Entry => ({
 const HARBOUR = entry('Harbour', '/harbour', 'M0 0h24v24h-24z');
 const SHIPS = entry('Ships', '/harbour/ships', 'M12 0v24');
 const ENTRIES = [HARBOUR, SHIPS];
+const addressOf = ({ address }: Entry) => `${address}/7`;
 
 test('in the top bar each is its icon alone, white, by its name to a screen reader and in its tooltip, a white line under the one that shows', async () => {
-  const screen = await render(<TopBar entries={<BarEntries entries={ENTRIES} current={SHIPS} onGo={() => undefined} />} menu={null} />);
+  const screen = await render(<TopBar entries={<BarEntries entries={ENTRIES} current={SHIPS} onGo={() => undefined} addressOf={addressOf} />} menu={null} />);
   const bar = screen.getByTestId('app-shell.topbar');
   const [harbour, ships] = ['Harbour', 'Ships'].map((name) => screen.getByRole('link', { name }));
   await expect.element(harbour).toHaveTextContent('');
   await expect.element(harbour).toHaveAttribute('title', 'Harbour');
-  await expect.element(harbour).toHaveAttribute('href', '/harbour');
+  await expect.element(harbour).toHaveAttribute('href', '/harbour/7');
   await expect.element(harbour).not.toHaveAttribute('aria-current');
   await expect.element(ships).toHaveAttribute('aria-current', 'page');
 
@@ -58,7 +59,7 @@ test('in the top bar each is its icon alone, white, by its name to a screen read
 
 test('a press in the top bar goes to another entry, does nothing on the one that shows, and with a key held is the browser’s', async () => {
   const onGo = vi.fn();
-  const screen = await render(<BarEntries entries={ENTRIES} current={SHIPS} onGo={onGo} />);
+  const screen = await render(<BarEntries entries={ENTRIES} current={SHIPS} onGo={onGo} addressOf={addressOf} />);
   await screen.getByRole('link', { name: 'Ships' }).click();
   expect(onGo).not.toHaveBeenCalled();
   await screen.getByRole('link', { name: 'Harbour' }).click();

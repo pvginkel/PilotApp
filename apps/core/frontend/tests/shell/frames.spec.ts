@@ -67,6 +67,7 @@ test('what is typed while another app shows lands in no field of a hidden one', 
   await apps.entry('Lighthouse').click();
   await expect(apps.lighthouse.name).toBeVisible();
   await apps.entry('Harbour').click();
+  await expect(apps.harbour.name).toBeVisible();
   await apps.harbour.words.focus();
   await page.goBack();
   await expect(apps.lighthouse.name).toBeVisible();

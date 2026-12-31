@@ -6,6 +6,10 @@ class TinyPage {
   readonly name: Locator;
   /** Where the app is. */
   readonly address: Locator;
+  /** How the person came there, at which entry of the browser's history, and at which one the page was loaded. */
+  readonly came: Locator;
+  /** What the app keeps at the entry. */
+  readonly note: Locator;
   /** Whether the shell says that it is shown. */
   readonly shown: Locator;
   /** Whether it is on a phone, and how wide its window was as it drew first. */
@@ -18,6 +22,8 @@ class TinyPage {
     this.inside = this.element.contentFrame();
     this.name = this.inside.getByTestId('tiny.name');
     this.address = this.inside.getByTestId('tiny.address');
+    this.came = this.inside.getByTestId('tiny.came');
+    this.note = this.inside.getByTestId('tiny.note');
     this.shown = this.inside.getByTestId('tiny.shown');
     this.screen = this.inside.getByTestId('tiny.screen');
     this.words = this.inside.getByTestId('tiny.words');
@@ -26,7 +32,18 @@ class TinyPage {
   link(name: string): Locator {
     return this.inside.getByRole('link', { name });
   }
+
+  button(name: string): Locator {
+    return this.inside.getByRole('button', { name });
+  }
+
+  /** Presses a link or a button from the page's own code, in view or not. */
+  async press(name: string): Promise<void> {
+    await this.inside.getByText(name, { exact: true }).evaluate((control: HTMLElement) => control.click());
+  }
 }
+
+type App = 'harbour' | 'lighthouse';
 
 type Answers = 'well' | 'not' | 'late';
 
@@ -60,8 +77,40 @@ export class FramesPage {
     return this.tabs.getByRole('tab', { name, exact: true });
   }
 
+  /** The address bar, the frame that shows and what the app in it says of where it is all have `href`. */
+  async areAt(app: App, href: string): Promise<void> {
+    const other = this[app === 'harbour' ? 'lighthouse' : 'harbour'];
+    await expect(this[app].address).toHaveText(href);
+    await expect(this[app].name).toBeVisible();
+    await expect(this[app].shown).toHaveText('shown');
+    await expect(other.name).toBeHidden();
+    await expect.poll(() => this.page.evaluate(() => location.href.slice(location.origin.length))).toBe(href);
+  }
+
+  /**
+   * Presses `control` in the app's page and does `then` in the same task of the browser's, which the shell hears of
+   * first: an entry of the top bar by its name, or Back. The press is then on its way to the shell as the shell moves.
+   */
+  async crossed(app: App, control: string, then: { entry: string } | 'back'): Promise<void> {
+    await this.page.evaluate(
+      ({ app, control, then }) => {
+        const inside = document.querySelector<HTMLIFrameElement>(`[data-testid="shell.frame.${app}"]`)!.contentDocument!;
+        const press = () => Array.from(inside.querySelectorAll<HTMLElement>('a, button')).find(({ textContent }) => textContent === control)!.click();
+        if (then === 'back') {
+          // As the browser has gone back, and before the frame hears of it.
+          window.addEventListener('popstate', press, { once: true });
+          history.back();
+        } else {
+          press();
+          document.querySelector<HTMLElement>(`[data-testid="shell.entries"] a[title="${then.entry}"]`)!.click();
+        }
+      },
+      { app, control, then },
+    );
+  }
+
   /** From here on the page server of an app answers so. */
-  async answers(app: 'harbour' | 'lighthouse', answers: Answers): Promise<void> {
+  async answers(app: App, answers: Answers): Promise<void> {
     const response = await this.page.request.put(`${this.siteUrl}/testing/${app}`, { data: { answers } });
     expect(response.status()).toBe(204);
   }
