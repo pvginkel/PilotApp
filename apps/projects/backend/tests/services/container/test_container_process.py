@@ -68,7 +68,7 @@ def _container(settings: Settings, app_settings: AppSettings) -> ServiceContaine
 
 def _follows_core(app: Flask) -> bool:
     with scoped_session(app.container) as session:
-        return session.scalar(select(FOLLOWED_APPS.table.c.name)) == "core"
+        return "core" in session.scalars(select(FOLLOWED_APPS.table.c.name)).all()
 
 
 def _checks(app: Flask, container: ServiceContainer) -> dict[str, object]:

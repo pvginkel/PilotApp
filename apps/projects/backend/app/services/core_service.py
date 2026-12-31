@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterable
 from uuid import UUID
 
+from pilot_core_client.apps import AppSchema
 from pilot_core_client.channel_sender import ChannelSender
 from pilot_core_client.core import Core
 from pilot_core_client.kept import KeptToken
@@ -25,8 +26,8 @@ _THIS_APP = "projects"
 
 class CoreService:
     """Gives what Core has of the Users, what this app needs to follow its events, and
-    what sends this app's own to the pages and what stands now to Core, and tells Core
-    how this app is. It may be called from any thread."""
+    what sends this app's own to the pages and what stands now to Core, tells Core how
+    this app is, and gives how all of them are. It may be called from any thread."""
 
     def __init__(
         self,
@@ -145,6 +146,15 @@ class CoreService:
             UnavailableError: Core didn't answer.
         """
         return self._there().user(subject, self._token and self._token())
+
+    def apps(self) -> list[AppSchema]:
+        """How Pilot's apps are, as each last told Core.
+
+        Raises:
+            RefusedError: Core doesn't let this app in.
+            UnavailableError: Core didn't answer.
+        """
+        return self._there().apps(self._token and self._token())
 
     def tell(self, without_trouble_seconds: float) -> None:
         """Tell for how long this app has been without trouble.

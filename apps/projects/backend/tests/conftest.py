@@ -48,8 +48,9 @@ from app.utils.statement_cap import StatementCap
 
 # Import all infrastructure fixtures
 from tests.conftest_infrastructure import *  # noqa: F403
-from tests.conftest_infrastructure import RunDatabases, _app_on
+from tests.conftest_infrastructure import RunDatabases, _app_on, _create_test_app
 from tests.conftest_infrastructure import pytest_configure as check_infrastructure
+from tests.support.app_runs import AppRuns, ends_of_threads_let_be
 from tests.support.core import OwnCore, as_the_app_of
 from tests.support.detect_flakes import DetectFlakes
 from tests.support.environments import store_environment
@@ -295,6 +296,22 @@ def app_of_own_core(
         _app_on(url, test_settings, app_settings) as application,
     ):
         yield application
+
+
+@pytest.fixture
+def app_runs(
+    worker_database: WorkerDatabase,
+    test_settings: Settings,
+    test_app_settings: AppSettings,
+) -> Generator[AppRuns]:
+    """Whole apps that a test starts, one after the other, on a database as
+    ``committed_app``'s is, and ends between two of their transactions."""
+    with worker_database.lend() as url, ends_of_threads_let_be():
+        runs = AppRuns(_create_test_app, url, test_settings, test_app_settings)
+        try:
+            yield runs
+        finally:
+            runs.end()
 
 
 @pytest.fixture

@@ -33,6 +33,9 @@ def test_it_tells_how_this_app_is(core: RunningCore) -> None:
 
     told = core.told()
     assert told is not None and told.without_trouble_seconds == 720
+    how_they_are = {app.name: app.told for app in service.apps()}
+    assert how_they_are["projects"] == told
+    assert "core" in how_they_are
 
 
 def test_as_another_app_it_may_not(core: RunningCore) -> None:

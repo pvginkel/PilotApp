@@ -5,5 +5,5 @@ from pilot_platform.events.following import FollowedApps
 from app.extensions import db
 
 FOLLOWED_APPS = FollowedApps(db.metadata)
-"""Each with the number of its last event that was handled. Core is the one there
-is, which `CoreFollowing` follows."""
+"""Each with the number of its last event that was handled: Core, which
+`CoreFollowing` follows, and Agents, which `AgentsFollowing` does."""

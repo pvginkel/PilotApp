@@ -4,8 +4,11 @@ Agents is an app of its own."""
 
 from collections.abc import Callable
 
+from pilot_platform.events.stream import EventStream
+
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.controller_shapes import EnvironmentStatus, FileContent
+from app.agents.events import AgentsEventStream
 
 __all__ = ["Agents", "EnvironmentStatus", "FileContent"]
 
@@ -25,14 +28,24 @@ class Agents:
     """
 
     def __init__(
-        self, controller_environments: Callable[[], ControllerEnvironments]
+        self,
+        controller_environments: Callable[[], ControllerEnvironments],
+        event_stream: Callable[[], AgentsEventStream],
     ) -> None:
         """
         Args:
             controller_environments: Builds the client of KubeCoder's that is
                 Agents', at the call, so that Agents is built without a controller
+            event_stream: Gives the stream of its events
         """
         self._controller_environments = controller_environments
+        self._event_stream = event_stream
+
+    @property
+    def event_stream(self) -> EventStream:
+        """Agents' events, for whoever follows them: the stream itself, while Agents
+        is a part of this app and has no address of its own."""
+        return self._event_stream().stream
 
     def read_file(self, env_id: str, path: str) -> FileContent:
         """The file at `path`, whole."""

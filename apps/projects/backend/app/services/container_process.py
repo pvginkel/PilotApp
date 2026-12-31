@@ -21,6 +21,7 @@ from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_room import EnvironmentRoom
 from app.agents.environment_service import EnvironmentService
 from app.agents.environment_upkeep import EnvironmentUpkeep
+from app.agents.events import AgentsEventCleanUp, AgentsEventStream
 from app.agents.fleet_consumer import FleetConsumer
 from app.agents.fleet_view import FleetView
 from app.app_config import AppSettings
@@ -28,6 +29,7 @@ from app.config import Settings
 from app.engine.closed_chats import ClosedChats
 from app.engine.references import References
 from app.exceptions import ConfigurationError
+from app.services.agents_following import AgentsFollowing
 from app.services.auth_service import AuthService
 from app.services.chat_close_service import ChatCloseService
 from app.services.controller_outage import ControllerOutage
@@ -312,9 +314,16 @@ class ProcessLayer(containers.DeclarativeContainer):
     controller_sessions = providers.Singleton(
         ControllerSessions, transport=controller_transport
     )
-    # Agents, as the rest of the app calls it
+    # Agents, as the rest of the app calls it, and the stream of its events
+    agents_event_stream = providers.Singleton(
+        AgentsEventStream,
+        engine=engine,
+        lifecycle_coordinator=lifecycle_coordinator,
+    )
     agents = providers.Singleton(
-        Agents, controller_environments=controller_environments.provider
+        Agents,
+        controller_environments=controller_environments.provider,
+        event_stream=agents_event_stream.provider,
     )
 
     # Pilot's MCP server, handed to every headless session the start and the
@@ -392,6 +401,29 @@ class ProcessLayer(containers.DeclarativeContainer):
         health_service=health_service,
     )
     register_for_background_startup(lambda c: c.core_following())
+
+    # What the app does about Agents' events, which it reads from Agents' own stream;
+    # its job, too, registers when built.
+    agents_following = providers.Singleton(
+        AgentsFollowing,
+        container=__self__,
+        supervisor=supervisor,
+        agents=agents,
+        health_service=health_service,
+        handle={},
+    )
+    register_for_background_startup(lambda c: c.agents_following())
+    # The clean-up of Agents' events, which goes by how Core says that the apps are;
+    # its job, too, registers when built.
+    agents_event_clean_up = providers.Singleton(
+        AgentsEventCleanUp,
+        engine=engine,
+        supervisor=supervisor,
+        how_the_apps_are=providers.Callable(
+            lambda core: core.apps if core.there_is_one else None, core_service
+        ),
+    )
+    register_for_background_startup(lambda c: c.agents_event_clean_up())
 
     # What tells Core how this app is; its job, too, registers when built.
     core_telling = providers.Singleton(
