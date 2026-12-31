@@ -73,7 +73,8 @@ class TestUsageReadings:
             )
         ]
         assert "GET /usage" not in fake_controller.calls
-        assert metric_value(READING_AGE) == 0
+        # The service holds a reading once its record has committed.
+        wait_until(lambda: metric_value(READING_AGE) == 0, "held")
 
     def test_every_poll_is_recorded_and_its_age_read(
         self,
@@ -92,6 +93,8 @@ class TestUsageReadings:
         _recorded(container, 2)
         fake_controller.usage_stale("token-expired")
         _recorded(container, 3)
+        # The service holds a reading once its record has committed.
+        wait_until(lambda: metric_value(READING_AGE) != 0, "stale held")
         stale_age = metric_value(READING_AGE)
         fake_controller.usage(seven_day=0.85, taken_at=TAKEN_AT + timedelta(minutes=20))
 
