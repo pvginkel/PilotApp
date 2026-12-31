@@ -171,7 +171,8 @@ class TestNoticeChanges:
     def test_no_step_and_no_mark(
         self, container: ServiceContainer, noticed: list[bool]
     ) -> None:
-        """A step sends its own list, and whoever takes a mark off asks for one."""
+        """A step sends its own list, and a refused message's mark is taken off by one
+        who asks."""
         lines = container.lease_registrations()
         assert len(lines.bring_in_line().leases) == 2
         with scoped_session(container) as db:

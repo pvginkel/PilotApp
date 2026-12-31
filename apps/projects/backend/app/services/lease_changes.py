@@ -5,7 +5,7 @@ What counts is a change of a column that `lease_registrations.NEEDS` reads, or a
 one less of a table that it does. It is seen as the ORM writes it, which is how the app
 writes those tables. The registrations are left out, though that reads the marks of those
 that are ahead of a message: a step writes them and sends them itself, and whoever takes a
-mark off asks."""
+mark off moves the chat's last message with it, which is read too, or asks."""
 
 from collections.abc import Callable, Mapping
 from typing import Any

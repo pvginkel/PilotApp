@@ -352,8 +352,7 @@ class StandaloneChatService:
             except Exception:
                 self._let_go(chat_id)
                 raise
-            if take_off(self.db, chat_id):
-                after_commit(self.leases.ask)
+            take_off(self.db, chat_id)
         chat.last_message_at = turn.started_at
         self.db.flush()
         chat_changed(self.container, chat.id, "turn_began")
