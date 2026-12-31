@@ -2,13 +2,12 @@
  * The lint rule that every Playwright test has one tag that names its reason to be one
  * (eslint.app.reason-tag.js): what is a test to it, which tags it takes, and in which files. Called
  * with invented specs, by ESLint's own Linter on the frontend's whole config, so that what is pinned
- * is the rule as it is turned on. No browser and no worker's services: the plain test of
- * @playwright/test.
+ * is the rule as it is turned on.
  */
 
 import { join, resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
 import { Linter } from 'eslint';
+import { describe, expect, test } from 'vitest';
 import config from '../../eslint.config.js';
 
 const FRONTEND = resolve(import.meta.dirname, '../..');
@@ -29,8 +28,8 @@ function said(source: string, file: string = SPEC) {
 
 const tagged = (tag: string) => `test('opens', { tag: ${tag} }, async ({ page }) => {});`;
 
-test.describe('The reason of a Playwright test', () => {
-  test('is asked of every test, however it is declared', { tag: '@harness' }, () => {
+describe('The reason of a Playwright test', () => {
+  test('is asked of every test, however it is declared', () => {
     for (const source of [
       "test('opens', async ({ page }) => {});",
       tagged("'@core'"),
@@ -47,7 +46,11 @@ test.describe('The reason of a Playwright test', () => {
     expect(said("test('opens', () => {});", 'tests/support/opens.ts')).toEqual(['none']);
   });
 
-  test('is not asked of what is no test', { tag: '@harness' }, () => {
+  test('is not asked of a unit test, which stands beside the specs’ helpers', () => {
+    expect(said("test('opens', () => {});", 'tests/support/opens.test.ts')).toEqual([]);
+  });
+
+  test('is not asked of what is no test', () => {
     for (const source of [
       "test('opens', { tag: '@wire' }, async () => { test.skip(!process.env.CI, 'why'); test.skip(); });",
       'test.fail(); test.fixme(); test.slow(); test.setTimeout(1_000);',
@@ -58,21 +61,21 @@ test.describe('The reason of a Playwright test', () => {
     }
   });
 
-  test('is one of eight, alone or beside what else the test is', { tag: '@harness' }, () => {
+  test('is one of eight, alone or beside what else the test is', () => {
     for (const reason of ['@wire', '@live', '@flow', '@auth', '@persist', '@platform', '@build', '@cache']) {
       expect(said(tagged(`'${reason}'`)), reason).toEqual([]);
       expect(said(tagged(`['@core', '${reason}', '@preview', '@slow']`)), reason).toEqual([]);
     }
   });
 
-  test('is one, known, and a literal on the test', { tag: '@harness' }, () => {
+  test('is one, known, and a literal on the test', () => {
     expect(said(tagged("['@wire', '@live']"))).toEqual(['several']);
     expect(said(tagged("'@wires'"))).toEqual(['unknown']);
     expect(said(tagged('REASON'))).toEqual(['unreadable']);
     expect(said("test('opens', DETAILS, async () => {});")).toEqual(['unreadable']);
   });
 
-  test('is @harness in the suite’s own specs alone', { tag: '@harness' }, () => {
+  test('is @harness in the suite’s own specs alone', () => {
     expect(said(tagged("'@harness'"), 'tests/infrastructure/toast/toast.spec.ts')).toEqual([]);
     expect(said(tagged("'@harness'"))).toEqual(['harness']);
   });

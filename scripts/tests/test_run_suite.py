@@ -12,7 +12,7 @@ import pytest
 from scripts.tests.support import ROOT
 from tools.suite_runner import ALL_SUITES, local
 
-CORE = "core-backend,core-frontend"
+CORE = "core-backend,core-frontend-unit,core-frontend"
 MCP = "apps/mcp/server"
 PLATFORM = "libs/python/pilot-platform"
 UI = "libs/react/pilot-ui"
@@ -96,6 +96,7 @@ def test_by_default_it_runs_every_suite_each_in_its_own_folder(
         "apps/projects/frontend: pnpm test:unit --reporter=default",
         "apps/projects/frontend: pnpm playwright test",
         "apps/core/backend: uv run pytest",
+        "apps/core/frontend: pnpm test:unit --reporter=default",
         "apps/core/frontend: pnpm playwright test",
         f"{MCP}: uv run pytest",
         f"{PLATFORM}: uv run pytest",
@@ -114,6 +115,7 @@ def test_a_suite_has_a_name_of_the_pipelines_and_not_its_components() -> None:
         "frontend-unit",
         "frontend",
         "core-backend",
+        "core-frontend-unit",
         "core-frontend",
         "mcp-server",
         "pilot-platform",
@@ -214,7 +216,7 @@ def test_a_step_of_either_that_fails_is_a_red_run(
     assert runner.ends("--suite", suite) == 1
 
 
-def test_cores_two_are_run_with_what_they_need_and_nothing_of_todays_app(
+def test_cores_three_are_run_with_what_they_need_and_nothing_of_todays_app(
     runner: Runner,
 ) -> None:
     assert runner.ends("--suite", CORE, "--retries", "2") == 0
@@ -227,6 +229,8 @@ def test_cores_two_are_run_with_what_they_need_and_nothing_of_todays_app(
         "apps/core/frontend: pnpm install --frozen-lockfile"
         " --config.confirmModulesPurge=false",
         "apps/core/frontend: pnpm playwright install chromium",
+        "apps/core/frontend: pnpm generate:api:build",
+        "apps/core/frontend: pnpm test:unit --reporter=default --reporter=junit",
         "apps/core/frontend: pnpm build in test mode",
         "apps/core/frontend: pnpm playwright test --reporter=list,junit --retries=2"
         " on its preview",
@@ -266,6 +270,8 @@ def test_neither_of_them_is_green_without_it(runner: Runner, suite: str) -> None
         "wait-for-services.py",
         "backend: uv run pytest",
         "frontend: pnpm install",
+        "frontend: pnpm generate:api:build",
+        "frontend: pnpm test:unit",
         "frontend: pnpm build",
         "frontend: pnpm playwright test",
     ],
@@ -317,6 +323,7 @@ def test_the_summary_names_a_failed_test_of_cores_and_counts_each_suite(
     summary = [line.strip() for line in capsys.readouterr().out.splitlines()]
     assert "FAILED tests/test_lamp.py::test_is_lit" in summary
     assert "core-backend pytest: 1 passed, 1 failed, 1 skipped" in summary
+    assert "core-frontend unit: 2 passed, 0 failed, 1 skipped" in summary
     assert "core-frontend playwright: 2 passed, 0 failed, 1 skipped" in summary
 
 

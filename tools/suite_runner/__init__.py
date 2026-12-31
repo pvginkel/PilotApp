@@ -13,14 +13,15 @@ class App(NamedTuple):
 
     folder: Path
     backend: str
-    frontend_unit: str | None
-    """None where its frontend has no unit suite."""
+    frontend_unit: str
     frontend: str
     beside: tuple["App", ...] = ()
     """The apps whose backends its backend's suite and its Playwright suite run."""
 
 
-_CORE = App(REPO_ROOT / "apps" / "core", "core-backend", None, "core-frontend")
+_CORE = App(
+    REPO_ROOT / "apps" / "core", "core-backend", "core-frontend-unit", "core-frontend"
+)
 APPS = [
     App(REPO_ROOT / "apps" / "projects", "backend", "frontend-unit", "frontend", beside=(_CORE,)),
     _CORE,
@@ -50,8 +51,5 @@ OTHERS = [
     Other(REPO_ROOT / "moves", "moves", beside=tuple(APPS)),
 ]
 ALL_SUITES = [
-    suite
-    for app in APPS
-    for suite in (app.backend, app.frontend_unit, app.frontend)
-    if suite
+    suite for app in APPS for suite in (app.backend, app.frontend_unit, app.frontend)
 ] + [project.suite for project in OTHERS]

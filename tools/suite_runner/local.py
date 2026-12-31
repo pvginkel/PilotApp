@@ -6,11 +6,10 @@ The same command runs locally and in CI (the Jenkinsfile's validation Jobs,
 each with its --suite).
 
 The suites are today's app's, backend, frontend-unit and frontend, Core's,
-core-backend and core-frontend, since its frontend has no unit suite, and five others:
+core-backend, core-frontend-unit and core-frontend, and five others:
 that of the MCP server, mcp-server, those of the libraries, pilot-platform and pilot-ui of the
 top-level libs/ and pilot-agents-ui of Agents', and that of the moves of data from one app to
 another, moves.
-moves.
 
 Flow, one app after the other, each step for the suites that need it. A suite
 of today's app's stands here for Core's of the same kind too:
@@ -52,8 +51,8 @@ library the npm deps and the
 browser are installed, as a frontend's are, and then come its unit tests (Vitest).
 
 --backend-args, --frontend-args and --workers are for the suites backend and
-frontend alone. Core's two run whole, its Playwright on the config's one
-worker, and so do the others: they are over in a minute or two.
+frontend alone. Core's three run whole, its frontend's on the one worker of
+their configs, and so do the others: they are over in a minute or two.
 
 The build cache (--build-cache, or BUILD_CACHE=true, which CI sets) restores
 the pnpm store of a frontend or of a React library before the install and uploads it
@@ -138,7 +137,7 @@ examples:
   %(prog)s --suite backend --backend-args "tests/test_foo.py -k bar"
   %(prog)s --suite frontend-unit
   %(prog)s --suite frontend --frontend-args "tests/e2e/foo.spec.ts"
-  %(prog)s --suite core-backend,core-frontend
+  %(prog)s --suite core-backend,core-frontend-unit,core-frontend
   %(prog)s --max-failures 10
   %(prog)s --suite backend --junitxml-dir results   # keep the JUnit XML reports
   %(prog)s --suite backend --output-mode full --junitxml-dir /work/results --retries 2   # as CI runs it""",

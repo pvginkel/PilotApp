@@ -172,6 +172,18 @@ projects:
       - cexec modern-app sh -c 'pnpm generate:api:build && pnpm generate:routes && pnpm check'
       - cexec modern-app uv run --project ../../.. python ../../../scripts/check-app-imports.py .
 
+  # The other suite of Core's frontend, a component of its own as projects:frontend-unit is.
+  # The frontend's own verbs set it up, build it and lint it.
+  core:frontend-unit:
+    description: >-
+      The unit suite of Core's frontend: Vitest, in Node and in headless Chromium, with
+      no backend.
+    cwd: apps/core/frontend
+    # Whole, on one worker and with no lock, as Core's other suites, and with none of the
+    # driver's variables read. The API client first, which git ignores and the components
+    # import. The build runs it as the suite `core-frontend-unit` of `run-suite`.
+    test: cexec modern-app sh -c 'pnpm generate:api:build && pnpm test:unit'
+
   core-libs:client:
     description: >-
       pilot-core-client, Core's API for the other apps — a Python package, a uv project

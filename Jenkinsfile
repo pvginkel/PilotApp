@@ -5,7 +5,7 @@
 //     of the backend's, every one in a Kubernetes Job of its own; in the pod the tests of the pilot-sync
 //     sidecar, the editors' proxy and the collector; and the pilot, pilot-ui, pilot-sync,
 //     pilot-collector and pilot-codeproxy images.
-//   - Core's: its two suites in one Job, and the pilot-core and pilot-core-ui images.
+//   - Core's: its three suites in one Job, and the pilot-core and pilot-core-ui images.
 //   - The MCP server's: its suite, which runs the backends of both apps, in a Job, and the pilot-tools
 //     image.
 //   - Core's libraries' and Projects': in the pod, the tests of the client package of each, and no
@@ -350,10 +350,11 @@ pipeline {
                     }
                 }
 
-                // Core's backend's suite and its frontend's, in one Job, since they are over in a minute
-                // or two. It goes off the Jenkins nodes for the reason the backend's halves do. Beside one
+                // Core's backend's suite and its frontend's two, in one Job, since they are over in a few
+                // minutes. It goes off the Jenkins nodes for the reason the backend's halves do. Beside one
                 // of them on a node of three vCPUs it takes from the share that production's pods have
-                // there, so its limit is one core, which is enough for it.
+                // there, so its limit is one core, which is enough for it: the times that the unit suite
+                // gives a test are sized for that (apps/core/frontend/vitest.config.ts).
                 stage('Test core') {
                     when {
                         expression { plan.parts.contains('core') }
@@ -366,7 +367,7 @@ pipeline {
                                 cpu: [request: '100m', limit: '1'],
                                 install: 'uv sync --locked --no-dev',
                                 run: 'uv run --no-sync',
-                                suites: ['core-backend', 'core-frontend'],
+                                suites: ['core-backend', 'core-frontend-unit', 'core-frontend'],
                                 services: [
                                     [name: 'postgres', image: 'postgres:18-trixie', env: [
                                         POSTGRES_PASSWORD: 'postgres',

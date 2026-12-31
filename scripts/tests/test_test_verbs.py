@@ -126,10 +126,10 @@ def test_the_roots_own_suites_are_one_command_each_whatever_the_driver_says_and_
     [
         ("core:backend", "uv run pytest"),
         ("core:frontend", "pnpm playwright test"),
+        ("core:frontend-unit", "pnpm test:unit"),
         ("core-libs:client", "uv run pytest"),
         ("mcp:server", "uv run pytest"),
         ("projects-libs:client", "uv run pytest"),
-        # On one worker by its config.
         ("agents-libs:ui", "pnpm test:unit"),
     ],
 )
@@ -142,7 +142,8 @@ def test_cores_suites_the_mcp_servers_and_the_libraries_are_one_command_each_wha
     command: str,
     variables: dict[str, str],
 ) -> None:
-    # On one process: pytest's own, and Playwright's by its config's count of workers.
+    # On one process: pytest's own, and Playwright's and Vitest's by the count of workers in
+    # their configs.
     assert run_verb(component, waits="", **variables) == command
 
 
@@ -238,7 +239,8 @@ def test_a_component_of_an_app_is_in_the_folder_of_its_name() -> None:
     }
 
     # A second suite in the frontend's folder.
-    assert folders.pop("projects:frontend-unit") == folders["projects:frontend"]
+    for app in ("core", "projects"):
+        assert folders.pop(f"{app}:frontend-unit") == folders[f"{app}:frontend"]
     assert folders == {
         name: f"apps/{name.replace('-libs:', '/libs/').replace(':', '/')}"
         for name in folders

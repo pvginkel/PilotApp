@@ -1,6 +1,6 @@
 // The rule that every Playwright test has a tag that names its reason to be one (D408;
 // the root's docs/change-discipline.md, "A behaviour is proven at the lowest layer that can show it").
-// eslint.app.config.js turns it on; tests/infrastructure/reason-tag.spec.ts pins it.
+// eslint.app.config.js turns it on; tests/support/reason-tag.test.ts pins it.
 
 const REASONS = new Map([
   ['@wire', 'a round trip to the server'],
