@@ -72,10 +72,14 @@ def test_every_app_has_a_part_and_every_library_a_component(
     read = load("app_libraries", monkeypatch)
     repository = read.Repository(ROOT)
     folders = {made.get("cwd") for made in _components().values()}
-    # An app that is its libs/ alone has nothing that a part of its own would run.
-    beside_libs = [file for file in repository.files if not read.LIBS.match(file)]
+    # An app that is its libs/ and its docs alone has nothing that a part of its own would run.
+    runs = [
+        file
+        for file in repository.files
+        if not read.LIBS.match(file) and not re.match(r"apps/[^/]+/docs/", file)
+    ]
 
-    apps = {repository.app_of(file) for file in beside_libs} - {None}
+    apps = {repository.app_of(file) for file in runs} - {None}
     assert [app for app in apps if app not in PARTS] == []
     # The tests of one with none would run in no build.
     assert [each for each in repository.libraries if each not in folders] == []
