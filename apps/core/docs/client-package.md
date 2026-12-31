@@ -98,7 +98,9 @@ channels.stop()     # last of all: sends what still waits, for up to five second
 ```
 
 `token` gives the app's own token, for which it is asked at each opening, and is left out where nobody signs
-in. What a channel is, and what Core does with an event, is in [`channels.md`](channels.md).
+in. `report_problem` and `end_problem` take the two calls of the same names of the app's [health
+service](../../../docs/health.md). What a channel is, and what Core does with an event, is in
+[`channels.md`](channels.md).
 
 - **An app calls `send()` behind the commit of the change that the event tells of.** It never waits for Core.
   An event that comes while no web socket is open or opening is dropped, and since Core has every page read
@@ -109,11 +111,14 @@ in. What a channel is, and what Core does with an event, is in [`channels.md`](c
   socket has been open for a minute.
 - **A web socket that is dead or too slow is given up:** one on which Core answers no ping for 20 seconds or
   takes no message for as long, and one for which more than 8 MiB of events wait.
-- **It drops an event that makes a message of over 1 MiB**, and says so in the log. An event that Core drops
-  is there too, with Core's words.
+- **It drops an event that makes a message of over 1 MiB**, says so in the log, and answers the `send()` with
+  `False`, open or not, so that the app can send a smaller one in its place. Every other answer is `True`, also
+  for an event that is dropped since no web socket is open. An event that Core drops is in the log too, with
+  Core's words.
 - **`data` is any JSON.** What isn't raises in the app, as an object of a class does.
-- **`is_open`** says whether the web socket is open, for the app's [health](../../../docs/health.md). The log
-  says once that it is lost or can't be opened, and once that it is open.
+- **That none is open is a problem of the app's**, `core_channels`, for an app that gave the two calls: from
+  `start()` until the first is open, and from each loss until the next is. `is_open` says whether one is. The
+  log says once that it is lost or can't be opened, and once that it is open.
 
 ## Sending what stands
 

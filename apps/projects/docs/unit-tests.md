@@ -11,8 +11,9 @@ never gets, how a test is written, and how the suite is run and its failures rea
 Its settings are `frontend/vitest.config.ts`. What a test needs as a tool, whatever app it is of, is
 the library `pilot-ui`'s, each by its name, as `pilot-ui/testing/clock`: a stopped clock, a held
 promise, a finger's tap, the boxes and the colours of what is drawn, what the page copies and [the
-rest](../../../docs/pilot-ui.md#the-tools-of-a-unit-suite). What is about this app stands in
-`frontend/src/testing/`:
+rest](../../../docs/pilot-ui.md#the-tools-of-a-unit-suite). A week's usage for the usage ring is
+`pilot-agents-ui/testing/usage`'s ([`pilot-agents-ui.md`](../../agents/docs/pilot-agents-ui.md)). What is
+about this app stands in `frontend/src/testing/`:
 
 | File | Holds |
 |---|---|
@@ -37,7 +38,7 @@ rest](../../../docs/pilot-ui.md#the-tools-of-a-unit-suite). What is about this a
 | `env-picker.tsx` | `PagePicker` and `ModalPicker`, the environment picker in its two forms, and `pickerIn()`, either by its parts |
 | `env-popup.tsx` | `envPopup()`, the Environments popup opened over its screen, by its parts, on the fleet and the calls the test gives; `EnvsOn` and `openedPopup()` for one that holds its starts itself, and `envActs()`, what its rows read and write |
 | `item-line.tsx` | an item drawn on its timeline with the parts of its line, for the tests on both kinds of page |
-| `heads.tsx` | `WholeTopBar` and `WholeHomeHead`, the top bar and a phone's home's head with their parts in place, Chat's dot among them, and the usage they show, `usageOf()` and `usageLimit()` |
+| `heads.tsx` | `WholeTopBar` and `WholeHomeHead`, the top bar and a phone's home's head with their parts in place, Chat's dot and the usage ring among them |
 | `project-list.tsx` | `WholeProjectList`, the project list with its tiles, `Tile`, one of them with its status icon, `Column`, the side column around either, and `projectTab()`, a project as the list has it |
 | `project-head.tsx` | `WholeProjectHead` and `WholePhoneHead`, a project's head off a phone and on one, with its switch and its menu in place, on the writes the test gives |
 | `documents-tab.tsx` | `documentsTab()`, the side panel's Documents tab by its parts, on the reads the test gives, `DocumentsOn`, its body alone, and `CAMP`, a timeline with files attached, each by `attached()` |
@@ -336,9 +337,9 @@ cexec modern-app sh -c 'cd apps/projects/frontend && pnpm test:unit src/testing/
 
 `-t` takes a pattern over a test's describes and its title, joined by ` > `. The `test` verb first
 generates the API client, which git ignores and the components import; a direct run in a checkout
-that has none needs `pnpm generate:api:build` before it. `pnpm test:unit` brings a changed `pilot-ui` in
-first; past that script, as `pnpm vitest run`, a run on an old copy of it stops and says so
-([`pilot-ui.md`](../../../docs/pilot-ui.md#taking-the-library)).
+that has none needs `pnpm generate:api:build` before it. `pnpm test:unit` brings a changed React library
+in first; past that script, as `pnpm vitest run`, a run on an old copy of one stops and says so
+([`pilot-ui.md`](../../../docs/pilot-ui.md#the-copy-in-an-app)).
 
 **The suite takes no test suite lock**, though it runs on four workers: it starts no backend and no
 database, so it starts at once, whatever else runs on the node. A gate runs it whole, whatever the

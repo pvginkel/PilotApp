@@ -29,20 +29,21 @@ with no colon in its name is the repository's own**: `root`, its scripts, its se
 pipeline; a library of the top-level `libs/` by its name, `pilot-platform` and `pilot-ui`; and
 `moves`, [the moves of data](data-moves.md) from one app to another. **A library in an app's `libs/`
 is `<app>-libs:<library>`** (D470), a group beside the app, so that a gate on a change of it runs its
-own tests and none of the app's: Core's client package is `core-libs:client`, and today's app's
-`projects-libs:client`. What it breaks in an app that uses it is found by [the
-build](deployment.md#the-parts-a-build-runs). **`docs` before the colon is a group and no app** (D440):
-`docs:core` is `apps/core/docs/`, `docs:projects` is `apps/projects/docs/`, `docs:root` the
-repository's `docs/`, and an app's new `docs/` folder comes with its `docs:<app>`. They have a lint and no test: the check of the links
+own tests and none of the app's: Core's client package is `core-libs:client`, today's app's
+`projects-libs:client`, and Agents' React library `agents-libs:ui`. What it breaks in an app that uses
+it is found by [the build](deployment.md#the-parts-a-build-runs). **`docs` before the colon is a group
+and no app** (D440): `docs:core` is `apps/core/docs/`, `docs:projects` is `apps/projects/docs/`,
+`docs:agents` is `apps/agents/docs/`, `docs:root` the repository's `docs/`, and an app's new `docs/`
+folder comes with its `docs:<app>`. They have a lint and no test: the check of the links
 (`scripts/check-doc-links.py`), over every page of the repository in each, since the pages link to
 each other across the folders, the [look for a committed transcript](#the-roots-own-suite), and in
 `docs:root` also the check of the [architecture model](deployment.md#the-architecture-model). `root`
 runs the first too, for `CLAUDE.md` and `README.md`. `--project` takes one of these names and runs
 that component's verb alone. The build's stages, its Jobs and the suites of `run-suite` have names of
 their own, with no colon: Core's suites are `core-backend` and `core-frontend` there, today's app's
-`backend`, `frontend-unit` and `frontend`, and those of the two libraries and of `moves` are called as
-the components are. On this page the backend, the frontend and Playwright's suite are today's app's,
-but where Core's are named.
+`backend`, `frontend-unit` and `frontend`, Agents' library's is `pilot-agents-ui`, and those of the
+two top-level libraries and of `moves` are called as the components are. On this page the backend, the
+frontend and Playwright's suite are today's app's, but where Core's are named.
 
 **In a slice's run the gate is the driver's** (D281), and no session runs a green row again to confirm
 it. When it runs, and over what, is in the `dev` plugin's `docs/run-loop.md`. In full it runs once,
@@ -54,19 +55,19 @@ driver's run, which the row it is given names, so that a suite that collected no
 a green one. A test log ends on its suite's count: the backend's, the collector's, the root's, Core's
 backend's, the two client packages', `pilot-platform`'s and the moves' `N passed in …`, Playwright's
 `N skipped` and `N passed (…)`, Core's frontend's the second, the frontend's unit suite's
-([`unit-tests.md`](../apps/projects/docs/unit-tests.md)) and `pilot-ui`'s `Test Files  N passed (N)`
-and `Tests  N passed (N)`, its start and its duration after them, and the sidecar's and the editors'
-proxy's a line per package, `ok`, or `?` for one with no tests, as each program's `cmd/` is. No gate
-is known red, so a red is the work's own until a run on an earlier commit shows it older. A row that
-says `nothing ran` found nothing to run and counts nothing.
+([`unit-tests.md`](../apps/projects/docs/unit-tests.md)) and the two React libraries'
+`Test Files  N passed (N)` and `Tests  N passed (N)`, its start and its duration after them, and the
+sidecar's and the editors' proxy's a line per package, `ok`, or `?` for one with no tests, as each program's `cmd/`
+is. No gate is known red, so a red is the work's own until a run on an earlier commit shows it older.
+A row that says `nothing ran` found nothing to run and counts nothing.
 
 **A targeted check runs on one process**: the backend with a plain `uv run pytest <tests>`, Playwright
 at `--workers 1`, its config's own count, once `cexec go apps/projects/codeproxy/scripts/build.sh`,
 from the root, has built the two programs its worker runs
 ([`ui.md`](../apps/projects/docs/ui.md#testing-it)). It takes no lock and starts at once. A run
 expected to take more than about 5 minutes is no targeted check ([the lock](#the-test-suite-lock)).
-The frontend's unit suite and `pilot-ui`'s, which never take the lock, are given the files, or one
-test ([`unit-tests.md`](../apps/projects/docs/unit-tests.md#running-it)).
+The frontend's unit suite and the two React libraries', which never take the lock, are given the
+files, or one test ([`unit-tests.md`](../apps/projects/docs/unit-tests.md#running-it)).
 
 ## The root's own suite
 
@@ -121,14 +122,16 @@ own pod, in the stages `Test core-client` and `Test projects-client`.
 
 ## The suites of the libraries and the moves
 
-**Three components of the repository's own have a suite that needs more than the build's pod has**, a
-PostgreSQL or a browser. Each runs whole on one process and is over in seconds:
+**Four components beside the apps' backends and frontends have a suite that needs more than the
+build's pod has**, a PostgreSQL or a browser. Each runs whole on one process and is over in less than a minute:
 
 - **`pilot-platform`'s** is that of [the library of the events](events.md#testing-it), in
   `libs/python/pilot-platform/tests/`, a plain pytest on a PostgreSQL. It runs no app.
 - **`pilot-ui`'s** is that of [the shared React parts](pilot-ui.md#its-suite), Vitest's, beside the
   code in `libs/react/pilot-ui/src/`: in Node, and in a headless Chromium. It needs no service, and
   runs no app.
+- **`agents-libs:ui`'s** is that of [Agents' React
+  library](../apps/agents/docs/pilot-agents-ui.md#its-suite), the usage ring's, in the same way.
 - **`moves`'s** is that of [the moves of data](data-moves.md), in `moves/tests/`, a pytest on a
   PostgreSQL too. The tables it moves between are made by the migrations of both apps, each in the
   environment that the setup of its backend makes, so a change of either app's tables can turn it red.
@@ -137,6 +140,7 @@ PostgreSQL or a browser. Each runs whole on one process and is over in seconds:
 ```bash
 kc project test --project pilot-platform
 kc project test --project pilot-ui
+kc project test --project agents-libs:ui
 kc project test --project moves
 cexec modern-app sh -c 'cd libs/python/pilot-platform && uv run pytest tests/events/test_stream.py'   # a targeted check
 cexec modern-app sh -c 'cd libs/react/pilot-ui && pnpm test:unit src/measure.browser.test.ts'
@@ -144,7 +148,8 @@ cexec modern-app sh -c 'cd libs/react/pilot-ui && pnpm test:unit src/measure.bro
 
 None takes the test suite lock, reads the driver's variables or finds out a flaky test. Unlike the
 root's own suite, which runs in the build's pod, each has a Job there, in the stages
-`Test pilot-platform`, `Test pilot-ui` and `Test moves` of the root's part.
+`Test pilot-platform`, `Test pilot-ui` and `Test moves` of the root's part, and in
+`Test pilot-agents-ui` of the part of Agents' libraries.
 
 ## The Core beside a suite
 
@@ -198,10 +203,10 @@ alone runs no suite: the lint of its component is all it has (D440).
 - **With none there**, both are empty: a change of another app's or of the repository's own files is
   none of today's app's. Core's is another app's, though these suites run a Core: a plan that wants
   them run on a change of Core's or of a library's names today's components too (D424). The build runs
-  them for one of a library that today's app uses, Core's client package, `pilot-platform` or
-  `pilot-ui`, and for no other of Core's ([the parts](deployment.md#the-parts-a-build-runs)). No change
-  of `pilot-ui`'s selects a spec, so a phase that changes a part of it names the specs that draw that
-  part.
+  them for one of a library that today's app uses, Core's client package, `pilot-platform`,
+  `pilot-ui` or `pilot-agents-ui`, and for no other of Core's ([the
+  parts](deployment.md#the-parts-a-build-runs)). No change of a React library's selects a spec, so a
+  phase that changes a part of one names the specs that draw that part.
 
 The named tests are in a selection whatever changed. An empty one passes: the backend's at once, with
 no lock, and Playwright's once it has made its build and taken the lock.
@@ -334,7 +339,7 @@ rebased ([`slice-delivery.md`](slice-delivery.md#where-the-session-delivers)): t
 verbs, and each suite once, directly, at its verb's settings, its counts read from that run (D279).
 The backend runs on eight processes, Playwright at four workers on the test-mode build
 ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), once the editors' proxy and the fake editor
-that its workers run are built, and the root's own suite, the two libraries', the moves', Core's
+that its workers run are built, and the root's own suite, the three libraries', the moves', Core's
 two, the two client packages', the frontend's unit suite, the collector, the sidecar and the editors'
 proxy as their verbs run them. A `kc project` verb prints its output only on failure, so read its
 exit code directly and never through a pipe; a direct run writes its output to a file under `tmp/`
@@ -348,6 +353,7 @@ mkdir -p tmp/suites
 cexec modern-app uv run pytest > tmp/suites/root.log 2>&1; echo "exit $?"; tail -1 tmp/suites/root.log
 cexec modern-app sh -c 'cd libs/python/pilot-platform && uv run pytest' > tmp/suites/pilot-platform.log 2>&1; echo "exit $?"; tail -1 tmp/suites/pilot-platform.log
 cexec modern-app sh -c 'cd libs/react/pilot-ui && pnpm test:unit' > tmp/suites/pilot-ui.log 2>&1; echo "exit $?"; tail -5 tmp/suites/pilot-ui.log
+cexec modern-app sh -c 'cd apps/agents/libs/ui && pnpm test:unit' > tmp/suites/pilot-agents-ui.log 2>&1; echo "exit $?"; tail -5 tmp/suites/pilot-agents-ui.log
 cexec modern-app sh -c 'cd moves && uv run pytest' > tmp/suites/moves.log 2>&1; echo "exit $?"; tail -1 tmp/suites/moves.log
 cexec modern-app sh -c 'cd apps/core/backend && uv run pytest' > tmp/suites/core-backend.log 2>&1; echo "exit $?"; tail -1 tmp/suites/core-backend.log
 cexec modern-app sh -c 'cd apps/core/frontend && VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test' > tmp/suites/core-frontend.log 2>&1; echo "exit $?"; tail -4 tmp/suites/core-frontend.log

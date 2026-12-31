@@ -93,8 +93,10 @@ with a `pyproject.toml` or a `package.json`, in the top-level `libs/` or in the 
 
 - **Which libraries it may take:** those of the top-level `libs/`, [`pilot-platform`](events.md) and
   [`pilot-ui`](pilot-ui.md), and those of the apps that it depends on by its line in
-  `apps/dependencies.toml`. Each app has a line there, and no app depends on itself through others. A
-  library is held to its own folder in the same way, and a top-level one takes from no app.
+  `apps/dependencies.toml`, as today's app takes Core's client package and [Agents' React
+  library](../apps/agents/docs/pilot-agents-ui.md). Each app has a line there, and no app depends on
+  itself through others. A library is held to its own folder in the same way, and a top-level one
+  takes from no app.
 - **How it takes one:** by the library's name, never by a path into its folder, and only where the
   project that imports it names it, with the path to it, in its own `pyproject.toml` or
   `package.json`. The build reads there which apps to test when a library changes
@@ -217,7 +219,9 @@ fraction of a second, and pays it again at every run.
   carded: the test is not bent to do without it.
 - **Hand-built data is typed by the API's generated types**, through the shared builders, so that a
   changed schema fails the type check. A test states what the component does with an answer, never
-  what the server would answer, which is pytest's.
+  what the server would answer, which is pytest's. A library takes nothing out of an app, so its tests
+  go by types of its own, which the type check of the app that takes it holds to the API
+  ([`pilot-agents-ui.md`](../apps/agents/docs/pilot-agents-ui.md#taking-it-and-changing-it)).
 - **A write is a callback whose promise the test holds.** The pending look is asserted while the
   promise is open, the done or the refused look once the test has settled it. No network is slowed,
   and nothing waits on real time, which a fake clock moves: a test that waits is slow every time,

@@ -273,13 +273,14 @@ Playwright's retries in CI passed is not red there, and is in no list.
 
 **The list is all that is red, or there is none**, since the driver takes a part for the whole. There
 is none where a stage beside those three suites is red (Core's two suites, the two client packages',
-the root's, `pilot-platform`'s, `pilot-ui`'s, the moves', the look for a transcript, the sidecar's tests,
-the editors' proxy's, the collector's, an image, or `Build codeproxy`, after which no suite runs),
-where a red suite reported no failed test, as one that ran out of its time does, where Playwright or
-the unit suite met an error that belongs to no test, as a file that does not load, and where
-`AaC/PilotApp` is known to be red too. The output says why, and the test-fixer goes by it and by the
-logs in the command's folder: the build's console, and the output of each red Job's suites, Core's
-too, which the console does not have. A stage of a part that the build did not run is no red one.
+the root's, `pilot-platform`'s, `pilot-ui`'s, `pilot-agents-ui`'s, the moves', the look for a
+transcript, the sidecar's tests, the editors' proxy's, the collector's, an image, or `Build codeproxy`,
+after which no suite runs), where a red suite reported no failed test, as one that ran out of its time
+does, where Playwright or the unit suite met an error that belongs to no test, as a file that does not
+load, and where `AaC/PilotApp` is known to be red too. The output says why, and the test-fixer goes by
+it and by the logs in the command's folder: the build's console, and the output of each red Job's
+suites, Core's too, which the console does not have. A stage of a part that the build did not run is no
+red one.
 
 ## The roll check
 

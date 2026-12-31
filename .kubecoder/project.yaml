@@ -333,6 +333,14 @@ projects:
   # from one can break a link in another. The look for a committed transcript is the
   # root suite's, on the whole repository too: a change of docs alone runs no other
   # before it is public, since its gate has no suite and its build skips its work.
+  docs:agents:
+    description: >-
+      The docs of Agents, a page per subject.
+    cwd: apps/agents/docs
+    lint:
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-doc-links.py
+      - cexec modern-app uv run --project ../../.. pytest ../../../scripts/tests/test_no_transcript_file.py
+
   docs:core:
     description: >-
       Core's docs, a page per subject.

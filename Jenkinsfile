@@ -641,7 +641,7 @@ pipeline {
                             }
                         }
 
-                        // The root here too: the frontend takes libraries by path from the top-level libs/.
+                        // The root here too: the frontend takes libraries by path, from the top-level libs/ and Agents'.
                         stage('Build pilot-ui image') {
                             when {
                                 expression { plan.parts.contains('projects') }

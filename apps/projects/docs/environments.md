@@ -23,8 +23,9 @@ them, telling what changed meanwhile and what left. An environment carrying a va
 shape does not know, an issue's severity, a setup's status, a mode or an editor's state, is left out
 and logged, as the consumer leaves out a status it does not know. `tell_every_person`
 (`backend/app/services/every_person.py`) sends to every person's connections, the people read on a
-session of its own; the start's end uses it too, and a project's events, which go to every service
-user's connections as well ([`timeline.md`](timeline.md#live)).
+session of its own, and to [Core](core.md#its-events-on-cores-channels) once; the start's end uses it
+too, and a project's events, which go to every service user's connections as well
+([`timeline.md`](timeline.md#live)).
 
 - `GET /api/projects/ui/environments` → `{read, environments}`: `read` false until Pilot's first read of the
   fleet since it started; each environment `env_id`, `name`, `repo` (`owner/Name`), `ref`,

@@ -472,12 +472,14 @@ the reader's 2,000 calls in batches of 200. No setting changes them.
 The counts that would slow every view are tasks (`counts.py`, `tasks.py`), on the app's task form:
 the route checks the state, starts the task and answers `202` at once, `{task_id, status, address,
 look, notes}`, running no statement but an entry's; the task's events go over the stream the page
-holds, to the caller alone, as `task_event`. A task is held to the engine's timeout one read at a
-time, never whole, so no count is refused for the task's length. Both POSTs take `request_id`, the
-stream the page asks on: the task is cancelled once that stream ends, nobody then listening for its
-answer, and a stream this process does not hold is a `409` `NOT_CONNECTED`. Its caller cancels it
-too, `POST /api/projects/ui/tasks/<task_id>/cancel`. A cancelled task stops at the statement it runs, reads no
-further and never answers; one cancelled before a worker takes it never runs.
+holds, to the caller alone, as `task_event`, and on [the channel at Core that has the page's
+`request_id` in its name](core.md#its-events-on-cores-channels). A task is held to the engine's
+timeout one read at a time, never whole, so no count is refused for the task's length. Both POSTs take
+`request_id`, the stream the page asks on: the task is cancelled once that stream ends, nobody then
+listening for its answer, and a stream this process does not hold is a `409` `NOT_CONNECTED`. Its
+caller cancels it too, `POST /api/projects/ui/tasks/<task_id>/cancel`. A cancelled task stops at the
+statement it runs, reads no further and never answers; one cancelled before a worker takes it never
+runs.
 
 - **By's counts**, `POST /api/projects/ui/dashboard/counts/attributes`, asked when By's panel opens: each
   dimension's count of values in the view's scope, none counting as one, under every chip, its own

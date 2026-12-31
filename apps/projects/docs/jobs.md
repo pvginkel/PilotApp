@@ -113,8 +113,9 @@ waiter joins the threads, that of a loop which has given up its name already amo
 coordinator's budget, `GRACEFUL_SHUTDOWN_TIMEOUT` (the template's setting, 600 s by default, 20 s in
 both deployed stages), and logs the names of those that still run at its end. Every thread is a
 daemon, so the process exits at the end of the budget even with a loop still running: whatever it was
-doing, the next process resumes from the rows. The pod's timing around it is in
-[`deployment.md`](../../../docs/deployment.md).
+doing, the next process resumes from the rows. What goes to [Core](core.md#its-events-on-cores-channels) ends
+behind the jobs, the two lists at SHUTDOWN and the web socket at AFTER_SHUTDOWN, each within five seconds. The
+pod's timing around it is in [`deployment.md`](../../../docs/deployment.md).
 
 Each write a job makes is conditional on rows it reads under their lock. Four cases need that:
 

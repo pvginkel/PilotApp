@@ -39,7 +39,8 @@ and as the window regains the focus; meanwhile it stands as last read. A reply t
 this page shows at its end is read for only once that chat's mark lands, or once it no longer
 shows so, and so is what else moves the chat meanwhile, its title among it: a reply watched as it
 lands puts no dot on the tab. No project's event moves it, and it moves no project's dot. On a
-phone the same dot stands on the home's Chat tab (below).
+phone the same dot stands on the home's Chat tab (below). Core has a dot of its own by the same rule
+([`core.md`](core.md#what-stands-now)), which this page doesn't read.
 
 ## The addresses
 

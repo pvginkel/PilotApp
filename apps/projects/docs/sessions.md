@@ -27,7 +27,7 @@ on in [`jobs.md`](jobs.md).
 | `session_scope.py` | `scoped_create`, what each create of a Session is handed |
 | `RelayService` (`relay_service.py`, over the sends' layer in `relay_send.py`) | the send of a Turn, the relay of each turn into the records, and the interrupt of a turn stopped under it |
 | `SessionRecordService` (`session_record_service.py`) | the records' one writer and the one read function |
-| `SessionStreamService` (`session_stream_service.py`) | the hub: a Session's live frames on the browsers' connections |
+| `SessionStreamService` (`session_stream_service.py`, with `session_writes.py`) | the hub: a Session's live frames, on the browsers' connections and on its channel at Core |
 | `RelayWatchdog` (`relay_watchdog.py`) | the relays' restart when the fleet stream shows a turn stuck or its environment stopped |
 | `current_line.py` | what a turn in flight is doing, rebuilt from its records |
 
@@ -825,12 +825,13 @@ A record is one of four kinds:
 | `send` | a person's message, in its place among the lines; its words are the Turn's `words`, and its author the Turn's | the Turn it sent |
 | `server` | the server's own line, a JSON object whose `type` says which: `starting`, `start-failed`, `send-failed`, `session-gone`, `restarting`, `environment-stopped`, `stopped-unsent`; `effect`, a tool call's ([`mcp.md`](mcp.md)); on a chat's, a conversation's or a chat run's Session, `closed`, its last ([`chats.md`](chats.md), [`standalone-chats.md`](standalone-chats.md#the-close)); on the Session that registered a document, `read-failed` and `write-back-refused` ([`round-trip.md`](round-trip.md)) | a `send-failed`, `restarting`, `environment-stopped`, `stopped-unsent` or `effect` its Turn's; the others none |
 
-**The writer.** `SessionRecordService.append(session_id, kind, *, payload, turn_id, raw_offset,
+**The writer.** `SessionRecordService.append(session_id, kind, *, payload, turn_id, turn, raw_offset,
 controller_session)` is the only one: in the caller's transaction it locks the Session row, reads
-the last record, writes the next `seq`, and wakes the Session's hub once the transaction commits.
-The lock is held until the transaction ends, so a caller commits one record per transaction. A
-transaction that ends a Session's stream (`ended` or `failed`) without writing a record registers
-`after_commit(session_stream_service.waker(id))`, or the open views never receive `end`.
+the last record, writes the next `seq`, and hands the record to the Session's hub, which sends it once
+the transaction has committed. The lock is held until the transaction ends, so a caller commits one
+record per transaction. `turn` is the number of the Turn `turn_id`, given where the caller has it:
+without it the hub reads the record back. A transaction that ends a Session's stream (`ended` or
+`failed`) writes a record in it, or nobody who follows the stream gets its `end`.
 
 **The one read.** `read_records(db, session_id, *, after=0, before=None, turn_id=None, ids=None,
 kind=None, payload_type=None, limit, newest_first=False)`, `turn_id` a Turn's records alone, `ids`
@@ -872,30 +873,41 @@ number, null outside one) and `kind`; then a `claude` record's `payload` (the li
 text) and `raw_offset`, a `result` or `server` record's `payload`, a `send` record's `author` (a
 handle) and `message`, the Turn's `words`.
 
-The live frames travel as the SSE event `session`, `{session, frame, data}`, on the channel
-`session:<id>`:
+The live frames travel as the SSE event `session`, `{session, frame, data}`, to the views, on the
+stream's channel `session:<id>`, and on `projects/session-<id>` at
+[Core](core.md#its-events-on-cores-channels), there whether anybody looks at the Session or not:
 
 - `record`: a record, in the shape above;
 - `partial`: a forwarded `stream_event` line, as `claude` printed it, or a text delta holding the
   text of several, joined (below);
-- `end`, with no `data`: once, after the last record, when the Session is `ended` or `failed`.
+- `end`, with no `data`: after the last record, when the Session is `ended` or `failed`. A view has it
+  once. At Core it comes at each end, after a Resume too, and behind a record that is written later;
+- `too_large`, `{"seq": <its number>}`, at Core alone, in the place of a record whose event is over the
+  1 MiB that Core takes: a page reads that record by REST. The views have it whole.
 
-**The hub.** Only the process that holds a connection delivers to it. Each process keeps a hub per
-Session that one of its connections has a view of, with a cursor: the last record it pushed, at
-first the Session's last record when the hub was made. A wake carries no record: the hub reads the
-records after its cursor through the one read and pushes them in order, so each is pushed once and
-after its commit, whichever wake comes first. A partial is pushed after the records before it. A
-connection that goes, or is replaced, drops its views.
+**The hub.** Only the process that holds a connection delivers to it. With a Core, a Session has a hub
+from its first frame on this process to its `end`, and a new one where a Resume brings it up again;
+without one, while a connection has a view of it. The hub sends what comes from a queue, in order:
+
+- **A record comes from its writer** (`session_writes.py`), with no read of it. Just before its
+  transaction commits it takes its place in the queue, and what comes behind it there, a text too,
+  waits until the commit is over. One that did not go through gives its place up.
+- **The cursor** is the last record sent. A new hub begins right before the first record that this
+  process writes, or, where a view comes first, at the Session's last one: what is before, a page reads.
+- **A record is read back** through the one read only where its writer did not have it whole, a `send`'s
+  words and author among it, or where one before it is missing here, as one that another process wrote.
+  So no text costs a read, and a relayed line none but its own write's.
+
+A connection that goes, or is replaced, drops its views.
 
 **The text's window.** A Session's text goes out as one `partial` frame per 200 ms at most (D191,
 `PARTIAL_WINDOW_SECONDS`), the chat's and the session log's alike. A text delta that comes 200 ms
 or more after the Session's last text frame goes out at once, as above, and opens a window; one
-that comes inside the window is held in the hub, with no read of the database, and each delta
-after it joins its `text` to it. The window's end pushes the held line as one frame, the shape of
-the first delta held, and opens the next window. What is held goes out sooner before any record,
-before a block's start, which goes out at once as it is, and before `end`. A timer whose text went
-out already, or whose hub lost its last view, pushes nothing. `pilot_partials_forwarded_total`
-counts the lines the relay forwards, not the frames pushed.
+that comes inside the window is held in the hub, and each delta after it joins its `text` to it. The
+window's end pushes the held line as one frame, the shape of the first delta held, and opens the next
+window. What is held goes out sooner before any record, before a block's start, which goes out at once
+as it is, and before `end`. A timer whose text went out already, or whose hub is gone, pushes nothing.
+`pilot_partials_forwarded_total` counts the lines the relay forwards, not the frames pushed.
 
 ## Recovery
 
@@ -970,7 +982,8 @@ which the `probe_use` fixture plugs into the container's lookup in place of Chat
 `committed_app` test through `plug_in`; the start's, the relay's, the records',
 the close's, the scope's and Pilot's server's tests run it, and the sessions' routes' tests have it
 admit their reader. The stream's tests open test
-connections on the connection manager and read the frames queued on them.
+connections on the connection manager and read the frames queued on them; what Core gets is
+`test_session_channel.py`'s, read by a page on a real one, with what a turn costs the database.
 
 A Turn's cause is pinned at each writer's tests, and the cause of the Turns before the column in
 `backend/tests/migrations/test_0035_a_turns_cause.py`. The Holds are pinned in

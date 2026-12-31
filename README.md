@@ -15,17 +15,19 @@ each fleet environment's VS Code too, to whoever is signed in. The app is a Flas
 MCP server beside it, a React + Vite frontend, the editors' proxy, which carries the environments' VS
 Codes, `pilot-sync`, the store environment's sync sidecar, and the collector, which reads the fleet's
 Claude Code transcripts. It is built on the ModernAppTemplate stack (Flask on PostgreSQL, React +
-Vite, Playwright), with Vitest for the frontend's unit tests. It is one of two apps in this
-repository, in `apps/projects/`. The other is Core, in `apps/core/`, the app that Pilot's other apps
-are to stand on, from the same stack: its page server, an nginx, stands in front of the app, where
-Pilot's address leads, and passes the site on to it, and its Flask backend has Pilot's users and signs
-them in, through Keycloak. It also hands what another app's backend has for the open pages on to them,
-and keeps what such an app says stands now, the dots in the navigation and the conditions of the gold
-bar. An app that needs the users keeps a copy, which follows Core's events. What the apps share is in
-`libs/`: `pilot-platform`, by which one follows another's events, and `pilot-ui`, the React parts that
-every app's screen needs, its colours and type, buttons, menus, dialogs and toasts. CI builds both
-apps and Argo CD deploys them: every green build, but one of docs or environment configuration alone,
-to the dev stage at `https://pilot-dev.home`, and production at `https://pilot.ginbov.nl` when the
-operator promotes one ([`docs/deployment.md`](docs/deployment.md)). The topic docs under
-[`apps/projects/docs/`](apps/projects/docs/) and [`apps/core/docs/`](apps/core/docs/) describe each
-part of the two apps as built, and those under [`docs/`](docs/) the whole repository.
+Vite, Playwright), with Vitest for the frontend's unit tests. It is one of two apps that run from this
+repository, in `apps/projects/`. The other is Core, in `apps/core/`, the app that Pilot's other apps are
+to stand on, from the same stack: its page server, an nginx, stands in front of the app, where Pilot's
+address leads, and passes the site on to it, and its Flask backend has Pilot's users and signs them in,
+through Keycloak. It also hands what another app's backend has for the open pages on to them, and keeps
+what such an app says stands now, the dots in the navigation and the conditions of the gold bar. The app
+in `apps/projects/` sends it all of that. An app that needs the users keeps a copy, which follows Core's
+events. Of a third app, Agents, there is one React library, in `apps/agents/`: the usage ring, which
+today's page mounts. What the apps share is in `libs/`: `pilot-platform`, by which one follows another's
+events, and `pilot-ui`, the React parts that every app's screen needs, its colours and type, buttons,
+menus, dialogs and toasts. CI builds both apps and Argo CD deploys them: every green build, but one of
+docs or environment configuration alone, to the dev stage at `https://pilot-dev.home`, and production at
+`https://pilot.ginbov.nl` when the operator promotes one ([`docs/deployment.md`](docs/deployment.md)).
+The topic docs under [`apps/projects/docs/`](apps/projects/docs/), [`apps/core/docs/`](apps/core/docs/)
+and [`apps/agents/docs/`](apps/agents/docs/) describe each part of the apps as built, and those under
+[`docs/`](docs/) the whole repository.

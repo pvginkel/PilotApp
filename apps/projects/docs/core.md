@@ -2,20 +2,23 @@
 
 Core has the Users of Pilot ([its page](../../core/docs/people.md)), and today's backend keeps a copy of
 them, so that its record points at rows of its own. The backend calls Core for that as itself, follows
-Core's events, asks about a caller whom the copy doesn't have, and tells Core how it is. How it checks a
-sign-in, which is Core's too, is in [`sign-in.md`](sign-in.md#what-the-backend-checks), and what is the
-same for every app that follows another one on [the root's page](../../../docs/events.md).
+Core's events, asks about a caller whom the copy doesn't have, and tells Core how it is. It also sends Core
+what a page of Pilot shows of it: [each event](#its-events-on-cores-channels) as it happens, and [what stands
+now](#what-stands-now), the dot of Chat and the conditions of the gold bar. This app's own page reads none of
+that from Core: its stream, its dot and its gold bar are this backend's. How the backend checks a sign-in,
+which is Core's too, is in [`sign-in.md`](sign-in.md#what-the-backend-checks), and what is the same for every
+app that follows another one on [the root's page](../../../docs/events.md).
 
 ## As whom it calls
 
-`CoreService` (`backend/app/services/core_service.py`) makes the calls, by [Core's client
-package](../../core/docs/client-package.md#the-calls-an-app-makes-as-itself), under a Keycloak client of
-this app's own. Core gives it a token for that client's name and secret, and knows the app by it. The
+`CoreService` (`backend/app/services/core_service.py`) makes the calls and the senders below, by [Core's
+client package](../../core/docs/client-package.md#the-calls-an-app-makes-as-itself), under a Keycloak client
+of this app's own. Core gives it a token for that client's name and secret, and knows the app by it. The
 client is no User.
 
 | Setting | Default | |
 |---|---|---|
-| `CORE_URL` | none | where Core answers. Without it there is no Core: nobody signs in, nothing is followed and nobody is asked |
+| `CORE_URL` | none | where Core answers. Without it there is no Core: nobody signs in, nothing is followed, nobody is asked and nothing is sent |
 | `CORE_CLIENT_ID`, `CORE_CLIENT_SECRET` | none | the app's own client |
 | `SIGN_IN_ENABLED` | on | whether people sign in, at Core. Off, every caller is the local admin, and the backend calls Core without a token, for a Core whose sign-in is off too |
 
@@ -77,11 +80,75 @@ trouble](../../../docs/health.md), the first time a minute after the start. Whil
 controller or a collector that is away among it, it tells nothing. A Core that doesn't take it is a line in
 the log, `Cannot tell Core how this app is: …`, and no trouble of its own.
 
+## Its events on Core's channels
+
+**Whatever this backend tells its page at once goes on [a channel of Core's](../../core/docs/channels.md)
+too**, with the same name and the same data, for any page of Pilot that asks for the channel:
+
+| Channel | Its events | The page that wants them |
+|---|---|---|
+| `projects/projects` | `project_changed`, of every project ([`timeline.md`](timeline.md#live)) | one that shows the projects |
+| `projects/project-<id>/feed` | `work_moved`, of that project's work items ([`work.md`](work.md#live)) | one that shows its timeline |
+| `projects/session-<id>` | `session`, each frame of that Session ([`sessions.md`](sessions.md#the-stream)) | one that shows the session |
+| `projects/chats` | `standalone_chat_changed`, but for a read mark's ([`standalone-chats.md`](standalone-chats.md#chats-event)) | one that shows Chat's list or a chat |
+| `projects/chats/<handle>` | `standalone_chat_changed` with the change `read`, of that person's marks | the person's own |
+| `projects/usage` | `usage_changed` ([`usage.md`](usage.md#the-weeks-usage)) | one with the usage ring |
+| `projects/conditions` | `conditions_changed` ([`ui.md`](ui.md#the-shell)) | one that shows what holds all work, or closes notifications by it |
+| `projects/environments` | `fleet_changed` and `environment_start_ended` ([`environments.md`](environments.md#the-fleet-in-the-browser)) | one that shows the environments |
+| `projects/collection` | `collection_changed` ([`collection.md`](collection.md)) | the dashboard's |
+| `projects/page-<request_id>/tasks` | `task_event`, of the tasks that were asked for with that id ([`dashboard.md`](dashboard.md#the-two-counts)) | the one that asked |
+
+- **`PageEvents.send` (`backend/app/services/page_events.py`) is the one place that hands on an event**, to
+  the connections of this app's own stream and to Core. Whoever has one names its channel there, or says that
+  it is for none, as with a task that was asked for without an id. Core gets it once, however many
+  connections hear it here, and also where there are none.
+- **The frontend's version is on no channel.** The template's own code tells it, to this app's page alone.
+- **Whoever is signed in may ask for any of them** ([a channel](../../core/docs/channels.md#a-channel)). So
+  the one with a handle in it tells whoever asks that this person read a chat to its end, and which one, and
+  no more. What a task found goes to its own page alone, since the page drew its `request_id` at random and
+  nobody else knows it.
+- **An event of a change goes behind its commit**, so nothing is lost with one that is dropped: Core has
+  every page read its data again as the web socket opens.
+
+**`CoreChannels` (`backend/app/services/core_channels.py`) holds the web socket**, by the client package's
+[`ChannelSender`](../../core/docs/client-package.md#sending-events-to-the-pages), from STARTUP on. It ends at
+AFTER_SHUTDOWN, behind the jobs, so that what they say as they stop goes out too. While it isn't open the app
+has the problem `core_channels` in its [health](../../../docs/health.md), from its start until the first is
+open and from each loss until the next is. It is ready all the same.
+
+## What stands now
+
+Core has [two whole lists](../../core/docs/what-stands.md#a-list) of this app's, each a source of its own:
+
+| Source | What is in it | When it goes |
+|---|---|---|
+| `projects/chats` | a badge at the entry `chat` for each person for whom [a chat is unread](standalone-chats.md#the-list-and-a-chat) | at each `standalone_chat_changed`, for a read mark that person's list alone |
+| `projects/holding` | the conditions that hold all work, as [the gold bar](ui.md#the-shell) has them | whenever the page is told of the conditions |
+
+Both go at STARTUP and every three minutes too, and end at SHUTDOWN. One that Core doesn't take, or that can't
+be read, is a line in the log and no problem of the app's. The client package [sends it
+again](../../core/docs/client-package.md#sending-what-stands).
+
+**A reply gives its dot two seconds after its end** (`CoreBadges`, `backend/app/services/core_badges.py`). A
+page that shows the chat as the reply lands has it read by then, and such a reply never gives one. No list has
+a younger reply in it, whatever it goes for, and where one leaves a reply out the list goes once more as soon
+as that is old enough.
+
+**A condition goes in finished words** (`CoreConditions` in `core_conditions.py`, `condition_at_core()` in
+`condition_words.py`). Its key is the code that `GET /api/projects/ui/conditions` has, and its weight keeps the
+gold bar's order: `outage` 40, `store_update` 30, `week_halt` 20 and `five_hour_halt` 10. A stale figure's time
+goes as a moment, which the page writes in its reader's clock. The week's halt has the button of the overrule
+that it offers, whose [press has an address of its own](usage.md#the-overrule).
+
+**The words are in the code twice**, to the letter: there, and in the frontend for the app's own page
+(`conditionLine()` in `src/lib/utils/status-labels.ts`, and `overruleWords()`, `sharePercent()` and `asOf()` of
+[`pilot-agents-ui`](../../agents/docs/pilot-agents-ui.md)). A change of the one is a change of the other.
+
 ## In the dev stack
 
 Both backends run with the sign-in off, and this one has Core's address (`Procfile.dev`). So it follows
-Core there as on a stage, and calls it without a token. A browser is the local admin in both, and a User
-once it has chosen its handle at Core.
+Core there as on a stage, holds its web socket, sends its lists, and does it all without a token. A browser
+is the local admin in both, and a User once it has chosen its handle at Core.
 
 The dev seed has the people of Core's seed with the same ids and values, and Pilot under the id that it
 has in every new database of Core's (`backend/app/services/test_data_service.py`). So the two databases
@@ -98,4 +165,11 @@ fit, whichever of them was loaded first.
   on it. `tests/services/test_core_following.py` follows a real Core so, through breaks of either side and
   where the two don't fit; `test_people_copy.py` has what the copy takes, `test_people_service_at_core.py`
   the caller whom it doesn't have, and `test_core_telling.py` the telling.
+- **What goes to the pages** is looked at where a page gets it. `tests/support/core_pages.py` has an app with
+  its web socket open, `SendingApp`, and a page on Core's stream, `page_of_core()`.
+  `tests/services/test_page_events.py` has each event on its channel, and fails where another module sends on
+  the app's own stream; `test_session_channel.py` has a session's, and `test_core_channels.py` the web socket
+  and its problem.
+- **The lists** are read as Core has them, in `test_core_badges.py`, whose seconds pass by a clock that the
+  test moves, and `test_core_conditions.py`. The sentences are written out in `test_condition_words.py`.
 - **In the browser suite** each worker's backend follows the worker's Core ([`ui.md`](ui.md#testing-it)).

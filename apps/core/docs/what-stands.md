@@ -5,9 +5,8 @@ Pilot's navigation for one person, and **a condition**, which the gold bar shows
 whole lists of them, Core keeps what is so now and no history, and a page reads it.
 
 The shapes are in the module `lists` of the [client package](client-package.md), which also [sends the
-lists](client-package.md#sending-what-stands). Today's app sends none: [its gold
-bar](../../projects/docs/ui.md#the-shell) and [the dot at Chat](../../projects/docs/chat-screen.md#the-tab-and-its-dot)
-are that app's own. A path here that begins with `backend/` counts from `apps/core/`.
+lists](client-package.md#sending-what-stands). Today's app sends [two](../../projects/docs/core.md#what-stands-now),
+its badges and its conditions. A path here that begins with `backend/` counts from `apps/core/`.
 
 ## A list
 

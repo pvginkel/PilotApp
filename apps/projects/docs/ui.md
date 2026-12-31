@@ -17,11 +17,13 @@ are the template's (`CLAUDE.md` § Template ownership). The app's own:
   `_shell/index.tsx`.
 - **What every app's screen needs** is the library `pilot-ui`'s
   ([`pilot-ui.md`](../../../docs/pilot-ui.md)), imported by that name: the colours and the type, the
-  buttons, `Menu`, `Popover`, `PopSheet`, `Dialog`, `AskPop`, the toast, `Avatar`, `ScrollBar`, Esc's
-  order, `cssPx()`, and what measures a box.
-- **The app's styles** are `src/styles/app-theme.css`, which imports the library's stylesheet first and
-  each component folder's own after it, and has the lengths of the app's layout; a screen's own styles
-  sit beside its components.
+  buttons, `Menu`, `Popover`, `PopSheet`, `Dialog`, `AskPop`, the toast, `Avatar`, `Time`, `ScrollBar`,
+  Esc's order, `cssPx()`, and what measures a box.
+- **The usage ring** is the library `pilot-agents-ui`'s
+  ([`pilot-agents-ui.md`](../../agents/docs/pilot-agents-ui.md)), which is Agents'.
+- **The app's styles** are `src/styles/app-theme.css`, which imports the two libraries' stylesheets first
+  and each component folder's own after them, and has the lengths of the app's layout; a screen's own
+  styles sit beside its components.
 - **The app's own shared pieces** are `src/components/shared/`, their styles in its `shared.css`.
 
 ## The shell
@@ -119,8 +121,8 @@ under it.
   notifications (`notifications-offer.tsx`, [`notifications.md`](notifications.md)) is a gold line
   of its own, the gold bar's look, across the full width of the page's top on every browser: over
   the top bar off a phone, and over `GoldBar` on one. A time is the clock alone for today,
-  and dated, "29 Oct, 13:16", for an earlier day, `useToday()` (`src/hooks/use-today.ts`) reading
-  the day again each minute so that a page left open past midnight dates it within the minute.
+  and dated, "29 Oct, 13:16", for an earlier day, `useToday()` reading the day again each minute so
+  that a page left open past midnight dates it within the minute.
   The conditions and their words (`conditionLine()`, `src/lib/utils/status-labels.ts`), in the
   server's order:
   - the controller unreachable ([`controller.md`](controller.md)), a server-off icon: "The
@@ -140,8 +142,9 @@ under it.
     allowance and "Run it out" at the second limit, its `title` what it does, "Work items go on
     until 97% of the week's quota is used." or "Work items go on until the week's quota runs
     out.", which the toast says once the overrule is made, from the answer's `kind` and `target`
-    (`overruleWords()`). The toast follows the request, not the button, which the halt's lifting can
-    take off the screen first; a refusal is the query client's toast.
+    (`overruleWords()` of `pilot-agents-ui`, as the ring's pre-approvals have them). The toast follows
+    the request, not the button, which the halt's lifting can take off the screen first; a refusal is
+    the query client's toast.
   - the five-hour usage halt, an hourglass icon, its badge "Halted at the five-hour limit": the
     week's words for the five-hour window, "… of the five-hour window's quota is used …", with no
     overrule.
@@ -155,49 +158,30 @@ under it.
   outage and the store's update; and the week's halt's `offer`, `allowance` or `run_out`, with the allowance's `target`, a
   fraction, null at the wall and for the other conditions, where the line shows no overrule. At
   each turn of a condition, and as a halt's figures move, the SSE event `conditions_changed`
-  carries the same body to every person's connections.
+  carries the same body to every person's connections. Core has the conditions too, [in the same
+  words](core.md#what-stands-now).
   `useConditions()` (`src/hooks/use-conditions.ts`), read once in `_shell.tsx` for both the badges
   and the lines, reads it, writes each event over the read, and reads it again at every rise of the
-  stream's `isConnected` (`useToldRead()`, `src/hooks/use-told-read.ts`). The overrule posts
+  stream's `isConnected` (`useToldRead()` of `pilot-agents-ui`). The overrule posts
   `POST /api/projects/ui/quota-overrules` `{kind: offer}` ([`usage.md`](usage.md)).
-- **The usage ring** (`components/shell/usage-ring.tsx`, `shell.usage`) is the week's share of the
-  subscription's quota ([`usage.md`](usage.md#the-weeks-usage)), right before the avatar: off a
-  phone in the top bar, on every screen, and on a phone in the home's head alone. It is drawn for a
-  person alone, so not over the handle step. It is a readout and never an alert: the halt is the
-  gold bar's. It is white on the bar's blue in both themes, a soft amber from 75% and a soft red
-  from 90%, by the share as it is and not as it rounds, its filled part outlined in its own colour,
-  darker, with a notch in the bar's blue where the work next stops, none once running the quota out
-  is given. It has no figure and no tooltip; its accessible name says the share, "The week's usage:
-  62% of the quota", or "The week's usage: no figure to show" while there is none and the ring is
-  empty.
+- **The usage ring** is the week's share of the subscription's quota
+  ([`usage.md`](usage.md#the-weeks-usage)), right before the avatar: off a phone in the top bar, on every
+  screen, and on a phone in the home's head alone. It is drawn for a person alone, so not over the
+  handle step. The ring and the popover it opens are Agents', of its library
+  [`pilot-agents-ui`](../../agents/docs/pilot-agents-ui.md), whose page says how they look and what a
+  press does. The page mounts it by one component, `AgentsUsageRing`
+  (`components/shell/agents-usage-ring.tsx`), and hands it:
+  - the client of Agents' API (`useAgentsClient()`, `src/hooks/use-agents-client.ts`), whose calls lead to
+    this app's own backend, which has the usage. A write of it is one as any other of the page's: it names
+    the page as its sender, and ends once the page's queries are read again;
+  - the page's one press that writes (`usePress()`), so that a press here does nothing while another
+    waits;
+  - its popover's place in Esc's order ([below](#the-keys)).
 
-  A press opens its popover (`Popover`, `.usage-pop`), on the plain popover surface, 360px wide, and
-  on a phone across the page under the head, 8px in from each side and 420px at most. An open one
-  follows the usage as it moves. It holds:
-  - "The plan's limits", with ", as of 14:20" after it while the reading is stale: a line per limit,
-    its name, its reset and its share over its bar, the bar in the ring's amber and red. The names
-    are "Week, all models", "Week, <model>", "Five hours" and, for one the app has no words for, the
-    usage endpoint's own, or "Another limit" where it gives none (`usageLimitName()`,
-    `src/lib/utils/status-labels.ts`). A reset is to the nearest minute, "resets Thu 10:00" for a
-    week from today on, and dated beyond that and once it has passed (`resetFormat()`). Before any
-    figures it says "No figures to show yet".
-  - "The week by product", where the endpoint lists some: a row each, its bar between the name and
-    the share, always the primary.
-  - "When the week reaches 90%" (`usage-ahead.tsx`), the share of the week's next halt, where
-    something may be pre-approved for it ([`usage.md`](usage.md#ahead-of-its-halt)): two buttons,
-    the allowance's and running the quota out, in the gold bar's words for them, "Go on to 95%" and
-    "Run it out". The one given is drawn as given, `.btn-soft` with a check, and a press on it takes
-    it back; a press on the other gives that one in its place. At the second limit "Run it out"
-    stands alone, in its own half and place. The check, and the spinner of a press that waits, hang
-    off the label, so that a press moves nothing. The press waits until the week's usage is read
-    again, after a refusal too, so that the section then shows what is so (`useUsageAhead()`,
-    `src/hooks/use-usage-ahead.ts`); one that lands shows no toast, and a refusal is the query
-    client's.
-
-  `useUsage()` (`src/hooks/use-usage.ts`) reads `GET /api/projects/ui/usage`. `useUsageTold()`, called in
-  `_shell.tsx`, writes each `usage_changed` over the read, whichever screen shows, and reads it
-  again at every rise of the stream's `isConnected`, so that a phone's ring stands at the new figure
-  from the moment the home is back.
+  `_shell.tsx` follows the usage for it by the library's `useUsageTold()`, whichever screen shows, so
+  that a phone's ring stands at the new figure from the moment the home is back. The home's head is
+  positioned, since the popover spans it on a phone, and the ring stands 10px before the avatar in both
+  places (`shell.css`).
 - **The drawer**, at the narrow width alone: the side column over the centre, under the top bar,
   at the lists' width, `--tabs` ([`chat-screen.md`](chat-screen.md#the-list)), on the project list's
   tint (`--side`) with no rule at its right edge and no divider. Its button, "Projects" (`DrawerToggle`, `components/shell/drawer.tsx`, test id
@@ -453,19 +437,12 @@ Beside [`pilot-ui`'s](../../../docs/pilot-ui.md), in `src/components/shared/`:
   off a phone, and `ThingIcon` (`thing-icon.tsx`), a thing's icon by its kind: Markdown's links and
   `LinkedText` draw every link of Pilot's own through it ([`permalinks.md`](permalinks.md#a-reference)).
 - `EmptyState({icon, title, testId})`.
-- `Time({at, format?})`: a time in the browser's time zone, with the full stamp as its tooltip: by
-  `format`, the day and the month ("19 Oct", the default), `clock`, the hour and the minute
-  ("14:05"), `dated`, the day, the month and the clock ("29 Oct, 14:05"), `weekday` ("Thu"),
-  `weekclock`, the weekday and the clock ("Thu 10:00"), `weekdated`, the weekday, the day, the month
-  and the clock ("Mon 23 Nov 02:07"), or `stamp`, the
-  date and the time ("22 Oct 2026, 14:05"). The formats are `formatTime(at, format)`'s
-  (`src/lib/utils/time-format.ts`), for a string such as a `title`, and `clockFormat(at, today)`
-  picks `clock` for a time on the viewer's `today` and `dated` for another day's;
-  `dividerFormat` picks `clock` or `weekdated` so, `rowFormat`, a chat row's, `clock` today,
-  `weekday` within six days and `day` beyond, and `resetFormat`, a usage limit's reset's,
-  `weekclock` from today to six days on, and `dated` beyond and for one that has passed. The record
-  and
-  the API hold times in UTC.
+- A time's words are `pilot-ui`'s ([`pilot-ui.md`](../../../docs/pilot-ui.md#a-time)): `Time`,
+  `formatTime()`, and `clockFormat()`, by which a time of today shows its clock alone. What the app alone
+  says of a time is in `src/lib/utils/time-format.ts`: `rowFormat`, a chat row's, `clock` today, `weekday`
+  within six days and `day` beyond; `dividerFormat`, a chat's divider's, `clock` or `weekdated`; `took`,
+  how long something took; and `dueWords`, how long until a due time. The record and the API hold times in
+  UTC.
 - `EnvironmentChip({name, testId})` (`environment-chip.tsx`): the env chip, a work item's on the
   timeline and its session log's head, and a conversation's on its box and its transcript's head
   (D168, D320, D312; [`work.md`](work.md), [`conversations.md`](conversations.md)): the environment's name in the mono

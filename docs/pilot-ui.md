@@ -1,10 +1,11 @@
 # pilot-ui, the shared React parts
 
 What every app's screen needs, once: the colours and the type, the buttons, the menus, popovers,
-dialogs and toasts, the avatar, the order in which Esc closes them, and the one piece that measures a
-box. It is the TypeScript library `pilot-ui`, in `libs/react/pilot-ui`. It takes from no app and names
-none, so an app hands it whatever is its own, as the page's theme and its zoom. What today's app makes
-of it is in [`ui.md`](../apps/projects/docs/ui.md).
+dialogs and toasts, the avatar, a time as it is written, the order in which Esc closes them, and the one
+piece that measures a box. It is the TypeScript library `pilot-ui`, in `libs/react/pilot-ui`. It takes from
+no app and names none, so an app hands it whatever is its own, as the page's theme and its zoom. What
+today's app makes of it is in [`ui.md`](../apps/projects/docs/ui.md). A library of an app's own can stand on
+it, as [that of Agents](../apps/agents/docs/pilot-agents-ui.md) with the usage ring.
 
 The image of today's app's page is called `pilot-ui` too, `registry:5000/pilot-ui`
 ([`deployment.md`](deployment.md#the-build)). On this page the name is the library's, and a path that
@@ -15,6 +16,7 @@ begins with `src/` or `tests/` counts from its folder.
 | `pilot-ui` | the parts, the names that `src/index.ts` gives out |
 | `pilot-ui/styles.css` | their looks, the colours and the type: a sheet for each part, beside it in `src/` |
 | `pilot-ui/lint` | what lint refuses in an app that measures a box |
+| `pilot-ui/libraries` | what keeps a project off [an old copy](#the-copy-in-an-app) of the libraries that it takes |
 | `pilot-ui/testing/<tool>` | [the tools of a unit suite](#the-tools-of-a-unit-suite) |
 
 ## Taking the library
@@ -38,30 +40,17 @@ has one of each.
   ([below](#esc)).
 - **Whether a toast may show an error's detail** ([below](#toasts)).
 
-**The app has a copy of it.** pnpm copies the library's `package.json` and its `src`, without the
-tests, into the app's `node_modules`, and a later change of the library is in that copy only after the
-next install. Today's frontend sees to it by `apps/projects/frontend/libraries.ts`:
-
-- **Each script of its `package.json` that builds, checks, tests or starts the dev server runs that
-  file first**, by a `pre` script, and it installs again where the copy differs from the library. So
-  `pnpm test:unit`, `pnpm playwright test`, `pnpm check`, `pnpm build`, `pnpm dev` and the
-  `kc project` verbs need no install by hand. A dev server that runs has the change once it is started
-  again.
-- **What starts Vite past the scripts**, as `pnpm exec vitest`, stops where the copy is an old one and
-  says what to run.
-- **Vite never bundles the library ahead**, since that cache goes by the lock file, which a change of
-  the library leaves as it is. The packages that the library brings are bundled, each named as
-  `pilot-ui > <package>`.
-
 **A package that the library gains** goes into the `dependencies` of its `package.json`, and the locks
-are written anew by `pnpm install --no-frozen-lockfile`, in the library's folder and in that of each app
-that takes it. pnpm is no help where an app's is forgotten: `pnpm install --frozen-lockfile` ends green
-and leaves the package out. The root's suite is red then, and gives the command
-(`scripts/tests/test_library_locks.py`). A peer goes into the app's own `package.json` too.
+are written anew by `pnpm install --no-frozen-lockfile`, in the library's folder and in that of each
+project that takes it, an app's frontend or [another library](#a-library-that-takes-this-one). pnpm is no
+help where one is forgotten: `pnpm install --frozen-lockfile` ends green and leaves the package out. The
+root's suite is red then, and gives the command (`scripts/tests/test_library_locks.py`). A peer goes into
+the app's own `package.json` too.
 
 **An app's image** copies the library's `package.json` and `src`, by a `COPY` in its `Dockerfile` and
 their lines in the `Dockerfile.dockerignore` beside it. Another folder of the library's that an app is
-to get needs its line in the library's `files` as well.
+to get needs its line in the library's `files` as well. The lines of the `.dockerignore` are easy to
+forget: with an empty library in the image the install still ends green.
 
 **Three things hold for the library's own code**, since an app takes its source as it stands:
 
@@ -69,7 +58,38 @@ to get needs its line in the library's `files` as well.
 - A module of it asks for `window` as it is used, and never as it loads: a test in Node that takes one
   name of `pilot-ui` loads all of it (`src/index.test.ts`).
 - What the settings of ESLint, Vite or Vitest take from it is JavaScript with a `.d.ts` beside it, as
-  `src/testing/settings.js`: they run in Node, which loads no TypeScript out of `node_modules`.
+  `src/testing/settings.js`, and so is `src/libraries.js`: they run in Node, which loads no TypeScript out
+  of `node_modules`.
+
+### The copy in an app
+
+**A project has a copy of each library that it takes.** pnpm copies the library's `package.json` and its
+`src`, without the tests, into the project's `node_modules`, and a later change of the library is in that
+copy only after the next install. `pilot-ui/libraries` (`src/libraries.js`) sees to it for every library that
+the project names by a path that begins with `file:`:
+
+- **Each script of a project's `package.json` that builds, checks, tests or starts the dev server brings the
+  libraries in first**, by a `pre` script that runs the project's own `libraries.ts`. That calls
+  `bringLibraries()`, which installs again where a copy differs from its library. So `pnpm test:unit`,
+  `pnpm playwright test`, `pnpm check`, `pnpm build`, `pnpm dev` and the `kc project` verbs need no install by
+  hand. A dev server that runs has the change once it is started again.
+- **`libraries.ts` is the project's, and short**, since the module is read from the copy that it replaces.
+  Where that copy isn't there yet, can't be read or lacks the function, the file installs by itself. Nothing
+  imports it, so a `tsconfig` names it for the type check.
+- **What starts Vite past the scripts**, as `pnpm exec vitest`, stops where a copy is an old one and says what
+  to run. That is the plugin `librariesAsTheyStand()`, which each project has among those of its Vite or its
+  Vitest settings.
+- **Vite never bundles a library ahead**, since that cache goes by the lock file, which a change of the library
+  leaves as it is. The same plugin leaves them out. The packages that a library brings are bundled, each named
+  as `pilot-ui > <package>`.
+
+### A library that takes this one
+
+A React library of an app's, as [`pilot-agents-ui`](../apps/agents/docs/pilot-agents-ui.md), takes this one
+**as a peer, `"pilot-ui": "*"`, with the path to it in its `devDependencies`** for its own checks and tests. The
+app that takes both names each by its path, and then has one React and one `pilot-ui`. As a plain dependency
+`pilot-ui` would be one of the packages that the library brings, and Vite would bundle it ahead. The library has
+a `libraries.ts` and the `pre` scripts as an app has, since its own tests would else go on with an old copy.
 
 ## The colours and the type
 
@@ -343,6 +363,26 @@ Which toasts there are, and when each goes, is the page's. Where `exposeInternal
 show an error's detail, a toast with `diagnostics` has a button in the icon's place that copies them.
 The library asks nobody for that, and is told.
 
+## A time
+
+A time is written in the browser's time zone, and an API holds it in UTC. `Time({at, format?})` draws it with the
+full stamp as its tooltip, and `formatTime(at, format)` gives the text alone, for a `title` or a sentence:
+
+| `format` | As in |
+|---|---|
+| `day`, the default | 19 Oct |
+| `clock` | 14:05 |
+| `dated` | 29 Oct, 14:05 |
+| `weekday` | Thu |
+| `weekclock` | Thu 10:00 |
+| `weekdated` | Mon 23 Nov 02:07 |
+| `stamp` | 22 Oct 2026, 14:05 |
+
+`useToday()` is the viewer's day, read again each minute, so that a page left open past midnight has the new one
+within the minute. What picks a format takes it: `clockFormat(at, today)` gives `clock` for a time of today and
+`dated` for another day's, and `resetFormat(at, today)`, for when a limit resets, `weekclock` from today to six
+days on, and `dated` beyond and for one that has passed. `daysBefore(at, today)` counts the days between.
+
 ## Its suite
 
 ```bash
@@ -355,7 +395,8 @@ mouse and `*.touch.test.tsx` on one with a touch screen, each beside the module 
 test is written is the same as in [today's frontend's unit
 suite](../apps/projects/docs/unit-tests.md), but that it draws by `render()` of
 `vitest-browser-react`, having no router, and that its page takes its theme from the system: dark is
-`commands.emulateMedia({ colorScheme: 'dark' })`. A Tailwind class that only a test has is named in
+`commands.emulateMedia({ colorScheme: 'dark' })`. Its clocks are read in Amsterdam's time zone, as the app's
+are, so that a time's text is the same on every machine. A Tailwind class that only a test has is named in
 `tests/page.css`, since nothing draws it otherwise.
 
 **It runs whole, on one worker and with no lock, and has to stay green on one core**, since [the

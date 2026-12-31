@@ -239,8 +239,9 @@ included, with `"sender": "<page>"` where the request that committed it named it
 `backend/app/utils/sender.py`). A person is a user with a handle, so a connection whose user has
 none hears nothing; a service user's is a client's outside the browser, on the stream under its
 bearer ([`sign-in.md`](sign-in.md#the-service-user)). Only the process that holds a connection
-delivers to it. A work item's status moves on an event of its own, `work_moved`, which carries it
-and moves nothing else ([`work.md`](work.md)).
+delivers to it, and [Core's channels](core.md#its-events-on-cores-channels) have it beside that. A
+work item's status moves on an event of its own, `work_moved`, which carries it and moves nothing
+else ([`work.md`](work.md)).
 
 `useProjectEvents` (`frontend/src/hooks/use-project-events.ts`), called by the shell, reads again,
 on the event, the project lists and the named project's head, timeline, handbook, journal, project document,

@@ -68,6 +68,8 @@ The databases stay as they are. This section goes once no environment has the ol
   this file, that begins with one of the five, as `backend/app/`, counts from here. A command has the
   path from the root. In a file under `apps/projects/`, `docs/ui.md` counts from here too, and a doc of
   the root is named as the root's: "the root's `docs/suites.md`".
+- **`apps/agents/`** — Agents, of which there is its React library alone, `pilot-agents-ui` in `libs/ui/`,
+  the usage ring that today's frontend takes by path; and its docs, in `docs/`.
 - **`backend/`** — the Flask API (Python, uv), on PostgreSQL; `pilot_mcp/`, Pilot's MCP server,
   the image's second entry point (`python -m pilot_mcp`); `packages/pilot-dsl/`, the block DSL,
   a package the backend takes by path and PilotProjects pins from git
@@ -93,7 +95,7 @@ need `cexec modern-app`, and `go` ones `cexec go`. The root, `pilot-platform`, `
 and every lock is committed, because CI and the images sync `--locked`; a lock names the
 dependencies of what its project takes by path too, so one that the collector or today's client package
 gains is locked in the backend's as well, one that Core's client package or `pilot-platform` gains in
-both backends', and one that `pilot-ui` gains in the `pnpm-lock.yaml` of each frontend that takes it.
+both backends', and one that a React library gains in the `pnpm-lock.yaml` of each project that takes it.
 `scripts/dev.py` starts the dev stack, today's app and Core's backend, and `scripts/dev.py stop`
 stops it from another shell. After a backend API change, `scripts/regenerate-openapi.py --frontend`,
 with `--app core` for Core's, refreshes the OpenAPI cache, the backend's two files in
@@ -254,7 +256,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/deployment.md`](docs/deployment.md): the dev and prd stages and how a change reaches each.
 - [`docs/data-moves.md`](docs/data-moves.md): how data goes over from one app to another on a stage, and what to do where a database was set back.
 - [`docs/events.md`](docs/events.md): `pilot-platform`: how an app tells of a change, how another follows it, and when an event goes.
-- [`docs/pilot-ui.md`](docs/pilot-ui.md): `pilot-ui`, the shared React parts: how an app takes them, the colours and type, menus, dialogs, toasts, Esc, and what measures a box.
+- [`docs/pilot-ui.md`](docs/pilot-ui.md): `pilot-ui`, the shared React parts: how a project takes them and stays off an old copy, the colours and type, menus, dialogs, toasts, a time, Esc, and what measures a box.
 - [`docs/health.md`](docs/health.md): a backend's checks and problems, and for how long it had no trouble.
 - [`apps/core/docs/api.md`](apps/core/docs/api.md): Core's API: its addresses, who may call a route and its two descriptions.
 - [`apps/core/docs/sign-in.md`](apps/core/docs/sign-in.md): the sign-in, which is Core's: Keycloak, the renewal, an app's own token and the test mode.
@@ -263,9 +265,10 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`apps/core/docs/channels.md`](apps/core/docs/channels.md): the channels, by which an app's backend tells the open pages at once of a change.
 - [`apps/core/docs/what-stands.md`](apps/core/docs/what-stands.md): the badges and the conditions, which the apps send Core as whole lists.
 - [`apps/core/docs/client-package.md`](apps/core/docs/client-package.md): Core's client package, by which another app checks a sign-in, calls Core and sends to the pages.
+- [`apps/agents/docs/pilot-agents-ui.md`](apps/agents/docs/pilot-agents-ui.md): Agents' React library: the usage ring and what a page hands it.
 - [`apps/projects/docs/external-api.md`](apps/projects/docs/external-api.md): the app's external API: what the other apps and the tools call as a service, who gets in, and how a work item stands now.
 - [`apps/projects/docs/client-package.md`](apps/projects/docs/client-package.md): the app's client package, by which they make those calls.
-- [`apps/projects/docs/core.md`](apps/projects/docs/core.md): Core as today's app uses it: its copy of the Users and what it does where the two don't fit.
+- [`apps/projects/docs/core.md`](apps/projects/docs/core.md): Core as today's app uses it: its copy of the Users, and what it sends there, its events on their channels, its badge and its conditions.
 - [`apps/projects/docs/sign-in.md`](apps/projects/docs/sign-in.md): who can use Pilot, what today's app checks, how its page stays signed in and the handle step.
 - [`apps/projects/docs/ui.md`](apps/projects/docs/ui.md): the UI's shell, theme, size, keys, a page that is hidden, and the app's shared pieces.
 - [`apps/projects/docs/projects.md`](apps/projects/docs/projects.md): the projects' API: their reads, transitions and members, and the record's testing endpoints.

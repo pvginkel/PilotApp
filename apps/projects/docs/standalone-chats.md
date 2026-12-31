@@ -19,6 +19,7 @@ Environments popup [`environments.md`](environments.md)'s.
 | `StandaloneChatTitles` (`standalone_chat_title.py`) | the title KubeCoder reports for a chat's session, read at its turns' ends |
 | `StandaloneChatReadService` (`standalone_chat_read_service.py`) | the list and a chat as a person reads them, their read mark, and a chat's transcript |
 | `StandaloneChatStreams` (`standalone_chat_stream.py`) | a view of a chat's live frames that follows it into each new run |
+| `CoreBadges` (`core_badges.py`) | the dot of Chat, as Core is told it ([`core.md`](core.md#what-stands-now)) |
 
 All are in `backend/app/services/`; the routes are `backend/app/api/standalone_chats.py`.
 
@@ -280,7 +281,8 @@ Chat's tab; false for a caller with no handle.
 **`PUT /api/projects/ui/chat/<id>/read`**, no body, writes their mark, one per person and chat, at
 now, and answers `{read_at, unread}`; their own connections alone are told `read`, so that their
 other devices drop the dot at once. It is a `409` for a caller with no handle, `404` for an unknown
-chat.
+chat. [Core has the dot too](core.md#what-stands-now), by the same rule and two seconds after a
+reply's end, for every person for whom a chat is unread.
 
 ## The transcript and live frames
 
@@ -316,7 +318,8 @@ change}`, to every person's connections once the transaction commits: `made` (it
 `turn_began` (a later message), `turn_ended` (a turn ended, however it ended, a failed send among
 them), `closed` (a run closed), `titled` (its title changed) and `bound` (bound to another
 environment, by a pick, the bind back or the store's switch); and `read`, a person's mark moved, to
-that person's connections alone.
+that person's connections alone. At Core it goes on [a channel for all but `read`, and on one of the
+person's for that](core.md#its-events-on-cores-channels).
 
 ## Who calls
 

@@ -8,8 +8,8 @@ events](../../../docs/events.md), of which none is lost.
 
 Who may call each route is in [`api.md`](api.md). An app sends by Core's [client
 package](client-package.md#sending-events-to-the-pages), which does by itself what this page asks of an
-app. Today's app sends nothing here: its page has [a stream of that app's
-own](../../projects/docs/sign-in.md#the-event-stream). A path here that begins with `backend/` counts from
+app. Which channels today's app sends on, and what goes on each, is on [its page on
+Core](../../projects/docs/core.md#its-events-on-cores-channels). A path here that begins with `backend/` counts from
 `apps/core/`.
 
 ## A channel

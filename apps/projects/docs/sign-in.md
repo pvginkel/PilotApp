@@ -102,6 +102,10 @@ page](../../core/docs/api.md#the-two-descriptions)). The hooks of the calls for 
 
 ## The event stream
 
+The page hears everything on this one stream. What is told on it goes on [Core's
+channels](core.md#its-events-on-cores-channels) too, but for the frontend's version, and the page asks for none
+of them.
+
 On a `rejected` event the UI closes the stream and asks Core who is signed in, which has an expired
 sign-in renewed as any call of the page's: on `200` it opens a new stream, on `401` the page is on
 its way to the form, and on anything else it opens a new one after the backoff below, which checks
