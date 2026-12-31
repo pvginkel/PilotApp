@@ -80,10 +80,10 @@ function only(directives: Directive[], name: string): Directive {
   return found[0];
 }
 
-const config = parse(tokenize(readFileSync(join(FRONTEND, 'nginx.conf'), 'utf8')));
-const locations = only(only(config, 'http').block, 'server').block.filter(
-  d => d.name === 'location'
-);
+const http = only(parse(tokenize(readFileSync(join(FRONTEND, 'nginx.conf'), 'utf8'))), 'http');
+const server = only(http.block, 'server');
+const locations = server.block.filter(d => d.name === 'location');
+const snippet = parse(tokenize(readFileSync(join(FRONTEND, 'snippets/proxy.conf'), 'utf8')));
 
 function location(path: string): Directive {
   const exact = locations.find(l => l.args[0] === '=' && l.args[1] === path);
@@ -128,6 +128,33 @@ describe('The production nginx', () => {
 
     for (const path of paths) {
       expect(values(location(path), 'proxy_pass'), path).toEqual([['http://127.0.0.1:3501']]);
+    }
+  });
+
+  test('gives the external API’s calls on conversations 300 seconds, and leaves every other address of the backend nginx’s own 60', () => {
+    const conversations = '/api/projects/pilot-conversations';
+    const conversation = `${conversations}/7d0f5a8e-3c1b-4f62-9a47-0b1c2d3e4f50`;
+    const paths = [
+      conversations,
+      conversation,
+      ...['messages', 'response', 'interrupt', 'end'].map(call => `${conversation}/${call}`),
+    ];
+
+    for (const path of paths) {
+      const calls = location(path);
+      expect(values(calls, 'proxy_pass'), path).toEqual([['http://127.0.0.1:3501']]);
+      expect(values(calls, 'include'), path).toEqual([['/etc/nginx/snippets/proxy.conf']]);
+      expect(values(calls, 'proxy_read_timeout'), path).toEqual([['300s']]);
+    }
+
+    // The two that set it, the editors' beside it, and nothing that a location takes it from.
+    const setting = locations.filter(l => values(l, 'proxy_read_timeout').length > 0);
+    expect(setting.map(l => l.args)).toEqual([
+      ['^~', conversations],
+      ['^~', '/code/'],
+    ]);
+    for (const outer of [http.block, server.block, snippet]) {
+      expect(outer.map(d => d.name)).not.toContain('proxy_read_timeout');
     }
   });
 
@@ -179,7 +206,6 @@ describe('The production nginx', () => {
   });
 
   test('proxies with the browser’s host, the upgrade headers and no buffering', () => {
-    const snippet = parse(tokenize(readFileSync(join(FRONTEND, 'snippets/proxy.conf'), 'utf8')));
     const set = snippet.filter(d => d.name === 'proxy_set_header').map(d => d.args);
 
     expect(set).toContainEqual(['Host', '$http_host']);
