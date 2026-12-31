@@ -25,7 +25,10 @@ def _parts(version: str) -> tuple[int, ...]:
 
 def _takes(wanted: str, version: str) -> bool:
     """Whether a range of a `package.json`, `^1.2.3`, `~1.2.3` or `1.2.3`, has the
-    version in it."""
+    version in it. A library of the repository's is locked by its path, whichever way
+    the range names it, and has no version to hold to one."""
+    if version.startswith("file:"):
+        return True
     low = _parts(wanted.lstrip("^~"))
     first = next(at for at, part in enumerate(low) if part)
     kept = {"^": first + 1, "~": 2}.get(wanted[0], len(low))
@@ -92,6 +95,10 @@ def test_a_projects_lock_has_what_its_react_libraries_name(manifest: str) -> Non
         ({"dependencies": {"tar": "^0.4.2"}}, []),
         ({"dependencies": {"tar": "^0.3.0"}}, ["tar ^0.3.0"]),
         ({"peerDependencies": {"react": "^19.1.1", "wax": "^2.0.0"}}, ["wax ^2.0.0"]),
+        # Another library of the repository's, as a peer and by its path.
+        ({"peerDependencies": {"canvas": "*"}}, []),
+        ({"dependencies": {"canvas": "file:../canvas"}}, []),
+        ({"peerDependencies": {"buoys": "*"}}, ["buoys *"]),
     ],
 )
 def test_a_lock_that_lags_behind_a_library_lacks_what_it_has_gained(
@@ -115,6 +122,7 @@ importers:
 snapshots:
   sails@{sails}(react@19.3.0):
     dependencies:
+      canvas: file:../../../libs/react/canvas(react@19.3.0)
       react: 19.3.0
       tar: 0.4.9
       twine: 1.3.1(react@19.3.0)
