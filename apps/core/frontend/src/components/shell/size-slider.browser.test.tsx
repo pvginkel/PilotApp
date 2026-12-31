@@ -36,7 +36,7 @@ function stepPoint(slider: Locator, step: number) {
 async function opened() {
   const screen = await render(
     <WindowFrame>
-      <TopBar menu={<AvatarMenu self={person()} onSignOut={() => undefined} />} />
+      <TopBar menu={<AvatarMenu self={person()} onProfile={() => undefined} onSignOut={() => undefined} />} />
     </WindowFrame>,
   );
   await screen.getByTestId('app-shell.topbar.user').click();

@@ -13,6 +13,8 @@ export class ShellPage {
   readonly theme: Locator;
   /** The menu's slider of the UI's size, its value the step from 0. */
   readonly size: Locator;
+  /** Its row that opens the profile page. */
+  readonly profile: Locator;
   readonly signOut: Locator;
   /** The gold bar: off a phone its badges in the top bar, and the popover that one with a button opens; on one its lines, and a line's flyout. */
   readonly goldBadges: Locator;
@@ -42,6 +44,7 @@ export class ShellPage {
     this.userName = page.getByTestId('app-shell.topbar.user.name');
     this.theme = page.getByTestId('shell.profile.theme');
     this.size = page.getByTestId('shell.profile.size');
+    this.profile = page.getByTestId('shell.profile.page');
     this.signOut = page.getByTestId('app-shell.topbar.user.logout');
     this.goldBadges = page.getByTestId('shell.gold-badges.badge');
     this.goldPopover = page.getByTestId('shell.gold-badges.popover');

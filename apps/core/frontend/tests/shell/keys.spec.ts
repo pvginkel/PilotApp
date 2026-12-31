@@ -138,6 +138,8 @@ test('Esc closes the app’s things before the shell’s, and neither it nor ? a
   await shell.user.click();
   await expect(shell.theme).toBeVisible();
   // By the keyboard into the frame, past the menu that stays open.
+  await expect(shell.profile).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(shell.signOut).toBeFocused();
   await page.keyboard.press('Tab');
   await harbourHasTheFocus(page);

@@ -1,9 +1,9 @@
 /**
  * The signed-in person's avatar in the bar (F111) and the menu that it opens (F126): the name, the theme, the UI's
- * size and Sign out, and no more; at the handle step (F137) the token's name, with no palette colour, in the top
- * bar and in the head of a phone's home alike. What closes the menu is pilot-ui's menu.browser.test.tsx's, the
- * slider size-slider.browser.test.tsx's; the person as Core gives them and what Sign out does are
- * tests/people/handle-step.spec.ts's and tests/shell/auth-gate.spec.ts's.
+ * size, Profile and Sign out, and no more; at the handle step (F137) the token's name, with no palette colour, and no
+ * Profile, in the top bar and in the head of a phone's home alike. What closes the menu is pilot-ui's menu.browser.test.tsx's, the
+ * slider size-slider.browser.test.tsx's; the person as Core gives them, what Sign out does and where Profile leads are
+ * tests/people/handle-step.spec.ts's, tests/shell/auth-gate.spec.ts's and tests/people/profile.spec.ts's.
  */
 
 import { textsOf } from 'pilot-ui/testing/boxes';
@@ -19,8 +19,9 @@ import { newcomer, person } from '@/testing/people';
 /** The person's avatar in the bar, the top bar unless it is a phone's. */
 async function avatarOf(self: Self, { phone = false } = {}) {
   if (phone) await page.viewport(390, 800);
+  const onProfile = vi.fn();
   const onSignOut = vi.fn();
-  const own = <AvatarMenu self={self} onSignOut={onSignOut} />;
+  const own = <AvatarMenu self={self} onProfile={onProfile} onSignOut={onSignOut} />;
   const screen = await render(phone ? <HomeHead menu={own} /> : <TopBar menu={own} />);
   const user = screen.getByTestId('app-shell.topbar.user');
   const menu = screen.getByTestId('app-shell.topbar.user.dropdown');
@@ -32,7 +33,9 @@ async function avatarOf(self: Self, { phone = false } = {}) {
     name: screen.getByTestId('shell.profile.name'),
     theme: screen.getByTestId('shell.profile.theme'),
     size: screen.getByTestId('shell.profile.size'),
+    profile: screen.getByTestId('shell.profile.page'),
     signOut: screen.getByTestId('app-shell.topbar.user.logout'),
+    onProfile,
     onSignOut,
   };
 }
@@ -64,7 +67,7 @@ describe('The avatar', () => {
 });
 
 describe('The avatar’s menu', () => {
-  test('has the name, the theme, the UI’s size and Sign out, and names no commit', async () => {
+  test('has the name, the theme, the UI’s size, Profile and Sign out, and names no commit', async () => {
     const { user, menu, name, theme, size, signOut } = await avatarOf(person());
     expect(menu.query()).toBeNull();
     await user.click();
@@ -73,16 +76,25 @@ describe('The avatar’s menu', () => {
     await expect.element(theme).toHaveValue('system');
     expect(textsOf(theme.css('option'))).toEqual(['System', 'Light', 'Dark']);
     await expect.element(size).toHaveAccessibleName('Size');
-    expect(textsOf(menu.getByRole('menuitem'))).toEqual(['Sign out']);
+    expect(textsOf(menu.getByRole('menuitem'))).toEqual(['Profile', 'Sign out']);
     expect(menu.element().lastElementChild).toBe(signOut.element());
   });
 
+  test('opens the profile page from Profile, and is closed then', async () => {
+    const { user, menu, profile, onProfile, onSignOut } = await avatarOf(person());
+    await user.click();
+    await profile.click();
+    expect(onProfile).toHaveBeenCalledOnce();
+    expect(onSignOut).not.toHaveBeenCalled();
+    await expect.element(menu).not.toBeInTheDocument();
+  });
+
   test('shows the keyboard’s focus on a row in the page’s focus colour, not the bar’s white', async () => {
-    const { user, signOut } = await avatarOf(person());
+    const { user, profile } = await avatarOf(person());
     (user.element() as HTMLElement).focus();
     await userEvent.keyboard('{Enter}');
-    await expect.element(signOut).toHaveFocus();
-    await expect.element(signOut).toHaveStyle({ outlineStyle: 'solid', outlineColor: cssColour('hsl(var(--ring))') });
+    await expect.element(profile).toHaveFocus();
+    await expect.element(profile).toHaveStyle({ outlineStyle: 'solid', outlineColor: cssColour('hsl(var(--ring))') });
     await userEvent.keyboard('{Escape}');
     await expect.element(user).toHaveFocus();
     await expect.element(user).toHaveStyle({ outlineStyle: 'solid', outlineColor: 'rgb(255, 255, 255)' });
@@ -100,9 +112,10 @@ describe('The avatar’s menu', () => {
     { where: 'in the top bar', phone: false },
     { where: 'in the head of a phone’s home', phone: true },
   ])('works at the handle step, $where', async ({ phone }) => {
-    const { user, name, theme, signOut, onSignOut } = await avatarOf(newcomer({ name: 'Ada Lovelace' }), { phone });
+    const { user, menu, name, theme, signOut, onSignOut } = await avatarOf(newcomer({ name: 'Ada Lovelace' }), { phone });
     await user.click();
     await expect.element(name).toHaveTextContent('Ada Lovelace');
+    expect(textsOf(menu.getByRole('menuitem'))).toEqual(['Sign out']);
     await theme.selectOptions('dark');
     await expect.element(document.documentElement).toHaveAttribute('data-theme', 'dark');
     expect(onSignOut).not.toHaveBeenCalled();

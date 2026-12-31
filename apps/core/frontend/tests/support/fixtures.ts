@@ -2,10 +2,11 @@
  * Domain-specific test fixtures.
  * App-owned — extends infrastructure fixtures with domain page objects.
  *
- * `people` signs the spec in as a fresh person, `shell` is what the page has around every screen, and
- * `handleStep` the step at a first sign-in. `apps` is the frames of the tests' apps, each of which answers well again
- * after the spec, and the harbour's weather is over by then. `outage` takes the pages' streams away, until the spec's end at the latest. `coreOpen`, the worker's,
- * waits until its Core can sign somebody in, and has the harbour's web socket: as that opens every page's stream ends.
+ * `people` signs the spec in as a fresh person, `shell` is what the page has around every screen, `handleStep` the step
+ * at a first sign-in, and `profile` the profile page. `apps` is the frames of the tests' apps, each of which answers well
+ * again after the spec, and the harbour's weather is over by then. `outage` takes the pages' streams away, until the
+ * spec's end at the latest. `coreOpen`, the worker's, waits until its Core can sign somebody in, and has the harbour's
+ * web socket: as that opens every page's stream ends.
  */
 
 /* eslint-disable react-hooks/rules-of-hooks */
@@ -14,6 +15,7 @@ import { infrastructureFixtures } from './fixtures-infrastructure';
 import { Outage } from './outage';
 import { FramesPage } from './page-objects/frames-page';
 import { HandleStepPage } from './page-objects/handle-step-page';
+import { ProfilePage } from './page-objects/profile-page';
 import { ShellPage } from './page-objects/shell-page';
 import { People } from './people';
 
@@ -21,6 +23,7 @@ interface DomainFixtures {
   people: People;
   shell: ShellPage;
   handleStep: HandleStepPage;
+  profile: ProfilePage;
   apps: FramesPage;
   outage: Outage;
 }
@@ -48,6 +51,9 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   },
   handleStep: async ({ page }, use) => {
     await use(new HandleStepPage(page));
+  },
+  profile: async ({ page }, use) => {
+    await use(new ProfilePage(page));
   },
   apps: async ({ page, _serviceManager }, use) => {
     const apps = new FramesPage(page, _serviceManager.app.tinySiteUrl);

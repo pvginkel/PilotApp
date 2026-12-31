@@ -1,22 +1,24 @@
 /**
- * The signed-in person's avatar and the menu that it opens (F126): their name, the theme, the UI's size and Sign
- * out. It works at the handle step too, so that a person can leave before they choose.
+ * The signed-in person's avatar and the menu that it opens (F126): their name, the theme, the UI's size, Profile and
+ * Sign out. It works at the handle step too, so that a person can leave before they choose, and has no Profile there.
  */
 
-import { LogOut } from 'lucide-react';
+import { LogOut, UserRound } from 'lucide-react';
 import { Avatar, Menu, MenuItem, THEMES, useSetting, type Theme } from 'pilot-ui';
 import { SizeSlider } from '@/components/shell/size-slider';
-import type { Self } from '@/hooks/use-self';
+import { isPerson, type Self } from '@/hooks/use-self';
 import { THEME } from '@/lib/look';
 
 const THEME_LABELS: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 
 interface AvatarMenuProps {
   self: Self;
+  /** Opens the profile page. */
+  onProfile: () => void;
   onSignOut: () => void;
 }
 
-export function AvatarMenu({ self, onSignOut }: AvatarMenuProps) {
+export function AvatarMenu({ self, onProfile, onSignOut }: AvatarMenuProps) {
   const [theme, chooseTheme] = useSetting(THEME);
   const name = self.name ?? 'Unknown User';
   return (
@@ -55,6 +57,11 @@ export function AvatarMenu({ self, onSignOut }: AvatarMenuProps) {
       </label>
       <SizeSlider />
       <hr className="menu-rule" />
+      {isPerson(self) && (
+        <MenuItem icon={UserRound} onSelect={onProfile} testId="shell.profile.page">
+          Profile
+        </MenuItem>
+      )}
       <MenuItem icon={LogOut} onSelect={onSignOut} testId="app-shell.topbar.user.logout">
         Sign out
       </MenuItem>

@@ -9,8 +9,15 @@ import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 
 export type Self = components['schemas']['SelfResponseSchema.f477a1d'];
 
+/** A person on the record, for whom Core answers all of these. */
+export type KnownPerson = Self & {
+  handle: string;
+  name: string;
+  alarms: boolean;
+};
+
 /** Whether the person is on the record, by the handle that they have chosen. */
-export const isPerson = (self: Self): boolean => self.handle !== null;
+export const isPerson = (self: Self): self is KnownPerson => self.handle !== null;
 
 export function useSelf() {
   const query = useGetPeopleSelf();

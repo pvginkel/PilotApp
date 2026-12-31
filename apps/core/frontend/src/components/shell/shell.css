@@ -14,7 +14,7 @@
   .screen { position: relative; flex: 1; min-height: 0; }
   /* It has the focus itself only where nothing in it takes it (use-focus-place.ts). */
   .screen:focus-visible { outline: none; }
-  .own-screen { height: 100%; }
+  .own-screen { height: 100%; display: flex; flex-direction: column; }
   /* An app's frame fills the screen, whatever else stands there. One whose app hasn't connected is out of
      sight at its full size, since a page that opens in a frame with none takes the window for a phone's.
      Once it has, it is taken off the page while another one shows, so that no field in it keeps the focus. */
@@ -70,6 +70,12 @@
   .avatar-btn { padding: 0; border: 0; border-radius: 999px; background: none; font: inherit; }
   /* Before a person takes a palette slot, their avatar is the bar's own. */
   :is(.topbar, .home-head) .avatar:not([data-colour]) { background: rgb(0 0 0 / 0.25); color: #fff; }
+
+  /* ---- Over a screen of the page's own on a phone: an arrow back alone at the top-left, where a head's stands --- */
+
+  .back-bar { flex: none; display: flex; align-items: center; height: var(--head); padding: 0 12px 0 8px; }
+  .back-bar .btn { --h: 36px; flex: none; }
+  .back-bar .icon { width: 20px; height: 20px; }
 
   /* ---- The avatar's menu -------------------------------------------------------------------------------- */
 

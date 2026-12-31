@@ -33,7 +33,7 @@ async function bar(first: Condition[]) {
         <TopBar
           entries={<BarEntries entries={ENTRIES} current={ENTRIES[0]} dots={[]} onGo={nothing} addressOf={({ address }) => address} />}
           badges={<GoldBadges conditions={conditions} onPress={() => Promise.reject(new Error('A button was pressed'))} />}
-          menu={<AvatarMenu self={person()} onSignOut={nothing} />}
+          menu={<AvatarMenu self={person()} onProfile={nothing} onSignOut={nothing} />}
         />
       </div>
     </WindowFrame>

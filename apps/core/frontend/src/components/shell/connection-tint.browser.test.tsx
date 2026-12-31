@@ -112,7 +112,7 @@ test('it takes a press over an open menu, which stands as it stood', async () =>
   const menuUnder = (down: boolean) => (
     <>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <AvatarMenu self={person()} onSignOut={vi.fn()} />
+        <AvatarMenu self={person()} onProfile={vi.fn()} onSignOut={vi.fn()} />
       </div>
       <ConnectionTint stream="stands" slow={down} />
     </>

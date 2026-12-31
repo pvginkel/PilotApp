@@ -21,6 +21,8 @@ declare module '@tanstack/react-router' {
     note?: Note;
     /** The address was typed into the open page, and nothing has been written there since. */
     typed?: true;
+    /** On a phone, the entry of a screen of the page's own lies on one of the home's, which Back shows (use-over-home.ts). */
+    overHome?: true;
   }
 }
 

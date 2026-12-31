@@ -3,7 +3,8 @@
  * bar's badges, on one the gold bar's lines and the head of the home, where the app asks for that; and on a phone the
  * navigation's tab line at the foot, unless the app has none there. The screen is an app's, in a frame of its own, or one
  * of the page's. At a first sign-in the handle step stands in the screen's place (F137), on a phone under the home's
- * head: no app's frame is made before it, and nothing that Core has of the apps shows.
+ * head: no app's frame is made before it, and nothing that Core has of the apps shows. The profile page, which the
+ * avatar's menu opens, lies over a phone's home and its navigation.
  *
  * What an app asks of the page holds while its frame shows, and for no other screen: its title too, and that the page's
  * own parts are as dark as the app's page under a modal dialog. On a phone neither the head nor the navigation is there
@@ -37,23 +38,26 @@ import { useConditionPress } from '@/hooks/use-condition-press';
 import { useEntryPress } from '@/hooks/use-entry-press';
 import { useFocusPlace } from '@/hooks/use-focus-place';
 import { useFrames, type Frames } from '@/hooks/use-frames';
+import { OVER_HOME } from '@/hooks/use-over-home';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { isPerson, useSelf, type Self } from '@/hooks/use-self';
 import { useStanding } from '@/hooks/use-standing';
-import { usePlace } from '@/lib/address';
+import { browserHistory, usePlace } from '@/lib/address';
 import { ownCallSlow } from '@/lib/api/fetch-extensions';
 import { ENTRIES, entryAt, type Entry } from '@/lib/apps';
 import { signOut } from '@/lib/auth-redirect';
 import { pageStream } from '@/lib/event-stream';
 import { useKeysListKey } from '@/lib/keys';
 import { lastPlaceIn } from '@/lib/last-places';
+import { isProfile, PROFILE } from '@/lib/profile-address';
 
 const PHONE_ENTRIES = ENTRIES.filter(({ phone }) => phone);
 
 export function Shell({ children }: { children: ReactNode }) {
   const { data: self } = useSelf();
   const phone = usePhone();
-  const current = entryAt(usePlace().href);
+  const { href } = usePlace();
+  const current = entryAt(href);
   const frames = useFrames();
   const press = useEntryPress(frames);
   const go = (entry: Entry) => void press(entry);
@@ -62,7 +66,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const slow = useSyncExternalStore(ownCallSlow.onChange, ownCallSlow.read);
   const { dots, conditions } = useStanding(self?.handle ?? null);
   const gold = { conditions, onPress: useConditionPress() };
-  const menu = self && <AvatarMenu self={self} onSignOut={signOut} />;
+  const openProfile = () => {
+    if (!isProfile(href)) browserHistory.push(PROFILE, phone ? OVER_HOME : {});
+  };
+  const menu = self && <AvatarMenu self={self} onProfile={openProfile} onSignOut={signOut} />;
   const newcomer = self !== undefined && !isPerson(self);
   const person = self !== undefined && !newcomer;
   const { shown } = frames;
@@ -70,7 +77,7 @@ export function Shell({ children }: { children: ReactNode }) {
   usePageTitle(title);
   const [keysList, setKeysList] = useState(false);
   useKeysListKey(() => setKeysList(!keysList));
-  const tabs = shown === undefined || shown.standing === 'silent' || (shown.standing === 'open' && navigation);
+  const tabs = shown === undefined ? !isProfile(href) : shown.standing === 'silent' || (shown.standing === 'open' && navigation);
   return (
     <>
       <OwnPart under={dialog}>
