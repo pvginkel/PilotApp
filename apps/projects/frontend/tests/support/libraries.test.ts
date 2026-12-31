@@ -1,16 +1,16 @@
 /**
- * The libraries as they stand (libraries.ts), on an invented one and an app that takes it, each in a folder
- * of its own, which pnpm installs: what brings a new one in, what starts Vite on none but that, and that
- * each script of this frontend's goes by it.
+ * What brings this frontend's libraries in (libraries.ts), read from the copy that it replaces: that it does
+ * so from a copy that hasn't got it yet and from none, on an invented pilot-ui and an app that takes it, which
+ * pnpm installs, and that each script that reads a library goes by it. What it does from a copy that has it
+ * is pilot-ui's libraries.test.ts's.
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { resolveConfig } from 'vite';
-import { describe, expect, test, type TestContext } from 'vitest';
-import { bringLibraries, librariesAsTheyStand, librariesOf } from '../../libraries';
+import { librariesOf } from 'pilot-ui/libraries';
+import { expect, test, type TestContext } from 'vitest';
 import { FRONTEND } from './nested-runs';
 
 const { packageManager, scripts } = JSON.parse(readFileSync(join(FRONTEND, 'package.json'), 'utf8')) as {
@@ -18,17 +18,18 @@ const { packageManager, scripts } = JSON.parse(readFileSync(join(FRONTEND, 'pack
   scripts: Record<string, string>;
 };
 
-const SAILS = {
-  name: 'sails',
-  version: '0.0.0',
-  exports: { '.': './src/index.ts' },
-  files: ['src', '!src/**/*.test.ts'],
-};
+const TOOL = readFileSync(join(FRONTEND, 'node_modules/pilot-ui/src/libraries.js'), 'utf8');
 
-/** An app that has the sails installed as they stand, and what changes them. */
+/** What the library's package.json gives out: with the tool, or as it was before. */
+const manifest = (exports: Record<string, string>) => JSON.stringify({ name: 'pilot-ui', version: '0.0.0', type: 'module', exports, files: ['src'] });
+const WITH_IT = manifest({ './libraries': './src/libraries.js' });
+const BEFORE_IT = manifest({ '.': './src/index.ts' });
+
+/** An app with this frontend's libraries.ts, beside the pilot-ui that it takes; nothing is installed yet. */
 function harbour({ onTestFinished }: TestContext) {
-  const dir = mkdtempSync(join(tmpdir(), 'libraries-'));
+  const dir = mkdtempSync(join(tmpdir(), 'first-copy-'));
   onTestFinished(() => rmSync(dir, { recursive: true }));
+  const app = join(dir, 'app');
   const write = (file: string, text: string) => {
     const path = join(dir, file);
     mkdirSync(dirname(path), { recursive: true });
@@ -36,106 +37,76 @@ function harbour({ onTestFinished }: TestContext) {
     rmSync(path, { force: true });
     writeFileSync(path, text);
   };
-  const app = join(dir, 'app');
-  write('sails/package.json', JSON.stringify(SAILS));
-  write('sails/src/index.ts', "export * from './hoist';\n");
-  write('sails/src/hoist.ts', 'export const hoist = 1;\n');
-  write('sails/src/hoist.test.ts', '// The first test\n');
-  write('app/package.json', JSON.stringify({ name: 'app', packageManager, dependencies: { sails: 'file:../sails' } }));
-  execFileSync('pnpm', ['install', '--no-frozen-lockfile'], { cwd: app, stdio: 'ignore' });
+  write('pilot-ui/package.json', WITH_IT);
+  write('pilot-ui/src/libraries.js', TOOL);
+  write('app/package.json', JSON.stringify({ name: 'app', type: 'module', packageManager, dependencies: { 'pilot-ui': 'file:../pilot-ui' } }));
+  copyFileSync(join(FRONTEND, 'libraries.ts'), join(app, 'libraries.ts'));
+  const pnpm = (...args: string[]) => execFileSync('pnpm', args, { cwd: app, stdio: 'ignore' });
+  pnpm('install', '--lockfile-only');
 
-  const copy = (file: string) => join(app, 'node_modules/sails', file);
+  const copy = (file: string) => join(app, 'node_modules/pilot-ui', file);
   return {
-    app,
     write,
-    remove: (file: string) => rmSync(join(dir, file), { recursive: true }),
+    remove: (file: string) => rmSync(join(dir, file)),
+    install: () => pnpm('install', '--frozen-lockfile'),
+    /** Runs libraries.ts, as a script's `pre` does. */
+    bring: () => execFileSync(process.execPath, ['libraries.ts'], { cwd: app, stdio: 'ignore' }),
     has: (file: string) => existsSync(copy(file)),
     copied: (file: string) => readFileSync(copy(file), 'utf8'),
     /** Which folder it is on the disk: every install makes a new one. */
     installed: () => statSync(copy('src')).ino,
-    /** Vite's settings as it starts to serve the app, or to preview its build. */
-    starts: ({ isPreview = false } = {}) =>
-      resolveConfig({ root: app, configFile: false, plugins: [librariesAsTheyStand(app)] }, 'serve', 'development', 'development', isPreview),
   };
 }
 
-const HAS_CHANGED = /^sails in node_modules is not the library as it stands now\. Run in .+\/app: cexec modern-app pnpm install --frozen-lockfile/;
+test('A checkout that has nothing installed gets the libraries in, and nothing is installed again after that', (context) => {
+  const { bring, copied, installed } = harbour(context);
 
-describe('A library that changed since the install', () => {
-  test('stops Vite until it is brought in: a file replaced, one added and one removed', async (context) => {
-    const { app, write, remove, has, copied, starts } = harbour(context);
-    await starts();
+  bring();
 
-    write('sails/src/hoist.ts', 'export const hoist = 2;\n');
-    await expect(starts()).rejects.toThrow(HAS_CHANGED);
-    bringLibraries(app);
-    expect(copied('src/hoist.ts')).toBe('export const hoist = 2;\n');
-    await starts();
-
-    write('sails/src/knots/reef.ts', 'export const reef = 1;\n');
-    await expect(starts()).rejects.toThrow(HAS_CHANGED);
-    bringLibraries(app);
-    expect(copied('src/knots/reef.ts')).toBe('export const reef = 1;\n');
-    await starts();
-
-    remove('sails/src/hoist.ts');
-    await expect(starts()).rejects.toThrow(HAS_CHANGED);
-    bringLibraries(app);
-    expect(has('src/hoist.ts')).toBe(false);
-    await starts();
-  });
-
-  test('is brought in where its package.json changed, and where it was never installed', async (context) => {
-    const { app, write, remove, has, copied, starts } = harbour(context);
-
-    write('sails/package.json', JSON.stringify({ ...SAILS, exports: { './hoist': './src/hoist.ts' } }));
-    await expect(starts()).rejects.toThrow(HAS_CHANGED);
-    bringLibraries(app);
-    expect(copied('package.json')).toContain('./hoist');
-
-    remove('app/node_modules');
-    await expect(starts()).rejects.toThrow(HAS_CHANGED);
-    bringLibraries(app);
-    expect(has('src/hoist.ts')).toBe(true);
-    await starts();
-  });
-
-  test('has other words of its own for Vite, whose cache and the browser’s go by them', async (context) => {
-    const { app, write } = harbour(context);
-    const { name } = librariesAsTheyStand(app);
-    expect(librariesAsTheyStand(app).name).toBe(name);
-    write('sails/src/hoist.ts', 'export const hoist = 2;\n');
-    expect(librariesAsTheyStand(app).name).not.toBe(name);
-  });
-
-  test('stops no preview, which serves what was built', async (context) => {
-    const { write, starts } = harbour(context);
-    write('sails/src/hoist.ts', 'export const hoist = 2;\n');
-    await starts({ isPreview: true });
-  });
+  expect(copied('src/libraries.js')).toBe(TOOL);
+  const first = installed();
+  bring();
+  expect(installed()).toBe(first);
 });
 
-test('A library that is what it was is not installed again, nor for a test of its own, which no app gets', async (context) => {
-  const { app, write, installed, starts } = harbour(context);
-  const before = installed();
-  bringLibraries(app);
-  write('sails/src/hoist.test.ts', '// Another test\n');
-  bringLibraries(app);
-  expect(installed()).toBe(before);
-  await starts();
+test('A copy of pilot-ui from before it brought the libraries in is replaced by one that does', (context) => {
+  const { write, remove, install, bring, has, copied } = harbour(context);
+  write('pilot-ui/package.json', BEFORE_IT);
+  write('pilot-ui/src/index.ts', 'export const sails = 1;\n');
+  remove('pilot-ui/src/libraries.js');
+  install();
+  write('pilot-ui/package.json', WITH_IT);
+  write('pilot-ui/src/libraries.js', TOOL);
+  expect(has('src/libraries.js')).toBe(false);
+
+  bring();
+
+  expect(copied('package.json')).toBe(WITH_IT);
+  expect(copied('src/libraries.js')).toBe(TOOL);
 });
 
-test('Vite bundles no library ahead, and each package that one brings', async (context) => {
-  const { app, write, starts } = harbour(context);
-  write('sails/package.json', JSON.stringify({ ...SAILS, dependencies: { '@knots/reef': '^1.0.0', twine: '^2.0.0' }, peerDependencies: { react: '^19.0.0' } }));
-  // As an install leaves it, which would ask the registry for the two.
-  rmSync(join(app, 'node_modules/sails/package.json'));
-  writeFileSync(join(app, 'node_modules/sails/package.json'), readFileSync(join(app, '../sails/package.json')));
+test('A copy whose own way to bring them in is broken, or goes by another name, is replaced as the library is mended', (context) => {
+  const { write, install, bring, copied } = harbour(context);
+  for (const broken of ['export function bringLibraries( {\n', 'export function fetchLibraries() {}\n']) {
+    write('pilot-ui/src/libraries.js', broken);
+    install();
+    expect(copied('src/libraries.js')).toBe(broken);
+    write('pilot-ui/src/libraries.js', TOOL);
 
-  const { optimizeDeps } = await starts();
+    bring();
 
-  expect(optimizeDeps.exclude).toEqual(['sails']);
-  expect(optimizeDeps.include).toEqual(['sails > @knots/reef', 'sails > twine']);
+    expect(copied('src/libraries.js')).toBe(TOOL);
+  }
+});
+
+test('A copy that has it brings in what changed since', (context) => {
+  const { write, install, bring, copied } = harbour(context);
+  install();
+  write('pilot-ui/src/index.ts', 'export const sails = 2;\n');
+
+  bring();
+
+  expect(copied('src/index.ts')).toBe('export const sails = 2;\n');
 });
 
 test('Each script of this frontend’s that reads a library brings it in first', () => {

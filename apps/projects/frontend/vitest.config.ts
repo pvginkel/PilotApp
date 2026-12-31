@@ -2,8 +2,8 @@ import type { Plugin, PluginOption } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import type { BrowserInstanceOption } from 'vitest/node';
+import { librariesOf } from 'pilot-ui/libraries';
 import { commands, noTimersModule } from 'pilot-ui/testing/settings';
-import { librariesOf } from './libraries';
 import { dependencies } from './package.json';
 import appConfig from './vite.config';
 import { listedTests } from './src/testing/listed-tests';
@@ -63,7 +63,7 @@ const chromium = (name: 'browser' | 'touch', screen: { hasTouch?: boolean } = {}
 });
 
 // What runs in no page, Tailwind's and the router's build tools, and the libraries, which are never bundled
-// ahead: vite.config.ts has the packages that they bring (libraries.ts).
+// ahead: vite.config.ts has the packages that they bring (librariesAsTheyStand).
 const NOT_BUNDLED = new Set([
   '@tailwindcss/vite',
   '@tanstack/router-cli',

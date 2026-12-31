@@ -1,5 +1,5 @@
 import type { PluginOption } from 'vite'
-import { librariesAsTheyStand } from './libraries'
+import { librariesAsTheyStand } from 'pilot-ui/libraries'
 import { buildCommit } from './vite-build-commit'
 import { appIcons } from './vite-icons'
 
