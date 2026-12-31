@@ -29,7 +29,7 @@ HOLDER = "projects"
 """What this app is called among those that hold leases."""
 
 EVERY_SECONDS = 180.0
-"""How long after a list that the timer asked for it asks for the next."""
+"""How long after the start the timer asks for a list, and after each for the next."""
 
 
 class LeaseSender:
@@ -49,7 +49,8 @@ class LeaseSender:
             supervisor: Runs the loop and the timer from STARTUP
             lease_registrations: Gives each list
             agents: Takes it
-            every: Seconds between two lists of the timer's
+            every: Seconds from the start to the timer's first list, and from each to the
+                next
             clock: Seconds on a clock that only moves forward
         """
         self._supervisor = supervisor
@@ -57,7 +58,8 @@ class LeaseSender:
         self._agents = agents
         self._every = every
         self._clock = clock
-        self._due_at: float | None = None
+        # The start has a list of its own, the reconcile's.
+        self._due_at = clock() + every
         supervisor.register_job(
             LEASES, needs_controller=False, reconcile=lambda db: self.ask()
         )
@@ -88,6 +90,6 @@ class LeaseSender:
 
     def _on_the_tick(self, db: Session) -> None:
         now = self._clock()
-        if self._due_at is None or now >= self._due_at:
+        if now >= self._due_at:
             self._due_at = now + self._every
             self.ask()

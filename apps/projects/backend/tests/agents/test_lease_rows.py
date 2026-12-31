@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from flask import Flask
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.calls import Agents, ListedLease
@@ -244,6 +245,25 @@ class TestAtOnce:
             wait_until(lambda: lock_waits(container) == 1, "the list waiting")
             with scoped_session(container) as db:
                 assert leases(db) == []
+
+        assert listed.result().taken
+
+    def test_a_list_has_no_lease_locked_while_it_waits_for_an_environment(
+        self, container: ServiceContainer
+    ) -> None:
+        """Whoever has the environment may go on to a lease of the holder's: it gives it
+        one there. Were the two locked the other way about, both would wait for good."""
+        agents: Agents = container.agents()
+        waiting = _lease(None, repo="example/Example")
+        agents.take_leases(HOLDER, 1, [waiting])
+        with container.session_maker()() as start:
+            lock_environment(start, "env-a")
+            listed = in_thread(
+                lambda: agents.take_leases(HOLDER, 2, [waiting, _lease()])
+            )
+            wait_until(lambda: lock_waits(container) == 1, "the list waiting")
+
+            assert start.scalars(select(Lease).with_for_update(nowait=True)).one()
 
         assert listed.result().taken
 

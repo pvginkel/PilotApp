@@ -153,8 +153,7 @@ class TestWhenAListGoesOut:
         before = _last_list(container)
         lifecycle.fire_startup()
         reconciled(supervisor)
-        wait_until(lambda: _last_list(container) > before, "the first lists")
-        _settled(lambda: _last_list(container))
+        wait_until(lambda: _last_list(container) > before, "the start's list")
         # Nothing asks for this one: the sender follows no session here.
         _place(container, "badge")
         first = _last_list(container)
