@@ -1,7 +1,7 @@
 # The image of Core's page server, pilot-core-ui: NGINX, which passes on what is another
 # app's and Core's own API, and the frontend's build, which no address leads to. Its build
-# context is the repository's root, not this folder, so that it can take a library of the
-# top-level libs/. Such a library gets a COPY here and a line in Dockerfile.dockerignore.
+# context is the repository's root, not this folder, since the frontend takes libraries of
+# the top-level libs/. Each has a COPY here and its lines in Dockerfile.dockerignore.
 
 # The build image (DockerImages, modern-app-frontend-build) carries Node, curl
 # and corepack; corepack runs the pnpm that package.json's packageManager names.
@@ -13,6 +13,9 @@ ARG BUILD_CACHE_URL
 # The frontend's place in the repository, so that the path to a library in its
 # package.json and its lock leads to the same place here.
 WORKDIR /src/apps/core/frontend
+
+# The libraries, which the install copies into node_modules
+COPY libs/react/pilot-ui /src/libs/react/pilot-ui
 
 # Copy package files for dependency caching
 COPY apps/core/frontend/package.json apps/core/frontend/pnpm-lock.yaml ./

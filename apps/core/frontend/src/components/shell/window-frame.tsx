@@ -1,0 +1,11 @@
+/** The page's frame, which fills the window at every step of the UI's size (`h-window`), whatever stands in it. It never scrolls itself. */
+
+import type { ReactNode } from 'react';
+
+export function WindowFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex h-window flex-col overflow-hidden" data-testid="app-shell.root">
+      {children}
+    </div>
+  );
+}

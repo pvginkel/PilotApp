@@ -1,14 +1,16 @@
 /**
- * App-specific theme overrides.
- * App-owned — not overwritten by template updates.
+ * The page's styles over the template's: the library's (pilot-ui's styles.css), which has the colours, the type
+ * and the shared parts, and over them the page's own.
+ * App-owned: copier writes it once and never updates it.
  *
- * Override CSS custom properties defined in index.css to set brand colors.
- * Add app-specific utilities with @utility directives.
- *
- * Example:
- *   @layer base {
- *     :root {
- *       --primary: 200 80% 50%;
- *     }
- *   }
+ * The theme is the page's `data-theme`, set before the first render (src/lib/look.ts). The library's tokens are
+ * unlayered, so they win over index.css's layered ones, its `prefers-color-scheme: dark` block included. Before
+ * the script runs no `data-theme` is set and index.css's tokens follow the system's.
  */
+@import "pilot-ui/styles.css";
+
+/* The window's height under the page's zoom: a viewport unit is zoomed as any length is, so the page's
+   frame divides it by the zoom to fill the window. */
+@utility h-window {
+  height: calc(100dvh / var(--zoom));
+}
