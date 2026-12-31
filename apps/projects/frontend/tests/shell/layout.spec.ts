@@ -4,9 +4,9 @@
  * on a wide window the column beside the centre again. What the drawer and the bars look like, where
  * they stand and how the drawer moves are src/components/shell/desk-frame.browser.test.tsx's and
  * phone-frame.browser.test.tsx's, and which of the three frames a window has
- * src/hooks/use-phone.browser.test.tsx's. The browser's own bar takes the bottom tabs' tint on a phone,
+ * src/hooks/use-narrow.browser.test.tsx's. The browser's own bar takes the bottom tabs' tint on a phone,
  * by the theme-colors the page is served with, and the top bar's off it; that a head and the tabs are
- * that tint is tab-line.browser.test.tsx's. That a phone's keyboard shrinks the app rather than panning
+ * that tint is phone-tabs-marks.browser.test.tsx's. That a phone's keyboard shrinks the app rather than panning
  * it is src/index-html.test.ts's.
  */
 

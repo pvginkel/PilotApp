@@ -15,7 +15,7 @@ import { block, item, option, prose, timeline } from '@/testing/timeline';
 
 /** The last step's zoom, 110 %. */
 const ZOOM = 33 / 30;
-/** A phone's zoom until a size is picked, 107 % (src/lib/zoom.ts). */
+/** A phone's zoom until a size is picked, 107 % (pilot-ui's size.ts). */
 const PHONE_ZOOM = 32 / 30;
 
 const TENT = block({ options: [option('Dome', { text: 'up in five minutes' }), option('Tunnel')] });

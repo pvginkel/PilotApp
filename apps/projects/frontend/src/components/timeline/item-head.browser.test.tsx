@@ -397,7 +397,7 @@ describe('An action’s copy', () => {
 });
 
 describe('On a phone an urgent item’s head, for the other person, of every kind', () => {
-  // A phone's zoom until a step is picked (src/lib/zoom.ts): a length of the page's in the window's pixels.
+  // A phone's zoom until a step is picked (pilot-ui's size.ts): a length of the page's in the window's pixels.
   const PHONE_ZOOM = 32 / 30;
   const urgent = (over: Partial<TimelineItem>) => item({ urgent: true, for_user: BEN, ...over });
   const HEADS: Record<string, TimelineItem> = {

@@ -5,8 +5,7 @@
  */
 
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { BusyIcon, ScrollBar } from 'pilot-ui';
-import { usePress } from '@/hooks/use-press';
+import { BusyIcon, ScrollBar, usePress } from 'pilot-ui';
 
 interface HandlePageProps {
   /** What the field starts with. */

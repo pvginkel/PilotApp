@@ -5,7 +5,7 @@
  * that is not paused, the pause glyph showing under the pointer, and Resume for one paused or
  * pausing, the play glyph showing there, each in the primary with its glyph and no mark of Pilot's
  * work (F59.3); while it asks, the icon holds that glyph on its hover's tint. The act is a press
- * that writes, one at a time across the app (use-press.ts), its spinner in the question until the
+ * that writes, one at a time across the app (pilot-ui's use-press.ts), its spinner in the question until the
  * list is read again, the question dropped then, the focus back on the icon. On any touch screen a
  * tap acts only where its own point lies inside the icon: Chromium hands the icon a tap from a few
  * pixels beside it too, and that one opens the project, as a tap on the tile does. An archived
@@ -15,8 +15,7 @@
 
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent } from 'react';
 import { Pause, Play, type LucideIcon } from 'lucide-react';
-import { AskPop, useAsk } from 'pilot-ui';
-import { usePress } from '@/hooks/use-press';
+import { AskPop, useAsk, usePress } from 'pilot-ui';
 import type { ProjectTab as Project } from '@/hooks/use-projects';
 import { usePostProjectsTransitionsByProjectId } from '@/lib/api/generated/hooks';
 import { UNTIL_READ } from '@/lib/api/until-read';

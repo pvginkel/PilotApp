@@ -7,7 +7,7 @@
 import { FolderKanban, MessageSquareText } from 'lucide-react';
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { TabLine } from '@/components/shared/tab-line';
+import { TabLine } from 'pilot-ui';
 import { DeskBody } from '@/components/shell/desk-frame';
 import { HomeHeadFrame } from '@/components/shell/home-head';
 import { PhoneBody } from '@/components/shell/phone-frame';
@@ -52,6 +52,7 @@ const Phone = () => (
         ]}
         shown="projects"
         onTab={() => undefined}
+        keyboardUp={false}
         testId="home.tabs"
       />
     </div>

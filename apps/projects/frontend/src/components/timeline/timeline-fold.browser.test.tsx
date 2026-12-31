@@ -8,7 +8,7 @@ import { feedOf, ITEM_MARGIN } from '@/testing/feed';
 import { ADA } from '@/testing/on-timeline';
 import { item, prose, timeline } from '@/testing/timeline';
 
-/** A phone's zoom until a size is picked, 107 % (src/lib/zoom.ts). */
+/** A phone's zoom until a size is picked, 107 % (pilot-ui's size.ts). */
 const PHONE_ZOOM = 32 / 30;
 
 const LONG = Array.from({ length: 12 }, (_, index) => `Paragraph ${index + 1}: tie the tent down before the wind turns.`).join('\n\n');

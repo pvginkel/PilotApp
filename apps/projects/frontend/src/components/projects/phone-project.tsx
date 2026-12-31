@@ -20,17 +20,18 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Files, FileText, List, ListChecks, MessagesSquare, type LucideIcon } from 'lucide-react';
+import { TabLine } from 'pilot-ui';
 import { ProjectChat } from '@/components/chat/project-chat';
 import { PhonePanel } from '@/components/panel/panel';
 import { CreateProject } from '@/components/projects/create-project';
 import { PhoneHead } from '@/components/projects/phone-head';
 import { PlanPage } from '@/components/projects/plan-popover';
-import { TabLine } from '@/components/shared/tab-line';
 import { Timeline } from '@/components/timeline/timeline';
 import { useChatDot } from '@/hooks/use-chats';
 import { discussIn, DiscussContext } from '@/hooks/use-discuss';
 import { DraftBlockContext, goToDraftBlock, useDraftLanding, type DraftLanding } from '@/hooks/use-draft-place';
 import { goToChat, InChatContext, type ChatPlace } from '@/hooks/use-in-chat';
+import { useKeyboardUp } from '@/hooks/use-keyboard';
 import { usePanelDocuments } from '@/hooks/use-panel';
 import { goToPlan, isOwnNote, usePlanLanding, type PlanLanding, type PlanPlace } from '@/hooks/use-plan-place';
 import { DRAFT_TABS, PhoneViewContext, PROJECT_TABS, usePhoneTab, type PhoneTab } from '@/hooks/use-phone-tab';
@@ -145,8 +146,8 @@ export function PhoneTabs({ draft, tab, count, unread, onTab }: PhoneTabsProps) 
   const tabs = (draft ? DRAFT_TABS : PROJECT_TABS).map((key) => ({
     key,
     ...(key === 'timeline' && draft ? TABS.chat : TABS[key]),
-    dot: key === 'chat' && unread,
+    dot: key === 'chat' && unread ? 'a reply unread' : undefined,
     count: key === 'documents' ? count : 0,
   }));
-  return <TabLine label="The project" tabs={tabs} shown={tab} onTab={onTab} testId="project.tabs" />;
+  return <TabLine label="The project" tabs={tabs} shown={tab} onTab={onTab} keyboardUp={useKeyboardUp()} testId="project.tabs" />;
 }

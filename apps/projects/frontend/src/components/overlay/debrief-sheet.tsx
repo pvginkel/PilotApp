@@ -16,14 +16,13 @@
 import { useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, ChevronRight, NotebookPen } from 'lucide-react';
-import { smoothly, Time } from 'pilot-ui';
+import { smoothly, Time, usePhone } from 'pilot-ui';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { scrollToIn } from '@/components/overlay/scroll-to';
 import { LinkedText } from '@/components/shared/linked-text';
 import { Markdown } from '@/components/shared/markdown';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
-import { usePhone } from '@/hooks/use-phone';
 import { useShownProject } from '@/hooks/use-project-address';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
 import type { components } from '@/lib/api/generated/types';

@@ -22,6 +22,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { createFileRoute, Outlet, useRouterState } from '@tanstack/react-router';
 import { useUsageTold } from 'pilot-agents-ui';
+import { usePhone } from 'pilot-ui';
 import { LinksProvider } from '@/components/shared/linked-text';
 import { ConnectionTint } from '@/components/shell/connection-tint';
 import { DeskFrame } from '@/components/shell/desk-frame';
@@ -32,18 +33,15 @@ import { useAppPage } from '@/hooks/use-app-page';
 import { useConditions } from '@/hooks/use-conditions';
 import { useNarrow } from '@/hooks/use-narrow';
 import { useNotificationClosing } from '@/hooks/use-notification-closing';
-import { usePhone } from '@/hooks/use-phone';
 import { useProjectEvents } from '@/hooks/use-project-events';
 import { useScreens } from '@/hooks/use-screens';
 import { isPerson, PersonProvider, useSelf } from '@/hooks/use-self';
 import { useKeysListKey } from '@/lib/keys';
+import { startLook } from '@/lib/look';
 import { screenShown } from '@/lib/screen-reads';
 import { registerServiceWorker } from '@/lib/service-worker';
-import { startTheme } from '@/lib/theme';
-import { startSize } from '@/lib/zoom';
 
-startTheme();
-startSize();
+startLook();
 registerServiceWorker();
 
 const ChatScreen = lazy(() => import('@/components/chats/chat-screen').then((module) => ({ default: module.ChatScreen })));

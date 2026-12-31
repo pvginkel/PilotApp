@@ -10,12 +10,11 @@
 
 import { useRef, useState } from 'react';
 import { Archive, ArchiveRestore, BotOff, Ellipsis, Flag, RotateCcw, UserMinus, UserPlus, type LucideIcon } from 'lucide-react';
-import { ConfirmDialog, Menu, MenuItem } from 'pilot-ui';
+import { ConfirmDialog, Menu, MenuItem, usePress } from 'pilot-ui';
 import { AutopilotRow } from '@/components/projects/autopilot';
 import { AutopilotDialog } from '@/components/projects/autopilot-dialog';
 import { LinkedText } from '@/components/shared/linked-text';
 import type { AutopilotFlip } from '@/hooks/use-autopilot-flip';
-import { usePress } from '@/hooks/use-press';
 import type { ProjectHead as Project } from '@/hooks/use-projects';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -141,7 +140,7 @@ interface StandingMenuProps extends ProjectMenuProps {
 /** The menu itself, its items by the project's standing, with its toasts and its dialogs. */
 export function StandingMenu({ project, autopilot, onJoin, onLeave, onTransition }: StandingMenuProps) {
   const { showSuccess } = useToast();
-  // Each is a press that writes, one at a time across the app (use-press.ts).
+  // Each is a press that writes, one at a time across the app (pilot-ui's use-press.ts).
   const press = usePress();
   const [asking, setAsking] = useState<Ask | null>(null);
   // The item that opened a dialog is gone once it is chosen: the focus goes back to the menu's button.

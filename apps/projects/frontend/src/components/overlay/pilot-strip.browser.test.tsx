@@ -23,7 +23,7 @@ import { documentOf, sheetOf } from '@/testing/sheet';
 import { pilotsNote, work } from '@/testing/timeline';
 import { writes } from '@/testing/writes';
 
-/** A phone's zoom until a size is picked (src/lib/zoom.ts): a length of the page's in the window's pixels. */
+/** A phone's zoom until a size is picked (pilot-ui's size.ts): a length of the page's in the window's pixels. */
 const PHONE_ZOOM = 32 / 30;
 
 const PASS = { id: '00000000-0000-4000-8000-0000000000b5', title: 'Pre-ruling the trip' };

@@ -5,8 +5,8 @@
  * home, one typed into a page already open on that page; a chat's view an entry over the list, which
  * keeps its scroll while a view lies over it (F175.3), the home's tab line out of view; and a reply
  * marking its row and Chat's tab while the list shows, nothing in sight while a view shows. The tab
- * line as it is drawn is home-tabs.browser.test.tsx's, its dot tab-line.browser.test.tsx's, and Chat's
- * list as a page of the home chat-list.browser.test.tsx's.
+ * line as it is drawn, its dot with it, is home-tabs.browser.test.tsx's, and Chat's list as a page of
+ * the home chat-list.browser.test.tsx's.
  *
  * The worker's backend holds every chat its earlier specs made, everyone's, so a spec reads the rows
  * it made, which stand first, being the newest.

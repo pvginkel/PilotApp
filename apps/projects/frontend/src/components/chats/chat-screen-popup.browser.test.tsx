@@ -11,13 +11,13 @@ import { useRef, useState } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import { expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { usePhone } from 'pilot-ui';
 import { ChatListFrame } from '@/components/chats/chat-list';
 import { ConversationHeadFrame, NewChatTitles } from '@/components/chats/chat-screen';
 import { ChatsFrame } from '@/components/chats/chats-frame';
 import { EnvPickerSheet } from '@/components/environments/env-picker';
 import { HomeTabLine } from '@/components/shell/home-tabs';
 import { useChatAddress, useEnvironmentsPopup, useLastChat, usePhoneHistory, usePickers } from '@/hooks/use-chat-screen';
-import { usePhone } from '@/hooks/use-phone';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { EnvsOn } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
@@ -25,7 +25,7 @@ import { mount } from '@/testing/mount';
 import { scaleOf } from '@/testing/prose';
 import '@/components/chats/chats.css';
 
-/** A phone's zoom until a size is picked, 107 % (src/lib/zoom.ts). */
+/** A phone's zoom until a size is picked, 107 % (pilot-ui's size.ts). */
 const PHONE_ZOOM = 32 / 30;
 
 const FLEET = [environment('camp'), environment('store', { managed_by: 'pilot' })];

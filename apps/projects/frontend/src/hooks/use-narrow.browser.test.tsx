@@ -1,13 +1,13 @@
 /**
- * What tells a phone apart (use-phone.ts, use-narrow.ts; F98.2, F98.3): a window under 744 px, or a
- * screen under 600 px either way, so that a phone on its side is one still and never at the narrow
- * width, which a window from 744 px on a desktop's screen is, however short.
+ * What tells the narrow width from a phone (use-narrow.ts, pilot-ui's use-phone.ts; F98.2, F98.3): a
+ * window from 744 px on a desktop's screen is narrow, however short, and one under it a phone's; a phone on
+ * its side, whose screen is under 600 px one way, is one still and never at the narrow width.
  */
 
 import { describe, expect, onTestFinished, test } from 'vitest';
 import { cdp, page } from 'vitest/browser';
+import { usePhone } from 'pilot-ui';
 import { useNarrow } from '@/hooks/use-narrow';
-import { usePhone } from '@/hooks/use-phone';
 import { mount } from '@/testing/mount';
 
 function Frame() {

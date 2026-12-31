@@ -218,7 +218,7 @@ class ChatListPage {
   }
 }
 
-/** The widest window that is a phone's on a desktop's screen (`use-phone.ts`). */
+/** The widest window that is a phone's on a desktop's screen (pilot-ui's use-phone.ts). */
 const PHONE_WIDTH = 743;
 
 /**

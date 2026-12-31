@@ -5,11 +5,10 @@
 
 import { describe, expect, test } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
-import { BusyIcon } from 'pilot-ui';
+import { BusyIcon, usePress } from 'pilot-ui';
 import { CopyButton } from '@/components/shared/copy-button';
 import { LinkedText } from '@/components/shared/linked-text';
 import { ItemHead } from '@/components/timeline/item-head';
-import { usePress } from '@/hooks/use-press';
 import { linker } from '@/lib/links';
 import { copies } from 'pilot-ui/testing/clipboard';
 import { advance, setDate, stopClock } from 'pilot-ui/testing/clock';

@@ -14,10 +14,9 @@
 
 import { ChevronDown, Play } from 'lucide-react';
 import { overruleWords } from 'pilot-agents-ui';
-import { clockFormat, formatTime, Popover, StartsWork, Time, useToday } from 'pilot-ui';
+import { clockFormat, formatTime, Popover, StartsWork, Time, usePress, useToday } from 'pilot-ui';
 import type { Condition } from '@/hooks/use-conditions';
 import type { MakeOverrule, OverruleKind } from '@/hooks/use-overrule';
-import { usePress } from '@/hooks/use-press';
 import { useToast } from '@/hooks/use-toast';
 import { conditionLine } from '@/lib/utils/status-labels';
 

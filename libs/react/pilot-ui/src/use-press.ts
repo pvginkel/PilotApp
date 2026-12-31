@@ -1,7 +1,7 @@
 /**
- * The app's one press that writes (F148): from a press until its write settles, another press that
+ * The page's one press that writes (F148): from a press until its write settles, another press that
  * writes does nothing, wherever it is on the page. Its button is disabled from the press, and its
- * icon turns to the spinner once it has waited (pilot-ui's busy-icon.tsx).
+ * icon turns to the spinner once it has waited (busy-icon.tsx).
  */
 
 import { useState, useSyncExternalStore } from 'react';
@@ -28,7 +28,7 @@ const set = (next: Hold | null) => {
 
 interface Press {
   /**
-   * Runs `write` as the app's one press, under `key`, and answers its promise; while another press
+   * Runs `write` as the page's one press, under `key`, and answers its promise; while another press
    * waits, it does nothing and answers null.
    */
   run: <T>(write: () => Promise<T>, key?: string) => Promise<T> | null;

@@ -9,6 +9,7 @@
 
 import { expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
+import { usePhone } from 'pilot-ui';
 import { ChatColumn } from '@/components/chat/chat-column';
 import { NOWHERE } from '@/components/chat/composer';
 import { ConversationHeadFrame, NewChatTitles, PickedLine } from '@/components/chats/chat-screen';
@@ -16,7 +17,6 @@ import { EnvPickerSheet } from '@/components/environments/env-picker';
 import { useChatAddress, usePickers } from '@/hooks/use-chat-screen';
 import type { FoldersRead } from '@/hooks/use-folder-pick';
 import { useNewChat } from '@/hooks/use-new-chat';
-import { usePhone } from '@/hooks/use-phone';
 import type { FleetEnvironment } from '@/lib/fleet';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { Box } from '@/testing/chat';

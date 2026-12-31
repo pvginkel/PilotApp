@@ -10,15 +10,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { LogOut, UserRound } from 'lucide-react';
-import { Avatar, Menu, MenuItem } from 'pilot-ui';
+import { Avatar, Menu, MenuItem, SIZES, THEMES, usePhone, useSetting, useSize, type Theme } from 'pilot-ui';
 import { useAuthContext } from '@/contexts/auth-context';
 import { useSignOut } from '@/hooks/use-device-notifications';
-import { usePhone } from '@/hooks/use-phone';
 import { OVER_HOME } from '@/hooks/use-phone-home';
 import { isPerson, type Self } from '@/hooks/use-self';
-import { THEMES, type Theme } from '@/lib/browser-state';
-import { useTheme } from '@/lib/theme';
-import { SIZES, useSize } from '@/lib/zoom';
+import { SIZE, THEME } from '@/lib/look';
 
 const THEME_LABELS: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 
@@ -47,7 +44,7 @@ interface AvatarMenuProps {
 
 /** The avatar and the menu it opens. */
 export function AvatarMenu({ self, onProfile, onSignOut }: AvatarMenuProps) {
-  const [theme, chooseTheme] = useTheme();
+  const [theme, chooseTheme] = useSetting(THEME);
   const name = self.name ?? 'Unknown User';
   return (
     <Menu
@@ -105,13 +102,13 @@ export function AvatarMenu({ self, onProfile, onSignOut }: AvatarMenuProps) {
 }
 
 /**
- * The UI's size (src/lib/zoom.ts): a slider between a small A and a large one, its one thumb at the
+ * The UI's size (pilot-ui's size.ts): a slider between a small A and a large one, its one thumb at the
  * page's step, its track filled in the primary up to the thumb's middle. A tap and the arrows zoom
  * the page at once; a drag moves the thumb alone and zooms the page once let go, so that the page
  * does not scale under the pointer.
  */
 export function SizeSlider() {
-  const [size, choose] = useSize();
+  const [size, choose] = useSize(SIZE);
   /** The step a drag holds the thumb at, before it is let go. */
   const [held, setHeld] = useState<number | null>(null);
   const range = useRef<HTMLInputElement>(null);

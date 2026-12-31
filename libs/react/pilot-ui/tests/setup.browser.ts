@@ -4,17 +4,12 @@
  */
 
 /// <reference types="vite/client" />
+import { startTheme } from '../src/page-theme';
 import { failOnFaults } from '../src/testing/faults';
 import { startAfresh } from '../src/testing/page';
 import { zoomPage } from '../src/zoom';
 import './page.css';
 
-const dark = matchMedia('(prefers-color-scheme: dark)');
-const followTheSystem = () => {
-  document.documentElement.dataset.theme = dark.matches ? 'dark' : 'light';
-};
-
-followTheSystem();
-dark.addEventListener('change', followTheSystem);
+startTheme({ read: () => 'system', onChange: () => () => {} });
 failOnFaults();
 startAfresh(() => zoomPage(1));

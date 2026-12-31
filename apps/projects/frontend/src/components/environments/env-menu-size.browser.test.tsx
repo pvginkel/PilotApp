@@ -20,7 +20,7 @@ import { pickSize } from '@/testing/size';
 
 /** The last step's zoom, 110 %. */
 const ZOOM = 33 / 30;
-/** A phone's zoom until a size is picked, 107 % (src/lib/zoom.ts). */
+/** A phone's zoom until a size is picked, 107 % (pilot-ui's size.ts). */
 const PHONE_ZOOM = 32 / 30;
 
 const FLEET = [environment('lab-1'), environment('lab-2')];

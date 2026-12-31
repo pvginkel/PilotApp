@@ -2,13 +2,13 @@
  * A person's answer to a block from the page, and Done on an action without options, with its note
  * (F17.4), as the block's controls take them and show them being saved. In a document the block
  * takes another answer once the screens have read this one back (F32.2), and a draft's ask does as
- * a document's (F47.4). Each is a press that writes, one at a time across the app (use-press.ts),
+ * a document's (F47.4). Each is a press that writes, one at a time across the app (pilot-ui's use-press.ts),
  * its write use-item-writes.ts's.
  */
 
 import { useRef, useState } from 'react';
+import { usePress } from 'pilot-ui';
 import type { Kept } from '@/hooks/use-item-writes';
-import { usePress } from '@/hooks/use-press';
 import type { components } from '@/lib/api/generated/types';
 
 type AnswerBody = components['schemas']['AnswerRequestSchema.bfdf230'];

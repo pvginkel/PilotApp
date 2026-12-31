@@ -7,9 +7,10 @@
  */
 
 import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { SIZES, useSize } from 'pilot-ui';
 import { heldWidth } from '@/hooks/use-drag-line';
 import { useBrowserState } from '@/lib/browser-state';
-import { SIZES, useSize } from '@/lib/zoom';
+import { SIZE } from '@/lib/look';
 
 export const LIST_LEAST = 240;
 
@@ -20,7 +21,7 @@ function subscribe(listener: () => void): () => void {
 
 /** The widest the lists stand: half the window, in the page's pixels at the step it stands at, which a pick changes with no `resize`. */
 export function useListMost(): number {
-  const [step] = useSize();
+  const [step] = useSize(SIZE);
   const room = useSyncExternalStore(subscribe, () => window.innerWidth);
   return Math.floor(room / SIZES[step] / 2);
 }

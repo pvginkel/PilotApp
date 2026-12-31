@@ -21,7 +21,7 @@ import { newToasts } from '@/testing/mount';
 
 type Status = FleetEnvironment['status'];
 
-/** A phone's zoom until a size is picked (src/lib/zoom.ts). */
+/** A phone's zoom until a size is picked (pilot-ui's size.ts). */
 const PHONE_ZOOM = 32 / 30;
 const RESTART_TEXT =
   'The pod is recreated against the on-disk configuration, so running sessions and tool-container state go with it. A configuration the controller refuses is reported without touching the running environment.';

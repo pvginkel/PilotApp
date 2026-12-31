@@ -8,9 +8,8 @@
  */
 
 import { Play } from 'lucide-react';
-import { BusyIcon } from 'pilot-ui';
+import { BusyIcon, usePress } from 'pilot-ui';
 import { ReadyBox } from '@/components/shared/ready-box';
-import { usePress } from '@/hooks/use-press';
 
 /** `onResume` writes the resume, and answers once the timeline is read again. */
 export function ProjectReady({ onResume }: { onResume: () => Promise<void> }) {

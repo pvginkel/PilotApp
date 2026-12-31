@@ -16,7 +16,7 @@
 import type { AnimationEvent, MouseEvent, ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ScrollText, Square } from 'lucide-react';
-import { BusyIcon, Time } from 'pilot-ui';
+import { BusyIcon, Time, usePhone } from 'pilot-ui';
 import { PILOT } from '@/components/chat/party';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { LinkedText } from '@/components/shared/linked-text';
@@ -26,7 +26,6 @@ import { onControl } from '@/components/timeline/line-tap';
 import { Live } from '@/components/timeline/work';
 import { useStopConversation } from '@/hooks/use-conversations';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
-import { usePhone } from '@/hooks/use-phone';
 import { useShownProject } from '@/hooks/use-project-address';
 import type { TimelineConversation } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';

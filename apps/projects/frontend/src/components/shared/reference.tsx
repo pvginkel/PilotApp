@@ -24,11 +24,10 @@ import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, use
 import { createPortal } from 'react-dom';
 import { useNavigate } from '@tanstack/react-router';
 import { Link2Off } from 'lucide-react';
-import { cssPx, useEscape } from 'pilot-ui';
+import { cssPx, isPhone, useEscape } from 'pilot-ui';
 import { ProjectIcon, ThingIcon } from '@/components/shared/thing-icon';
 import { TabMovesContext } from '@/hooks/use-doc-tabs';
 import type { Permalink, Thing } from '@/hooks/use-permalink';
-import { isPhone } from '@/hooks/use-phone';
 import { ShownProjectContext } from '@/hooks/use-project-address';
 import { pressed } from '@/hooks/use-reached';
 import { sizeOf } from '@/lib/file-size';

@@ -10,12 +10,12 @@
 import { useRef } from 'react';
 import { expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { usePhone } from 'pilot-ui';
 import { NOWHERE } from '@/components/chat/composer';
 import { CLAUDE } from '@/components/chat/party';
 import { GoneBar } from '@/components/chats/gone-environment';
 import { EnvPickerSheet, type EnvPick } from '@/components/environments/env-picker';
 import { usePickers } from '@/hooks/use-chat-screen';
-import { usePhone } from '@/hooks/use-phone';
 import type { FleetEnvironment } from '@/lib/fleet';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { Box } from '@/testing/chat';

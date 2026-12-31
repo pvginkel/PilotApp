@@ -4,7 +4,7 @@
  * bar's toggle, its first part, under the bar and behind its scrim, with no rule at its edge, the page
  * behind it darkening as far as it has come in, 30% black in the light theme and 80% in the dark; under
  * reduced motion it comes and goes at once. Which widths are the narrow one is
- * src/hooks/use-phone.browser.test.tsx's; that the app draws the frame by them, and that switching
+ * src/hooks/use-narrow.browser.test.tsx's; that the app draws the frame by them, and that switching
  * projects closes the drawer, tests/shell/layout.spec.ts's.
  */
 

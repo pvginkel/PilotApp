@@ -37,7 +37,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type AnimationEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Check, CircleDashed, FileText, MessagesSquare, ScrollText, StickyNote, TriangleAlert, Undo2, X } from 'lucide-react';
-import { BusyIcon, LAYERS, Time, useDismiss } from 'pilot-ui';
+import { BusyIcon, LAYERS, Time, useDismiss, usePhone } from 'pilot-ui';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { InChatButton } from '@/components/chat/in-chat-button';
 import { LinkButton } from '@/components/shared/link-button';
@@ -73,7 +73,6 @@ import { useDiscuss } from '@/hooks/use-discuss';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useMarkPress } from '@/hooks/use-marks';
-import { usePhone } from '@/hooks/use-phone';
 import { useShownProject } from '@/hooks/use-project-address';
 import {
   blocksOf,

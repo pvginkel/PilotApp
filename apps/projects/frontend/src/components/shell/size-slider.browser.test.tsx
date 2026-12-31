@@ -1,5 +1,5 @@
 /**
- * The UI's size in the profile menu (src/lib/zoom.ts), a slider of five steps, 97 to 110 %: the arrows
+ * The UI's size in the profile menu (pilot-ui's size.ts), a slider of five steps, 97 to 110 %: the arrows
  * and a tap on its track zoom the page at once, a drag moves its thumb alone and zooms the page once it
  * is let go, the pick kept in the browser; Esc is the shell's while it has the focus. What a reload
  * brings back is tests/shell/size.spec.ts's.

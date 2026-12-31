@@ -1,7 +1,7 @@
 /**
  * Auto pilot's flip, which the head's switch and a phone's menu row both press (F4.5): each flip a
  * transition on the record by the person, when they flip it (F4.1), a press that writes, one at a
- * time across the app (`use-press.ts`). Turning it on while confirmations it would have taken are
+ * time across the app (pilot-ui's use-press.ts). Turning it on while confirmations it would have taken are
  * open asks first, in a dialog whose answer turns it on (F4.2, `autopilot-dialog.tsx`). A refused
  * flip reads the project's head again, and where the project already stands as the flip asked, as
  * after a flip from a page left stale, the flip is answered as done and nothing is toasted; any
@@ -11,8 +11,8 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { usePress } from 'pilot-ui';
 import { told } from '@/hooks/use-item-writes';
-import { usePress } from '@/hooks/use-press';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';

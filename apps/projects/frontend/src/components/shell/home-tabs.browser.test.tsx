@@ -1,8 +1,9 @@
 /**
  * The home's tab line on a phone (home-tabs.tsx; F175.5), at the foot of the home and of Chat's list:
- * Projects and Chat, the one showing on its pill, and out of view wherever a view lies over the list.
- * What a tab's press does to the browser's history is tests/chats/phone.spec.ts's, and a tab line's
- * dot, its tint and the keyboard over it components/shared/tab-line.browser.test.tsx's.
+ * Projects and Chat, the one showing on its pill, Chat's dot, and out of view wherever a view lies over the
+ * list. What a tab's press does to the browser's history is tests/chats/phone.spec.ts's, the keyboard over
+ * the line src/hooks/use-keyboard.browser.test.tsx's, and what any tab line does pilot-ui's
+ * tab-line.browser.test.tsx's.
  */
 
 import { expect, test } from 'vitest';
@@ -26,6 +27,18 @@ const home = (
     </div>
   </div>
 );
+
+test('Chat’s tab has its dot while a reply is unread, and says so', async () => {
+  await page.viewport(PHONE.width, PHONE.height);
+  const screen = await mount(<HomeTabLine shown="projects" dot />);
+  const chat = screen.getByTestId('home.tabs.chat');
+  await expect.element(screen.getByTestId('home.tabs.chat.unread')).toBeVisible();
+  await expect.element(chat).toHaveAccessibleName('Chat, a reply unread');
+
+  await screen.rerender(<HomeTabLine shown="projects" dot={false} />);
+  await expect.element(screen.getByTestId('home.tabs.chat.unread')).not.toBeInTheDocument();
+  await expect.element(chat).toHaveAccessibleName('Chat');
+});
 
 test('stands at the home’s foot and at Chat’s list’s, Projects and Chat each its icon over its name, the one showing on its pill; out of view under a view', async () => {
   await page.viewport(PHONE.width, PHONE.height);

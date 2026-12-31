@@ -13,7 +13,7 @@ import { endFlash, feedOf, ITEM_MARGIN } from '@/testing/feed';
 import { ADA } from '@/testing/on-timeline';
 import { block, done, item, prose, timeline } from '@/testing/timeline';
 
-/** A phone's zoom until a size is picked, 107 % (src/lib/zoom.ts). */
+/** A phone's zoom until a size is picked, 107 % (pilot-ui's size.ts). */
 const PHONE_ZOOM = 32 / 30;
 
 const opening = item({ id: 'opening', kind: 'opening', title: 'The trip', body: null, author: ADA, words: 'Plan the camping trip.' });

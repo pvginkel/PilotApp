@@ -7,9 +7,9 @@
 
 import { createFileRoute, Navigate, useRouterState } from '@tanstack/react-router';
 import { FolderKanban } from 'lucide-react';
+import { usePhone } from 'pilot-ui';
 import { PhoneHome } from '@/components/projects/phone-home';
 import { EmptyState } from '@/components/shared/empty-state';
-import { usePhone } from '@/hooks/use-phone';
 import { projectToOpen, useProjectList } from '@/hooks/use-projects';
 import { browserState } from '@/lib/browser-state';
 import { hashOf } from '@/lib/screens';

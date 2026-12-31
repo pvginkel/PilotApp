@@ -17,7 +17,7 @@ import { mount } from '@/testing/mount';
 import { ADA, OnTimeline } from '@/testing/on-timeline';
 import { block, done, item, option, prose } from '@/testing/timeline';
 
-/** A phone's zoom until a size is picked, 107 % (src/lib/zoom.ts): a length of the page's in the window's pixels. */
+/** A phone's zoom until a size is picked, 107 % (pilot-ui's size.ts): a length of the page's in the window's pixels. */
 const PHONE_ZOOM = 32 / 30;
 const AT = '2026-10-20T09:20:00Z';
 const PLACE: ChatPlace = { chat: '00000000-0000-4000-8000-0000000000d1', seq: 2 };

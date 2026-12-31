@@ -10,9 +10,10 @@
 
 import { useRouter } from '@tanstack/react-router';
 import { MessageSquareText } from 'lucide-react';
+import { TabLine } from 'pilot-ui';
 import { ProjectGlyph } from '@/components/shared/project-glyph';
-import { TabLine } from '@/components/shared/tab-line';
 import { useChatTabDot } from '@/hooks/use-chat-tab-dot';
+import { useKeyboardUp } from '@/hooks/use-keyboard';
 import { OVER_HOME } from '@/hooks/use-phone-home';
 import { chatScreenHref } from '@/lib/screens';
 
@@ -27,7 +28,7 @@ export function HomeTabLine({ shown, dot }: { shown: HomeTab; dot: boolean }) {
   const router = useRouter();
   const tabs = [
     { key: 'projects' as const, name: 'Projects', icon: ProjectGlyph },
-    { key: 'chat' as const, name: 'Chat', icon: MessageSquareText, dot },
+    { key: 'chat' as const, name: 'Chat', icon: MessageSquareText, dot: dot ? 'a reply unread' : undefined },
   ];
   const go = (to: HomeTab) => {
     if (to === shown) return;
@@ -37,5 +38,5 @@ export function HomeTabLine({ shown, dot }: { shown: HomeTab; dot: boolean }) {
     else if (state.overHome === true) history.back();
     else history.replace('/', {});
   };
-  return <TabLine label="Pilot's screens" tabs={tabs} shown={shown} onTab={go} testId="home.tabs" />;
+  return <TabLine label="Pilot's screens" tabs={tabs} shown={shown} onTab={go} keyboardUp={useKeyboardUp()} testId="home.tabs" />;
 }

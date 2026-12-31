@@ -12,22 +12,16 @@ import { startAfresh } from 'pilot-ui/testing/page';
 import '@/testing/empty-storage';
 import '@/index.css';
 import { browserState, rememberInBrowser } from '@/lib/browser-state';
-import { startTheme } from '@/lib/theme';
-import { startSize } from '@/lib/zoom';
+import { startLook } from '@/lib/look';
 import { nextRun } from '@/testing/own';
 
 failOnFaults();
-startTheme();
-startSize();
+startLook();
 
 /** What the app remembers with nothing kept in the browser. */
 const NOTHING_KEPT = browserState();
 
 startAfresh(() => {
   nextRun();
-  const { theme, size } = browserState();
   rememberInBrowser(NOTHING_KEPT);
-  // A theme or a size picked stands on the page until it is started again.
-  if (theme !== NOTHING_KEPT.theme) startTheme();
-  if (size !== NOTHING_KEPT.size) startSize();
 });

@@ -2,11 +2,11 @@
  * A mark on an item from the page: Read on a notice (F23.1), *Send answers* on a document (F24.3),
  * Reviewed on a review (F25.2), Undo on a done item's answer or mark (F14.1), and the like, whose
  * button is gone once the screens have read it. Each is a press that writes, one at a time across
- * the app (use-press.ts), its write use-item-writes.ts's.
+ * the app (pilot-ui's use-press.ts), its write use-item-writes.ts's.
  */
 
 import { useState } from 'react';
-import { usePress } from '@/hooks/use-press';
+import { usePress } from 'pilot-ui';
 
 /**
  * A mark's press, whose button waits from the click until the screens read the item back, or until

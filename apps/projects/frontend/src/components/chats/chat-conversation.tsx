@@ -32,6 +32,7 @@
  */
 
 import { useEffect, useMemo, useRef } from 'react';
+import { usePhone } from 'pilot-ui';
 import { ChatColumn } from '@/components/chat/chat-column';
 import { ChatRecords } from '@/components/chat/chat-section';
 import { CLAUDE, PILOT } from '@/components/chat/party';
@@ -47,7 +48,6 @@ import { useChatEnd, type ChatReads } from '@/hooks/use-chat-end';
 import { useChatTranscript, type ChatTranscript } from '@/hooks/use-chat-transcript';
 import { useFleet } from '@/hooks/use-fleet';
 import { goneEnvironment, useOpenChat, type OpenChat } from '@/hooks/use-open-chat';
-import { usePhone } from '@/hooks/use-phone';
 import { usePerson } from '@/hooks/use-self';
 import { useStandIns, type StandIn } from '@/hooks/use-stand-ins';
 import { dayKey } from '@/lib/chat/format';

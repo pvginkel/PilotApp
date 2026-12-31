@@ -17,6 +17,7 @@
 
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
+import { usePhone } from 'pilot-ui';
 import { ChatEmptyState } from '@/components/chat/chat-empty-state';
 import { focusField } from '@/components/chat/chat-field';
 import { ComposerBox } from '@/components/chat/composer';
@@ -31,7 +32,6 @@ import { ProjectFrame } from '@/components/projects/project-frame';
 import { HomeButton } from '@/components/shell/home-head';
 import { useNewProjectRunsOn, useStartProject } from '@/hooks/use-chats';
 import { composerField, discussIn } from '@/hooks/use-discuss';
-import { usePhone } from '@/hooks/use-phone';
 import { usePhoneTab } from '@/hooks/use-phone-tab';
 import { knowAt } from '@/hooks/use-project-address';
 import { usePerson } from '@/hooks/use-self';

@@ -6,10 +6,9 @@
 
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
+import { usePhone } from 'pilot-ui';
 import { ReadyBox } from '@/components/shared/ready-box';
-import { usePhone } from '@/hooks/use-phone';
 import { browserState, rememberInBrowser } from '@/lib/browser-state';
-import { startTheme } from '@/lib/theme';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { copies } from 'pilot-ui/testing/clipboard';
 import { stopClock } from 'pilot-ui/testing/clock';
@@ -23,7 +22,7 @@ export function onEveryPage() {
   describe('A test is failed by', guards);
 }
 
-/** The app's query for a phone, by its parts (src/hooks/use-phone.ts). */
+/** The app's query for a phone, by its parts (pilot-ui's use-phone.ts). */
 const PHONES = ['max-width: 743px', 'max-device-width: 599px', 'max-device-height: 599px'];
 
 /** Every way the app reads the query: the hook, a stylesheet's rule, the `phone:` variant and the page's zoom. */
@@ -103,7 +102,6 @@ function leavings() {
     await commands.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
     pickSize(4);
     rememberInBrowser({ theme: 'dark', listWidth: 400 });
-    startTheme();
     const screen = await mount(<p>Words to select</p>);
     const { x, y } = boxOf(screen.getByText('Words to select'));
     await userEvent.pointer([{ coords: { x: x + 1, y: y + 4 }, keys: '[MouseLeft>]' }, { coords: { x: x + 60, y: y + 4 } }]);

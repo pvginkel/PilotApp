@@ -70,6 +70,7 @@
 import { useCallback, type ReactNode } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
+import { usePhone } from 'pilot-ui';
 import { ChatConversation, ChatTitles } from '@/components/chats/chat-conversation';
 import { ChatList } from '@/components/chats/chat-list';
 import { ChatsFrame } from '@/components/chats/chats-frame';
@@ -89,7 +90,6 @@ import {
 } from '@/hooks/use-chat-screen';
 import { useFleet } from '@/hooks/use-fleet';
 import { useNewChat } from '@/hooks/use-new-chat';
-import { usePhone } from '@/hooks/use-phone';
 import { usePostEnvironmentsStartByEnvId } from '@/lib/api/generated/hooks';
 import { whereText, type Fleet } from '@/lib/fleet';
 import { chatHref } from '@/lib/screens';

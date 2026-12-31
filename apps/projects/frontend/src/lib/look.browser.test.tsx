@@ -1,19 +1,20 @@
 /**
- * The theme (F109): system, light or dark, following the OS live under System and holding over it
- * else, kept in the browser; and a phone's browser bar in the tabs' tint of the theme that shows, by
- * the page's theme-colors. What a reload reads of it is theme.spec.ts's.
+ * The theme on the app's page (look.ts; F109): one chosen holds over the OS's, over the page's own tokens
+ * too, and is kept in the browser; and a phone's browser bar in the tabs' tint of the theme that shows, by
+ * the page's theme-colors. What a reload reads of it is theme.spec.ts's, and how a theme follows the OS
+ * pilot-ui's page-theme.browser.test.tsx's.
  */
 
 import { expect, test } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
-import { THEMES, type Theme } from '@/lib/browser-state';
-import { startTheme, useTheme } from '@/lib/theme';
+import { THEMES, useSetting, type Theme } from 'pilot-ui';
+import { startLook, THEME } from '@/lib/look';
 import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 
 /** The theme's choice, as the profile menu offers it. */
 function Choice() {
-  const [theme, choose] = useTheme();
+  const [theme, choose] = useSetting(THEME);
   return (
     <select aria-label="Theme" value={theme} onChange={(event) => choose(event.target.value as Theme)}>
       {THEMES.map((each) => (
@@ -38,15 +39,6 @@ function barColour(): string {
   const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
   return cssColour(metas.find(({ media }) => matchMedia(media || 'all').matches)!.content);
 }
-
-test('System follows the OS, live', async () => {
-  await drawn();
-  await shows('light');
-  await commands.emulateMedia({ colorScheme: 'dark' });
-  await shows('dark');
-  await commands.emulateMedia({ colorScheme: 'light' });
-  await shows('light');
-});
 
 for (const { theme, os, background, secondary } of [
   { theme: 'dark', os: 'light', background: 'rgb(3, 7, 17)', secondary: '215 28% 17%' },
@@ -88,7 +80,7 @@ test('a theme chosen over the OS’s paints a phone’s browser bar in its own t
   // The page as it is served, and the app starting on it.
   served.forEach(({ meta, content }) => (meta.content = content));
   expect(barColour()).not.toBe(dark);
-  startTheme();
+  startLook();
   expect(barColour()).toBe(dark);
 
   await commands.emulateMedia({ colorScheme: 'dark' });

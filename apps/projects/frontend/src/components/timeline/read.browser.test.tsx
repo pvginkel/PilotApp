@@ -2,7 +2,7 @@
  * A busy button (F148), a notice's Read: a press that writes disables its button at once and, once
  * the write has waited a third of a second, turns its icon into the spinner, Lucide's loader
  * turning, so that a quick write never flashes one. That one press writes at a time is
- * src/hooks/use-press.browser.test.tsx's.
+ * pilot-ui's use-press.browser.test.tsx's.
  */
 
 import { expect, test, vi } from 'vitest';

@@ -22,6 +22,7 @@ import { createContext, memo, useContext, useMemo, type ComponentProps, type Com
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps, type Options } from 'react-markdown';
 import { useRouter } from '@tanstack/react-router';
 import type { ElementContent, Root } from 'hast';
+import { usePhone } from 'pilot-ui';
 import { rehypeDeltas, type DeltaMarks } from '@/components/chat/delta-fade';
 import { QuoteChip } from '@/components/chat/quote-chip';
 import { CopyButton } from '@/components/shared/copy-button';
@@ -30,7 +31,6 @@ import { useLinker } from '@/components/shared/links-context';
 import { remarkPlugins, typedPlugins } from '@/components/shared/markdown-syntax';
 import { ProseOfContext } from '@/components/shared/prose-of';
 import { ReadReference } from '@/components/shared/read-reference';
-import { usePhone } from '@/hooks/use-phone';
 import { linksMaterial } from '@/hooks/use-timeline';
 import { parseQuoteHref, QUOTE_SCHEME, quotesToLinks } from '@/lib/chat/quotes';
 import type { Linker } from '@/lib/links';

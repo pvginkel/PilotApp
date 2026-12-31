@@ -4,12 +4,12 @@
  * same for every member: each press is a write, and the screens read the item back. The timeline
  * alone offers it; an item drawn anywhere else, in an opened document, has no fold.
  * An archived project's items keep the folds they were left with and take neither (D012). Each is
- * a press that writes, one at a time across the app (use-press.ts), its write
+ * a press that writes, one at a time across the app (pilot-ui's use-press.ts), its write
  * use-timeline-writes.ts's.
  */
 
 import { createContext, useCallback, useContext, useRef } from 'react';
-import { usePress } from '@/hooks/use-press';
+import { usePress } from 'pilot-ui';
 import { useShownProject } from '@/hooks/use-project-address';
 
 interface Folds {

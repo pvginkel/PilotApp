@@ -11,9 +11,9 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, TriangleAlert } from 'lucide-react';
+import { usePhone } from 'pilot-ui';
 import { Markdown } from '@/components/shared/markdown';
 import { useOpenBlock } from '@/hooks/use-open-quote';
-import { usePhone } from '@/hooks/use-phone';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
 

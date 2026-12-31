@@ -206,23 +206,6 @@
   }
   .chip .icon { position: relative; top: calc(0.5em - 0.5cap); }
 
-  /* ---- Counts --------------------------------------------------------------------------- */
-
-  /* A group's or a tab's count, in a pill beside its name. */
-  .ptab-count {
-    display: inline-grid;
-    place-items: center;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: hsl(var(--muted));
-    color: hsl(var(--muted-foreground));
-    font-size: 11.5px;
-  }
-  /* The unread dot (F43): a reply of Pilot's came after the person last saw the chat to its end. */
-  .unread { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 999px; background: hsl(var(--primary)); }
-
   /* ---- Empty states (empty-state.tsx) ---------------------------------------------------- */
 
   .empty-state { margin: 48px auto; max-width: 440px; text-align: center; color: hsl(var(--muted-foreground)); }

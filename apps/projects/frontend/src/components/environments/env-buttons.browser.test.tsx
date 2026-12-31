@@ -26,7 +26,7 @@ import { own } from '@/testing/own';
 type Status = FleetEnvironment['status'];
 type Post = Parameters<typeof useStarts>[0]['post'];
 
-/** A phone's zoom until a size is picked (src/lib/zoom.ts). */
+/** A phone's zoom until a size is picked (pilot-ui's size.ts). */
 const PHONE_ZOOM = 32 / 30;
 const SPINNER = '.lucide-loader-circle';
 const CAPPED = 'node example-node is at its environment limit';

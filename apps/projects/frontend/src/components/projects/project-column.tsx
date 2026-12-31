@@ -17,10 +17,10 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Archive, ArrowLeft, ChevronDown, ChevronRight, Flag, type LucideIcon } from 'lucide-react';
+import { usePhone } from 'pilot-ui';
 import { ProjectTab } from '@/components/projects/project-tab';
 import { FindField } from '@/components/shared/find-field';
 import { ProjectGlyph } from '@/components/shared/project-glyph';
-import { usePhone } from '@/hooks/use-phone';
 import { OVER_HOME } from '@/hooks/use-phone-home';
 import { useProjectOnScreen } from '@/hooks/use-project-address';
 import {

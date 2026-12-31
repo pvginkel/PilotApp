@@ -19,8 +19,8 @@
  * press.
  */
 
+import { usePress } from 'pilot-ui';
 import { useFleetNow } from '@/hooks/use-fleet';
-import { usePress } from '@/hooks/use-press';
 import { useToast } from '@/hooks/use-toast';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';

@@ -10,6 +10,7 @@
 
 import type { ReactNode, RefObject } from 'react';
 import { ScrollText } from 'lucide-react';
+import { usePhone } from 'pilot-ui';
 import { DiscussPair } from '@/components/chat/discuss-button';
 import { DidNotLoad, Overlay } from '@/components/overlay/overlay';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
@@ -18,7 +19,6 @@ import { DebriefButton } from '@/components/timeline/debrief-button';
 import { JobOn } from '@/components/timeline/job';
 import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
-import { usePhone } from '@/hooks/use-phone';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
 
 type Work = NonNullable<TimelineItem['work']>;

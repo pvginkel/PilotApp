@@ -2,7 +2,7 @@
  * Not on a phone (F160.9): no screens' tabs and no dashboard, its module never read; a dashboard
  * address shows the app, its hash taken off in place, on Back into such an entry too. That a phone on
  * its side is one, and that a window narrowed to a phone's width keeps a dashboard drawn, out of
- * sight, are src/hooks/use-phone.browser.test.tsx's and use-screens.browser.test.tsx's. A
+ * sight, are src/hooks/use-narrow.browser.test.tsx's and use-screens.browser.test.tsx's. A
  * dashboard link in a reply of Pilot's, its words alone there, is src/components/shared/markdown.browser.test.tsx's.
  */
 

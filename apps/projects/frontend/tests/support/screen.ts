@@ -1,5 +1,5 @@
 /**
- * A page's screen, which tells a phone apart as its window does (`use-phone.ts`): a window under
+ * A page's screen, which tells a phone apart as its window does (pilot-ui's use-phone.ts): a window under
  * 744 px, or a screen under 600 px either way. Headless Chromium's device media features read the
  * screen Playwright emulates, which is the window's: the test runner passes no `screen` of a
  * device's, and `page.setViewportSize` sets the screen to the window. So a window under 600 px
@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test';
 
 /**
- * A phone's zoom until a step is picked, 107 % (src/lib/zoom.ts): a length of the page's stands
+ * A phone's zoom until a step is picked, 107 % (pilot-ui's size.ts): a length of the page's stands
  * this many of the window's pixels, in a box and at a pointer.
  */
 export const PHONE_ZOOM = 32 / 30;

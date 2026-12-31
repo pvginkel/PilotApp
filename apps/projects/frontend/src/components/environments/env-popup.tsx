@@ -49,7 +49,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type ComponentType, type SyntheticEvent } from 'react';
 import { ArrowLeft, CircleHelp, Eye, Plus } from 'lucide-react';
-import { cssPx, focusLost, LAYERS, PopSheet, useEscape } from 'pilot-ui';
+import { cssPx, focusLost, LAYERS, PopSheet, useEscape, usePhone } from 'pilot-ui';
 import { RowActs } from '@/components/environments/env-acts';
 import { Create, type CreateProps } from '@/components/environments/env-create';
 import { EnvStateIcon } from '@/components/environments/env-icons';
@@ -58,7 +58,6 @@ import { RenameField } from '@/components/environments/env-rename';
 import { useEnvActs, type EnvActs } from '@/hooks/use-env-acts';
 import { useEnvStarts, type EnvStarts, type StartVerb } from '@/hooks/use-env-starts';
 import { useFleet } from '@/hooks/use-fleet';
-import { usePhone } from '@/hooks/use-phone';
 import { CONTEXT_MENU } from '@/lib/env-actions';
 import { environmentList } from '@/lib/env-list';
 import { environmentTooltip } from '@/lib/env-row';

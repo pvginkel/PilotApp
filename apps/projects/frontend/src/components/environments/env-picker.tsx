@@ -48,14 +48,13 @@
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { ArrowLeft, ChevronRight, Folder, FolderCog, TriangleAlert } from 'lucide-react';
-import { focusLost, LAYERS, PopSheet, useEscape } from 'pilot-ui';
+import { focusLost, LAYERS, PopSheet, useEscape, usePhone } from 'pilot-ui';
 import { EnvGlyph } from '@/components/environments/env-glyph';
 import { FindField } from '@/components/shared/find-field';
 import { PilotIcon } from '@/components/shared/pilot-icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFleet } from '@/hooks/use-fleet';
 import { readFolders, useFolderPick, type FoldersRead } from '@/hooks/use-folder-pick';
-import { usePhone } from '@/hooks/use-phone';
 import { cwdLabel, labelOf, matches, named, splitFleet, type Fleet, type FleetEnvironment } from '@/lib/fleet';
 import { cn } from '@/lib/utils';
 import './environments.css';

@@ -48,6 +48,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createFileRoute, redirect, useMatches, useNavigate, useRouter } from '@tanstack/react-router';
+import { isPhone, usePhone } from 'pilot-ui';
 import { ProjectChat } from '@/components/chat/project-chat';
 import { AttachmentOverlay } from '@/components/overlay/attachment-overlay';
 import { ConversationOverlay } from '@/components/overlay/conversation-overlay';
@@ -72,7 +73,6 @@ import { CLARIFICATION, DRAFT_BLOCK, planLandingOf, useGoneToast, useItemDocumen
 import { goToChat, InChatContext, type ChatPlace } from '@/hooks/use-in-chat';
 import { enterPlan } from '@/hooks/use-open-steps';
 import { usePanel } from '@/hooks/use-panel';
-import { isPhone, usePhone } from '@/hooks/use-phone';
 import { goToPlan, usePlanLanding, type PlanLanding } from '@/hooks/use-plan-place';
 import { knowAt, ShownProjectContext, useProjectIdAt, useShownProject } from '@/hooks/use-project-address';
 import { useProjectHead, type ProjectHead as ProjectHeadOf } from '@/hooks/use-projects';

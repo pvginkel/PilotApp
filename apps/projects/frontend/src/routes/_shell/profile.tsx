@@ -5,10 +5,10 @@
  */
 
 import { createFileRoute } from '@tanstack/react-router';
+import { usePhone } from 'pilot-ui';
 import { ProfilePage } from '@/components/people/profile-page';
 import { HomeButton } from '@/components/shell/home-head';
 import { useDeviceNotifications } from '@/hooks/use-device-notifications';
-import { usePhone } from '@/hooks/use-phone';
 import { useOverHome } from '@/hooks/use-phone-home';
 import { useProfileSwitches } from '@/hooks/use-profile-switches';
 import { usePerson } from '@/hooks/use-self';

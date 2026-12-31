@@ -3,7 +3,7 @@
  * (F196.5, F135.11): the week's next extension and running the quota out, in the words of the gold
  * bar's overrule, under a heading that names the halt. The one given is drawn as given, a press on
  * it takes it back, and a press on the other gives that one in its place, on every person's page; the
- * popover stays open and no toast shows. A press is the page's one that writes (use-press.ts), and does
+ * popover stays open and no toast shows. A press is the page's one that writes (pilot-ui's use-press.ts), and does
  * nothing while another waits. The ring is Agents', and in pilot-agents-ui's own tests are how the two are
  * drawn, given or not, that nothing moves at a press (usage-ahead-given.browser.test.tsx), how a press's wait
  * is drawn, running it out alone at the second limit (usage-ahead.browser.test.tsx), and that there is no

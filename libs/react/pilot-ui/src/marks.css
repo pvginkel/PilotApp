@@ -1,0 +1,18 @@
+/* The marks at the name of a thing, or on its icon's corner: a count and a dot. */
+
+@layer components {
+  /* A count, in a pill. */
+  .ptab-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: hsl(var(--muted));
+    color: hsl(var(--muted-foreground));
+    font-size: 11.5px;
+  }
+  /* The dot of what is new to the person there, as a reply that they have not seen (F43). */
+  .unread { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 999px; background: hsl(var(--primary)); }
+}

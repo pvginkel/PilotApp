@@ -13,13 +13,12 @@
  */
 
 import { Fragment, useState } from 'react';
-import { BusyIcon, clockFormat, formatTime, Time, useToday } from 'pilot-ui';
+import { BusyIcon, clockFormat, formatTime, Time, usePress, useToday } from 'pilot-ui';
 import { LinkedText } from '@/components/shared/linked-text';
 import { HourglassSkip } from '@/components/timeline/hourglass-skip';
 import { ItemHead } from '@/components/timeline/item-head';
 import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useNow } from '@/hooks/use-now';
-import { usePress } from '@/hooks/use-press';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
 import type { components } from '@/lib/api/generated/types';
 import { dueWords } from '@/lib/utils/time-format';
@@ -148,7 +147,7 @@ function Outcome({ firing }: { firing: Firing }) {
 const capitalised = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /**
- * The request's button, a press that writes (use-press.ts). From the press until the timeline reads
+ * The request's button, a press that writes (pilot-ui's use-press.ts). From the press until the timeline reads
  * the firing it recorded, it is disabled, so that a second press cannot follow the first before the
  * read says Pilot is checking, its icon the spinner once it has waited (F148). It fires the wait,
  * which starts Pilot's work (F59.3).

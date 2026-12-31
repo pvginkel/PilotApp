@@ -7,14 +7,14 @@
  * person, with no Undo and no Resume (D1 of slice 042), and one whose run waits on its documents, done
  * anew so. The answer, the item's session as it stands, goes into its project's
  * timeline as read; then every screen reads again. Each is a press that writes, one at a time across the app
- * (use-press.ts), its write use-item-writes.ts's. A refusal is the query client's toast, the
+ * (pilot-ui's use-press.ts), its write use-item-writes.ts's. A refusal is the query client's toast, the
  * API's words, and the button pressed, disabled while its act was on its way, has the keyboard
  * focus back where it had it and nothing took it meanwhile. An act answers the item's session as it stands,
  * or none where it was refused or did nothing, another press waiting.
  */
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { usePress } from '@/hooks/use-press';
+import { usePress } from 'pilot-ui';
 import type { components } from '@/lib/api/generated/types';
 
 export type Work = components['schemas']['TimelineSchema.1fdd8ae.WorkSchema'];

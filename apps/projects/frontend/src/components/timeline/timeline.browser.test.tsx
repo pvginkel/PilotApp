@@ -110,7 +110,7 @@ describe('The timeline', () => {
 });
 
 describe('The timeline on a phone', () => {
-  /** A phone's zoom until a size is picked, 107 % (src/lib/zoom.ts). */
+  /** A phone's zoom until a size is picked, 107 % (pilot-ui's size.ts). */
   const PHONE_ZOOM = 32 / 30;
 
   test('leaves no band under the last item at its end: 12 px of the column’s padding', async () => {

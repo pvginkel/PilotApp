@@ -17,7 +17,7 @@ import { feedOf } from '@/testing/feed';
 import { boxOfItem } from '@/testing/item-box';
 import { block, item, option, PILOT, prose, timeline, work } from '@/testing/timeline';
 
-/** A phone's zoom until a size is picked, 107 % (src/lib/zoom.ts): a length of the page's in the window's pixels. */
+/** A phone's zoom until a size is picked, 107 % (pilot-ui's size.ts): a length of the page's in the window's pixels. */
 const PHONE_ZOOM = 32 / 30;
 
 /** An open decision Pilot answered. */

@@ -12,7 +12,7 @@
  *
  * What reads the timeline or a document holds them, and hands them to what draws its items, which
  * takes each as a call of its own and shows its wait: a press that writes, one at a time across the
- * app (use-press.ts). A write's promise answers once the record holds it, and is refused where the
+ * app (pilot-ui's use-press.ts). A write's promise answers once the record holds it, and is refused where the
  * record refuses it, which the query client has toasted by then (UI-2); every screen reads again.
  * Its form's events are sent whether or not what was pressed is still drawn when the answer comes.
  */

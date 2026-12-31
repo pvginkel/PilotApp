@@ -7,6 +7,7 @@
  */
 
 import { useRef, useState, type ReactNode } from 'react';
+import { usePhone } from 'pilot-ui';
 import { ChatColumn } from '@/components/chat/chat-column';
 import { CLAUDE, PILOT } from '@/components/chat/party';
 import { chatPeople } from '@/components/chat/people';
@@ -21,7 +22,6 @@ import type { ChatList, ListedChat } from '@/hooks/use-chat-list';
 import type { ChatRun, ChatTranscript } from '@/hooks/use-chat-transcript';
 import { usePageListWidth } from '@/hooks/use-list-width';
 import type { OpenChat } from '@/hooks/use-open-chat';
-import { usePhone } from '@/hooks/use-phone';
 import { useSeen } from '@/hooks/use-seen';
 import type { StandIn } from '@/hooks/use-stand-ins';
 import type { ChatRecord } from '@/lib/chat/records';

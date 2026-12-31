@@ -5,7 +5,7 @@
  * App-owned: copier writes it once and never updates it.
  *
  * The theme is the page's `data-theme`, set from the person's preference before the first render
- * (src/lib/theme.ts). The library's tokens are unlayered, so they win over index.css's layered ones, its
+ * (src/lib/look.ts). The library's tokens are unlayered, so they win over index.css's layered ones, its
  * `prefers-color-scheme: dark` block included; each theme sets every colour index.css has too, so a
  * preference that differs from the system's leaves none of the template's on the system's side.
  * Before the script runs no `data-theme` is set and index.css's tokens follow the system's; their

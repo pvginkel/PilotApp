@@ -6,8 +6,8 @@
  */
 
 import { UsageRing } from 'pilot-agents-ui';
+import { usePress } from 'pilot-ui';
 import { useAgentsClient } from '@/hooks/use-agents-client';
-import { usePress } from '@/hooks/use-press';
 import { APP_LAYERS } from '@/lib/keys';
 
 export function AgentsUsageRing() {

@@ -42,7 +42,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CircleAlert, Play, RotateCw, ScrollText, Square, X } from 'lucide-react';
-import { type Ask, AskPop, BusyIcon, hasSize, SizeObserver, Time, useAsk } from 'pilot-ui';
+import { type Ask, AskPop, BusyIcon, hasSize, isPhone, SizeObserver, Time, useAsk } from 'pilot-ui';
 import { WorkingCue } from '@/components/chat/working-cue';
 import { EnvironmentChip } from '@/components/shared/environment-chip';
 import { EtaBadge } from '@/components/shared/eta-badge';
@@ -51,7 +51,6 @@ import { StepsButton } from '@/components/shared/steps-button';
 import { ItemHead } from '@/components/timeline/item-head';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useNow } from '@/hooks/use-now';
-import { isPhone } from '@/hooks/use-phone';
 import type { ItemWrites } from '@/hooks/use-item-writes';
 import { useShownProject } from '@/hooks/use-project-address';
 import { titleOf, type TimelineItem } from '@/hooks/use-timeline';
