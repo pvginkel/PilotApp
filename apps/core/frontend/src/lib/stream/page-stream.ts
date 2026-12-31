@@ -5,7 +5,7 @@
  */
 
 import { channelsBy, told, type Channels, type Told } from 'pilot-core-frame';
-import { retryDelay } from '@/lib/retry-delay';
+import { retryDelay } from 'pilot-core-frame/retry-delay';
 import type { FromTab, ToTab } from '@/lib/stream/tabs';
 
 /** How the stream stands: with every channel that the page wants, or it is being opened, or was tried in vain since it stood. */

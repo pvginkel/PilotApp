@@ -5,7 +5,7 @@
    the root, and has the size on its own page already. What stands in the body beside the window is over it, as
    a dialog. */
 :root { zoom: 1; }
-:is(body > :not(:has(> .window)), .window > :not(.screen), .screen > :not(iframe)) { zoom: var(--zoom); }
+:is(body > :not(:has(> .window)), .window > :not(.own-part, .screen), .own-part > *, .screen > :not(iframe)) { zoom: var(--zoom); }
 
 @layer components {
   /* ---- The window: the bar, the screen under it, and a phone's tab line at the foot ----------------------- */
@@ -19,6 +19,11 @@
   .app-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .app-frame.opening { visibility: hidden; }
   .app-frame.away { display: none; }
+  /* Under a modal dialog of the app's the page's own parts are as dark as the app's page, by the layer that a
+     dialog of the page's own would have (pilot-ui's dialog.css), here under the app's frame. */
+  .own-part { display: contents; }
+  .dimmed { z-index: 27; }
+  .window:has(> .dimmed) > .screen { z-index: 28; }
   .no-answer { max-width: 440px; margin: 48px auto; text-align: center; color: hsl(var(--muted-foreground)); }
   .no-answer > .icon { width: 56px; height: 56px; stroke-width: 1.5; color: hsl(var(--primary)); }
   .no-answer h2 { margin: 12px 0 6px; font-size: var(--text-lg); color: hsl(var(--foreground)); }

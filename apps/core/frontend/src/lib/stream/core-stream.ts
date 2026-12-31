@@ -11,8 +11,8 @@
  */
 
 import type { ChannelEvent } from 'pilot-core-frame';
+import { retryDelay } from 'pilot-core-frame/retry-delay';
 import type { components, paths } from '@/lib/api/generated/types';
-import { retryDelay } from '@/lib/retry-delay';
 import { addressOf, StreamChannels, type ChannelsChange } from '@/lib/stream/channels';
 import { makeUniqueToken } from '@/lib/utils/random';
 

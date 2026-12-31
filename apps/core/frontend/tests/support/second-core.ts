@@ -7,9 +7,10 @@ import { startServices } from './process/servers';
 
 /**
  * Starts one that goes by the Keycloak which the worker's Core at `backendUrl` serves, so that a sign-in at the one
- * is good at the other: a browser gives both its cookies, which are the host's.
+ * is good at the other: a browser gives both its cookies, which are the host's. `settings` are the environment's, beside
+ * those that any Core of the suite's has.
  */
-export async function startSecondCore(backendUrl: string): Promise<{ frontendUrl: string; dispose: () => Promise<void> }> {
+export async function startSecondCore(backendUrl: string, settings: Record<string, string> = {}): Promise<{ frontendUrl: string; dispose: () => Promise<void> }> {
   const { workerIndex, parallelIndex } = test.info();
   const log = { workerIndex, streamToConsole: false };
   const logs = [createBackendLogCollector(log), createFrontendLogCollector(log), createServiceLogCollector({ ...log, attachmentName: 'app-services.log', serviceLabel: 'app-services' })] as const;
@@ -28,7 +29,7 @@ export async function startSecondCore(backendUrl: string): Promise<{ frontendUrl
       databaseUrl: databaseUrl(database),
       streamBackendLogs: false,
       streamFrontendLogs: false,
-      backendEnv: { OIDC_ISSUER_URL: `${backendUrl}/api/core/testing/keycloak` },
+      backendEnv: { ...settings, OIDC_ISSUER_URL: `${backendUrl}/api/core/testing/keycloak` },
     });
     return {
       frontendUrl: frontend.url,

@@ -5,9 +5,11 @@ import { connect, WindowMessenger, type Messenger } from 'penpal';
 import { channelsBy, type Channels } from './channels';
 import { frameHistory } from './history';
 import { addressAt, type AppRoutes } from './routes';
+import { signedInCalls, type SignedInCalls } from './signed-in-calls';
 import { callTimes, type CallTimes } from './slow-calls';
 import { told, type Told } from './told';
-import { VERSION, type Arrival, type FrameWords, type Place, type ShellWords, type Way } from './words';
+import { wantsBy, type AppWants } from './wants';
+import { VERSION, type Arrival, type FrameWords, type Look, type Person, type ShellWords, type Wants, type Way } from './words';
 
 /** What an app says of a press on an entry of its own, by the entry's address; nothing where it has no way of its own. */
 type WayTo = (entry: string) => Way | undefined;
@@ -22,6 +24,19 @@ export interface Frame {
   loadedAt: number;
   /** Whether the frame is shown. */
   shown: Told<boolean>;
+  /** Who is signed in. */
+  person: Told<Person>;
+  /** The theme and the size of the UI, for pilot-ui's `startTheme` and `startSize`, by which the app's page has them too. */
+  theme: Told<Look['theme']>;
+  size: Told<Look['size']>;
+  /** What the app wants of the shell's page while it is shown, where it wants something else than it said last. */
+  want: AppWants['want'];
+  /** Says that a modal dialog of the app's is open, under which the shell's page is dimmed as the app's own is. */
+  dialogOpen: AppWants['dialogOpen'];
+  /** Raises a toast, which the shell draws, whether or not the frame is shown. */
+  toast: ShellWords['toast'];
+  /** Takes the app's toast of a name away. */
+  dropToast: ShellWords['dropToast'];
   /**
    * From here on `wayTo` says where a press on an entry of the app's leads, whether or not the frame is shown; returns
    * its removal. An app that has none leaves each to the shell.
@@ -34,26 +49,40 @@ export interface Frame {
    * each time it is back.
    */
   stream: Told<boolean>;
+  /**
+   * The answer to a request to the app's backend. One that came too late for the sign-in waits until the shell has
+   * renewed that, and is sent once more. An app that times it (`timed`) times that wait with it.
+   */
+  send: SignedInCalls['send'];
   /** The answer to a call of the app's, which has the shell show a slow connection where it takes too long. */
   timed: CallTimes['timed'];
 }
 
+/**
+ * What an app does as the shell has answered, while nobody sees its page yet: it sets the theme and the size on its
+ * page, and says what it wants of the shell's from the first moment on.
+ */
+type Begin = (frame: Frame) => Wants;
+
+/** What the shell tells again as it changes, beside what it said in its answer. */
+type News = Pick<FrameWords, 'goTo' | 'show' | 'person' | 'look' | 'stream'>;
+
 /** Connects the app at `address` to the shell that listens at the other end of `messenger`. */
-export async function connectOver(messenger: Messenger, address: string): Promise<Frame> {
-  // The shell can go on while it answers, and says so before its answer is here. What came so is the newer.
-  const early: { place?: Place; shown?: boolean; stream?: boolean } = {};
-  let words: Pick<FrameWords, 'goTo' | 'show' | 'stream'> = {
-    goTo: (place) => void (early.place = place),
-    show: (shown) => void (early.shown = shown),
-    stream: (stands) => void (early.stream = stands),
-  };
+export async function connectOver(messenger: Messenger, address: string, begin: Begin = () => ({})): Promise<Frame> {
+  // The shell can go on while it answers, and says so before its answer is here. What came so is the newer, and is
+  // taken after it.
+  let answered!: (take: News) => void;
+  const answer = new Promise<News>((resolve) => (answered = resolve));
   let wayTo: WayTo | undefined;
   const methods: FrameWords = {
-    goTo: (place) => words.goTo(place),
-    show: (shown) => words.show(shown),
+    goTo: (place) => void answer.then((take) => take.goTo(place)),
+    show: (shown) => void answer.then((take) => take.show(shown)),
+    person: (person) => void answer.then((take) => take.person(person)),
+    look: (look) => void answer.then((take) => take.look(look)),
+    stream: (stands) => void answer.then((take) => take.stream(stands)),
     wayTo: (entry) => wayTo?.(entry),
     hear: (event) => channels.hear(event),
-    stream: (stands) => words.stream(stands),
+    pressedBeside: () => wants.pressedBeside(),
   };
 
   const shell = await connect<ShellWords>({ messenger, methods }).promise;
@@ -61,28 +90,62 @@ export async function connectOver(messenger: Messenger, address: string): Promis
     (channel) => shell.listen(channel),
     (channel) => void shell.unlisten(channel),
   );
+  const wants = wantsBy((all) => void shell.want(all));
   const welcome = await shell.connect(VERSION);
   const { history, arrival, take } = frameHistory(shell, address, welcome.place);
-  const { tell, ...shown } = told(early.shown ?? welcome.shown);
-  const { tell: tellStream, ...stream } = told(early.stream ?? welcome.stream);
-  words = { goTo: take, show: tell, stream: tellStream };
-  if (early.place !== undefined) take(early.place);
-  const onEntry = (said: WayTo) => {
-    wayTo = said;
-    return () => void (wayTo = undefined);
-  };
+  const { tell: tellShown, ...shown } = told(welcome.shown);
+  const { tell: tellPerson, ...person } = told(welcome.person);
+  const { tell: tellTheme, ...theme } = told(welcome.look.theme);
+  const { tell: tellSize, ...size } = told(welcome.look.size);
+  const { tell: tellStream, ...stream } = told(welcome.stream);
+  answered({
+    goTo: take,
+    show: tellShown,
+    person: tellPerson,
+    look: ({ theme, size }) => {
+      tellTheme(theme);
+      tellSize(size);
+    },
+    stream: tellStream,
+  });
+  await answer;
+
   const { timed, slow } = callTimes();
   slow.onChange(() => void shell.slow(slow.read()));
-  return { history, arrival, loadedAt: welcome.loadedAt, shown, onEntry, listen: channels.listen, stream, timed };
+  const { send } = signedInCalls(() => shell.renew());
+  const frame: Frame = {
+    history,
+    arrival,
+    loadedAt: welcome.loadedAt,
+    shown,
+    person,
+    theme,
+    size,
+    want: wants.want,
+    dialogOpen: wants.dialogOpen,
+    toast: (toast) => void shell.toast(toast),
+    dropToast: (name) => void shell.dropToast(name),
+    onEntry: (said) => {
+      wayTo = said;
+      return () => void (wayTo = undefined);
+    },
+    listen: channels.listen,
+    stream,
+    send,
+    timed,
+  };
+  wants.want(begin(frame));
+  return frame;
 }
 
 /**
  * Connects the page to the shell in whose frame it is. An app calls it as its page starts, and draws nothing before
- * it has the answer, which is all that it needs to draw. It waits for as long as the shell takes. A page that somebody
- * opened by itself gets none: it leads the browser to the same address under the shell.
+ * it has the answer, which is all that it needs to draw; `begin` has it first, before anybody sees the page. It waits
+ * for as long as the shell takes. A page that somebody opened by itself gets none: it leads the browser to the same
+ * address under the shell.
  */
-export function connectToShell(routes: AppRoutes): Promise<Frame> {
-  if (window.parent !== window) return connectOver(new WindowMessenger({ remoteWindow: window.parent }), routes.address);
+export function connectToShell(routes: AppRoutes, begin?: Begin): Promise<Frame> {
+  if (window.parent !== window) return connectOver(new WindowMessenger({ remoteWindow: window.parent }), routes.address, begin);
   const { pathname, search, hash } = window.location;
   window.location.replace(addressAt(routes, pathname + search + hash));
   return new Promise(() => {});

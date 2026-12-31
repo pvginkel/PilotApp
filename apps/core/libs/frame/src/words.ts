@@ -8,6 +8,11 @@
  *
  * The page's one stream from Core is the shell's too. A frame names the channels that it wants, and gets the events of
  * those, hidden or not. An event that comes while the stream is broken is lost, so a frame hears of that as well.
+ *
+ * What a frame wants of the shell's page holds while that frame is shown: the shell takes it away as the frame is
+ * hidden and puts it back as it is shown again. A toast is no part of that, and a hidden frame can raise one. The shell
+ * knows who is signed in, renews the sign-in, and has the theme and the size of the UI, which a frame sets on its own
+ * page.
  */
 
 /**
@@ -23,6 +28,11 @@ export type ShellWords = {
    * draw. This word stays as it is in every version, since an old side has to be able to say it to a new one.
    */
   connect: (version: number) => Welcome | Promise<Welcome>;
+  /**
+   * What the frame wants of the shell's page while it is shown, all of it each time. The first one says too that its
+   * page can be seen: until then nobody sees it, and on a phone neither the navigation nor the bar of the home shows.
+   */
+  want: (wants: AllWants) => void;
   /** Somebody moved in the frame, which is there already: the address bar and the browser's history follow. */
   move: (move: Move) => void;
   /** Goes back or forward in the browser's history. The frame stays where it is until it hears its new place. */
@@ -44,6 +54,15 @@ export type ShellWords = {
    * counts while the frame is shown.
    */
   slow: (slow: boolean) => void;
+  /** A toast for the shell to draw, whether or not the frame is shown. */
+  toast: (toast: AppToast) => void;
+  /** The app's toast of this name goes, where it still stands. */
+  dropToast: (name: string) => void;
+  /**
+   * An app's backend took the sign-in for run out: the shell renews it. The answer comes once it is renewed, or is
+   * false where it is over, which the shell leads to the sign-in page by itself. All who ask meanwhile share the one.
+   */
+  renew: () => Promise<boolean>;
   /**
    * The shell's own page says that it stands in an app's frame, at this address, as after a link that no router
    * took. The shell around it goes to that address, and puts the app's page back in the frame.
@@ -57,6 +76,12 @@ export type FrameWords = {
   goTo: (place: Place) => void;
   /** Whether the frame is shown from now on, or hidden. */
   show: (shown: boolean) => void;
+  /** Who is signed in, as Core says it from now on. */
+  person: (person: Person) => void;
+  /** How the shell's page looks from now on. */
+  look: (look: Look) => void;
+  /** Somebody pressed the shell's dimmed page, beside the frame's modal dialog, which does what it does at any such press. */
+  pressedBeside: () => void;
   /**
    * Somebody in another entry pressed the one of this address, which the app has in the list of the apps. The answer
    * says where that leads. Without one the shell leads to where the person was in the entry.
@@ -79,8 +104,58 @@ export type Welcome = {
   loadedAt: number;
   /** Whether it is shown. The person may have gone to another app as it loaded. */
   shown: boolean;
+  person: Person;
+  look: Look;
   /** Whether the page's stream stands. */
   stream: boolean;
+};
+
+/** Who is signed in, with all that Core says of a person to a page. Whoever gets as far as an app has a handle. */
+export type Person = {
+  handle: string | null;
+  handle_prefill: string | null;
+  name: string | null;
+  initials: string | null;
+  avatar_slot: number | null;
+  alarms: boolean | null;
+};
+
+/** How the shell's page looks, which a frame's does too. */
+export type Look = {
+  /** The theme as it is drawn, the system's where the person has that. */
+  theme: 'light' | 'dark';
+  /**
+   * The size of the UI as the person picked it, its step from 0. None is picked at first, and a page then takes its
+   * window's own (pilot-ui's size.ts), which a frame has in common with the shell.
+   */
+  size: number | null;
+};
+
+/** What an app wants of the shell's page. What it says nothing of is as the shell has it. */
+export type Wants = {
+  /** The page's title, which a browser's tab has; without one the shell's own. */
+  title?: string;
+  /** Whether the navigation at a phone's foot shows, which it does where the app doesn't say. Off a phone it stands in the app bar, always. */
+  navigation?: boolean;
+  /** Whether a phone's page has the bar of the home at its top, with Pilot's name and the avatar. It has none where the app doesn't say. */
+  homeBar?: boolean;
+};
+
+/** All that a frame wants of it. */
+export type AllWants = Wants & {
+  /** Whether a modal dialog of the frame's is open: the shell's page is then as dark as the frame's own under it. */
+  dialog: boolean;
+};
+
+export type AppToast = {
+  /** By this it takes the place of the app's last toast of the same name, and can be dropped. Another app's names are its own. */
+  name?: string;
+  kind: 'success' | 'error' | 'warning' | 'info';
+  words: string;
+  /** An error's detail, for whoever is to look into it. It is in the toast to copy, where the stage lets a page show such. */
+  detail?: string;
+  /** How long it stands, in milliseconds; without that as long as the shell's own do. */
+  lasts?: number;
 };
 
 /** An event that an app's backend sent to a channel of Core's, for the open pages. */

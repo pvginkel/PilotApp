@@ -31,7 +31,7 @@ export function useEntryPress({ all, shown }: Frames): (entry: Entry) => Promise
     const press = newest.current;
     const { move } = placeNow();
     const frame = all.find(({ app }) => app.entries.includes(entry));
-    const way = await frame?.askWay?.(entry.address);
+    const way = await frame?.page?.askWay(entry.address);
     // The person has gone on while the app was asked, by Back or by another press.
     if (press !== newest.current || move !== placeNow().move) return;
     goBy(browserHistory, way, frame === shown, lastPlaceIn(entry));

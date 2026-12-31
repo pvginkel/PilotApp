@@ -1,10 +1,12 @@
 /**
  * What every address has around its screen: the bar over it, off a phone the top bar with the navigation, on one the
- * navigation's tab line at the foot. The screen is an app's, in a frame of its own, or one of the page's. At a first
- * sign-in the handle step stands in the screen's place (F137), on a phone under the home's head: no app's frame is
- * made before it.
+ * head of the home, where the app asks for it; and on a phone the navigation's tab line at the foot, unless the app has
+ * none there. The screen is an app's, in a frame of its own, or one of the page's. At a first sign-in the handle step
+ * stands in the screen's place (F137), on a phone under the home's head: no app's frame is made before it.
  *
- * On a phone an app says whether the navigation shows, so it is out of sight until the app has connected, or is late.
+ * What an app asks of the page holds while its frame shows, and for no other screen: its title too, and that the page's
+ * own parts are as dark as the app's page under a modal dialog. On a phone neither the head nor the navigation is there
+ * before the app has said what it wants, but the navigation is where an app doesn't answer.
  *
  * The page's stream of events is open for as long as somebody is signed in, and over all of the page lies the tint of a
  * connection that is down or slow.
@@ -17,11 +19,14 @@ import { AppFrameView } from '@/components/shell/app-frame';
 import { AvatarMenu } from '@/components/shell/avatar-menu';
 import { HomeHead, TopBar } from '@/components/shell/bars';
 import { ConnectionTint } from '@/components/shell/connection-tint';
+import { Dimmed } from '@/components/shell/dimmed';
 import { BarEntries, PhoneEntries } from '@/components/shell/entries';
 import { NoAnswer } from '@/components/shell/no-answer';
+import { useAppToasts } from '@/hooks/use-app-toasts';
 import { useEntryPress } from '@/hooks/use-entry-press';
 import { useFrames, type Frames } from '@/hooks/use-frames';
-import { isPerson, useSelf } from '@/hooks/use-self';
+import { usePageTitle } from '@/hooks/use-page-title';
+import { isPerson, useSelf, type Self } from '@/hooks/use-self';
 import { usePlace } from '@/lib/address';
 import { ownCallSlow } from '@/lib/api/fetch-extensions';
 import { ENTRIES, entryAt, type Entry } from '@/lib/apps';
@@ -44,52 +49,59 @@ export function Shell({ children }: { children: ReactNode }) {
   const menu = self && <AvatarMenu self={self} onSignOut={signOut} />;
   const newcomer = self !== undefined && !isPerson(self);
   const person = self !== undefined && !newcomer;
+  const { shown } = frames;
+  const { title, navigation = true, homeBar = false, dialog = false } = shown?.wants ?? {};
+  usePageTitle(title);
+  const tabs = shown === undefined || shown.standing === 'silent' || (shown.standing === 'open' && navigation);
   return (
     <>
-      {!phone && <TopBar entries={person && <BarEntries entries={ENTRIES} current={current} onGo={go} addressOf={lastPlaceIn} />} menu={menu} />}
-      {phone && newcomer && <HomeHead menu={menu} />}
+      <OwnPart under={dialog}>
+        {!phone && <TopBar entries={person && <BarEntries entries={ENTRIES} current={current} onGo={go} addressOf={lastPlaceIn} />} menu={menu} />}
+        {phone && (newcomer || homeBar) && <HomeHead menu={menu} />}
+      </OwnPart>
       {newcomer && <HandleStep self={self} />}
       {person && (
-        <Screen frames={frames} tabs={phone && <PhoneEntries entries={PHONE_ENTRIES} current={current} onGo={go} />}>
+        <Screen frames={frames} self={self}>
           {children}
         </Screen>
       )}
-      <ConnectionTint stream={stream} slow={slow || frames.shown?.slow === true} />
+      <OwnPart under={dialog}>{person && phone && tabs && <PhoneEntries entries={PHONE_ENTRIES} current={current} onGo={go} />}</OwnPart>
+      {dialog && <Dimmed onPress={shown!.page!.pressBeside} />}
+      <ConnectionTint stream={stream} slow={slow || shown?.slow === true} />
     </>
+  );
+}
+
+/** A part of the page's own, which nothing gives the focus while it is `under` a modal dialog of the app's. */
+function OwnPart({ under, children }: { under: boolean; children: ReactNode }) {
+  return (
+    <div className="own-part" inert={under}>
+      {children}
+    </div>
   );
 }
 
 interface ScreenProps {
   frames: Frames;
-  /** The navigation at a phone's foot. */
-  tabs: ReactNode;
+  self: Self;
   children: ReactNode;
 }
 
-/** The app's frame that is shown, with the others behind it, or else the page's own screen, which `children` is, over the `tabs`. */
-function Screen({ frames: { all, shown, opened, late, slow, again }, tabs, children }: ScreenProps) {
+/** The app's frame that is shown, with the others behind it, or else the page's own screen, which `children` is. */
+function Screen({ frames, self, children }: ScreenProps) {
+  const { all, shown } = frames;
+  const toasts = useAppToasts();
   return (
-    <>
-      <main className="screen" data-testid="shell.screen">
-        {all.map((frame) => (
-          <AppFrameView
-            key={frame.app.name}
-            frame={frame}
-            shown={frame === shown}
-            onOpened={(askWay) => opened(frame.app, askWay)}
-            onLate={() => late(frame.app)}
-            onSlow={(is) => slow(frame.app, is)}
-            onAgain={(standing) => again(frame.app, standing)}
-          />
-        ))}
-        {shown === undefined && <div className="own-screen">{children}</div>}
-        {shown?.standing === 'silent' && (
-          <div className="own-screen">
-            <NoAnswer title={shown.app.title} />
-          </div>
-        )}
-      </main>
-      {shown?.standing !== 'opening' && tabs}
-    </>
+    <main className="screen" data-testid="shell.screen">
+      {all.map((frame) => (
+        <AppFrameView key={frame.app.name} frame={frame} shown={frame === shown} person={self} frames={frames} toasts={toasts} />
+      ))}
+      {shown === undefined && <div className="own-screen">{children}</div>}
+      {shown?.standing === 'silent' && (
+        <div className="own-screen">
+          <NoAnswer title={shown.app.title} />
+        </div>
+      )}
+    </main>
   );
 }

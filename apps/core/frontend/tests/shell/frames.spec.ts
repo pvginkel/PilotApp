@@ -94,13 +94,14 @@ test('an app whose page comes once another app shows is made at the window’s s
   await expect(apps.harbour.name).toBeVisible();
 });
 
-test('the UI’s size is the shell’s own parts’ alone, and a frame is on a phone where the shell is', { tag: '@platform' }, async ({ page, people, shell, apps }) => {
+test('the UI’s size is each page’s own to set, so that a frame has it once, and a frame is on a phone where the shell is', { tag: '@platform' }, async ({ page, people, shell, apps }) => {
   await people.signIn();
   await shell.open('/harbour');
   await expect(apps.harbour.name).toBeVisible();
-  const { width: nameWidth } = (await apps.harbour.name.boundingBox())!;
   const root = page.locator(':root');
   const inFrame = () => apps.harbour.inside.locator(':root').evaluate(() => ({ width: innerWidth, zoom: getComputedStyle(document.documentElement).zoom }));
+  // At its second step, 100 %.
+  const { height: fieldHeight } = (await apps.harbour.words.boundingBox())!;
   for (const step of [0, 1, 2, 3, 4]) {
     await shell.user.click();
     await shell.size.fill(String(step));
@@ -108,8 +109,10 @@ test('the UI’s size is the shell’s own parts’ alone, and a frame is on a p
     const bar = (await shell.topBar.boundingBox())!;
     expect(bar.height).toBeCloseTo((56 * (29 + step)) / 30, 0);
     await expect(root).toHaveCSS('zoom', '1');
-    expect(await inFrame()).toEqual({ width: DESK.width, zoom: '1' });
-    expect((await apps.harbour.name.boundingBox())!.width).toBe(nameWidth);
+    const zoom = (29 + step) / 30;
+    await expect.poll(async () => Number((await inFrame()).zoom)).toBeCloseTo(zoom, 4);
+    expect((await inFrame()).width).toBe(DESK.width);
+    expect((await apps.harbour.words.boundingBox())!.height).toBeCloseTo(fieldHeight * zoom, 0);
     const frame = (await apps.harbour.element.boundingBox())!;
     expect(frame.x + frame.width).toBe(DESK.width);
     expect(frame.y + frame.height).toBeCloseTo(DESK.height, 0);

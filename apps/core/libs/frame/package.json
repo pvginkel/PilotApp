@@ -6,7 +6,8 @@
   "type": "module",
   "packageManager": "pnpm@9.0.0",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./retry-delay": "./src/retry-delay.ts"
   },
   "files": [
     "src",

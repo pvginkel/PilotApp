@@ -14,6 +14,8 @@ export class ShellPage {
   /** The menu's slider of the UI's size, its value the step from 0. */
   readonly size: Locator;
   readonly signOut: Locator;
+  /** What lies over the page's own parts while a modal dialog of an app's is open. */
+  readonly dimmed: Locator;
   /** The tint over the whole page while the connection is down or slow, and the words in its middle. */
   readonly connection: Locator;
   readonly connectionBadge: Locator;
@@ -31,6 +33,7 @@ export class ShellPage {
     this.theme = page.getByTestId('shell.profile.theme');
     this.size = page.getByTestId('shell.profile.size');
     this.signOut = page.getByTestId('app-shell.topbar.user.logout');
+    this.dimmed = page.getByTestId('shell.dimmed');
     this.connection = page.getByTestId('shell.connection');
     this.connectionBadge = page.getByTestId('shell.connection.badge');
     this.blank = page.getByTestId('auth.gate.loading');

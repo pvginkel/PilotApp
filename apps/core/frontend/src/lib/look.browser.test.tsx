@@ -1,15 +1,15 @@
 /**
  * The theme and the size that the page's person picks (look.ts): on the page at once, and kept in the browser
- * in an entry of the page's own (browser-state.ts), beside those of the apps on its origin; and the colour of a
- * browser's own bar, by the page's theme-colors, with the theme's part in it (D194). What a theme and a size make
+ * in an entry of the page's own (browser-state.ts), beside those of the apps on its origin; what the apps' pages are told
+ * of both; and the colour of a browser's own bar, by the page's theme-colors, with the theme's part in it (D194). What a theme and a size make
  * of a page is pilot-ui's page-theme.browser.test.ts's and size.browser.test.tsx's, and what a reload reads
  * tests/look.spec.ts's.
  */
 
 import { cssColour } from 'pilot-ui/testing/colours';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
-import { SIZE, startLook, THEME } from '@/lib/look';
+import { LOOK, SIZE, startLook, THEME } from '@/lib/look';
 
 const kept = () => JSON.parse(localStorage.getItem('pilot.shell')!) as unknown;
 const keep = (saved: unknown) => localStorage.setItem('pilot.shell', JSON.stringify(saved));
@@ -52,6 +52,18 @@ test('what an app keeps on the page’s origin is let be', () => {
   expect(kept()).toEqual({ theme: 'system', size: 3 });
   expect(stands()).toEqual(['light', String(32 / 30)]);
   expect({ ...localStorage }).toEqual({ ...theirs, 'pilot.shell': JSON.stringify(kept()) });
+});
+
+test('the apps are told of the theme as it is drawn, the system’s too, and of the size as it was picked', async () => {
+  const heard = [LOOK.read()];
+  onTestFinished(LOOK.onChange(() => heard.push(LOOK.read())));
+  expect(heard).toEqual([{ theme: 'light', size: null }]);
+  await commands.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(() => heard.at(-1)).toEqual({ theme: 'dark', size: null });
+  SIZE.keep(3);
+  expect(heard.at(-1)).toEqual({ theme: 'dark', size: 3 });
+  THEME.keep('light');
+  expect(heard.at(-1)).toEqual({ theme: 'light', size: 3 });
 });
 
 const themeColours = () => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];

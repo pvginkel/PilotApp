@@ -3,12 +3,18 @@
 import { createRoot } from 'react-dom/client';
 import { createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { connectToShell } from 'pilot-core-frame';
+import { startSize, startTheme } from 'pilot-ui';
 import './page.css';
 import { Page } from './page';
+import { wantsAt } from './wants';
 
 const name = window.location.pathname.split('/')[2];
 
-const frame = await connectToShell({ address: `/${name}`, page: `/ui/${name}` });
+const frame = await connectToShell({ address: `/${name}`, page: `/ui/${name}` }, ({ theme, size, history }) => {
+  startTheme(theme);
+  startSize(size);
+  return wantsAt(name, history.location.pathname);
+});
 
 // Every address has the one page.
 const page = () => <Page name={name} frame={frame} />;

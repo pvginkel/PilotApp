@@ -1,14 +1,15 @@
 /**
  * The tiny app's page, which says what an app in a frame knows and keeps: where it is, how the person came there and
  * with which note, whether it is shown, whether it is on a phone and by which width, and a field whose words are there
- * for as long as the page is. Its links and its buttons move in the browser's history as an app does (history.ts), and it
- * follows the harbour's logs (logs.tsx).
+ * for as long as the page is. Its links and its buttons move in the browser's history as an app does (history.ts), it
+ * follows the harbour's logs (logs.tsx), and it asks things of the shell's page (asks.tsx).
  */
 
 import { useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { Link, type HistoryState } from '@tanstack/react-router';
 import type { Frame } from 'pilot-core-frame';
 import { usePhone } from 'pilot-ui';
+import { Asks } from './asks';
 import { LOG, useShipsHistory } from './history';
 import { Logs } from './logs';
 
@@ -23,7 +24,7 @@ export function Page({ name, frame }: { name: string; frame: Frame }) {
   const phone = usePhone();
   const [width] = useState(() => window.innerWidth);
   const isShown = useSyncExternalStore(shown.onChange, shown.read);
-  const { href, state } = useSyncExternalStore(history.subscribe, () => history.location);
+  const { href, pathname, state } = useSyncExternalStore(history.subscribe, () => history.location);
   const { next, openPicker, keepTab, openLog, goInstead } = useShipsHistory(name, frame);
   const elsewhere = name === 'harbour' ? '/lighthouse/lamp?by=night#log/{a}' : '/harbour/ships/9';
   const goElsewhere = (event: MouseEvent) => {
@@ -73,6 +74,7 @@ export function Page({ name, frame }: { name: string; frame: Frame }) {
         </button>
       )}
       <Logs frame={frame} />
+      <Asks name={name} pathname={pathname} frame={frame} />
     </div>
   );
 }

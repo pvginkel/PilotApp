@@ -3,6 +3,7 @@
  * page-theme.ts and size.ts) and kept in the browser (browser-state.ts).
  */
 
+import { told, type Look, type Told } from 'pilot-core-frame';
 import { startSize, startTheme, type Theme } from 'pilot-ui';
 import { keptSetting } from '@/lib/browser-state';
 
@@ -26,8 +27,19 @@ function tintBar(theme: Theme): void {
   bar.light.content = tint[theme === 'dark' ? 'dark' : 'light'];
 }
 
+const looks = (): Look => ({ theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', size: SIZE.read() });
+
+const { tell, ...look } = told(looks());
+
+/** How the page looks, for the apps in their frames: the theme that it is drawn in, the system's too, and the size picked. */
+export const LOOK: Told<Look> = look;
+
 /** Sets the theme and the size on the page, which follows both from there; runs once, before the first render. */
 export function startLook(): void {
-  startTheme(THEME, tintBar);
+  startTheme(THEME, (theme) => {
+    tintBar(theme);
+    tell(looks());
+  });
   startSize(SIZE);
+  SIZE.onChange(() => tell(looks()));
 }

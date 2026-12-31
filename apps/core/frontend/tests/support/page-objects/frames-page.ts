@@ -17,6 +17,13 @@ class TinyPage {
   readonly words: Locator;
   /** Whether the shell says that the page's stream stands. */
   readonly stream: Locator;
+  /** Who is signed in by the shell's word, and the theme and the zoom that the page was drawn with at first. */
+  readonly person: Locator;
+  readonly look: Locator;
+  /** The app's modal dialog. */
+  readonly dialog: Locator;
+  /** The answers of the harbour's book. */
+  readonly book: Locator;
   readonly inside: FrameLocator;
 
   constructor(page: Page, app: string) {
@@ -30,6 +37,10 @@ class TinyPage {
     this.screen = this.inside.getByTestId('tiny.screen');
     this.words = this.inside.getByTestId('tiny.words');
     this.stream = this.inside.getByTestId('tiny.stream');
+    this.person = this.inside.getByTestId('tiny.person');
+    this.look = this.inside.getByTestId('tiny.look');
+    this.dialog = this.inside.getByTestId('tiny.dialog');
+    this.book = this.inside.getByTestId('tiny.book');
   }
 
   /** What it says of the harbour's log of this name, in each part of it that follows the log. */
@@ -53,7 +64,7 @@ class TinyPage {
   }
 
   button(name: string): Locator {
-    return this.inside.getByRole('button', { name });
+    return this.inside.getByRole('button', { name, exact: true });
   }
 
   /** Presses a link or a button from the page's own code, in view or not. */
@@ -64,7 +75,7 @@ class TinyPage {
 
 type App = 'harbour' | 'lighthouse';
 
-type Answers = 'well' | 'not' | 'late';
+type Answers = 'well' | 'not' | 'late' | 'unchecked' | 'refusing';
 
 /** The apps' frames under the shell's bar, the navigation in its two forms, and what stands in an app's place. */
 export class FramesPage {
@@ -128,7 +139,7 @@ export class FramesPage {
     );
   }
 
-  /** From here on the page server of an app answers so. */
+  /** From here on an app's servers answer so (apps/core/backend/tests/support/tiny_site.py). */
   async answers(app: App, answers: Answers): Promise<void> {
     const response = await this.page.request.put(`${this.siteUrl}/testing/${app}`, { data: { answers } });
     expect(response.status()).toBe(204);
