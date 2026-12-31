@@ -1,6 +1,6 @@
 /**
  * The page's styles over the template's: the library's (pilot-ui's styles.css), which has the colours, the type
- * and the shared parts, and over them the page's own.
+ * and the shared parts, and over them each component folder's own, with the lengths of the page's layout.
  * App-owned: copier writes it once and never updates it.
  *
  * The theme is the page's `data-theme`, set before the first render (src/lib/look.ts). The library's tokens are
@@ -8,6 +8,14 @@
  * the script runs no `data-theme` is set and index.css's tokens follow the system's.
  */
 @import "pilot-ui/styles.css";
+@import "../components/shell/shell.css";
+@import "../components/people/people.css";
+
+:root {
+  --topbar: 56px;
+  /* A screen's head on a phone, and the home's. */
+  --head: 52px;
+}
 
 /* The window's height under the page's zoom: a viewport unit is zoomed as any length is, so the page's
    frame divides it by the zoom to fill the window. */

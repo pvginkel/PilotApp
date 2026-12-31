@@ -1,9 +1,29 @@
-/** The page's theme and size, which its browser keeps (src/lib/look.ts). */
+/** The page's theme and size, picked in the avatar's menu and kept by its browser (src/lib/look.ts). */
 
 import { expect, test } from './support/fixtures';
 
-test('a reload finds the page in the theme and the size kept for it from its first frame on, and what an app keeps beside them is let be', { tag: '@persist' }, async ({ page }) => {
-  await page.goto('/');
+test('a theme and a size picked in the avatar’s menu are the page’s at once, and after a reload', { tag: ['@core', '@persist'] }, async ({ page, people, shell }) => {
+  const root = page.locator(':root');
+  await people.signIn();
+  await shell.open();
+  await shell.user.click();
+  await shell.theme.selectOption('dark');
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await shell.size.focus();
+  await page.keyboard.press('End');
+  await expect(root).toHaveCSS('zoom', '1.1');
+
+  await shell.open();
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await expect(root).toHaveCSS('zoom', '1.1');
+  await shell.user.click();
+  await expect(shell.theme).toHaveValue('dark');
+  await expect(shell.size).toHaveValue('4');
+});
+
+test('a reload finds the page in the theme and the size kept for it from its first frame on, and what an app keeps beside them is let be', { tag: '@persist' }, async ({ page, people, shell }) => {
+  await people.signIn();
+  await shell.open();
   const root = page.locator(':root');
   await expect(root).toHaveAttribute('data-theme', 'light');
   await expect(root).toHaveCSS('zoom', '1');
@@ -25,7 +45,7 @@ test('a reload finds the page in the theme and the size kept for it from its fir
   await page.reload();
 
   await expect(root).toHaveAttribute('data-first', 'dark 1.1');
-  await expect(page.getByRole('heading')).toHaveText('Core');
+  await expect(shell.topBar).toBeVisible();
   await expect(root).toHaveAttribute('data-theme', 'dark');
   await expect(root).toHaveCSS('zoom', '1.1');
   expect(await page.evaluate(() => localStorage.getItem('pilot'))).toBe(theirs);

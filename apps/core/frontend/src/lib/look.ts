@@ -3,14 +3,31 @@
  * page-theme.ts and size.ts) and kept in the browser (browser-state.ts).
  */
 
-import { startSize, startTheme } from 'pilot-ui';
+import { startSize, startTheme, type Theme } from 'pilot-ui';
 import { keptSetting } from '@/lib/browser-state';
 
 export const THEME = keptSetting('theme');
 export const SIZE = keptSetting('size');
 
+/**
+ * A phone's two `theme-color`s in `index.html`, the bottom tabs' tint in each scheme. The browser
+ * paints its own bar in the first whose `media` holds: the dark one's under a dark OS, else the
+ * light one's.
+ */
+const bar = {
+  dark: document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-scheme="dark"]')!,
+  light: document.querySelector<HTMLMetaElement>('meta[name="theme-color"][data-scheme="light"]')!,
+};
+const tint = { dark: bar.dark.content, light: bar.light.content };
+
+/** A theme chosen over the OS's gives both its own tint, so that the OS's scheme picks it either way. */
+function tintBar(theme: Theme): void {
+  bar.dark.content = tint[theme === 'light' ? 'light' : 'dark'];
+  bar.light.content = tint[theme === 'dark' ? 'dark' : 'light'];
+}
+
 /** Sets the theme and the size on the page, which follows both from there; runs once, before the first render. */
 export function startLook(): void {
-  startTheme(THEME);
+  startTheme(THEME, tintBar);
   startSize(SIZE);
 }

@@ -1,12 +1,15 @@
 /**
  * The theme and the size that the page's person picks (look.ts): on the page at once, and kept in the browser
- * in an entry of the page's own (browser-state.ts), beside those of the apps on its origin. What a theme and a
- * size make of a page is pilot-ui's page-theme.browser.test.ts's and size.browser.test.tsx's, and what a reload
- * reads tests/look.spec.ts's.
+ * in an entry of the page's own (browser-state.ts), beside those of the apps on its origin; and the colour of a
+ * browser's own bar, by the page's theme-colors, with the theme's part in it (D194). What a theme and a size make
+ * of a page is pilot-ui's page-theme.browser.test.ts's and size.browser.test.tsx's, and what a reload reads
+ * tests/look.spec.ts's.
  */
 
+import { cssColour } from 'pilot-ui/testing/colours';
 import { expect, test } from 'vitest';
-import { SIZE, THEME } from '@/lib/look';
+import { commands, page } from 'vitest/browser';
+import { SIZE, startLook, THEME } from '@/lib/look';
 
 const kept = () => JSON.parse(localStorage.getItem('pilot.shell')!) as unknown;
 const keep = (saved: unknown) => localStorage.setItem('pilot.shell', JSON.stringify(saved));
@@ -49,4 +52,40 @@ test('what an app keeps on the page’s origin is let be', () => {
   expect(kept()).toEqual({ theme: 'system', size: 3 });
   expect(stands()).toEqual(['light', String(32 / 30)]);
   expect({ ...localStorage }).toEqual({ ...theirs, 'pilot.shell': JSON.stringify(kept()) });
+});
+
+const themeColours = () => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+// As the page is served, which System leaves them at.
+const SERVED = themeColours().map(({ content }) => content);
+
+/** The colour the browser paints its own bar in: the first of the page's theme-colors whose media holds. */
+const barColour = () => cssColour(themeColours().find(({ media }) => matchMedia(media || 'all').matches)!.content);
+
+test.each(['light', 'dark'] as const)('under a %s system the browser’s bar is served in the tabs’ tint on a phone, and in the top bar’s blue off one', async (scheme) => {
+  await commands.emulateMedia({ colorScheme: scheme });
+  await expect.poll(() => document.documentElement.dataset.theme).toBe(scheme);
+  expect(barColour()).toBe(cssColour('hsl(var(--primary))'));
+  await page.viewport(390, 844);
+  expect(barColour()).toBe(cssColour('hsl(var(--side))'));
+  expect(themeColours().map(({ content }) => content)).toEqual(SERVED);
+});
+
+test.each([
+  { theme: 'dark', system: 'light' },
+  { theme: 'light', system: 'dark' },
+] as const)('$theme chosen under a $system system paints a phone’s browser bar in its own tabs’ tint, from the page’s start, and System in the system’s again', async ({ theme, system }) => {
+  await page.viewport(390, 844);
+  await commands.emulateMedia({ colorScheme: system });
+  THEME.keep(theme);
+  const tint = cssColour('hsl(var(--side))');
+  expect(barColour()).toBe(tint);
+  // The page as it is served, and as it starts on that.
+  themeColours().forEach((meta, index) => (meta.content = SERVED[index]));
+  expect(barColour()).not.toBe(tint);
+  startLook();
+  expect(barColour()).toBe(tint);
+
+  THEME.keep('system');
+  await expect.poll(barColour).toBe(cssColour('hsl(var(--side))'));
+  expect(barColour()).not.toBe(tint);
 });

@@ -43,7 +43,14 @@ export default [
           patterns: [
             { group: ['**/lib/api/**'], allowTypeImports: true, message: NO_BACKEND },
             {
-              group: ['**/providers', '**/providers/**', '**/contexts/toast-context-provider', '**/lib/query-client', 'msw/*'],
+              group: [
+                '**/providers',
+                '**/providers/**',
+                '**/components/auth/auth-gate',
+                '**/contexts/toast-context-provider',
+                '**/lib/query-client',
+                'msw/*',
+              ],
               message: NO_BACKEND,
             },
           ],

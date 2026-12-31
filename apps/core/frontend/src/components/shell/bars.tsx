@@ -1,0 +1,38 @@
+/**
+ * The page's bar in its two forms, each the one block of colour, white on the primary, with Pilot's mark and name
+ * and at its right the avatar (F111): the top bar off a phone, and the head of a phone's home (F98.6).
+ */
+
+import type { ReactNode } from 'react';
+
+interface BarProps {
+  /** The avatar and its menu, once the person is read. */
+  menu: ReactNode;
+}
+
+const Brand = () => (
+  <div className="brand">
+    <img className="logo" src="/logo.png" alt="" />
+    Pilot
+  </div>
+);
+
+export function TopBar({ menu }: BarProps) {
+  return (
+    <header className="topbar" data-testid="app-shell.topbar">
+      <Brand />
+      <div className="spacer" />
+      {menu}
+    </header>
+  );
+}
+
+export function HomeHead({ menu }: BarProps) {
+  return (
+    <div className="home-head" data-testid="shell.home-head">
+      <Brand />
+      <div className="spacer" />
+      {menu}
+    </div>
+  );
+}

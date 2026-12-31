@@ -1,14 +1,19 @@
 /**
  * Root layout component.
- * Composes provider groups and renders the page's frame, in the theme and the size that its person has it in.
+ * Composes provider groups and renders the shell around every address, in the theme and the size that its person
+ * has it in and kept signed in for as long as it is open.
  */
 
 import { createRootRoute, Outlet } from '@tanstack/react-router';
+import { Shell } from '@/components/shell/shell';
 import { WindowFrame } from '@/components/shell/window-frame';
+import { signIn } from '@/lib/api/fetch-extensions';
+import { whileOpen } from '@/lib/awake';
 import { startLook } from '@/lib/look';
 import { Providers } from '@/providers';
 
 startLook();
+whileOpen((date) => signIn.renewDueBy(date));
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -18,7 +23,9 @@ function RootLayout() {
   return (
     <Providers>
       <WindowFrame>
-        <Outlet />
+        <Shell>
+          <Outlet />
+        </Shell>
       </WindowFrame>
     </Providers>
   );

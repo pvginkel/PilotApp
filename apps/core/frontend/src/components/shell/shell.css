@@ -1,0 +1,88 @@
+/* The page's bar in its two forms and the avatar's menu (PilotAppSpecs design/mockup/style.css, "Header" and
+   "The phone"). */
+
+@layer components {
+  /* ---- The bar, the one block of colour: off a phone the top bar, on one the home's head, a project head's
+     height ------------------------------------------------------------------------------------------------ */
+
+  :is(.topbar, .home-head) {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+  }
+  .topbar { z-index: 26; gap: 16px; height: var(--topbar); padding: 0 20px; }
+  .home-head { gap: 10px; height: var(--head); padding: 0 12px 0 16px; }
+  /* Large text (bold, over 18.66px), for which the bar's 3.4:1 passes. */
+  .brand { flex: none; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: var(--text-2xl); }
+  .topbar .logo { width: 32px; height: 32px; }
+  .home-head .logo { width: 28px; height: 28px; }
+  :is(.topbar, .home-head) .spacer { flex: 1; }
+  :is(.topbar, .home-head) :focus-visible { outline-color: #fff; }
+  .menu-pop :focus-visible { outline-color: hsl(var(--ring)); }
+  .avatar-btn { padding: 0; border: 0; border-radius: 999px; background: none; font: inherit; }
+  /* Before a person takes a palette slot, their avatar is the bar's own. */
+  :is(.topbar, .home-head) .avatar:not([data-colour]) { background: rgb(0 0 0 / 0.25); color: #fff; }
+
+  /* ---- The avatar's menu -------------------------------------------------------------------------------- */
+
+  .menu-pop .menu-name { padding: 7px 10px 4px; font-weight: 600; white-space: nowrap; }
+  .menu-pop .menu-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 10px 8px;
+    color: hsl(var(--muted-foreground));
+  }
+  .menu-field select {
+    height: 28px;
+    padding: 0 6px;
+    border: 1px solid hsl(var(--input));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font: inherit;
+  }
+  /* The UI's size (PilotAppSpecs design/mockup style.css, "The UI's size"): a slider between a
+     small A and a large one, its one thumb at the page's step, its track filled in the primary up
+     to the thumb's middle (`--fill`, size-slider.tsx). */
+  .size-steps { display: flex; align-items: center; color: hsl(var(--foreground)); }
+  .size-a { padding: 0 4px; line-height: 1; }
+  .size-a.small { font-size: 11px; }
+  .size-a.large { font-size: 17px; }
+  .size-range {
+    width: 112px;
+    height: 28px;
+    margin: 0 4px;
+    background: transparent;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .size-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, hsl(var(--primary)) var(--fill), hsl(var(--input)) var(--fill));
+  }
+  .size-range::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border: 2px solid hsl(var(--background));
+    border-radius: 999px;
+    background: hsl(var(--primary));
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .size-range::-moz-range-track { height: 4px; border-radius: 999px; background: hsl(var(--input)); }
+  .size-range::-moz-range-progress { height: 4px; border-radius: 999px; background: hsl(var(--primary)); }
+  .size-range::-moz-range-thumb { width: 12px; height: 12px; border: 2px solid hsl(var(--background)); border-radius: 999px; background: hsl(var(--primary)); box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); }
+  .size-range:focus-visible { outline: none; }
+  .size-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px hsl(var(--ring) / 0.45); }
+  .size-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px hsl(var(--ring) / 0.45); }
+  .menu-pop .menu-rule { margin: 2px -6px 6px; border: 0; border-top: 1px solid hsl(var(--border)); }
+}
