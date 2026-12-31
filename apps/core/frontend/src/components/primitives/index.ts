@@ -25,9 +25,6 @@ export {
   DropdownMenuLabel,
 } from './dropdown-menu';
 
-// Toast
-export { ToastContainer, type Toast, type ToastType, type ToastAction, type ToastOptions } from './toast';
-
 // Tooltip
 export { Tooltip, type TooltipProps } from './tooltip';
 export { useTooltip, type UseTooltipOptions, type UseTooltipReturn } from './use-tooltip';
