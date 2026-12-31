@@ -183,7 +183,7 @@ class StartLoopLayer(HeldLayer):
             )
         if not in_a_store:
             try:
-                self._container.lease_sender().have_lease_on(env_id)
+                self._leases.have_lease_on(env_id)
             except ExternalServiceException as error:
                 self._end_on(session_id, turn_id, error)
                 return None

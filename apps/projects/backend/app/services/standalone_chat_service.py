@@ -110,6 +110,7 @@ from app.models.reference import (
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.environment_copies import EnvironmentCopies
 from app.services.environment_store import NO_STORE
+from app.services.lease_sender import LeaseSender
 from app.services.leases_ahead import stands_ahead, take_off
 from app.services.pilot_server import unheld_token_hash
 from app.services.relay_send import Words
@@ -129,7 +130,6 @@ from app.utils.after_commit import after_commit
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
     from app.services.environment_store import EnvironmentStore
-    from app.services.lease_sender import LeaseSender
 
 SEND = "send a message"
 """The operation a refused message names in a chat in an environment."""
@@ -204,6 +204,7 @@ class StandaloneChatService:
         session_start_service: SessionStartService,
         session_record_service: SessionRecordService,
         environment_copies: EnvironmentCopies,
+        lease_sender: LeaseSender,
         controller_configured: bool,
         brain_model: str,
         brain_reasoning_effort: str,
@@ -213,6 +214,8 @@ class StandaloneChatService:
         `container`.
 
         Args:
+            lease_sender: Has Agents answer a list with the lease for a message
+                to the open run, before that goes out
             controller_configured: False refuses every first Send, which
                 asks the controller of its environment
         """
@@ -222,6 +225,7 @@ class StandaloneChatService:
         self.session_start_service = session_start_service
         self.records = session_record_service
         self.environment_copies = environment_copies
+        self.leases = lease_sender
         self.controller_configured = controller_configured
         self.brain_model = brain_model
         self.brain_reasoning_effort = brain_reasoning_effort
@@ -349,7 +353,7 @@ class StandaloneChatService:
                 self._let_go(chat_id)
                 raise
             if take_off(self.db, chat_id):
-                after_commit(self._leases().ask)
+                after_commit(self.leases.ask)
         chat.last_message_at = turn.started_at
         self.db.flush()
         chat_changed(self.container, chat.id, "turn_began")
@@ -567,7 +571,7 @@ class StandaloneChatService:
         while True:
             lease, failure = None, None
             try:
-                lease = self._leases().have_lease_ahead(self.db, chat_id)
+                lease = self.leases.have_lease_ahead(self.db, chat_id)
             except ExternalServiceException as error:
                 failure = error
             chat, session = self._taking(chat_id)
@@ -617,11 +621,7 @@ class StandaloneChatService:
         taken = take_off(self.db, chat_id)
         self.db.commit()
         if taken:
-            self._leases().ask()
-
-    def _leases(self) -> "LeaseSender":
-        leases: LeaseSender = self.container.lease_sender()
-        return leases
+            self.leases.ask()
 
     def _refuse_updating(self, chat: StandaloneChat) -> None:
         """Under a Store Update unlifted, refuse a message to a chat in the

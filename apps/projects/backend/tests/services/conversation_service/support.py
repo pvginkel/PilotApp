@@ -136,6 +136,7 @@ def _starts(
     starts = SessionStartService(
         container=container,
         environment_copies=container.environment_copies(),
+        lease_sender=container.lease_sender(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
         environment_service=environments,

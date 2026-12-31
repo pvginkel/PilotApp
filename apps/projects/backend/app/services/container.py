@@ -758,6 +758,7 @@ class ServiceContainer(ProcessLayer):
         session_start_service=ProcessLayer.session_start_service,
         session_record_service=session_record_service,
         environment_copies=ProcessLayer.environment_copies,
+        lease_sender=ProcessLayer.lease_sender,
         controller_configured=providers.Callable(
             lambda url: url is not None, ProcessLayer.app_config.provided.controller_url
         ),

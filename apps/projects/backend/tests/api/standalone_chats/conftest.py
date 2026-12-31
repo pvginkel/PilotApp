@@ -67,6 +67,7 @@ def chats(
         session_start_service=starts,
         session_record_service=container.session_record_service(),
         environment_copies=container.environment_copies(),
+        lease_sender=container.lease_sender(),
         controller_configured=True,
         brain_model="opus",
         brain_reasoning_effort="xhigh",

@@ -737,6 +737,7 @@ class ProcessLayer(containers.DeclarativeContainer):
         environment_service=environment_service,
         environment_pool=environment_pool,
         environment_copies=environment_copies,
+        lease_sender=lease_sender,
         relay_service=relay_service,
         controller_outage=controller_outage,
         work_slots=work_slots,

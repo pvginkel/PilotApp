@@ -30,6 +30,7 @@ from app.services.environment_copies import EnvironmentCopies
 from app.services.environment_store import EnvironmentStore
 from app.services.handing import hand_over
 from app.services.holds import KEEPS_NOTHING_UP, KINDS, turn_hold, turn_rest
+from app.services.lease_sender import LeaseSender
 from app.services.pilot_server import PilotServer
 from app.services.relay_send import STARTING
 from app.services.relay_service import RelayService
@@ -130,6 +131,7 @@ class HeldLayer:
         environment_service: EnvironmentService,
         environment_pool: EnvironmentPool,
         environment_copies: EnvironmentCopies,
+        lease_sender: LeaseSender,
         relay_service: RelayService,
         controller_outage: ControllerOutage,
         work_slots: WorkSlots,
@@ -160,6 +162,8 @@ class HeldLayer:
                 Session took
             environment_copies: Makes the copy of the environment a Session
                 names, and brings it up to date by each answer
+            lease_sender: Has Agents answer a list with a start's lease before
+                the start does anything
             relay_service: Sends the brief, and relays its turn
             controller_outage: The gate's outage, which the probe turns off
             work_slots: The gate's slot, whose count a work item's start and
@@ -182,6 +186,7 @@ class HeldLayer:
         self._claimed = ClaimedStart(environment_service)
         self._pool = environment_pool
         self._copies = environment_copies
+        self._leases = lease_sender
         self._relays = relay_service
         self._outage = controller_outage
         self._slots = work_slots
