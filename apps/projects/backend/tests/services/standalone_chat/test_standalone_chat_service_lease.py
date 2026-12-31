@@ -45,6 +45,7 @@ from tests.support.leases import (
     registered,
 )
 from tests.support.locks import in_thread
+from tests.support.sign_in import sign_in
 from tests.support.supervisor import wait_until
 
 TITLE = "Why the badge renders twice"
@@ -370,24 +371,22 @@ class TestOneThatDoesNotGo:
 
 
 class TestInARequest:
-    def test_the_lease_is_had_on_the_requests_own_session(
+    def test_the_requests_transaction_ends_before_agents_is_asked(
         self, committed_app: Flask, chat: _Chat
     ) -> None:
-        """Whose transaction ends before Agents is asked."""
-        service = committed_app.container.standalone_chat_service
+        """The guards see one connection at a time, and neither side's tables beside the
+        other's."""
+        client = committed_app.test_client()
+        sign_in(client)
 
-        def view() -> dict[str, Any]:
-            db = committed_app.container.db_session()
-            turn = service().send(chat.id, db.get_one(User, chat.ada), WORDS)
-            return {"error": turn.error, "session": db is service().db}
+        response = client.post(
+            f"/api/projects/ui/chat/{chat.id}/messages", json={"words": WORDS}
+        )
 
-        committed_app.add_url_rule("/api/projects/says", view_func=view)
-
-        response = committed_app.test_client().get("/api/projects/says")
-
-        assert response.get_json() == {"error": None, "session": True}
+        assert (response.status_code, response.get_json()["error"]) == (201, None)
         assert chat.at_kubecoder == [ITS_LEASE]
         assert chat.read() == (SessionState.RUNNING, [WORDS])
+        assert chat.is_marked() == [False]
 
 
 class TestWholeApps:
