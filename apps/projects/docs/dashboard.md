@@ -20,7 +20,8 @@ it is [`dashboard-screen.md`](dashboard-screen.md), with its charts
 
 The routes that the screen calls are under `/api/projects/ui/dashboard` (`dashboard.py`,
 `dashboard_charts.py`, `dashboard_items.py` and `dashboard_store.py` in `backend/app/api/`), and the
-five that Pilot's MCP server calls, the data tools' four (`dashboard_data.py`) and the workflow's
+five that both sets of the fleet's tools call, [this app's](mcp.md#the-projects-surface) and [the fleet's
+MCP server's](../../mcp/docs/server.md), the data tools' four (`dashboard_data.py`) and the workflow's
 load, under `/api/projects/dashboard`. Each is for a signed-in editor ([`sign-in.md`](sign-in.md)):
 `401` with no one signed in and `403` without the role, on every route below.
 

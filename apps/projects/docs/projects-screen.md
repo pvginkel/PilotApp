@@ -282,15 +282,16 @@ The head carries it as `estimate`, as it read when the head was built: a work it
 shows a badge. It rides no `work_moved`: the head is read again on `project_changed`, and by the
 minute's read.
 
-Each item of `running_work` carries its own badge in words as `eta` (`EtaSchema`), for the
-projects surface's `get_project` and `read_work`, which hand back what the app shows and no
-more ([`data-tools.md`](data-tools.md#the-digest)): `line`, written once
-(`WorkEstimate.line`, `backend/app/services/step_estimate.py`), the time left as a screen reader
-names the badge, "25 min left", or "1 h left" from the hour on; on the alert "It runs longer than
-such work usually takes: it may be stuck.", and on a step its run marks as in trouble, outrun or
-not, "Its run marks this step as in trouble: it may be stuck.", either sentence after "25 min
-left. " where the badge keeps the time; and `kind`, the running step's kind as its run published it, the first of
-several. None of the badge's figures on hover or press goes with it.
+Each item of `running_work` carries its own badge in words as `eta` (`EtaSchema`), for the projects
+surface's `get_project` and `read_work`, which hand back what the app shows and no more
+([`data-tools.md`](data-tools.md#the-digest)): `line`, written once in this app (`WorkEstimate.line`,
+`backend/app/services/step_estimate.py`) and made again in the same words by [the fleet's MCP
+server](../../mcp/docs/server.md#how-a-work-item-stands) of the external API's figures, the time left as a
+screen reader names the badge, "25 min left", or "1 h left" from the hour on; on the alert "It runs longer
+than such work usually takes: it may be stuck.", and on a step its run marks as in trouble, outrun or not,
+"Its run marks this step as in trouble: it may be stuck.", either sentence after "25 min left. " where the
+badge keeps the time; and `kind`, the running step's kind as its run published it, the first of several.
+None of the badge's figures on hover or press goes with it.
 
 **`GET /api/projects/ui/projects/<id>/estimates`** answers `{estimate, work_items: [{id, estimate}]}`, the time
 the project's running work still takes as it reads now: the head's `estimate`, and each open work

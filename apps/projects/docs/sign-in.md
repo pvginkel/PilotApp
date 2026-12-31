@@ -171,8 +171,9 @@ A session outside Pilot calls it through `pilot-projects` ([`mcp.md`](mcp.md)) a
 service user: a [User of kind `service`](../../core/docs/people.md#a-service-user), whose subject is the
 service account of the stage's service-user Keycloak client, which holds the stage client's `editor`
 ([`deployment.md`](../../../docs/deployment.md#sign-in)). Pilot's MCP process calls under that
-client's own token, which [Core gives it](../../core/docs/sign-in.md#an-apps-own-token), and the
-API's gate takes it unchanged, as it takes a person's: the stage's client in its audience and
+client's own token, which [Core gives it](../../core/docs/sign-in.md#an-apps-own-token), and so does [the
+fleet's MCP server](../../mcp/docs/server.md#a-call), which is the same service user to this app. The
+API's gate takes the token unchanged, as it takes a person's: the stage's client in its audience and
 `editor` among its client roles. The token maps to the row by its subject alone.
 
 - **It is made at Core**, by the command `create-service-user` there, and never at a sign-in step. This

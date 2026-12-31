@@ -14,11 +14,12 @@ page in that app's own `docs/`, which binds as this one does: today's app's is
 `main` runs the Jenkins job `PilotApp/Build-Main`: the suites and the images of [each app that
 changed](deployment.md#the-parts-a-build-runs), and the root's suite where the root did. Once all of
 it is green, it has every app's images at `dev-<n>`, `pilot`, `pilot-ui`, `pilot-sync`,
-`pilot-collector`, `pilot-codeproxy`, `pilot-core` and `pilot-core-ui`, and pins all of them but
-`pilot-sync` for both stages in `pvginkel/PilotDeploy`'s `main`, from which Argo CD rolls the
+`pilot-collector`, `pilot-codeproxy`, `pilot-core`, `pilot-core-ui` and `pilot-tools`, and pins all of
+them but `pilot-sync` for both stages in `pvginkel/PilotDeploy`'s `main`, from which Argo CD rolls the
 Application `pilot-dev`: Core's pod, which `https://pilot-dev.home`, internal, leads to and whose
-page server passes the site on, and behind it Pilot's own, today's app's, whose sessions and
-environments are `kubecoder-dev`'s. A push of docs or environment configuration alone builds and
+page server passes the site on, behind it Pilot's own, today's app's, whose sessions and
+environments are `kubecoder-dev`'s, and the fleet's MCP server's, at `https://pilot-dev-tools.home`,
+internal too. A push of docs or environment configuration alone builds and
 rolls nothing ([Following a build](slice-delivery.md#following-a-build)). Production, `pilot-prd`
 behind `https://pilot.ginbov.nl`, which the operator and their wife use, follows PilotDeploy's `prd`
 branch, which only `PilotApp/Promote-PRD` moves, and only the operator starts it.

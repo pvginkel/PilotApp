@@ -2,7 +2,9 @@
 
 What the projects' work cost and how it went, in words: four routes of the dashboard's query engine
 ([`dashboard.md`](dashboard.md)), under `/api/projects/dashboard`, which the projects surface's four
-data tools call, one each ([`mcp.md`](mcp.md#the-data-tools)). No control of the screen calls them,
+data tools call, one each ([`mcp.md`](mcp.md#the-data-tools)), and so do [the fleet's MCP
+server's](../../mcp/docs/server.md#the-six-calls-that-no-package-has), under names of their own for three of
+them. No control of the screen calls them,
 and the screen's own are under `/api/projects/ui/dashboard`. Each reads the catalogue and the facts
 the screen's routes read, its reads of the facts under the engine's bounds, and answers in the words
 a session outside Pilot reads: what a view shows, the master data a view's state is written from,
@@ -11,12 +13,12 @@ answer holds a transcript's text. As every route of the engine's, they answer a 
 alone, `401` and `403` otherwise ([`sign-in.md`](sign-in.md)), and a read past the engine's bounds is
 its `409` ([`dashboard.md`](dashboard.md#the-bounds)).
 
-| Route | Tool | Answers |
+| Route | Tool, and the fleet's MCP server's where it has another name | Answers |
 |---|---|---|
-| `GET /api/projects/dashboard/words?state=&things=&rows=&budget=` | `read_view` | what a view shows ([below](#a-view-in-words); `words.py`, `WordsService`) |
-| `GET /api/projects/dashboard/master-data?part=&keys=&dimension=&state=&words=&budget=` | `describe_data` | one part of the master data ([below](#the-master-data); `master_data.py`, `MasterDataService`) |
+| `GET /api/projects/dashboard/words?state=&things=&rows=&budget=` | `read_view`, `query_analytics` | what a view shows ([below](#a-view-in-words); `words.py`, `WordsService`) |
+| `GET /api/projects/dashboard/master-data?part=&keys=&dimension=&state=&words=&budget=` | `describe_data`, `describe_analytics` | one part of the master data ([below](#the-master-data); `master_data.py`, `MasterDataService`) |
 | `GET /api/projects/dashboard/things?words=&kind=&project=&budget=` | `find_work` | things found by words ([below](#things-found); `search.py`, `SearchService`) |
-| `GET /api/projects/dashboard/digest?thing=&sections=&gap_min=&budget=` | `read_work` | a thing's digest ([below](#the-digest); `digest.py`, `DigestService`) |
+| `GET /api/projects/dashboard/digest?thing=&sections=&gap_min=&budget=` | `read_work`, `analyze_work` | a thing's digest ([below](#the-digest); `digest.py`, `DigestService`) |
 
 `things`, `keys` and `sections` are repeated, one value each.
 
@@ -45,7 +47,8 @@ its `409` ([`dashboard.md`](dashboard.md#the-bounds)).
   "<Aggregate> over the <items>: <the aggregate's line>.", then "Only the rows where …" for its
   filters; a ratio's line, then "<numerator> over <denominator>.".
 - **The engine's texts are the outside's**: a definition, a note or a refusal a tool passes on names
-  nothing of Pilot's inside ([`mcp.md`](mcp.md#the-projects-surface)).
+  nothing of Pilot's inside ([`mcp.md`](mcp.md#the-projects-surface)). A refusal sends its reader to
+  `describe_data` by that name, for which the fleet's MCP server puts its own.
 - **16 KB at most**, the answer saying what it left out ([below](#the-cap)).
 
 ### Where a row leads
@@ -306,5 +309,6 @@ view in words, `test_master_data.py`, `test_search.py` and `digest/` the other t
 `test_cap.py`; the routes are `TestGetViewInWords`, `TestGetMasterData`, `TestFindThings` and
 `TestDigest` in `tests/api/dashboard/`, where `test_dashboard_data_digest.py`'s
 `test_a_data_tools_answer_is_sent_as_the_bytes_its_cap_counted` holds each route's body to the bytes
-its cap counted, on a project named in several scripts. The tools on an invented scenario are
-[`mcp.md`](mcp.md#testing-it)'s.
+its cap counted, on a project named in several scripts, and `test_dashboard_data_texts.py` holds the
+texts of the four answers and of their refusals to the outside's words. The tools on an invented scenario are
+[`mcp.md`](mcp.md#testing-it)'s, and [the fleet's MCP server's](../../mcp/docs/server.md#testing-it).

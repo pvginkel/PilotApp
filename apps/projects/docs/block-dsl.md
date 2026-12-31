@@ -2,7 +2,7 @@
 
 A document is Markdown the agent writes, and the asks in it are fenced blocks the record reads. This
 page is the grammar as the engine reads and writes it. Its library is the package `pilot-dsl`,
-imported as `pilot_dsl` (`backend/packages/pilot-dsl/`, [below](#the-package)): `parse()`,
+imported as `pilot_dsl` (the root's `libs/python/pilot-dsl/`, [below](#the-package)): `parse()`,
 `validate()`, `body()` and `words()` in `reader.py`; the splice, the merge, `with_title()` and
 `with_facts()` in `writer.py`. The library is pure: it takes text and returns text, and imports
 nothing but the standard library and PyYAML, so what it validates against comes in as values
@@ -246,23 +246,23 @@ block's faulty definition in the save still holds the save.
 
 ## The corpus
 
-`backend/packages/pilot-dsl/tests/corpus/` pins the grammar, one case per rule. `accepted/`,
+The library's `tests/corpus/` pins the grammar, one case per rule. `accepted/`,
 `held/`, `never-a-fault/` and `normalised/` hold a `<case>.md` beside a `<case>.json`: its rule, the
 facts it changes from `facts.json`, and the parse and faults expected. `splice/` holds a text, the
 write and the text expected; `merge/` the published text, the save, and the text and faults
-expected. `TestConformanceCorpus` in the package's `tests/test_reader.py` and `test_writer.py` runs
+expected. `TestConformanceCorpus` in `tests/test_reader.py` and `test_writer.py` beside it runs
 them. The folder's `.gitattributes` keeps every file's bytes as committed, CRLF included.
 
 ## The package
 
-`backend/packages/pilot-dsl/` is a Python package of its own: its `pyproject.toml`, PyYAML its one
-dependency, the source in `src/pilot_dsl/`, and its tests and the corpus in `tests/`. The backend
-depends on it by path, editable (`[tool.uv.sources]` in `backend/pyproject.toml`), and the
-backend's pytest runs the package's tests with its own, so `kc project test` and CI run them. The
-image copies `packages/` in before its `uv sync` and leaves the package's tests out
-(`backend/.dockerignore`). A splice the text cannot take, its block gone, raises the package's
-`WriteRefused`, "Cannot <operation> because <cause>"; the engine answers it as its own
-`InvalidOperationException`, with the same message.
+`libs/python/pilot-dsl/`, at the root, is a library that takes from no app: a uv project of its
+own with its lock, PyYAML its one dependency, the source in `src/pilot_dsl/`, and its tests and
+the corpus in `tests/`. The backend depends on it by path, editable (`[tool.uv.sources]` in
+`backend/pyproject.toml`), and the image copies its source in (`backend/Dockerfile`). Its tests
+are the component `pilot-dsl`'s, which the build runs with the root's part
+([`suites.md`](../../../docs/suites.md#the-suites-of-the-libraries-and-the-moves)). A splice the
+text cannot take, its block gone, raises the package's `WriteRefused`, "Cannot <operation> because
+<cause>"; the engine answers it as its own `InvalidOperationException`, with the same message.
 
 Two consumers outside this repository follow the grammar. The brain's editing script,
 `tools/pilot.py` in `pvginkel/PilotProjects`, reads a project's documents and splices their answer
@@ -276,5 +276,6 @@ hooks report after the `Bash` call that ran it, against the server's whole recor
 ([`sync.md`](sync.md)) (D063). And AIWorkflow's
 `/dev:document-format`, the `dev` plugin's skill for an agent that writes a document Pilot reads,
 gives the grammar in its own words. So a change to the grammar here is followed in both:
-PilotProjects' pin is moved by hand, the commit in its `pyproject.toml` and then `uv lock`, and the
-skill is brought in line.
+PilotProjects' pin is moved by hand, the commit in its `pyproject.toml` with the library's folder at
+that commit as its `subdirectory`, now `libs/python/pilot-dsl`, and then `uv lock`, and the skill is
+brought in line.

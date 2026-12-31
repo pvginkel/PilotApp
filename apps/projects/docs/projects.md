@@ -132,7 +132,8 @@ them"; a switch `false` is as one not named.
 **By a call.** Called as a service user ([`sign-in.md`](sign-in.md)), as `pilot-projects`'
 `start_project` calls it ([`mcp.md`](mcp.md#the-projects-surface)), `POST /api/projects/projects`
 `{words, title?, for?, autopilot?, unattended?}`, or [the external
-API's](external-api.md#the-start-of-a-project) `POST /api/projects/start`, makes a call's draft
+API's](external-api.md#the-start-of-a-project) `POST /api/projects/start`, which [the fleet's MCP
+server](../../mcp/docs/server.md) calls, makes a call's draft
 (`ProjectCallService.start`, `ProjectService.create_by_call`): the service user its creator and no
 member of it; its members, from its creation, the person `for` names and every person whose switch *Join projects started on my
 behalf* is on, in handle order, and nobody where there is neither; `title`, one line, in the draft's

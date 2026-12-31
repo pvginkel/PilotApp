@@ -581,11 +581,14 @@ is not in the store's tree, and `pilot-projects`' file tools read it as any proj
 
 ## Testing it
 
-**The scenarios.** `backend/packages/pilot-scenario/`, the package `pilot_scenario` beside the block
-DSL's, holds Pilot's invented scenarios, the history drawn from a seed and the builder that turns
-each into what a layer reads, and imports nothing but the standard library, so that every layer's suite can take it. The backend
-depends on it by path, editable, the image installs it, and the backend's pytest runs its tests,
-as it does the DSL's ([`block-dsl.md`](block-dsl.md#the-package)). `SCENARIO`, named `supper`, is
+**The scenarios.** `pilot-scenario`, imported as `pilot_scenario`, the library in the root's
+`libs/python/pilot-scenario/`, holds Pilot's invented scenarios, the history drawn from a seed and the
+builder that turns each into what a layer reads, and imports nothing but the standard library, so that
+every layer's suite can take it. The backend depends on it by path, editable, and the image installs it.
+Its own tests are the component `pilot-scenario`'s, as the block DSL's are `pilot-dsl`'s
+([`block-dsl.md`](block-dsl.md#the-package)). An app that calls this one needs no part of it: the
+testing route below loads a scenario over HTTP, as [the fleet's MCP
+server's](../../mcp/docs/server.md#testing-it) suite has it. `SCENARIO`, named `supper`, is
 in the dev seed's world, the people `ada` and `ben` and the projects `recipe-box` and `bike-log`,
 with kinds of work of its own, `errand` and `leg`: the errand `Scale the recipes` holds the legs
 `Halve the stew` and `Halve the dumplings`. Its session `halving` is a Turn of Pilot's on
@@ -699,7 +702,9 @@ projects than the scenario's is a `400`, an unknown project or a Turn's author t
 tally's `ada` and `ben`) a `404`, and a stage with no service user a `409` `NO_SERVICE_USER`, each
 writing nothing. The fake collector serves each scenario loaded. A Playwright spec loads a scenario
 with `collection.loadScenario(scenario, projects)`, then ends a walk with `collection.walk()`
-(`frontend/tests/support/collection.ts`); a backend test takes the `service_user` fixture.
+(`frontend/tests/support/collection.ts`); a backend test takes the `service_user` fixture. A spec reads
+the tally as one quota week's, so where the running week began less than two hours ago, `loadScenario`
+moves its start back to then in the worker's database, until the spec is over.
 
 **A walk's end.** `POST /api/projects/testing/walks`, with no body, for a signed-in editor on every stage but
 prd, as the record's testing routes are, ends a walk through the same service and answers `201`
@@ -710,7 +715,7 @@ end then sends the event, and the post answers `announced: false` and sends none
 holds the live stream before it loads and takes the event of either end.
 
 **The guards.** `test_the_scenario_has_no_word_of_the_workflow`
-(`backend/packages/pilot-scenario/tests/test_scenario.py`) fails on a word of the workflow, `slice`,
+(`tests/test_scenario.py` of `pilot-scenario`) fails on a word of the workflow, `slice`,
 `stage` or `phase`, in any string of the scenario, and the histories' places and a day of each are
 held to the same words (`backend/tests/support/workflow_words.py`). The root's
 `scripts/tests/test_no_transcript_file.py` fails on a transcript's file in the tree, a `.jsonl` file

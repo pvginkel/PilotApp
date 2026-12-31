@@ -64,7 +64,8 @@ token = kept.token()          # for the Authorization header of a call to anothe
 One token is kept until 30 seconds before its end, counted from when it was asked for, and the next
 call after that asks for another: nothing asks by itself. Calls at the same moment wait for one
 asking, and share its token or its failure. A failure is not kept. It blocks while Core answers, up
-to 15 seconds, so an app with an event loop calls it on a thread, as Pilot's MCP server does.
+to 15 seconds, so an app with an event loop calls it on a thread, as [the fleet's MCP
+server](../../mcp/docs/server.md#a-call) does.
 
 ## The calls an app makes as itself
 
@@ -152,7 +153,8 @@ sender's thread, so one that reads the app's database has a session of its own.
 app's line in `apps/dependencies.toml`, and its image is built from the repository's root
 ([`change-discipline.md`](../../../docs/change-discipline.md#what-an-app-takes-from-outside-its-folder),
 [`deployment.md`](../../../docs/deployment.md#the-build)). A dependency that the package gains is
-locked in its own `uv.lock` and in that of each project that takes it, Core's backend and today's.
+locked in its own `uv.lock` and in that of each project that takes it, Core's backend, today's and the
+fleet's MCP server.
 
 **Core's routes use its shapes**, so a change of one changes both ends. But each app rolls out by
 itself, and an answer may be a newer Core's: a field or a value that the package doesn't know leaves

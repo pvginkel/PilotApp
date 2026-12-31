@@ -26,7 +26,9 @@ workflow plugin's load of its views and ratios into the dashboard
 ([`dashboard.md`](dashboard.md#the-workflows-load)). Its callers present one
 shared token, and its tools call the API's routes for other programs, in their old form, under
 `/api/projects` ([`change-rules.md`](change-rules.md#the-apis-addresses)), as Pilot's service user
-([below](#the-projects-surface)).
+([below](#the-projects-surface)). [The fleet's MCP server](../../mcp/docs/server.md), an app of its own,
+serves a set of the same name at an address of its own, and that page says where the two differ. Whatever
+this page says of the projects surface is of the one here.
 
 ## The process
 
@@ -815,6 +817,11 @@ the map of a project's folder, which file or data tool answers which question, a
 and how a view's state is written, is the skill `kubecoder:pilot-usage` in KubeCoderConfig's
 `kubecoder` plugin, kept as the tree and the tools are
 ([`change-rules.md`](change-rules.md#the-usage-skill-and-the-views-tutorial)).
+
+**A word that changes here changes in the other set too.** The suite of the fleet's MCP server runs this
+process and holds every tool's words, answers and refusals against its own, but for [what
+differs](../../mcp/docs/server.md#what-differs-from-the-set-of-todays-app), so a change on one side
+alone turns it red ([its page](../../mcp/docs/server.md#testing-it)).
 
 **Reaching it.** The surface is at `https://<mcp.host>/mcp/projects`, `pilot-mcp.home` on production
 and `pilot-dev-mcp.home` on dev ([`deployment.md`](../../../docs/deployment.md)). A session reaches it through

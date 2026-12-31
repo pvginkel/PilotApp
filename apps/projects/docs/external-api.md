@@ -5,9 +5,12 @@ items, their files and their work as it stands now, the start of a project, and 
 Pilot. The routes are in `backend/app/api/external/`, and how a program calls them from Python is in
 [`client-package.md`](client-package.md).
 
-Pilot's MCP server and the status-matrix glue call other routes under `/api/projects`, the API's old form,
-with another gate and another description ([`change-rules.md`](change-rules.md#the-apis-addresses)). Where the
-two do the same they stand on the same functions, each with shapes of its own, and they share no address.
+[The fleet's MCP server](../../mcp/docs/server.md) calls it, for each of its tools on a project, a work
+item, a file or a conversation. The set `pilot-projects` of [this app's own MCP
+server](mcp.md#the-projects-surface) and the status-matrix glue call other routes under `/api/projects`,
+the API's old form, with another gate and another description
+([`change-rules.md`](change-rules.md#the-apis-addresses)). Where the two do the same they stand on the
+same functions, each with shapes of its own, and they share no address.
 
 ## The calls
 
@@ -176,6 +179,10 @@ the service and the environment that opened it, and to anybody else it is a `404
   `running`, with the text so far.
 - **A message whose send failed** is in the conversation all the same, so it is a `201` too, with the `error`
   in it.
+- **The UI's nginx gives these calls 300 seconds**, where every other under `/api/` has the 60 that
+  nginx has by itself (`frontend/nginx.conf`, pinned by `frontend/src/nginx.test.ts`). A message is
+  answered once KubeCoder has taken it, and an interrupt or an end waits for one that is on its way in
+  the same conversation.
 
 ## The description
 

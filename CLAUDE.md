@@ -52,18 +52,24 @@ The databases stay as they are. This section goes once no environment has the ol
 ## Repo structure
 
 - **Root** — `scripts/` with its tests in `scripts/tests/`, the root's own suite;
-  `libs/python/pilot-platform/`, the library of the apps' events; `libs/react/pilot-ui/`, the React
-  parts that every app's screen needs; `moves/`, the moves of data from one app to another; the
+  `libs/python/`, the libraries `pilot-platform`, the apps' events, `pilot-dsl`, the block DSL, which
+  PilotProjects pins from git ([`apps/projects/docs/block-dsl.md`](apps/projects/docs/block-dsl.md)), and
+  `pilot-scenario`, the invented scenarios and their builder
+  ([`apps/projects/docs/collection.md`](apps/projects/docs/collection.md)); `libs/react/pilot-ui/`, the
+  React parts that every app's screen needs; `moves/`, the moves of data from one app to another; the
   `run-suite` orchestrator (`tools/suite_runner/`, CI's entry point to the apps' suites and the
   libraries'); the `Procfile.dev` dev stack and its `scripts/dev.py` launcher; the `Jenkinsfile`; and
   the `Jenkinsfile.architecture` that publishes the hand-authored model in `docs/architecture/`.
 - **`apps/core/`** — Core, the app that Pilot's other apps are to stand on: its `frontend/`, whose
   nginx is the page server that Pilot's address leads to, passing the site on to today's app; its
   `backend/`, on a database of its own, which has the Users and signs them in; `libs/client/`, its
-  client package (Python), which today's backend takes by path; and its docs, in `docs/`. A path
+  client package (Python), which the other apps take by path; and its docs, in `docs/`. A path
   into it is written from the root.
+- **`apps/mcp/`** — the fleet's MCP server, `server/` (Python, uv), the image `pilot-tools`: a small
+  service on no template, with no database and no page, whose tools call today's app; and its docs, in
+  `docs/`.
 - **`apps/projects/`** — today's app, in the five folders below; its client package (Python), in
-  `apps/projects/libs/client/`, which its backend takes by path; and its docs, in
+  `apps/projects/libs/client/`, which its backend and the MCP server take by path; and its docs, in
   `apps/projects/docs/`; `docs/` has those on the whole repository. A path in either, or further down
   this file, that begins with one of the five, as `backend/app/`, counts from here. A command has the
   path from the root. In a file under `apps/projects/`, `docs/ui.md` counts from here too, and a doc of
@@ -71,12 +77,9 @@ The databases stay as they are. This section goes once no environment has the ol
 - **`apps/agents/`** — Agents, of which there is its React library alone, `pilot-agents-ui` in `libs/ui/`,
   the usage ring that today's frontend takes by path; and its docs, in `docs/`.
 - **`backend/`** — the Flask API (Python, uv), on PostgreSQL; `pilot_mcp/`, Pilot's MCP server,
-  the image's second entry point (`python -m pilot_mcp`); `packages/pilot-dsl/`, the block DSL,
-  a package the backend takes by path and PilotProjects pins from git
-  ([`apps/projects/docs/block-dsl.md`](apps/projects/docs/block-dsl.md)); `packages/pilot-scenario/`, the invented scenarios
-  and their builder, taken by path too ([`apps/projects/docs/collection.md`](apps/projects/docs/collection.md)); and
-  `packages/pilot-collection/`, the publication's, the inventory's and the reading's shapes, which
-  the collector takes by path as well.
+  the image's second entry point (`python -m pilot_mcp`); and `packages/pilot-collection/`, the
+  publication's, the inventory's and the reading's shapes, a package that the backend and the
+  collector take by path.
 - **`collector/`** — the collector (Python, uv), app-owned, the image `pilot-collector`: it walks a
   fleet's home, publishes its transcripts to the backend and serves their readings
   ([`apps/projects/docs/collector.md`](apps/projects/docs/collector.md)); its walk's proof against the backend runs in the
@@ -90,12 +93,12 @@ The databases stay as they are. This section goes once no environment has the ol
 
 Everything builds through `kc project build|test|lint|setup`, run **from the repo root** — those
 verbs are cwd-bound. The toolchain lives in the `modern-app` sidecar, so ad-hoc `uv`/`pnpm` commands
-need `cexec modern-app`, and `go` ones `cexec go`. The root, `pilot-platform`, `moves/`, `backend/`,
-`collector/`, Core's backend and the two client packages are uv projects, each with its own `uv.lock`,
-and every lock is committed, because CI and the images sync `--locked`; a lock names the
-dependencies of what its project takes by path too, so one that the collector or today's client package
-gains is locked in the backend's as well, one that Core's client package or `pilot-platform` gains in
-both backends', and one that a React library gains in the `pnpm-lock.yaml` of each project that takes it.
+need `cexec modern-app`, and `go` ones `cexec go`. The root, `moves/`, `backend/`, `collector/`, Core's
+backend, the fleet's MCP server, the libraries of `libs/python/` and the two client packages are uv
+projects, each with its own `uv.lock`, and every lock is committed, because CI and the images sync
+`--locked`; a lock names the dependencies of what its project takes by path too, so one that a library,
+a client package or the collector gains is locked in that of each project that takes it as well, and one
+that a React library gains in the `pnpm-lock.yaml` of each project that takes it.
 `scripts/dev.py` starts the dev stack, today's app and Core's backend, and `scripts/dev.py stop`
 stops it from another shell. After a backend API change, `scripts/regenerate-openapi.py --frontend`,
 with `--app core` for Core's, refreshes the OpenAPI cache, the backend's two files in
@@ -147,7 +150,7 @@ template-owned file to add app behaviour; use the extension points instead:
 | Steps of the Playwright run's setup, and the seed databases of those services | `loadAppGlobalSetup()` and `loadAppSeeds()` in `apps/projects/frontend/tests/support/global-setup-extensions.ts` |
 
 Core has the same places under `apps/core/`, but no unit suite, and its screens' routes stand
-directly in `src/routes/`.
+directly in `src/routes/`. The MCP server is on no template.
 
 Template-owned code is improved in this repo, not in the template repos (D018): where the template
 gets something wrong, or does less well than the work needs, the file is changed here, with no need
@@ -266,6 +269,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`apps/core/docs/what-stands.md`](apps/core/docs/what-stands.md): the badges and the conditions, which the apps send Core as whole lists.
 - [`apps/core/docs/client-package.md`](apps/core/docs/client-package.md): Core's client package, by which another app checks a sign-in, calls Core and sends to the pages.
 - [`apps/agents/docs/pilot-agents-ui.md`](apps/agents/docs/pilot-agents-ui.md): Agents' React library: the usage ring and what a page hands it.
+- [`apps/mcp/docs/server.md`](apps/mcp/docs/server.md): the fleet's MCP server: its tools, how one calls today's app, what an agent is told where that goes wrong, its wait for Pilot, its suite.
 - [`apps/projects/docs/external-api.md`](apps/projects/docs/external-api.md): the app's external API: what the other apps and the tools call as a service, who gets in, and how a work item stands now.
 - [`apps/projects/docs/client-package.md`](apps/projects/docs/client-package.md): the app's client package, by which they make those calls.
 - [`apps/projects/docs/core.md`](apps/projects/docs/core.md): Core as today's app uses it: its copy of the Users, and what it sends there, its events on their channels, its badge and its conditions.

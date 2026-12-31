@@ -87,9 +87,10 @@ so Core has a new key of Keycloak's before an app meets the first token that is 
 **`POST /api/core/token`** gives an app a token to call another app with, for its name and its secret at
 Keycloak (`backend/app/api/app_token.py`). The form and the answers are those of Keycloak's own token
 endpoint (RFC 6749, client credentials), so a program that knows that grant changes an address and no
-code. Its callers are Pilot's MCP server ([`mcp.md`](../../projects/docs/mcp.md#the-projects-surface))
-and today's backend ([`core.md`](../../projects/docs/core.md#as-whom-it-calls)), each by a client of its
-own.
+code. Its callers are the MCP server in today's app
+([`mcp.md`](../../projects/docs/mcp.md#the-projects-surface)) and [the fleet's MCP
+server](../../mcp/docs/server.md#a-call), both by the client of the one service user, and today's
+backend ([`core.md`](../../projects/docs/core.md#as-whom-it-calls)), by a client of its own.
 
 | Answer | When |
 |---|---|

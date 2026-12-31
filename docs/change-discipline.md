@@ -6,8 +6,9 @@ The rules every code change in this repo obeys. This is the doc `.aiworkflowrc` 
 
 The design is not here. It is the design record in the spec repo, `../PilotAppSpecs/design/`, which
 is private; start at its README. As the code that builds it lands, the design as built goes into
-topic docs, an app's in its own `docs/`, `apps/core/docs/` for Core and `apps/projects/docs/` for
-today's app, and those on the whole repository beside this one.
+topic docs, an app's in its own `docs/`, `apps/core/docs/` for Core, `apps/mcp/docs/` for the fleet's
+MCP server and `apps/projects/docs/` for today's app, and those on the whole repository beside this
+one.
 
 **These rules are every app's. An app has rules of its own beside them, on a page of its own, and they
 bind as these do.** Today's app's are in [`change-rules.md`](../apps/projects/docs/change-rules.md):
@@ -91,12 +92,13 @@ with a `pyproject.toml` or a `package.json`, in the top-level `libs/` or in the 
 `apps/<app>/libs/`. Whatever else is in an app's folder is that app's alone, a package under its
 `backend/` too.
 
-- **Which libraries it may take:** those of the top-level `libs/`, [`pilot-platform`](events.md) and
-  [`pilot-ui`](pilot-ui.md), and those of the apps that it depends on by its line in
-  `apps/dependencies.toml`, as today's app takes Core's client package and [Agents' React
-  library](../apps/agents/docs/pilot-agents-ui.md). Each app has a line there, and no app depends on
-  itself through others. A library is held to its own folder in the same way, and a top-level one
-  takes from no app.
+- **Which libraries it may take:** those of the top-level `libs/`,
+  [`pilot-dsl`](../apps/projects/docs/block-dsl.md#the-package), [`pilot-platform`](events.md),
+  [`pilot-scenario`](../apps/projects/docs/collection.md#testing-it) and [`pilot-ui`](pilot-ui.md),
+  and those of the apps that it depends on by its line in `apps/dependencies.toml`, as today's app
+  takes Core's client package and [Agents' React library](../apps/agents/docs/pilot-agents-ui.md).
+  Each app has a line there, and no app depends on itself through others. A library is held to its
+  own folder in the same way, and a top-level one takes from no app.
 - **How it takes one:** by the library's name, never by a path into its folder, and only where the
   project that imports it names it, with the path to it, in its own `pyproject.toml` or
   `package.json`. The build reads there which apps to test when a library changes
@@ -161,7 +163,8 @@ suites, its logic and its components in the frontend's unit suite
 ([`unit-tests.md`](../apps/projects/docs/unit-tests.md)), with no backend and none faked, and what
 only the whole app shows in the Playwright suite, against the backend it boots per worker. Another
 app of Pilot's is never faked: both suites of today's app that need somebody signed in run [a real
-Core](suites.md#the-core-beside-a-suite), and only its Keycloak is a fake (D426). It is green from
+Core](suites.md#the-core-beside-a-suite), and only its Keycloak is a fake (D426), and the fleet's MCP
+server's suite runs [both apps](../apps/mcp/docs/server.md#testing-it) that it calls. It is green from
 any environment with no credentials. Checks that need the real fleet belong to the slice's
 Acceptance ([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
 

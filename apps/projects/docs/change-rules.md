@@ -38,7 +38,7 @@ programs written before it call:
 |---|---|---|
 | `/api/projects/ui` | the app's own screen | `ui_bp` |
 | `/api/projects` | another app or a tool, as a service and by [the client package](client-package.md) | `external_bp`, a [gate of its own](external-api.md#who-gets-in) over it |
-| `/api/projects` | another program, in the old form: Pilot's MCP server and the status-matrix glue; and the collector, the store's sidecar and the tracker | `api_bp`, or the app itself where the route checks a bearer of its own ([`sign-in.md`](sign-in.md#what-the-backend-checks)) |
+| `/api/projects` | another program, in the old form: this app's own MCP server and the status-matrix glue, and [the fleet's MCP server](../../mcp/docs/server.md#the-six-calls-that-no-package-has) for the repositories and the dashboard; and the collector, the store's sidecar and the tracker | `api_bp`, or the app itself where the route checks a bearer of its own ([`sign-in.md`](sign-in.md#what-the-backend-checks)) |
 | `/api/projects/testing` | the suites, and the checks on `pilot-dev` | none of it answers on production |
 
 - **A new call of another app or a tool goes into the external API**, whose page says [what one
@@ -55,7 +55,7 @@ programs written before it call:
 - **A caller at the wrong address fails its test**, though the answer would be the same: a page's
   request outside `/api/projects/ui/`, but for the seven that it [asks Core for, for the sign-in and the
   person](sign-in.md#the-page-and-its-sign-in), its Playwright test ([`ui.md`](ui.md#testing-it)), and
-  one of the MCP server's inside it its backend test. The server itself refuses neither.
+  one of this app's MCP server's inside it its backend test. The server itself refuses neither.
 - **A request to an address that no route has fails its test too**, in the backend's suite and in
   Playwright's ([`suites.md`](../../../docs/suites.md#what-a-tests-teardown-checks)). The
   server answers one with a JSON `404`, `Resource not found`.
@@ -70,13 +70,14 @@ What the site's page servers pass on is in
 
 ## The surfaces
 
-Pilot's MCP tools, the sidecar protocol, the collector's protocol and its reading, the REST
-endpoints, the client package of the external API and the block DSL's package, `pilot-dsl`, are what
-other code is written against: the brain's skills and scripts in `pvginkel/PilotProjects`, the sessions
-Pilot injects its tools into, the Go sidecar, the collector, the other apps and the UI. A running session
-keeps the tool definitions it loaded when it started, and the external API [only
-grows](external-api.md#the-calls). So a change to any of them is deliberate, pinned by a test and said in
-the slice's close-out report, [as every app's rule has
+Pilot's MCP tools, the sidecar protocol, the collector's protocol and its reading, the REST endpoints,
+the client package of the external API and the block DSL's library, `pilot-dsl`, are what other code is
+written against: the brain's skills and scripts in `pvginkel/PilotProjects`, the sessions Pilot injects
+its tools into, the Go sidecar, the collector, the other apps and the UI. A change of an answer that [the
+fleet's MCP server](../../mcp/docs/server.md) reads, of the words of a refusal too, shows in that app's
+suite, which a plan names beside today's app. A running session keeps the tool definitions it loaded when
+it started, and the external API [only grows](external-api.md#the-calls). So a change to any of them is
+deliberate, pinned by a test and said in the slice's close-out report, [as every app's rule has
 it](../../../docs/change-discipline.md#the-surfaces-are-contracts).
 
 ## The dashboard and the main app import nothing of each other

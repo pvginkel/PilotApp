@@ -58,11 +58,12 @@ A send that Pilot didn't get is none of these: it is a good answer with an `erro
 
 ## Taking it, and changing it
 
-**The backend takes it** by its path, and its routes use its shapes, so a change of one changes both ends. **Another
-app takes it** by its name and its path in that app's own `pyproject.toml`, with `projects` on the app's line in
+**The backend takes it** by its path, and its routes use its shapes, so a change of one changes both ends.
+**Another app takes it**, as [the fleet's MCP server](../../mcp/docs/server.md#a-call) does, by its name
+and its path in that app's own `pyproject.toml`, with `projects` on the app's line in
 `apps/dependencies.toml`
-([`change-discipline.md`](../../../docs/change-discipline.md#what-an-app-takes-from-outside-its-folder)). A
-dependency that it gains is locked in its own `uv.lock` and in that of each project that takes it.
+([`change-discipline.md`](../../../docs/change-discipline.md#what-an-app-takes-from-outside-its-folder)).
+A dependency that it gains is locked in its own `uv.lock` and in that of each project that takes it.
 
 Each app rolls out by itself, so an answer may be a newer app's: a field or a value that the package doesn't know
 leaves the rest as good as it was. So a code of the record's, as a project's `state`, is any word here, and whoever

@@ -22,8 +22,9 @@ everything else here.
 
 Two pods serve the site: Core's, whose page server is what `https://pilot-dev.home` leads to and
 whose backend signs people in, and Pilot's own, today's app's, which Core's page server passes the
-site on to. Each has a label of its own, and the Application is `Healthy` (step 1) only with both
-ready. Once the slice is delivered and [the roll check](slice-delivery.md#the-roll-check) has ended,
+site on to. The collector and the fleet's MCP server have a pod each beside them (step 2). Each has a
+label of its own, and the Application is `Healthy` (step 1) only with all of
+them ready. Once the slice is delivered and [the roll check](slice-delivery.md#the-roll-check) has ended,
 every old pod that the push rolled is gone and its new one ready, so each label names one running
 pod. A pod that an eviction ended stays listed beside it, and the selector leaves it out:
 
@@ -42,7 +43,7 @@ environment can't create, so somebody else makes it, and the stage starts behind
 ```bash
 git -C ../PilotDeploy fetch -q
 SYNCED=$(cexec iac kubectl -n argocd-prd get application pilot-dev -o jsonpath='{.status.history[-1:].revision}'); echo "$SYNCED"
-git -C ../PilotDeploy show "$SYNCED:config/dev/values.yaml" | grep -E '^heldDown:|^  (pilot|pilotUI|codeproxy|core|coreUI): '
+git -C ../PilotDeploy show "$SYNCED:config/dev/values.yaml" | grep -E '^heldDown:|^  (pilot|pilotUI|codeproxy|core|coreUI|tools): '
 cexec iac kubectl -n pilot-dev get deployments pilot pilot-core \
   -o custom-columns='NAME:.metadata.name,PODS:.spec.replicas,IMAGES:.spec.template.spec.containers[*].image'
 cexec iac kubectl -n pilot-dev get pods -l 'app.kubernetes.io/name in (pilot,pilot-core)'
@@ -53,8 +54,9 @@ cexec iac kubectl -n pilot-dev get pods -l 'app.kubernetes.io/name in (pilot,pil
   first, as the last paragraph here has it.
 - **`heldDown: true`, both Deployments with `0` pods and each image at the build's `dev-<n>`, and no
   pod but one that has ended:** the stage is as it has to be, and that its site doesn't answer is no
-  finding. The move is owed. Hand back `action`, as below, and rule on no criterion that needs the
-  stage.
+  finding. Neither is a pod of `pilot-collector` or `pilot-tools` that runs: `heldDown` leaves both, and
+  the calls of the latter's tools fail meanwhile. The move is owed. Hand back `action`, as below, and
+  rule on no criterion that needs the stage.
 - **`heldDown: true` with a pod that runs, or with the images of another build:** a finding, by
   [what follows](#after-a-rollout-that-failed). A pod has up to 70 seconds to go.
 
@@ -145,16 +147,16 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    `pilot-ui` and `pilot-codeproxy` at the tag `origin/main`'s `config/dev/values.yaml` pins,
    `:dev-<n>`, `<n>` the latest green `PilotApp/Build-Main` build that did not skip its work, which
    the third command prints, and each `imageID` the digest the registry holds for that tag. The
-   build gave `pilot-sync`, `pilot-collector`, `pilot-core` and `pilot-core-ui` that tag too, on an
-   image it built or, for an app that did not change, on one an earlier build did, and each image's
-   `dev-latest` is its `dev-<n>`:
+   build gave `pilot-sync`, `pilot-collector`, `pilot-core`, `pilot-core-ui` and `pilot-tools` that
+   tag too, on an image it built or, for an app that did not change, on one an earlier build did,
+   and each image's `dev-latest` is its `dev-<n>`:
 
    ```bash
    cexec iac kubectl -n pilot-dev get pod $POD -o wide
    cexec iac kubectl -n pilot-dev get pod $POD -o jsonpath='{range .status.initContainerStatuses[*]}{.name} {.state.terminated.reason}{"\n"}{end}{range .status.containerStatuses[*]}{.name} {.ready} {.restartCount} {.image} {.imageID}{"\n"}{end}'
    curl -fsSg -u "$JENKINS_USER:$JENKINS_TOKEN" "$JENKINS_URL/job/PilotApp/job/Build-Main/api/json?tree=builds[number,result,description]" |
      python3 -c 'import json, sys; print(next(b["number"] for b in json.load(sys.stdin)["builds"] if b["result"] == "SUCCESS" and not (b["description"] or "").startswith("Skipped:")))'
-   for img in pilot pilot-ui pilot-sync pilot-collector pilot-codeproxy pilot-core pilot-core-ui; do for tag in dev-<n> dev-latest; do
+   for img in pilot pilot-ui pilot-sync pilot-collector pilot-codeproxy pilot-core pilot-core-ui pilot-tools; do for tag in dev-<n> dev-latest; do
      echo "$img:$tag $(curl -sI -H 'Accept: application/vnd.oci.image.manifest.v1+json' http://registry:5000/v2/$img/manifests/$tag | grep -i docker-content-digest)"
    done; done
    cexec iac kubectl -n pilot-dev logs $POD -c migrate    # the migrations, run before the backend served
@@ -188,6 +190,18 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    cexec iac kubectl -n pilot-dev get pod $CORE -o wide
    cexec iac kubectl -n pilot-dev get pod $CORE -o jsonpath='{range .status.initContainerStatuses[*]}{.name} {.state.terminated.reason}{"\n"}{end}{range .status.containerStatuses[*]}{.name} {.ready} {.restartCount} {.image} {.imageID}{"\n"}{end}'
    cexec iac kubectl -n pilot-dev logs $CORE -c migrate
+   ```
+
+   The fleet's MCP server ([its page](../apps/mcp/docs/server.md)), once `images.tools` is pinned: one
+   pod `1/1 Running`, on Core's node, its one container `tools` ready with no restarts and `pilot-tools`
+   at the tag dev's values pin, its `imageID` the digest the loop printed. A roll starts the new pod
+   before the old one goes, so for some 20 seconds there can be two. The pod waits for a Secret that isn't
+   there, `CreateContainerConfigError`, and a setting that is no good ends the process, its log naming it:
+
+   ```bash
+   cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot-tools -o wide
+   cexec iac kubectl -n pilot-dev get pods -l app.kubernetes.io/name=pilot-tools -o jsonpath='{range .items[*].status.containerStatuses[*]}{.name} {.ready} {.restartCount} {.image} {.imageID}{"\n"}{end}'
+   cexec iac kubectl -n pilot-dev logs deploy/pilot-tools | grep -E 'Uvicorn running on|Traceback|ValidationError' | tail -n 5
    ```
 
 3. **The backend's readiness, on the pod's IP, its controller and its fleet stream.** `200` with
@@ -301,7 +315,8 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    (`terraform/main.tf`):
 
    - `keycloak-client`, the sign-in client's, which Core's backend signs people in with;
-   - `keycloak-client-service`, that of the MCP server's service user;
+   - `keycloak-client-service`, that of the service user of both MCP servers, the `mcp` container and the
+     fleet's;
    - `keycloak-client-projects`, that of today's app as it calls Core. Today's backend signs in with
      it, and Core's backend has its id, by which it knows that app.
 
@@ -313,9 +328,10 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    The Secrets themselves are unreadable here. What shows that each reached who reads it is what
    works: for the backend's, step 3's database connection and fleet stream, the store's sync calls
    answered with no `401`, and a public key from `GET /api/projects/ui/web-push`; for Core's own,
-   its readiness (step 3); for the sign-in client's, step 6's sign-in; for the service user's, step
-   6's tool of the projects surface; and for today's app's own, that Core lets it tell how it is
-   (step 3), which takes the secret at today's backend and the same client's id at Core's.
+   its readiness (step 3); for the sign-in client's, step 6's sign-in; for the service user's and
+   the shared `pilot-projects-token`, step 6's tool of each of the two MCP servers; and for
+   today's app's own, that Core lets it tell how it is (step 3), which takes the secret at today's
+   backend and the same client's id at Core's.
 
 5. **The site and its certificate.** `200`, curl exit `0`, against the homelab root alone; the
    certificate the homelab CA's (issuer `homelab-ca Intermediate CA`), for `pilot-dev.home`. Pilot's
@@ -364,6 +380,18 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code} %{content_type}\n' -X POST -H 'Content-Type: application/json' -d '{}' https://pilot-dev.home/tools/pilot-work/documents
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code}\n' https://pilot-dev.home/code/no-such-environment
    cexec iac kubectl -n pilot-dev get service pilot-mcp -o jsonpath='{.metadata.annotations}{"\n"}'
+   ```
+
+   The fleet's MCP server has a host of its own, the same way: `https://pilot-dev-tools.home/health/readyz`
+   answers `200` `{"status":"ok"}` against the homelab root alone, a `POST /mcp` with no bearer `401`, and
+   the Service `pilot-tools` carries `server-name: pilot-dev-tools.home`, `is-public: "false"` and
+   `enable-ssl: "yes"`. The name and its certificate come with the first sync that renders the Service, as
+   the site's do, so retry for ten minutes then:
+
+   ```bash
+   curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -w '\n%{http_code}\n' https://pilot-dev-tools.home/health/readyz
+   curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code}\n' -X POST https://pilot-dev-tools.home/mcp
+   cexec iac kubectl -n pilot-dev get service pilot-tools -o jsonpath='{.metadata.annotations}{"\n"}'
    ```
 
    **Core's page server passes every address on to today's app but these:**
@@ -550,17 +578,20 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    - `signed in again: 200`, and `six minutes later: 200`, with one renewal, `[ 200 ]`, no page load
      and a new access token.
 
-   **The MCP server signs in as itself.** It gets a token for its service user from Core, and today's
-   backend checks that token as it does a person's, so a tool that answers from the record shows the
-   whole of it. The answer is dev's list of projects, and Core's log names the client that it gave
-   the token to. Today's backend gets its own there too, so the line is read by the client. The MCP
-   server keeps a token until shortly before its end, so that line may be some minutes old:
+   **Each MCP server signs in as itself.** The `mcp` container and the fleet's MCP server each get a
+   token from Core, for the one service user of both, and today's backend checks that token as it does a
+   person's, so a tool that answers from the record shows the whole of it. The answer of either is dev's
+   list of projects, the same one, and Core's log names the client that it gave the token to. Today's
+   backend gets its own there too, so the line is read by the client. A server keeps a token until shortly
+   before its end, so that line may be some minutes old, and it doesn't say which of the two asked:
 
    ```bash
-   curl -s -m 30 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -X POST https://pilot-dev-mcp.home/mcp/projects \
-     -H "Authorization: Bearer $PILOT_PROJECTS_TOKEN" -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' \
-     -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "list_projects", "arguments": {}}}' |
-     sed -n 's/^data: //p' | python3 -c 'import json, sys; r = json.load(sys.stdin)["result"]; print("error:", r["isError"], "|", len(r["structuredContent"]["projects"]) if not r["isError"] else r["content"][0]["text"])'   # error: False | <n>
+   for url in https://pilot-dev-mcp.home/mcp/projects https://pilot-dev-tools.home/mcp; do
+     curl -s -m 30 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -X POST $url \
+       -H "Authorization: Bearer $PILOT_PROJECTS_TOKEN" -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' \
+       -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "list_projects", "arguments": {}}}' |
+       sed -n 's/^data: //p' | python3 -c 'import json, sys; r = json.load(sys.stdin)["result"]; print("error:", r["isError"], "|", len(r["structuredContent"]["projects"]) if not r["isError"] else r["content"][0]["text"])'   # error: False | <n>
+   done
    cexec iac kubectl -n pilot-dev logs $CORE -c backend | grep 'Token given: app=pilot-app-dev-service' | tail -n 1
    ```
 
@@ -579,7 +610,8 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    `tools/call` POSTed to `https://pilot-dev-mcp.home/mcp/projects` under `Authorization: Bearer
    $PILOT_PROJECTS_TOKEN`, with no `initialize` before it, as step 6 calls one
    ([`mcp.md`](../apps/projects/docs/mcp.md#handed-to-every-session)), its thing's token from
-   `find_work` or a row of `read_view` ([`data-tools.md`](../apps/projects/docs/data-tools.md)). One
+   `find_work` or a row of `read_view` ([`data-tools.md`](../apps/projects/docs/data-tools.md)), or
+   through the fleet's MCP server, as below, under its own names. One
    that needs a project as a person makes it starts a draft from the plus with its first message,
    `POST /api/projects/ui/projects` `{words}`, and drives it to Create project through the
    definition chat on the real brain. Through the API, curl sends the session:
@@ -618,8 +650,35 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    done < tmp/external-api/calls
    ```
 
-   What the calls answer a service can't be seen from here, since a service's secret can't be read from
-   here: that is the backend's suite's to prove.
+   What they answer a service is seen through the fleet's MCP server, whose tools call them as one, since a
+   service's secret can't be read from here.
+
+   **The tools of the fleet's MCP server** are called with one JSON-RPC message each, with no
+   `initialize` before it ([its page](../apps/mcp/docs/server.md#the-tools)). They read every project of
+   dev's. A start and a conversation write, and Pilot answers them in dev's store, so their words are
+   invented. A conversation is about a project that is no draft, and belongs to the environment that the
+   header names, which the projects surface of the `mcp` container goes by too, `TOOLS` below:
+
+   ```bash
+   mcp() {   # <method> <its parameters, as JSON>
+     curl -s -m 330 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -X POST "${TOOLS:-https://pilot-dev-tools.home/mcp}" \
+       -H "Authorization: Bearer $PILOT_PROJECTS_TOKEN" -H "X-Pilot-Environment: $KUBECODER_ENVIRONMENT_ID" -H 'X-Pilot-Session: check' \
+       -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' \
+       -d "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"$1\", \"params\": $2}" | sed -n 's/^data: //p' | tail -n 1
+   }
+   tool() {  # <name> <its arguments, as JSON>
+     mcp tools/call "{\"name\": \"$1\", \"arguments\": $2}" |
+       python3 -c 'import json, sys; r = json.load(sys.stdin)["result"]; print("error:", r["isError"]); print(json.dumps(r["structuredContent"]) if not r["isError"] else r["content"][0]["text"])'
+   }
+   mcp tools/list '{}' | python3 -c 'import json, sys; t = [t["name"] for t in json.load(sys.stdin)["result"]["tools"]]; print(len(t), *sorted(t))'   # 21, get_work_item and analyze_work among them
+   tool list_projects '{}' | cut -c1-300
+   tool get_project '{"project": "<id>"}'                          # its work with the number that get_work_item takes
+   tool get_work_item '{"project": "<id>", "number": <seq>}'
+   tool start_conversation '{"project": "<id>", "text": "Which steps are left?"}'      # its id
+   tool get_response '{"conversation": "<id>", "wait_ms": 240000}'   # running where the wait was over first: call it again
+   TOOLS=https://pilot-dev-mcp.home/mcp/projects tool get_conversation '{"conversation": "<id>"}'   # the same conversation, from the other server
+   tool end_conversation '{"conversation": "<id>"}'
+   ```
 
    **Core gives the signed-in page its stream and what stands now**
    ([`channels.md`](../apps/core/docs/channels.md), [`what-stands.md`](../apps/core/docs/what-stands.md)).

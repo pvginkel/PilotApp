@@ -21,14 +21,15 @@ actually reached it.
 ### 1. `apps/projects/docs/` and `docs/`
 
 Small topic docs, one subject each: one on an app sits in that app's own `docs/`, Core's in
-`apps/core/docs/`, Agents' in `apps/agents/docs/` and today's app's in `apps/projects/docs/`, and one on
-the whole repository in `docs/`, beside this plan. An app's new `docs/` folder comes with its component in
-`.kubecoder/project.yaml`, `docs:<app>` ([`suites.md`](suites.md#the-gate)). The design record in
-`../PilotAppSpecs/design/` is the input the application is built from, not its documentation: as
-slices build what it describes, the design *as built* lands in topic docs here (the record and its
-schema, the block DSL, the MCP tools, the sidecar protocol, the server's jobs, the deployment), and
-a topic doc never points a reader at the design record for how something works. This repo is public
-and the spec repo is not, so a doc here has to stand on its own.
+`apps/core/docs/`, the fleet's MCP server's in `apps/mcp/docs/`, Agents' in `apps/agents/docs/` and
+today's app's in `apps/projects/docs/`, and one on the whole repository in `docs/`, beside this plan.
+An app's new `docs/` folder comes with its component in `.kubecoder/project.yaml`, `docs:<app>`
+([`suites.md`](suites.md#the-gate)). The design record in `../PilotAppSpecs/design/` is the input the
+application is built from, not its documentation: as slices build what it describes, the design
+*as built* lands in topic docs here (the record and its schema, the block DSL, the MCP tools, the
+sidecar protocol, the server's jobs, the deployment), and a topic doc never points a reader at the
+design record for how something works. This repo is public and the spec repo is not, so a doc here
+has to stand on its own.
 
 The change discipline, this plan, the suites, the delivery and the slice testing strategy live in
 `docs/`. A slice that changes what they describe (a service that is now runnable, a live check that is

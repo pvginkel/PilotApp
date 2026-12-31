@@ -50,8 +50,8 @@ Two checks of this project's run over the range about to be pushed, and one that
   `prd` is at and the release that moved it there are recorded in the file `production` in the
   command's folder, for Acceptance, which compares them once the stage has rolled
   ([`slice-test-deployed.md`](slice-test-deployed.md), step 1). The other pods there, the
-  collector's, Core's and the status-matrix glue's ([`deployment.md`](deployment.md#what-runs)), are
-  not in the record.
+  collector's, Core's, the fleet's MCP server's and the status-matrix glue's
+  ([`deployment.md`](deployment.md#what-runs)), are not in the record.
 
 **The devlock** (D024) is the lease `slices/.devlock.lock` in the spec repo, the mount every
 environment of the project shares, so that two slices never push, roll and check `pilot-dev` at once.
@@ -99,13 +99,13 @@ name, for these reasons:
 
 - **PilotDeploy goes first in a slice that changes both**, so its plan always names the order. A
   build of PilotApp pins its images in PilotDeploy (`cicd.writeVersionPins`): it edits
-  `images.pilot`, `images.pilotUI`, `images.collector`, `images.codeproxy`, `images.core` and
-  `images.coreUI` in `config/dev/values.yaml` and `config/prd/values.yaml` in place, in one commit,
-  and fails on a file or key that PilotDeploy's `origin/main` does not already hold. A key the slice
-  adds there has to be on `origin` before that build, and so does what the new image needs of the
-  chart. Where neither side needs the other it still goes first, because every green build that did
-  not [skip its work](#following-a-build) commits its pins to PilotDeploy's `main`, which then has
-  to be taken in and tested again before a push there.
+  `images.pilot`, `images.pilotUI`, `images.collector`, `images.codeproxy`, `images.core`,
+  `images.coreUI` and `images.tools` in `config/dev/values.yaml` and `config/prd/values.yaml` in
+  place, in one commit, and fails on a file or key that PilotDeploy's `origin/main` does not
+  already hold. A key the slice adds there has to be on `origin` before that build, and so does
+  what the new image needs of the chart. Where neither side needs the other it still goes first,
+  because every green build that did not [skip its work](#following-a-build) commits its pins to
+  PilotDeploy's `main`, which then has to be taken in and tested again before a push there.
 - **The image first, where the chart needs the new image**: the order is `- root`, then
   `- ../PilotDeploy`. The driver follows PilotApp's build to its end and takes in the pin commit it
   made before it pushes the chart.
@@ -136,7 +136,7 @@ Each push starts its repo's jobs, and each is followed to its end:
 
 | Push to | Starts |
 |---------|--------|
-| PilotApp | `PilotApp/Build-Main` (`Jenkinsfile`: the suites and the images of [each part that what changed asks for](deployment.md#the-parts-a-build-runs); once all of it is green, seven images at `dev-<n>`, those of a part that did not run tagged again, their `dev-latest` moved and the pin commit of six for both stages made) and `AaC/PilotApp` (`Jenkinsfile.architecture`: validates and archives `docs/architecture/*.yaml`) |
+| PilotApp | `PilotApp/Build-Main` (`Jenkinsfile`: the suites and the images of [each part that what changed asks for](deployment.md#the-parts-a-build-runs); once all of it is green, eight images at `dev-<n>`, those of a part that did not run tagged again, their `dev-latest` moved and the pin commit of seven for both stages made) and `AaC/PilotApp` (`Jenkinsfile.architecture`: validates and archives `docs/architecture/*.yaml`) |
 | PilotDeploy's `main`, the build's pin commits included | `AaC/PilotDeployDev` (`Jenkinsfile.architecture-dev`: generates and publishes the `pilot-dev-deploy` model, the dev stage's), and `pilot-dev` rolls it |
 | PilotDeploy's `prd`, which a promotion moves | `AaC/PilotDeploy` (generates and publishes the `pilot-deploy` model, production's) |
 | Architecture | `AaC/Architecture` |
@@ -272,15 +272,15 @@ the list, and with a red that has none, is the plugin's `docs/run-loop.md`'s to 
 Playwright's retries in CI passed is not red there, and is in no list.
 
 **The list is all that is red, or there is none**, since the driver takes a part for the whole. There
-is none where a stage beside those three suites is red (Core's two suites, the two client packages',
-the root's, `pilot-platform`'s, `pilot-ui`'s, `pilot-agents-ui`'s, the moves', the look for a
+is none where a stage beside those three suites is red (Core's two suites, the MCP server's, the two
+client packages', the root's, a library's of `libs/`, `pilot-agents-ui`'s, the moves', the look for a
 transcript, the sidecar's tests, the editors' proxy's, the collector's, an image, or `Build codeproxy`,
 after which no suite runs), where a red suite reported no failed test, as one that ran out of its time
 does, where Playwright or the unit suite met an error that belongs to no test, as a file that does not
 load, and where `AaC/PilotApp` is known to be red too. The output says why, and the test-fixer goes by
 it and by the logs in the command's folder: the build's console, and the output of each red Job's
-suites, Core's too, which the console does not have. A stage of a part that the build did not run is no
-red one.
+suites, Core's and the MCP server's too, which the console does not have. A stage of a part that the
+build did not run is no red one.
 
 ## The roll check
 
@@ -311,9 +311,9 @@ later one, and decides whether it has a roll check:
 - A PilotDeploy push has one where it rolls either pod: the command renders the chart for the dev
   stage, as Argo CD does, at the pushed commit and at the one `pilot-dev` last synced, and compares
   the pods the Deployments `pilot` and `pilot-core` get. Nothing else there replaces one: no
-  reloader restarts it for a changed Secret, and `pilot-collector` is a Deployment of its own. A
-  push that leaves both alone is a plain `git push`. So is one of the status-matrix glue alone,
-  which dev does not run ([`deployment.md`](deployment.md#what-runs)).
+  reloader restarts it for a changed Secret, and `pilot-collector` and `pilot-tools` are Deployments of
+  their own. A push that leaves both alone is a plain `git push`. So is one of the status-matrix glue
+  alone, which dev does not run ([`deployment.md`](deployment.md#what-runs)).
 - A push where the site cannot roll is plain at once. That is any push, of either repo, while
   `pilot-dev` gives one of the two Deployments no pod, as while it is [held
   down](deployment.md#the-roll), and a PilotDeploy push by whose commit one of them gets none.
@@ -416,6 +416,10 @@ Its exit status says how the roll went:
 | `12` | The old pods are gone and the roll did not end, a finding: a new pod did not get ready, whose Deployment the output names, or each did and a URL still does not answer as expected. `track_build.py`'s exit `5` or `6` has the diagnosis. |
 | `13` | As `12`, and a read failed outside the gap, a finding too. |
 | `14` | The check itself broke, its error in the output. Whether the push went out and what it rolled is not known from it: the driver asks `origin`, and the follow says how the roll ended. |
+
+**It watches the two pods of the site and no other.** A push whose new pod of the collector or of the
+fleet's MCP server doesn't start still has a good roll here. The follow is what finds it, by the
+Application's health, and [the deployed checks](slice-test-deployed.md#the-steps) look at both pods.
 
 **The check can say less than is so.** The follow asks Jenkins and Argo CD, so where it says more,
 its word holds:
@@ -610,6 +614,6 @@ push as the step says. The commands name `pilot-dev`, whose first deploy also pu
    under the roll check, as every later one does. Push and follow it with the two commands of [where
    the session delivers](#where-the-session-delivers); then
    `git -C ../PilotDeploy fetch -q && git -C ../PilotDeploy show origin/main:config/dev/values.yaml`
-   pins the six images to `:dev-<n>` and `config/prd/values.yaml` to `:prd-<n>`, `<n>` the build's
+   pins the seven images to `:dev-<n>` and `config/prd/values.yaml` to `:prd-<n>`, `<n>` the build's
    number. Bring the local PilotDeploy up to it (`git -C ../PilotDeploy rebase origin/main`).
 

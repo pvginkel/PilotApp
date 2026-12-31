@@ -48,7 +48,9 @@ conversations and talks on in them.
 
 The routes stand in two sets on the one service, `ConversationCallService`: these, which
 `pilot-projects` calls, and those of [the external API](external-api.md#the-conversations), at
-`/api/projects/pilot-conversations`, with shapes and a gate of their own.
+`/api/projects/pilot-conversations`, with shapes and a gate of their own, which [the fleet's MCP
+server](../../mcp/docs/server.md) calls. Both come as the same service user, so a conversation
+opened by one way goes on by the other, from the environment that opened it.
 
 `backend/app/api/conversations.py`, behind the API's `editor` gate, is the service user's alone,
 its second write beside starting a project ([`sign-in.md`](sign-in.md#the-service-user)): a person
@@ -79,7 +81,8 @@ A list is a `400` for an empty address and a `404` for no project at it. A messa
 with no words and a `409` for a closed conversation ("its conversation is closed"), an archived
 project's, while the store's update is unlifted, and while a Turn of it is in flight ("a turn of
 its conversation is in flight"). None of them waits: the reply's route answers at once, and the
-wait for a turn's end is the MCP process's ([`mcp.md`](mcp.md#a-conversation)).
+wait for a turn's end is the MCP process's ([`mcp.md`](mcp.md#a-conversation)), or [the fleet's MCP
+server's](../../mcp/docs/server.md#the-wait-for-a-reply).
 
 ## The opening
 

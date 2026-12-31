@@ -400,6 +400,14 @@ projects:
       - cexec modern-app uv run --project ../../.. python ../../../scripts/check-doc-links.py
       - cexec modern-app uv run --project ../../.. pytest ../../../scripts/tests/test_no_transcript_file.py
 
+  docs:mcp:
+    description: >-
+      The docs of the MCP server, a page per subject.
+    cwd: apps/mcp/docs
+    lint:
+      - cexec modern-app uv run --project ../../.. python ../../../scripts/check-doc-links.py
+      - cexec modern-app uv run --project ../../.. pytest ../../../scripts/tests/test_no_transcript_file.py
+
   docs:projects:
     description: >-
       The docs of today's app, a page per subject.
