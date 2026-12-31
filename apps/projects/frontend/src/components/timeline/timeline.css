@@ -358,6 +358,7 @@
 
   /* An answer that is no option's row: a question's, an action's, a deferral. */
   .answer { font-size: var(--text-base); }
+  .field-row > .answer { flex: 1; min-width: 0; }
   .answer .said { white-space: pre-wrap; }
   .answer .said.boxed { padding: 6px 10px; border-radius: 6px; background: hsl(var(--muted)); }
   .block-controls > :is(.answer, .proposal) + * { margin-top: 10px; }

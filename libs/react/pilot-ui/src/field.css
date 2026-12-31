@@ -1,0 +1,32 @@
+/* The text field, `field`, and the line that it shares with what sends it, `field-row`. */
+
+@layer components {
+  /* One line at rest, which a page makes higher as its text grows. The room above and below its text is a
+     clear border, not padding, which a textarea scrolls with its text: what it scrolls is its lines alone, so
+     that its window, whole lines tall, cuts no line's text however far the caret took it. Its frame is the
+     outline, over the border's edge. */
+  .field {
+    display: block;
+    width: 100%;
+    height: 38px;
+    padding: 0 11px;
+    border: solid transparent;
+    border-width: 8px 1px;
+    outline: 1px solid hsl(var(--input));
+    outline-offset: -1px;
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    color: inherit;
+    font: inherit;
+    font-size: var(--text-base);
+    line-height: 24px;
+    resize: none;
+    overflow-y: hidden;
+  }
+  .field:focus { outline-color: hsl(var(--ring)); box-shadow: 0 0 0 3px hsl(var(--ring) / 0.2); }
+  .field::placeholder { color: hsl(var(--muted-foreground)); }
+  /* Its button beside it, level with its bottom edge; the row keeps some room under it when kept in view. */
+  .field-row { display: flex; gap: 8px; align-items: flex-end; scroll-margin-bottom: 24px; }
+  .field-row .field { flex: 1; min-width: 0; }
+  .field-row .btn { --h: 38px; }
+}
