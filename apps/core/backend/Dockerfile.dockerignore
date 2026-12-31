@@ -8,6 +8,7 @@
 !apps/core/backend/alembic.ini
 !apps/core/backend/alembic
 !apps/core/backend/app
+!apps/core/frontend/other-apps/apps.json
 !apps/core/libs/client/pyproject.toml
 !apps/core/libs/client/src
 !libs/python/pilot-platform/pyproject.toml

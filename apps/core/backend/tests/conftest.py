@@ -23,7 +23,7 @@ from typing import Any
 import pytest
 from flask import Flask
 
-from app.app_config import AppEnvironment, AppSettings
+from app.app_config import AppSettings
 from app.config import Settings
 
 # Import all infrastructure fixtures
@@ -38,7 +38,7 @@ from tests.support.tiny_app import ItsCore, TinyApp
 @pytest.fixture(scope="session")
 def test_app_settings() -> AppSettings:
     """The settings of a stage that knows each app's client."""
-    return AppSettings.load(AppEnvironment(PROJECTS_CLIENT_ID=PROJECTS))
+    return AppSettings.load({"PROJECTS_CLIENT_ID": PROJECTS})
 
 
 @pytest.fixture

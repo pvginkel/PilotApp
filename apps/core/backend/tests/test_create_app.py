@@ -8,7 +8,7 @@ from flask import Flask
 from sqlalchemy import Engine
 
 from app import create_app
-from app.app_config import AppEnvironment, AppSettings
+from app.app_config import AppSettings
 from app.config import Settings
 from app.exceptions import ConfigurationError
 from app.extensions import db
@@ -90,7 +90,7 @@ class TestWithoutAnAppsClientInProduction:
 
     @pytest.fixture
     def without(self) -> AppSettings:
-        return AppSettings.load(AppEnvironment(PROJECTS_CLIENT_ID=""))
+        return AppSettings.load({"PROJECTS_CLIENT_ID": ""})
 
     def test_no_app_that_serves_is_made_and_no_thread_is_left(
         self, settings: Settings, without: AppSettings

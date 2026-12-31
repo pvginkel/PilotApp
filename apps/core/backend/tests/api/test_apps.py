@@ -2,13 +2,18 @@
 who is let in nowhere is in `test_every_route.py`, and what the client package makes of the
 answers in `test_client_package.py`."""
 
+import json
+from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 
 import pytest
+from flask import Flask
 from flask.testing import FlaskClient
 from sqlalchemy.orm import Session
 from werkzeug.test import TestResponse
 
+from app.app_config import AppSettings, apps_with_a_backend
 from app.models import PilotApp
 from tests.support.signing_core import PROJECTS, SigningCore, bearer, persons_token
 
@@ -108,3 +113,44 @@ class TestTell:
 
         assert answer.status_code == 400
         assert session.query(PilotApp).all() == []
+
+
+class TestAnotherListedApp:
+    @pytest.fixture
+    def core(
+        self,
+        committed_app: Flask,
+        make_signing_core: Callable[..., SigningCore],
+        tmp_path: Path,
+    ) -> SigningCore:
+        """A Core by a list with a harbour, which has a backend, and with charts, which are
+        a page alone."""
+        the_list = tmp_path / "apps.json"
+        harbour = {"name": "harbour", "client_setting": "HARBOUR_CLIENT_ID"}
+        the_list.write_text(json.dumps([harbour, {"name": "charts"}]))
+        core = make_signing_core(
+            AppSettings.load(
+                {"HARBOUR_CLIENT_ID": "example-harbour"},
+                apps=apps_with_a_backend(the_list),
+            ),
+            database_url=committed_app.config["SQLALCHEMY_DATABASE_URI"],
+        )
+        core.container.auth_service().read_at_first()
+        return core
+
+    def test_one_with_a_backend_tells_for_itself(self, core: SigningCore) -> None:
+        token = core.services_token(client="example-harbour")
+
+        answer = _tell(core, "harbour", token)
+
+        assert (answer.status_code, answer.get_data()) == (204, b"")
+        assert _who_told(core) == ["harbour"]
+
+    def test_one_without_is_none_here(self, core: SigningCore) -> None:
+        token = core.services_token(client="example-harbour")
+
+        answer = _tell(core, "charts", token)
+
+        assert _refusal(answer) == (404, "RECORD_NOT_FOUND")
+        apps = core.browser().get(APPS, headers=bearer(token)).get_json()["apps"]
+        assert [app["name"] for app in apps] == ["core", "harbour"]

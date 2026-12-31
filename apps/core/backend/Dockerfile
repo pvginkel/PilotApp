@@ -37,12 +37,16 @@ COPY apps/core/backend/run.py apps/core/backend/alembic.ini /app/
 COPY apps/core/backend/alembic /app/alembic
 COPY apps/core/backend/app /app/app
 
+# The list of the apps, which stands with Core's page: beside the backend's folder, as in
+# the repository, since the server looks for it there.
+COPY apps/core/frontend/other-apps/apps.json /frontend/other-apps/apps.json
+
 ENV PATH="/app/.venv/bin:${PATH}" \
     DATA_PATH=/app/data \
     FLASK_ENV=production
 
 # Fails the build where the image cannot load the server: a library left out of the
-# environment, or linked into the build stage's tree.
+# environment, or linked into the build stage's tree, or the list of the apps left out.
 RUN python -c "import run"
 
 ENTRYPOINT ["tini", "--"]

@@ -20,7 +20,7 @@ from pilot_core_client.kept import KeptToken
 from pilot_core_client.list_sender import badges_sender, conditions_sender
 from pilot_core_client.lists import BadgeSchema, ConditionSchema
 
-from app.app_config import CORE, AppSettings
+from app.app_config import AppSettings
 from tests.support.channels import Json, Site
 from tests.support.signing_core import SigningCore
 
@@ -35,7 +35,9 @@ LOG = "harbour/log"
 ENTRY = "harbour"
 """Its entry of the navigation, where a message for somebody shows as a dot."""
 
-_ITS_LIST = AppSettings(app_clients={CORE: None, HARBOUR: CLIENT[0]})
+_ITS_LIST = AppSettings.load(
+    {"HARBOUR_CLIENT_ID": CLIENT[0]}, apps={HARBOUR: "HARBOUR_CLIENT_ID"}
+)
 
 
 class ItsCore:
