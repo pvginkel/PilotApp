@@ -22,19 +22,6 @@ NOBODY = "ConnectError('[Errno 111] Connection refused')"
 
 
 @pytest.fixture
-def line(pair: Pair) -> Iterator[Line]:
-    """A line to Projects."""
-    with a_line(pair.projects.url) as line:
-        yield line
-
-
-@pytest.fixture
-def agent_on_the_line(pair: Pair, line: Line) -> Iterator[Agent]:
-    with a_server(core_url=pair.core.url, projects_url=line.url) as agent:
-        yield agent
-
-
-@pytest.fixture
 def nobody() -> Iterator[str]:
     """An address where nobody answers."""
     with a_port_where_nobody_answers() as port:

@@ -268,4 +268,106 @@ PROJECTS = {
         " It answers no step or note of the plan and no file's content. A project no"
         " id, folder or link names is refused.",
     ),
+    "start_project": (
+        {
+            "properties": {
+                "brief": {
+                    "description": (
+                        "The project's brief, in your own words: what it is for"
+                        " and what it is to do. Pilot reads it verbatim, as the"
+                        " first message of the draft's chat"
+                    ),
+                    "pattern": "\\S",
+                    "title": "Brief",
+                    "type": "string",
+                },
+                "title": {
+                    "anyOf": [
+                        {"pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$", "type": "string"},
+                        {"type": "null"},
+                    ],
+                    "default": None,
+                    "description": (
+                        "A title for the draft, one line, which names the project"
+                        " until Pilot writes its own. Omit to leave the draft"
+                        " untitled"
+                    ),
+                    "title": "Title",
+                },
+                "for": {
+                    "anyOf": [{"minLength": 1, "type": "string"}, {"type": "null"}],
+                    "default": None,
+                    "description": (
+                        "The handle of the person the project is started for, a"
+                        " member of it from its start. Omit when it is for no one"
+                        " person"
+                    ),
+                    "title": "For",
+                },
+                "autopilot": {
+                    "default": False,
+                    "description": (
+                        "True to turn auto pilot on from the draft's start, so that"
+                        " Pilot goes ahead where it would otherwise ask a member to"
+                        " confirm; false, the default, leaves it off"
+                    ),
+                    "title": "Autopilot",
+                    "type": "boolean",
+                },
+                "unattended": {
+                    "default": False,
+                    "description": (
+                        "True to start the project unattended: Pilot creates,"
+                        " finishes and archives it itself, and reaches its members"
+                        " only with what needs them; false, the default, leaves"
+                        " all three to a person"
+                    ),
+                    "title": "Unattended",
+                    "type": "boolean",
+                },
+            },
+            "required": ["brief"],
+            "title": "start_projectArguments",
+            "type": "object",
+        },
+        {
+            "description": "The draft a call started.",
+            "properties": {
+                "id": ID,
+                "folder": {
+                    "description": (
+                        "Its folder, the first segment of its files' paths:"
+                        " `draft-<number>` until Create project gives the project"
+                        " its slug"
+                    ),
+                    "title": "Folder",
+                    "type": "string",
+                },
+                "url": URL,
+            },
+            "required": ["id", "folder", "url"],
+            "title": "StartedProject",
+            "type": "object",
+        },
+        "Start a project Pilot manages, as a draft: Pilot takes `brief` as the"
+        " first message of the draft's chat and writes the draft from it."
+        " Attended, the default, Pilot asks in the draft what it still has to"
+        " know, and a draft runs no work: a person reads it in Pilot's app,"
+        " answers what it asks and presses Create project, and the project's"
+        " Finish and Archive are theirs too. With `unattended`, Pilot carries the"
+        " project through its lifecycle itself: it writes the draft from the"
+        " brief alone and creates the project, finishes it once its plan is done"
+        " and archives it with that Finish, its members reached only by the asks"
+        " that need them. You fire and forget: no tool creates, finishes or"
+        " archives a project. With `autopilot`, auto pilot is on from the draft's"
+        " start. Its members are the person `for` names and every person who"
+        " joins the projects started on their behalf; with neither, an attended"
+        " draft has none and waits in Pilot's project list, and an unattended"
+        " start is refused, nobody to reach: start it attended or name someone."
+        " Answers `{id, folder, url}`: hold the draft by"
+        " its `id`, which `get_project` takes, and read what Pilot wrote of it"
+        " with `read_file`, at `<folder>/project.md`. A `for` that names no"
+        " person is refused, as is every call while Pilot is updating, and"
+        " nothing is started.",
+    ),
 }

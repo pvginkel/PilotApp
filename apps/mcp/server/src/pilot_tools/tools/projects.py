@@ -1,7 +1,9 @@
 """The tools on the projects as a whole."""
 
+import functools
 import uuid
-from typing import Annotated, Literal
+from collections.abc import Awaitable, Callable
+from typing import Annotated, Any, Literal
 
 from mcp.server.fastmcp import FastMCP
 from pilot_projects_client.work import WorkSchema
@@ -147,6 +149,19 @@ class ProjectHead(BaseModel):
     url: str = Field(description="Its page in Pilot's app")
 
 
+class StartedProject(BaseModel):
+    """The draft a call started."""
+
+    id: uuid.UUID = Field(description="Its id, which names it for good")
+    folder: str = Field(
+        description=(
+            "Its folder, the first segment of its files' paths: `draft-<number>`"
+            " until Create project gives the project its slug"
+        )
+    )
+    url: str = Field(description="Its page in Pilot's app")
+
+
 def _runs_or_waits_to(work: WorkSchema) -> bool:
     """Whether open work runs or waits to start. Work that Pilot carries on by itself
     after it was cut off does neither."""
@@ -158,6 +173,24 @@ def _runs_or_waits_to(work: WorkSchema) -> bool:
 def _was_stopped(work: WorkSchema) -> bool:
     """Whether open work was stopped or failed, and stays so until somebody acts."""
     return work.state in ("stopped", "failed") and not work.carried_on
+
+
+_FOR = "for"
+
+
+def _taking_for[**P, Answer](
+    tool: Callable[P, Awaitable[Answer]],
+) -> Callable[P, Awaitable[Answer]]:
+    """`tool`, whose parameter `for_` an agent calls `for`. FastMCP calls a tool by the
+    names that an agent has for its parameters, and no parameter in Python can be named
+    so."""
+
+    @functools.wraps(tool)
+    async def called(*args: Any, **asked: Any) -> Answer:
+        asked["for_"] = asked.pop(_FOR)
+        return await tool(*args, **asked)
+
+    return called
 
 
 def register_projects(server: FastMCP, apps: Apps) -> None:
@@ -241,3 +274,96 @@ def register_projects(server: FastMCP, apps: Apps) -> None:
             open_items=head.open_items,
             url=head.link,
         )
+
+    @server.tool()
+    @_taking_for
+    async def start_project(
+        ctx: ToolCall,
+        brief: Annotated[
+            str,
+            Field(
+                pattern=r"\S",
+                description=(
+                    "The project's brief, in your own words: what it is for and"
+                    " what it is to do. Pilot reads it verbatim, as the first"
+                    " message of the draft's chat"
+                ),
+            ),
+        ],
+        title: Annotated[
+            str | None,
+            Field(
+                pattern=r"^[^\r\n]*\S[^\r\n]*$",
+                description=(
+                    "A title for the draft, one line, which names the project"
+                    " until Pilot writes its own. Omit to leave the draft"
+                    " untitled"
+                ),
+            ),
+        ] = None,
+        for_: Annotated[
+            str | None,
+            Field(
+                alias=_FOR,
+                min_length=1,
+                description=(
+                    "The handle of the person the project is started for, a"
+                    " member of it from its start. Omit when it is for no one"
+                    " person"
+                ),
+            ),
+        ] = None,
+        autopilot: Annotated[
+            bool,
+            Field(
+                description=(
+                    "True to turn auto pilot on from the draft's start, so that"
+                    " Pilot goes ahead where it would otherwise ask a member to"
+                    " confirm; false, the default, leaves it off"
+                )
+            ),
+        ] = False,
+        unattended: Annotated[
+            bool,
+            Field(
+                description=(
+                    "True to start the project unattended: Pilot creates,"
+                    " finishes and archives it itself, and reaches its members"
+                    " only with what needs them; false, the default, leaves"
+                    " all three to a person"
+                )
+            ),
+        ] = False,
+    ) -> StartedProject:
+        """Start a project Pilot manages, as a draft: Pilot takes `brief` as
+        the first message of the draft's chat and writes the draft from it.
+        Attended, the default, Pilot asks in the draft what it still has to
+        know, and a draft runs no work: a person reads it in Pilot's app,
+        answers what it asks and presses Create project, and the project's
+        Finish and Archive are theirs too. With `unattended`, Pilot carries
+        the project through its lifecycle itself: it writes the draft from the
+        brief alone and creates the project, finishes it once its plan is done
+        and archives it with that Finish, its members reached only by the asks
+        that need them. You fire and forget: no tool creates, finishes or
+        archives a project. With `autopilot`, auto pilot is on from the
+        draft's start. Its members are the person `for` names and
+        every person who joins the projects started on their behalf; with
+        neither, an attended draft has none and waits in Pilot's project
+        list, and an unattended start is refused, nobody to reach: start it
+        attended or name someone. Answers `{id, folder, url}`: hold the draft
+        by its `id`, which `get_project` takes, and read what Pilot wrote of
+        it with `read_file`, at `<folder>/project.md`. A `for` that names no
+        person is refused, as is every call while Pilot is updating, and
+        nothing is started."""
+        started = await apps.answer(
+            ctx,
+            lambda call: apps.projects.start_project(
+                call,
+                brief,
+                title=title,
+                person=for_,
+                autopilot=autopilot,
+                unattended=unattended,
+            ),
+        )
+        return StartedProject(id=started.id, folder=started.folder, url=started.link)

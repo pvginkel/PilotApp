@@ -4,6 +4,8 @@ beside it. All of it is made over HTTP, by Projects' own testing addresses."""
 import base64
 import json
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, NamedTuple
 
 import httpx
@@ -40,14 +42,57 @@ class MadeProject(NamedTuple):
     folder: str
 
 
-class Run:
+class ClaudeSession:
+    """A session of Claude Code's that Pilot runs, by its environment and its name there."""
+
+    def __init__(self, fleet: "Fleet", environment: str, name: str) -> None:
+        self._fleet = fleet
+        self.environment = environment
+        self.name = name
+        self._conversation = str(uuid.uuid4())
+
+    def was_told(self) -> list[str]:
+        """Every message that it got, in order."""
+        told: list[str] = self._fleet.fake(
+            "session-prompts", env_id=self.environment, name=self.name
+        )
+        return told
+
+    def writes(self, text: str) -> None:
+        """It writes a text in its turn."""
+        content = [{"type": "text", "text": text}]
+        self._prints(
+            type="assistant", message={"role": "assistant", "content": content}
+        )
+
+    def finishes(self, says: str = "", outcome: str = "success") -> None:
+        """Its turn is over."""
+        self._fleet.fake(
+            "finish",
+            env_id=self.environment,
+            name=self.name,
+            outcome=outcome,
+            result=says,
+        )
+
+    def _prints(self, **line: Any) -> None:
+        """Its `claude` prints a line."""
+        line |= {"session_id": self._conversation, "uuid": str(uuid.uuid4())}
+        self._fleet.fake(
+            "play",
+            env_id=self.environment,
+            name=self.name,
+            lines=[json.dumps(line)],
+        )
+
+
+class Run(ClaudeSession):
     """A work item of a test's, in an environment of its own, and what its session does
     there."""
 
     def __init__(self, fleet: "Fleet", project: MadeProject, title: str) -> None:
-        self._fleet = fleet
+        super().__init__(fleet, f"example-{uuid.uuid4().hex[:8]}", "claude-1")
         self._project = project
-        self.environment = f"example-{uuid.uuid4().hex[:8]}"
         fleet.environment(self.environment, WORKSHOP)
         self.id: str = fleet.make(
             f"projects/{project.id}/work",
@@ -92,36 +137,14 @@ class Run:
     def ends(self, says: str = "It is done.", outcome: str = "success") -> None:
         """Its turn ends with these last words."""
         # What it hands in is never read without a line of its conversation.
-        content = [{"type": "text", "text": says}]
-        self._prints(
-            type="assistant", message={"role": "assistant", "content": content}
-        )
-        self._finishes(says, outcome)
+        self.writes(says)
+        self.finishes(says, outcome)
 
     def is_refused_by_claude(self) -> None:
         """Its turn dies, since the subscription's quota is used up."""
         says = "You've hit your weekly limit"
         self._prints(type="result", is_error=True, api_error_status=429, result=says)
-        self._finishes(says, "error")
-
-    def _prints(self, **line: Any) -> None:
-        """Its `claude` prints a line."""
-        line |= {"session_id": self.id, "uuid": str(uuid.uuid4())}
-        self._fleet.fake(
-            "play",
-            env_id=self.environment,
-            name="claude-1",
-            lines=[json.dumps(line)],
-        )
-
-    def _finishes(self, says: str, outcome: str) -> None:
-        self._fleet.fake(
-            "finish",
-            env_id=self.environment,
-            name="claude-1",
-            outcome=outcome,
-            result=says,
-        )
+        self.finishes(says, "error")
 
     def _line(self) -> dict[str, Any]:
         """It, as the timeline of its project has it."""
@@ -158,6 +181,17 @@ class Fleet:
         made = self.make("projects", **{"members": ["ada"]} | given)
         return MadeProject(made["id"], made["folder"])
 
+    def project_in_store(self, **given: Any) -> MadeProject:
+        """One that Pilot's own sessions can work on."""
+        project = self.project(**given)
+        self.store_has_folder_of(project)
+        return project
+
+    def store_has_folder_of(self, project: MadeProject) -> None:
+        """Puts a project's folder into the store. No session of Pilot's own begins on the
+        project before that."""
+        self._store_has(f"/work/Projects/{project.folder}/project.md")
+
     def folder_of(self, files: dict[str, bytes]) -> str:
         """A folder that has these files, by its path from the root of the projects'
         files: attachments of a project of its own."""
@@ -187,18 +221,33 @@ class Fleet:
     def pilot_reads_what_is_handed_in(self, project: MadeProject) -> None:
         """Pilot's own session in the store goes over what a run of the project's handed
         in, which is a person's from then on. The run has to be over."""
-        self._store_has(f"/work/Projects/{project.folder}/project.md")
+        self.store_has_folder_of(project)
+        self.pilot_on(project).finishes()
 
-        def at_it() -> list[str]:
+    def pilot_on(self, project: MadeProject) -> ClaudeSession:
+        """Pilot's own session in the store that is at work on a project, once there is
+        one."""
+
+        def at_it() -> list[ClaudeSession]:
             return [
                 session
                 for session in self._at_work_in_store()
-                if any(project.folder in brief for brief in self._briefs(session))
+                if any(project.folder in message for message in session.was_told())
             ]
 
-        wait_until(lambda: at_it() != [], "Pilot reads it")
-        [reading] = at_it()
-        self.fake("finish", env_id=STORE, name=reading, outcome="success")
+        wait_until(lambda: at_it() != [], "Pilot is at work on it")
+        [session] = at_it()
+        return session
+
+    @contextmanager
+    def store_out_of_reach(self) -> Iterator[None]:
+        """For the block KubeCoder doesn't get through to the store, so that no message
+        gets to a session there."""
+        self.fake("unreachable", env_id=STORE)
+        try:
+            yield
+        finally:
+            self.fake("unreachable", env_id=STORE, on=False)
 
     def timeline(self, project: MadeProject) -> list[dict[str, Any]]:
         """A project's items, as Ada's screen has them."""
@@ -217,19 +266,18 @@ class Fleet:
     def _store_has(self, path: str) -> None:
         self.fake("put-file", env_id=STORE, path=path, content="# Invented\n")
 
-    def _at_work_in_store(self) -> list[str]:
-        """The names of Pilot's own sessions that are at work."""
+    def _at_work_in_store(self) -> list[ClaudeSession]:
+        """Pilot's own sessions that are at work."""
         answer = self._ada.get(
             f"{_TESTING}/controller/environments/{STORE}/sessions",
             headers={"Authorization": f"Bearer {CONTROLLER_TOKEN}"},
         )
         sessions = answer.raise_for_status().json()["sessions"]
-        return [each["name"] for each in sessions if each["working"]]
-
-    def _briefs(self, session: str) -> list[str]:
-        """What a session in the store was told."""
-        briefs: list[str] = self.fake("session-prompts", env_id=STORE, name=session)
-        return briefs
+        return [
+            ClaudeSession(self, STORE, each["name"])
+            for each in sessions
+            if each["working"]
+        ]
 
     def make(self, what: str, **given: Any) -> dict[str, Any]:
         answer = self._post(f"{_TESTING}/{what}", given)

@@ -5,6 +5,7 @@ uses it."""
 
 import json
 import re
+import uuid
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import timedelta
@@ -20,6 +21,7 @@ from tests.support.fleet import HARBOUR, Fleet, MadeProject
 from tests.support.moments import a_moment_ago
 from tests.support.pair import SECRET, SERVICE, Pair
 from tests.support.processes import PROJECTS, Server
+from tests.support.talks import STOCK, Talk, a_talk
 
 ONLY_IN_THE_NEW = {"get_work_item"}
 
@@ -290,4 +292,223 @@ def test_a_call_from_nowhere_is_answered_the_same(agent: Agent, old: Agent) -> N
     ]
 
     assert not new_one.isError
+    assert _said(new_one) == _said(old_one)
+
+
+def _alike(result: CallToolResult, *its_own: str) -> dict[str, Any]:
+    """An answer without what is its call's own: these ids and times, wherever they
+    stand."""
+    whole = json.dumps(_said(result))
+    for each in its_own:
+        assert each in whole
+        whole = whole.replace(each, "its own")
+    said: dict[str, Any] = json.loads(whole)
+    return said
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        {},
+        {
+            "title": "Mend the pier",
+            "for": "ben",
+            "autopilot": True,
+            "unattended": True,
+        },
+    ],
+)
+def test_two_projects_started_alike_are_answered_the_same(
+    agent: Agent, old: Agent, asked: dict[str, Any]
+) -> None:
+    said, heads = [], []
+    for each in (agent, old):
+        started = each.call("start_project", brief="Mend the pier.", **asked)
+        assert started.structuredContent is not None
+        its_own = [started.structuredContent[name] for name in ("id", "folder")]
+        said.append(_alike(started, *its_own))
+        head = agent.call("get_project", project=its_own[0])
+        heads.append(_alike(head, *its_own))
+
+    assert not said[0]["isError"]
+    assert said[0] == said[1]
+    # And so are the two themselves.
+    assert heads[0] == heads[1]
+
+
+@pytest.fixture
+def alike(agent: Agent, old: Agent, fleet: Fleet) -> tuple[Talk, Talk]:
+    """Two conversations alike, one that each set opened, with Pilot at work in both."""
+    return a_talk(agent, fleet), a_talk(old, fleet)
+
+
+def test_two_conversations_opened_alike_are_answered_the_same(
+    agent: Agent, old: Agent, fleet: Fleet
+) -> None:
+    pier = fleet.project_in_store(name="Mend the pier")
+    said = []
+    for each in (agent, old):
+        opened = each.call("start_conversation", project=pier.id, text=STOCK)
+        assert opened.structuredContent is not None
+        its_own = [opened.structuredContent[name] for name in ("id", "opened_at")]
+        said.append(_alike(opened, *its_own))
+
+    assert not said[0]["isError"]
+    assert said[0] == said[1]
+
+
+def test_two_messages_alike_are_answered_the_same(alike: tuple[Talk, Talk]) -> None:
+    new_one, old_one = [
+        talk.is_answered("The wood is in.").agent.call(
+            "send", conversation=talk.id, text="And the rail?"
+        )
+        for talk in alike
+    ]
+
+    assert not new_one.isError
+    assert _said(new_one) == _said(old_one)
+
+
+def test_two_messages_that_do_not_get_through_are_answered_the_same(
+    alike: tuple[Talk, Talk], fleet: Fleet
+) -> None:
+    for talk in alike:
+        talk.is_answered("The wood is in.")
+
+    with fleet.store_out_of_reach():
+        new_one, old_one = [
+            talk.agent.call("send", conversation=talk.id, text="And the rail?")
+            for talk in alike
+        ]
+
+    assert new_one.isError
+    new_own, old_own = [f"session {talk.pilot.name} in" for talk in alike]
+    assert _alike(new_one, new_own) == _alike(old_one, old_own)
+
+
+@pytest.mark.parametrize("tool", ["interrupt", "end_conversation"])
+def test_two_turns_stopped_alike_are_answered_the_same(
+    alike: tuple[Talk, Talk], tool: str
+) -> None:
+    said = []
+    for talk in alike:
+        stopped = talk.hears("I look at the plan.").agent.call(
+            tool, conversation=talk.id
+        )
+        stands = stopped.structuredContent
+        assert stands is not None and stands["running"]
+        its_own = [stands["id"], stands["project"], stands["opened_at"]]
+        said.append(_alike(stopped, *its_own, *filter(None, [stands["closed_at"]])))
+
+    assert said[0] == said[1]
+
+
+@pytest.mark.parametrize("first_is_new", [True, False])
+def test_one_conversation_is_answered_the_same(
+    agent: Agent, old: Agent, fleet: Fleet, first_is_new: bool
+) -> None:
+    both = (agent, old) if first_is_new else (old, agent)
+    talk = a_talk(both[0], fleet)
+
+    def is_the_same_to_both(tool: str, **asked: Any) -> None:
+        one, other = [each.call(tool, **asked) for each in both]
+        assert not one.isError
+        assert _said(one) == _said(other)
+
+    talk.hears("I look at the plan.")
+    is_the_same_to_both("get_response", conversation=talk.id, wait_ms=0)
+    is_the_same_to_both("get_conversation", conversation=talk.id)
+    talk.is_answered("The wood is in.")
+    is_the_same_to_both("get_response", conversation=talk.id)
+    # None of these changes anything the second time.
+    for tool in ("interrupt", "end_conversation", "end_conversation"):
+        is_the_same_to_both(tool, conversation=talk.id)
+    is_the_same_to_both("get_response", conversation=talk.id)
+    is_the_same_to_both("get_conversation", conversation=talk.id)
+    is_the_same_to_both("list_conversations", project=talk.project.folder)
+
+
+@pytest.fixture(scope="module")
+def refusing(agent: Agent, fleet: Fleet) -> dict[str, str]:
+    """What takes no message or no conversation, each by its name in the questions."""
+    running, closed = [a_talk(agent, fleet) for _ in range(2)]
+    agent.answer("end_conversation", conversation=closed.id)
+    return {
+        "pier": running.project.id,
+        "draft": fleet.project(name="Mend the pier", state="draft").id,
+        "shed": fleet.project(name="The old boat shed", archived=True).id,
+        "running": running.id,
+        "closed": closed.id,
+        "never": str(uuid.uuid4()),
+    }
+
+
+@pytest.mark.parametrize(
+    ("tool", "asked"),
+    [
+        ("start_project", {}),
+        ("start_project", {"brief": " "}),
+        ("start_project", {"brief": "Mend the pier.", "title": "Mend\nthe pier"}),
+        ("start_project", {"brief": "Mend the pier.", "for": "nobody"}),
+        ("start_conversation", {"project": "the-lighthouse", "text": STOCK}),
+        ("start_conversation", {"project": "{draft}", "text": STOCK}),
+        ("start_conversation", {"project": "{shed}", "text": STOCK}),
+        ("start_conversation", {"project": "{shed}", "text": " "}),
+        ("send", {"conversation": "{running}", "text": STOCK}),
+        ("send", {"conversation": "{closed}", "text": STOCK}),
+        ("send", {"conversation": "{never}", "text": STOCK}),
+        ("send", {"conversation": "{never}", "text": ""}),
+        ("get_response", {"conversation": "{never}"}),
+        ("get_response", {"conversation": "{never}", "wait_ms": -1}),
+        ("get_conversation", {"conversation": "{never}"}),
+        ("get_conversation", {"conversation": "mend-the-pier"}),
+        ("list_conversations", {"project": "the-lighthouse"}),
+        ("list_conversations", {"project": ""}),
+        ("interrupt", {"conversation": "{never}"}),
+        ("end_conversation", {"conversation": "{never}"}),
+    ],
+)
+def test_what_is_refused_is_refused_in_the_same_words(
+    agent: Agent, old: Agent, refusing: dict[str, str], tool: str, asked: dict[str, Any]
+) -> None:
+    said = {
+        name: value.format(**refusing) if isinstance(value, str) else value
+        for name, value in asked.items()
+    }
+
+    new_one, old_one = [each.call(tool, **said) for each in (agent, old)]
+
+    assert new_one.isError
+    assert _said(new_one) == _said(old_one)
+
+
+@pytest.mark.parametrize(
+    ("elsewhere", "tool", "asked"),
+    [
+        ("example-lighthouse-4d5e6f", "list_conversations", {}),
+        (
+            "example-lighthouse-4d5e6f",
+            "get_conversation",
+            {"conversation": "{running}"},
+        ),
+        (None, "list_conversations", {}),
+        (None, "get_conversation", {"conversation": "{running}"}),
+        (None, "start_conversation", {"project": "{pier}", "text": STOCK}),
+    ],
+)
+def test_a_conversation_is_nobodys_from_nowhere_or_elsewhere(
+    agent: Agent,
+    old: Agent,
+    refusing: dict[str, str],
+    elsewhere: str | None,
+    tool: str,
+    asked: dict[str, str],
+) -> None:
+    said = {name: value.format(**refusing) for name, value in asked.items()}
+
+    new_one, old_one = [
+        replace(each, environment=elsewhere).call(tool, **said) for each in (agent, old)
+    ]
+
+    assert new_one.isError == (tool != "list_conversations")
     assert _said(new_one) == _said(old_one)

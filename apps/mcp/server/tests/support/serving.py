@@ -18,6 +18,7 @@ from starlette.routing import Route
 from starlette.types import ASGIApp
 
 from pilot_tools.calls import Apps
+from pilot_tools.clock import REAL_CLOCK, Clock
 from pilot_tools.server import build_app
 from tests.support.agent import Agent
 from tests.support.pair import SECRET, SERVICE
@@ -48,6 +49,7 @@ def a_server(
     projects_url: str,
     client_id: str = SERVICE,
     client_secret: str = SECRET,
+    clock: Clock = REAL_CLOCK,
 ) -> Iterator[Agent]:
     """The server under test on these two apps for the block, and an agent of its."""
     apps = Apps(
@@ -56,7 +58,7 @@ def a_server(
         client_id=client_id,
         client_secret=client_secret,
     )
-    with served(build_app(Agent.token, apps)) as url:
+    with served(build_app(Agent.token, apps, clock)) as url:
         yield Agent(url)
 
 
@@ -81,6 +83,7 @@ class Line:
         """The most that it held at once."""
         self._to = to
         self._holds = False
+        self._due: list[tuple[str, Callable[[], object]]] = []
 
     @contextmanager
     def holding(self) -> Iterator[None]:
@@ -91,6 +94,10 @@ class Line:
             yield
         finally:
             self._holds = False
+
+    def before(self, address: str, do: Callable[[], object]) -> None:
+        """Has something done before the next call at an address that ends so goes on."""
+        self._due.append((address, do))
 
     async def _pass_on(self, request: Request) -> Response:
         self.asked.append(
@@ -104,6 +111,9 @@ class Line:
         while self._holds:
             await asyncio.sleep(0.01)
         self.waiting -= 1
+        for due in [each for each in self._due if request.url.path.endswith(each[0])]:
+            self._due.remove(due)
+            await asyncio.to_thread(due[1])
         async with httpx.AsyncClient(base_url=self._to, timeout=_SECONDS) as app:
             answer = await app.request(
                 request.method,

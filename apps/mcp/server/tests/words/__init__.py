@@ -2,6 +2,7 @@
 tool what it is asked with, what it answers and its description. They are written out here,
 so that a change of one is seen."""
 
+from tests.words.conversations import CONVERSATIONS
 from tests.words.files import FILES
 from tests.words.items import ITEMS
 from tests.words.projects import PROJECTS
@@ -18,5 +19,5 @@ INSTRUCTIONS = (
     " `read_file` for the file that holds the thing."
 )
 
-TOOLS = {**PROJECTS, **ITEMS, **WORK, **FILES}
+TOOLS = {**PROJECTS, **ITEMS, **WORK, **FILES, **CONVERSATIONS}
 """Each tool's input and output, as JSON Schema, and its description."""

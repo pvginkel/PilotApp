@@ -13,3 +13,10 @@ def is_since(said: str, then: datetime) -> bool:
     `then`, nor to come."""
     at = datetime.strptime(said, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
     return then <= at <= datetime.now(UTC)
+
+
+def is_to_the_fraction_since(said: str, then: datetime) -> bool:
+    """The same of a time that a tool says as Projects has it, with the fraction of its
+    second."""
+    at = datetime.strptime(said, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=UTC)
+    return then <= at <= datetime.now(UTC)

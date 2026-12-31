@@ -15,6 +15,8 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from pilot_tools.calls import Apps
+from pilot_tools.clock import REAL_CLOCK, Clock
+from pilot_tools.tools.conversations import register_conversations
 from pilot_tools.tools.files import register_files
 from pilot_tools.tools.items import register_items
 from pilot_tools.tools.projects import register_projects
@@ -90,8 +92,9 @@ async def _is_well(_request: Request) -> Response:
     return JSONResponse({"status": "ok"})
 
 
-def build_app(token: str, apps: Apps) -> Starlette:
-    """The server, whose door asks for `token`, and whose tools call `apps`."""
+def build_app(token: str, apps: Apps, clock: Clock = REAL_CLOCK) -> Starlette:
+    """The server, whose door asks for `token`, and whose tools call `apps` and wait by
+    `clock`."""
     server = FastMCP(
         NAME,
         INSTRUCTIONS,
@@ -109,6 +112,7 @@ def build_app(token: str, apps: Apps) -> Starlette:
         register_files,
     ):
         register(server, apps)
+    register_conversations(server, apps, clock)
     for path in HEALTH_PATHS:
         server.custom_route(path, methods=["GET"])(_is_well)
     app = server.streamable_http_app()

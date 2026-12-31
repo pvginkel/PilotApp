@@ -1,5 +1,6 @@
 """The tools on the projects as a whole."""
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -233,4 +234,91 @@ class TestGetProject:
     ) -> None:
         assert alone.error("get_project", **wrong).startswith(
             "1 validation error for get_projectArguments"
+        )
+
+
+BRIEF = "Mend the pier before the ferry is back.\n\nStart with the piles."
+
+
+class TestStartProject:
+    def test_a_draft_is_started_and_pilot_gets_the_brief_word_for_word(
+        self, agent: Agent, fleet: Fleet
+    ) -> None:
+        started = agent.answer(
+            "start_project",
+            **{
+                "brief": BRIEF,
+                "title": "Mend the pier",
+                "for": "ben",
+                "autopilot": True,
+                "unattended": True,
+            },
+        )
+
+        draft = MadeProject(started["id"], started["folder"])
+        assert started == {
+            "id": draft.id,
+            "folder": draft.folder,
+            "url": f"https://pilot.example.com/projects/{draft.folder}",
+        }
+        head = agent.answer("get_project", project=draft.id)
+        assert (head["folder"], head["name"], head["state"], head["url"]) == (
+            draft.folder,
+            "Mend the pier",
+            "draft",
+            started["url"],
+        )
+        assert (head["autopilot"], head["unattended"]) == (True, True)
+        assert "ben" in head["members"]
+        fleet.store_has_folder_of(draft)
+        [told] = fleet.pilot_on(draft).was_told()
+        assert "Started by a call from example-harbour-1a2b3c, for ben." in told
+        assert told.endswith(f"\n{BRIEF}")
+
+    def test_a_brief_is_enough(self, agent: Agent, fleet: Fleet) -> None:
+        nowhere = replace(agent, environment=None, session=None)
+
+        started = nowhere.answer("start_project", brief=BRIEF)
+
+        head = agent.answer("get_project", project=started["folder"])
+        assert (head["name"], head["autopilot"], head["unattended"]) == (
+            None,
+            False,
+            False,
+        )
+        draft = MadeProject(started["id"], started["folder"])
+        fleet.store_has_folder_of(draft)
+        [told] = fleet.pilot_on(draft).was_told()
+        assert "Started by a call.\n" in told
+
+    def test_a_person_who_is_not_there_is_refused_and_nothing_is_started(
+        self, agent: Agent
+    ) -> None:
+        def every_project() -> list[str]:
+            return [each["id"] for each in agent.answer("list_projects")["projects"]]
+
+        before = every_project()
+
+        refusal = agent.error("start_project", **{"brief": BRIEF, "for": "nobody"})
+
+        assert refusal == "Person nobody was not found"
+        assert every_project() == before
+
+    @pytest.mark.parametrize(
+        "wrong",
+        [
+            {},
+            {"brief": " \n"},
+            {"brief": BRIEF, "title": " "},
+            {"brief": BRIEF, "title": "Mend\nthe pier"},
+            {"brief": BRIEF, "for": ""},
+            {"brief": BRIEF, "autopilot": "sometimes"},
+            {"brief": BRIEF, "unattended": None},
+        ],
+    )
+    def test_a_wrong_argument_is_refused_without_a_call(
+        self, alone: Agent, wrong: dict[str, Any]
+    ) -> None:
+        assert alone.error("start_project", **wrong).startswith(
+            "1 validation error for start_projectArguments"
         )

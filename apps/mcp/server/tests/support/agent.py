@@ -4,6 +4,7 @@ MCP client over HTTP."""
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any, ClassVar
 
 import httpx
@@ -12,6 +13,9 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.types import CallToolResult, InitializeResult, TextContent, Tool
 
 _SECONDS = 60.0
+
+Progress = tuple[float, float | None, str | None]
+"""What a tool tells its caller meanwhile: how far it is, of how much, and in words."""
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,24 @@ class Agent:
     def call(self, tool: str, **arguments: Any) -> CallToolResult:
         return self._in_a_session(lambda session: session.call_tool(tool, arguments))
 
+    def answer_with_progress(
+        self, tool: str, **arguments: Any
+    ) -> tuple[dict[str, Any], list[Progress]]:
+        """What a tool answers a good call, and what it told of itself before that."""
+        told: list[Progress] = []
+
+        async def hears(
+            progress: float, total: float | None, message: str | None
+        ) -> None:
+            told.append((progress, total, message))
+
+        result = self._in_a_session(
+            lambda session: session.call_tool(tool, arguments, progress_callback=hears)
+        )
+        assert not result.isError, result.content
+        assert result.structuredContent is not None
+        return result.structuredContent, told
+
     def tools(self) -> list[Tool]:
         return self._in_a_session(lambda session: session.list_tools()).tools
 
@@ -83,7 +105,8 @@ class Agent:
                     write,
                     _,
                 ),
-                ClientSession(read, write) as session,
+                # Else a call that is never answered keeps its test waiting for good.
+                ClientSession(read, write, timedelta(seconds=_SECONDS)) as session,
             ):
                 opened(await session.initialize())
                 return await do(session)

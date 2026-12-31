@@ -9,7 +9,7 @@ from tests.support import databases, processes
 from tests.support.agent import Agent
 from tests.support.fleet import Fleet
 from tests.support.pair import Pair, a_pair
-from tests.support.serving import a_server
+from tests.support.serving import Line, a_line, a_server
 
 
 def pytest_configure() -> None:
@@ -43,4 +43,18 @@ def alone() -> Iterator[Agent]:
 def agent(pair: Pair) -> Iterator[Agent]:
     """An agent of the server under test on the two apps."""
     with a_server(core_url=pair.core.url, projects_url=pair.projects.url) as agent:
+        yield agent
+
+
+@pytest.fixture
+def line(pair: Pair) -> Iterator[Line]:
+    """A line to Projects."""
+    with a_line(pair.projects.url) as line:
+        yield line
+
+
+@pytest.fixture
+def agent_on_the_line(pair: Pair, line: Line) -> Iterator[Agent]:
+    """An agent of the server under test that calls Projects over the line."""
+    with a_server(core_url=pair.core.url, projects_url=line.url) as agent:
         yield agent
