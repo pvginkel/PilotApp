@@ -427,8 +427,9 @@ class PublicationService(TranscriptLayer):
         An Environment, a Repository, a Component Version and a reference
         code the call names that Pilot has no row for are written, the
         Environment by its id, and as Agents has it once the call has
-        committed (`mention_environment`), the code as its own name and with what the call says of its category, a Model
-        with the Model it is priced as; one Pilot has met stands as it is.
+        committed (`mention_environment`), the code as its own name and with
+        what the call says of its category, a Model with the Model it is
+        priced as; one Pilot has met stands as it is.
 
         Raises:
             PublicationInvalidException: the call has faults, its labelling
