@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from dependency_injector import containers, providers
+from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
 from app.agents.calls import Agents
@@ -196,6 +197,7 @@ class ProcessLayer(containers.DeclarativeContainer):
     config = providers.Dependency(instance_of=Settings)
     app_config = providers.Dependency(instance_of=AppSettings)
     session_maker = providers.Dependency(instance_of=sessionmaker)
+    engine = providers.Dependency(instance_of=Engine)
     db_session = providers.ContextLocalSingleton(session_maker.provided.call())
 
     # The pool guard on every nesting of the process (app/utils/pool_guard.py),
