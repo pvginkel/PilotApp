@@ -10,7 +10,6 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from prometheus_client import REGISTRY
 from sqlalchemy import URL, Engine, inspect, text
 
 from pilot_platform.events import following
@@ -23,13 +22,12 @@ from tests.sides import (
     CONNECTION,
     DIED,
     EVENT,
-    LAMPS,
     THE_WHOLE,
     Board,
-    BoardModel,
     CannotError,
     Lamps,
     follow_and_die,
+    stuck_seconds,
 )
 
 NewBoard = Callable[..., Board]
@@ -39,29 +37,6 @@ AS_AN_APP_HAS_THEM = {
     "longest_pause": following.LONGEST_PAUSE_SECONDS,
 }
 """The pauses between two tries, which a test's board has shorter."""
-
-
-@pytest.fixture(scope="module")
-def boards_database() -> Iterator[URL]:
-    with databases.of_a_run() as url:
-        BoardModel.metadata.create_all(databases.as_behind_the_pooler(url))
-        yield url
-
-
-@pytest.fixture
-def boards_engine(boards_database: URL) -> Engine:
-    engine = databases.as_behind_the_pooler(boards_database)
-    with engine.begin() as connection:
-        connection.execute(text("SET LOCAL lock_timeout = '10s'"))
-        connection.execute(text("TRUNCATE followed_apps, copies, acts"))
-    return engine
-
-
-@pytest.fixture
-def lamps(engine: Engine, events: Events) -> Iterator[Lamps]:
-    lamps = Lamps(engine, events)
-    yield lamps
-    lamps.stop()
 
 
 @pytest.fixture
@@ -77,10 +52,6 @@ def new_board(boards_engine: Engine, lamps: Lamps) -> Iterator[NewBoard]:
     for board in boards:
         board.behind_an_act = lambda: None
         board.stop()
-
-
-def _stuck_seconds() -> float | None:
-    return REGISTRY.get_sample_value("pilot_stuck_event_seconds", {"follows": LAMPS})
 
 
 def test_the_table_is_as_the_data_model_has_it(boards_engine: Engine) -> None:
@@ -178,7 +149,7 @@ class TestHowItStarts:
         assert board.problems[EVENT] == (
             "The whole of lamps can't be taken: CannotError: no room for the whole"
         )
-        assert (_stuck_seconds() or 0) > 0
+        assert (stuck_seconds() or 0) > 0
         # Nothing of it is saved.
         assert (board.last_event, board.lamps, board.acts) == (None, {}, [])
 
@@ -190,7 +161,7 @@ class TestHowItStarts:
         until(lambda: board.problems == {})
         assert board.lamps == {"hall": "off"}
         assert board.acts == [THE_WHOLE]
-        assert _stuck_seconds() == 0
+        assert stuck_seconds() == 0
 
 
 class TestALostConnection:
@@ -207,7 +178,7 @@ class TestALostConnection:
         lamps.turn("hall", "off")
         lamps.turn("attic", "lit")
         # The app isn't stuck.
-        assert _stuck_seconds() == 0
+        assert stuck_seconds() == 0
 
         lamps.start()
         until(lambda: board.is_at(3))
@@ -242,7 +213,7 @@ class TestALostConnection:
 
     def test_a_refusal_is_one(self, lamps: Lamps, new_board: NewBoard) -> None:
         board = new_board()
-        board.follower._url = f"{lamps.address}/no-such-address"
+        board.follower._stream = f"{lamps.address}/no-such-address"
         board.start()
 
         until(lambda: CONNECTION in board.problems)
@@ -295,19 +266,19 @@ class TestAnEventThatItCannotHandle:
         board.cannot |= {"hall", "attic"}
         board.start()
         until(lambda: board.is_at(0))
-        assert _stuck_seconds() == 0
+        assert stuck_seconds() == 0
 
         lamps.turn("hall", "lit")
         until(lambda: EVENT in board.problems)
         now = 1300.0
         until(lambda: lamps.asked.count("0") > 3)
-        assert _stuck_seconds() == 300
+        assert stuck_seconds() == 300
 
         # A connection that is lost beside it changes nothing.
         lamps.stop()
         until(lambda: CONNECTION in board.problems)
         now = 1400.0
-        assert _stuck_seconds() == 400
+        assert stuck_seconds() == 400
         assert set(board.problems) == {CONNECTION, EVENT}
         lamps.start()
         until(lambda: list(board.problems) == [EVENT])
@@ -317,14 +288,14 @@ class TestAnEventThatItCannotHandle:
         board.cannot.remove("hall")
         until(lambda: board.is_at(1))
         until(lambda: EVENT in board.problems and "attic" in board.problems[EVENT])
-        assert _stuck_seconds() == 0
+        assert stuck_seconds() == 0
         now = 1410.0
-        assert _stuck_seconds() == 10
+        assert stuck_seconds() == 10
 
         board.cannot.clear()
         until(lambda: board.is_at(2))
         until(lambda: board.problems == {})
-        assert _stuck_seconds() == 0
+        assert stuck_seconds() == 0
 
     def test_it_is_over_too_where_another_process_of_the_app_handled_it(
         self, lamps: Lamps, new_board: NewBoard
@@ -662,7 +633,7 @@ class TestItsEnd:
         lamps.signs_of_life_every = 60
         lamps.start()
         board = new_board(lost_after=60).start()
-        until(lambda: board.follower._reads_from is not None)
+        until(lambda: board.follower._end_the_read is not None)
 
         board.stop()
 

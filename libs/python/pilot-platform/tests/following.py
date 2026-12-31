@@ -91,10 +91,10 @@ class Site:
         self.url = url
 
     @contextmanager
-    def follow(self, after: int = 0) -> Iterator[Reader]:
-        with httpx.stream(
-            "GET", self.url, params={"after": after}, timeout=_PATIENCE
-        ) as answer:
+    def follow(self, after: int | None = 0) -> Iterator[Reader]:
+        """None is without a number."""
+        params = {} if after is None else {"after": after}
+        with httpx.stream("GET", self.url, params=params, timeout=_PATIENCE) as answer:
             yield Reader(answer)
 
 
@@ -102,7 +102,7 @@ class Site:
 def serving(stream: EventStream) -> Iterator[Site]:
     @Request.application
     def app(request: Request) -> Response:
-        return stream.answer(int(request.args["after"]))
+        return stream.answer(request.args.get("after", type=int))
 
     with listening(app) as address:
         try:

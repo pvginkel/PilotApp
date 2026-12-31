@@ -19,6 +19,9 @@ Both are PostgreSQL's own state and no transaction's view of it. The look at the
 after them has to be a view of its own, which each statement has at READ COMMITTED,
 PostgreSQL's default.
 
+The keys of the locks don't tell one table from another, so a database has one table of
+events, in whichever of its schemas.
+
 Nothing here outlives a transaction, since the apps reach PostgreSQL through a pooler that
 gives each transaction whichever connection is free. The numbers of the transactions
 themselves would tell too, but those are the whole server's: a long one of any other
@@ -44,7 +47,7 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, dialect
 from sqlalchemy.orm import Session
 
 _TABLE = "app_events"
@@ -54,13 +57,6 @@ what happens in something that it records."""
 _FLOORS = 0x7069 << 48
 """The keys of the locks: this and a floor, which has the lower 48 bits. An app's own
 advisory locks of one key are far below, and those of two are of another kind."""
-
-_LAST_GIVEN_OUT = f"""
-    SELECT CASE WHEN is_called THEN last_value ELSE 0 END AS given_out
-    FROM {_TABLE}_id_seq
-"""
-
-_GIVEN_OUT = text(_LAST_GIVEN_OUT)
 
 _THE_LOCKS = f"""
     SELECT (classid::bigint << 32 | objid::bigint) - {_FLOORS} AS floor, pid
@@ -72,29 +68,26 @@ _THE_LOCKS = f"""
 
 _LOWEST_FLOOR = text(f"SELECT min(floor) FROM ({_THE_LOCKS})")
 
-_HOLD = text(f"""
-    SELECT pg_advisory_xact_lock_shared({_FLOORS} + given_out)
-    FROM ({_LAST_GIVEN_OUT})
-    WHERE NOT EXISTS (SELECT FROM ({_THE_LOCKS}) WHERE pid = pg_backend_pid())
-""")
-"""Takes the transaction's lock where it has none. PostgreSQL is asked whether it has,
-since a savepoint that is rolled back takes a lock along that was taken behind it. One
-lock and not one for each event, since the server has room for some thousands in all."""
-
 
 class Event(NamedTuple):
     id: int
+    """Its number. That of one that says how a thing stands is the number of the last
+    event that it is current up to."""
     kind: str
     data: dict[str, Any]
+    as_it_stands: bool = False
+    """Whether it says how a thing is now, to a follower that starts, and not that
+    something has just happened."""
 
 
 class Events:
     """An app's own events, in a table of its database.
 
     The app makes this once, beside its models, on their `MetaData`. Its migration makes
-    the table as it stands here, the same in every app."""
+    the table as it stands here, the same in every app. It is in the schema that the app
+    names, and else in that of the `MetaData`."""
 
-    def __init__(self, metadata: MetaData) -> None:
+    def __init__(self, metadata: MetaData, *, schema: str | None = None) -> None:
         self.table = Table(
             _TABLE,
             metadata,
@@ -108,7 +101,22 @@ class Events:
                 server_default=func.clock_timestamp(),
                 nullable=False,
             ),
+            schema=schema,
         )
+        last_given_out = f"""
+            SELECT CASE WHEN is_called THEN last_value ELSE 0 END AS given_out
+            FROM {_its_sequence(self.table)}
+        """
+        self._given_out = text(last_given_out)
+        # Takes the transaction's lock where it has none. PostgreSQL is asked whether it
+        # has, since a savepoint that is rolled back takes a lock along that was taken
+        # behind it. One lock and not one for each event, since the server has room for
+        # some thousands in all.
+        self._hold = text(f"""
+            SELECT pg_advisory_xact_lock_shared({_FLOORS} + given_out)
+            FROM ({last_given_out})
+            WHERE NOT EXISTS (SELECT FROM ({_THE_LOCKS}) WHERE pid = pg_backend_pid())
+        """)
 
     def save(self, session: Session, kind: str, data: Mapping[str, Any]) -> None:
         """Save an event in the session's transaction, with the change that it tells of.
@@ -118,22 +126,22 @@ class Events:
         first: the event then gets its number behind the locks on their rows, so that the
         events of one thing have the order of its changes."""
         session.flush()
-        session.execute(_HOLD)
+        session.execute(self._hold)
         session.execute(insert(self.table).values(kind=kind, data=data))
 
     def up_to(self, session: Session) -> int:
         """Up to which event that is current which the session reads from here on.
 
-        It is for the call that gives a follower the whole to start with: this first, and
-        then the whole, which has the change of every event up to this number. It can have
+        It is for whoever gives a follower the whole to start with: this first, and then
+        the whole, which has the change of every event up to this number. It can have
         a later one's too, which the follower then gets once more with its event. An event
         that is not to be seen yet is not counted, and none behind it."""
-        return _settled(session.connection())
+        return self._settled(session.connection())
 
     def given_out(self, connection: Connection) -> int:
         """The last number that was given out, also to an event that is gone since or that
         never came to be, and 0 before the first."""
-        return connection.execute(_GIVEN_OUT).scalar_one()
+        return connection.execute(self._given_out).scalar_one()
 
     def after(
         self, connection: Connection, number: int, limit: int
@@ -141,7 +149,7 @@ class Events:
         """The first events after a number, in their order and `limit` at most, and the
         number to go on from. That can be above the last of them, and above `number` where
         there are none: those up to it never came to be."""
-        settled = _settled(connection)
+        settled = self._settled(connection)
         if settled <= number:
             return [], number
         events = self.table.c
@@ -162,11 +170,19 @@ class Events:
         saved_at = self.table.c.saved_at
         return connection.execute(delete(self.table).where(saved_at < moment)).rowcount
 
+    def _settled(self, connection: Connection) -> int:
+        """The highest number up to which each is an event that can be seen, or never
+        comes to be."""
+        # In this order. One that is saved between the two has a number above the first.
+        given_out = self.given_out(connection)
+        floor: int | None = connection.execute(_LOWEST_FLOOR).scalar_one()
+        return given_out if floor is None else min(given_out, floor)
 
-def _settled(connection: Connection) -> int:
-    """The highest number up to which each is an event that can be seen, or never comes to
-    be."""
-    # In this order. One that is saved between the two has a number above the first.
-    given_out: int = connection.execute(_GIVEN_OUT).scalar_one()
-    floor: int | None = connection.execute(_LOWEST_FLOOR).scalar_one()
-    return given_out if floor is None else min(given_out, floor)
+
+def _its_sequence(table: Table) -> str:
+    """The sequence that numbers the events, by the name that PostgreSQL gives it, as SQL
+    has it."""
+    name = f"{table.name}_id_seq"
+    if table.schema is None:
+        return name
+    return f"{dialect().identifier_preparer.quote_schema(table.schema)}.{name}"
