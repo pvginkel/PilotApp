@@ -23,7 +23,8 @@ the test put the two together. In a Playwright backend all of it is the app's.
 
 What may cross all the same is named in `crossings-agents.toml`, under `as_sent`: the
 function that sends the statement, or the one that the two stacks part in, which is
-the last that has a hand in both.
+the last that has a hand in both. Where no function has, as for what a request's
+commit sends behind its view, it is the one that sends the second.
 """
 
 import threading
@@ -196,7 +197,8 @@ class LineGuard:
         shared = shared_stack(other.stack, sent.stack)
         if not self._is_the_apps(shared):
             return
-        by = _name(shared)
+        # A request's view and the end of its transaction share none.
+        by = _name(shared or sent.stack)
         if by not in touched.told:
             touched.told.add(by)
             self._keep(Crossing((other, sent), by))

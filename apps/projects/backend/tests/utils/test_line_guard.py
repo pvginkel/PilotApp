@@ -4,6 +4,7 @@ crossing, however it is sent, and so is a transaction that has touched both, eac
 with what was sent and where; one in a function exempt is none, and to the suite's
 guard one that a test puts together is none either."""
 
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
@@ -221,6 +222,20 @@ class TestATransaction:
                 _reads_a_user(session)
 
         assert len(guard.drain()) == 1
+
+    def test_where_no_function_has_a_hand_in_both_it_is_the_later_ones(
+        self, engine: Engine
+    ) -> None:
+        """As a request's view and what its commit sends share none."""
+        with _guarding(LineGuard(watched=None, exempt=())) as guard:
+            with Session(engine) as session:
+                for sends in (_reads_a_user, _saves_an_event):
+                    thread = threading.Thread(target=sends, args=(session,))
+                    thread.start()
+                    thread.join()
+
+        [crossing] = guard.drain()
+        assert crossing.by == f"{_HERE}:_saves_an_event"
 
     def test_one_after_the_other_is_none(
         self, guard: LineGuard, engine: Engine
