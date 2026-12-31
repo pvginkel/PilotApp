@@ -6,7 +6,6 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { connect, ErrorCode, PenpalError, WindowMessenger } from 'penpal';
 import { pageAt, type FrameWords, type ShellWords } from 'pilot-core-frame';
 import type { AppFrame, Standing } from '@/hooks/use-frames';
@@ -52,13 +51,14 @@ function Attempt({ frame: { app, place, standing, attempt }, shown, onStanding, 
     const methods: Pick<ShellWords, 'connect' | 'strayed'> = {
       connect: () => {
         const { place, shown, onStanding } = now.current;
-        // One that is out of view is hidden before it draws, with the size that it had until then.
-        flushSync(() => onStanding('open'));
+        onStanding('open');
         return { place, loadedAt, shown };
       },
       strayed: (href) => {
-        now.current.onAgain('opening');
-        browserHistory.push(href, {});
+        const { shown, onAgain } = now.current;
+        onAgain('opening');
+        // Where another screen shows by now, the person has gone on since.
+        if (shown) browserHistory.push(href, {});
       },
     };
     const { promise, destroy } = connect<FrameWords>({ messenger: new WindowMessenger({ remoteWindow: element.current!.contentWindow! }), methods });

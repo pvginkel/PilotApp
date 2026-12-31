@@ -199,6 +199,22 @@ test.describe('A plain link in a frame, which no router takes,', () => {
   });
 });
 
+test('a plain link whose page comes once another app shows leads nowhere, and the app is back in its frame', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
+  await people.signIn();
+  await shell.open('/harbour/ships');
+  await apps.harbour.words.fill('Rain');
+  await apps.entry('Lighthouse').click();
+  await expect(apps.harbour.shown).toHaveText('hidden');
+  await apps.harbour.inside.getByText('The lamp').evaluate((link: HTMLAnchorElement) => link.click());
+
+  await expect(apps.harbour.words).toHaveValue('');
+  await expect(apps.harbour.shown).toHaveText('hidden');
+  await expect(apps.harbour.screen).toHaveText(`not on a phone, ${DESK.width} wide at first`);
+  await expect(page).toHaveURL('/lighthouse');
+  await apps.entry('Harbour').click();
+  await expect(apps.harbour.name).toBeVisible();
+});
+
 test('the worker’s Core has the same list of the apps as its shell', { tag: '@wire' }, async ({ backendLogs }) => {
   const log = backendLogs.getBufferedLines().join('\n');
   expect(log).toMatch(/client_settings += .*HARBOUR_CLIENT_ID/);
