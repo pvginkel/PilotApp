@@ -1,7 +1,7 @@
-# The image of Core's page server, pilot-core-ui: NGINX, which passes on what is another
-# app's and Core's own API, and the frontend's build, which no address leads to. Its build
-# context is the repository's root, not this folder, since the frontend takes libraries of
-# the top-level libs/ and Core's own. Each has a COPY here and its lines in Dockerfile.dockerignore.
+# The image of Core's page server, pilot-core-ui: NGINX with the frontend's build, the shell,
+# which answers Pilot's address, and which passes on what is another app's and Core's own API.
+# Its build context is the repository's root, not this folder, since the frontend takes libraries
+# of the top-level libs/ and Core's own. Each has a COPY here and its lines in Dockerfile.dockerignore.
 
 # The build image (DockerImages, modern-app-frontend-build) carries Node, curl
 # and corepack; corepack runs the pnpm that package.json's packageManager names.

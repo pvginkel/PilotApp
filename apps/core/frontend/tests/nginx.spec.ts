@@ -82,8 +82,8 @@ function served(path: string): string[] {
   return (regex ?? longest).directives;
 }
 
-/** The other apps as the page server's folder of them has them, for the page and for Core's backend. */
-const listed = JSON.parse(file(LIST)) as (ListedApp & { client_setting?: string })[];
+/** The other apps as the page server's folder of them has them, for the page, its service worker and Core's backend. */
+const listed = JSON.parse(file(LIST)) as (ListedApp & { client_setting?: string; outside?: string[] })[];
 
 /** The path itself, and with each extension that a page server takes for a file of its own page. */
 function withExtensions(path: string): string[] {
@@ -96,6 +96,13 @@ const TODAYS_APP = ['proxy_pass http://pilot', `include ${PASS_ON}`];
 
 /** What the location of Core's own API holds: the backend beside the page server, in the one pod. */
 const CORES_BACKEND = [`proxy_pass http://127.0.0.1:${DEFAULT_BACKEND_PORT}`, `include ${PROXY}`];
+
+/** What a location holds that answers with the shell's page, whose own location nginx goes on to, or with a file of the build's. */
+const SHELL = ['try_files $uri /index.html'];
+/** One with a file at the build's root, or a 404 where it has none of that name. */
+const AT_THE_ROOT = ['add_header Cache-Control "no-cache"'];
+/** One with a hashed file of the build's. */
+const HASHED = ['expires 1y', 'add_header Cache-Control "public, immutable"'];
 
 test.describe('The page server', () => {
   test('passes the API of today’s app on to it, whatever a path’s extension', { tag: '@platform' }, () => {
@@ -112,21 +119,53 @@ test.describe('The page server', () => {
     for (const path of paths) expect(served(path), path).toEqual(TODAYS_APP);
   });
 
-  test('passes on every address outside the API: today’s page, each of its files and the editors', { tag: '@platform' }, () => {
+  test('passes the page of today’s app on to it with each of its files, and the editors, whatever a path’s extension', { tag: '@platform' }, () => {
     const paths = [
-      '/',
-      '/index.html',
-      '/projects/acme-rollout/items/1',
-      '/version.json',
-      ...withExtensions('/assets/index-3f9a1c'),
-      ...readdirSync(resolve(REPOSITORY, 'apps/projects/frontend/public')).map(name => `/${name}`),
-      '/code',
+      '/ui/projects',
+      '/ui/projects/',
+      ...withExtensions('/ui/projects/_assets/index-3f9a1c'),
+      ...withExtensions('/ui/projects/acme-rollout/items/1/attachments/photo'),
       '/code/',
       ...withExtensions('/code/example-environment/stable-0123456789abcdef/static/sample'),
     ];
-    expect(paths).toContain('/sw.js');
 
     for (const path of paths) expect(served(path), path).toEqual(TODAYS_APP);
+  });
+
+  test('answers Pilot’s address and each that is nobody else’s with the shell, also one that ends in a file’s name', { tag: '@platform' }, () => {
+    const paths = [
+      '/',
+      '/projects',
+      '/projects/chat/1',
+      ...withExtensions('/projects/acme-rollout/items/1/attachments/photo'),
+      '/profile',
+      '/nothing',
+      // Each is a folder with a rule of its own, by which nginx would send the browser to the same with a slash, at the
+      // page server's own port: /code/ is passed on, and /assets is one of the build's, which a `$uri/` here would find.
+      '/code',
+      '/assets',
+    ];
+
+    for (const path of paths) expect(served(path), path).toEqual(SHELL);
+  });
+
+  test('gives the shell’s page anew each time, the files beside it once they changed, and the hashed ones for a year', { tag: '@platform' }, () => {
+    expect(settings).toMatch(/^\s*root \/usr\/share\/nginx\/html;$/m);
+    expect(served('/index.html')).toEqual([
+      'add_header Cache-Control "no-cache, no-store, must-revalidate"',
+      'add_header Pragma "no-cache"',
+      'add_header Expires "0"',
+    ]);
+
+    const atTheRoot = ['/sw.js', '/version.json', ...readdirSync(resolve(FRONTEND, 'public')).map(name => `/${name}`)];
+    expect(atTheRoot).toEqual(expect.arrayContaining(['/manifest.json', '/icon-192.png', '/badge.png']));
+    for (const path of atTheRoot) expect(served(path), path).toEqual(AT_THE_ROOT);
+
+    for (const path of withExtensions('/assets/index-3f9a1c')) expect(served(path), path).toEqual(HASHED);
+  });
+
+  test('answers every other address under /ui/ with a 404, where the shell would load inside its own frame', { tag: '@platform' }, () => {
+    for (const path of ['/ui/', '/ui/projects-of-old/', '/ui/code/', ...withExtensions('/ui/chat/1')]) expect(served(path), path).toEqual(['return 404']);
   });
 
   test('passes Core’s own API on to the backend beside it, whatever a path’s extension', { tag: '@platform' }, () => {
@@ -153,10 +192,10 @@ test.describe('The page server', () => {
   });
 
   test('leads to nothing else of the backend beside it', { tag: '@platform' }, () => {
-    // What it answers outside its API (its app/api/health.py and metrics.py): a path of it is today's page's, as any other.
+    // What it answers outside its API (its app/api/health.py and metrics.py): a path of it is the shell's, as any other.
     const paths = ['/health/healthz', '/health/readyz', '/health/drain', '/metrics'];
 
-    for (const path of paths) expect(served(path), path).toEqual(TODAYS_APP);
+    for (const path of paths) expect(served(path), path).toEqual(SHELL);
   });
 
   test('answers a path under /api/ that no app has with a 404 that a program can read', { tag: '@platform' }, () => {
@@ -192,28 +231,28 @@ test.describe('The page server', () => {
     const toTheBackend = locations.filter(({ directives }) => directives.includes(CORES_BACKEND[0]));
     expect(toTheBackend).toEqual([{ modifier: '^~', path: '/api/core/', directives: CORES_BACKEND }]);
     expect(file(SETTINGS).match(/^\s*proxy_pass\s/gm)).toHaveLength(1);
-
-    // Nor does it show a page of its own: the rest are the 404 and the health check.
-    const own = locations.filter(each => !passesOn(each));
-    expect(own.map(({ path }) => path).sort()).toEqual(['/api/', '/api/core', '/api/projects', '/health']);
     expect(served('/health')).toContain(String.raw`return 200 "healthy\n"`);
   });
 
-  test('knows the apps of the list and no other: the API and the page of each is passed on to the one server', { tag: '@platform' }, () => {
+  test('knows the apps of the list and no other: the API, the page and what stands outside the shell of each is passed on to the one server', { tag: '@platform' }, () => {
     const withAnApi = locations.flatMap(({ path }) => /^\/api\/([^/]+)\/$/.exec(path)?.[1] ?? []).filter(name => name !== 'core');
     expect(withAnApi).toEqual(listed.filter(app => app.client_setting !== undefined).map(app => app.name));
 
-    for (const { name, address, page, entries } of listed) {
+    for (const { name, address, page, outside = [], entries } of listed) {
       const [server] = served(`/api/${name}/ui/sample`);
       expect(server, name).toMatch(/^proxy_pass /);
-      for (const path of [`${page}/`, `${page}/assets/sample.js`, `${page}${entries[0].address.slice(address.length)}/1`]) {
+      for (const path of [page, `${page}/`, `${page}/assets/sample.js`, `${page}${entries[0].address.slice(address.length)}/1`, ...outside.map(each => `${each}sample.js`)]) {
         expect(served(path), path).toEqual([server, `include ${PASS_ON}`]);
       }
     }
+    // The service worker leaves what is outside the shell to the browser, which goes by the list alone.
+    const routed = locations.filter(each => passesOn(each) && !/^\/(api|ui)\//.test(each.path)).map(({ path }) => path);
+    expect(listed.flatMap(({ outside = [] }) => outside)).toEqual(routed);
   });
 
   test('and no address of the page’s own, or of another app’s, is one of an app’s', { tag: '@platform' }, () => {
-    const taken = ['/api', '/ui', '/health', '/profile'];
+    const taken = ['/api', '/ui', '/assets', '/health', '/profile', ...listed.flatMap(({ outside = [] }) => outside.map(each => each.replace(/\/$/, '')))];
+    expect(taken).toContain('/code');
     for (const { address, page, entries } of listed) {
       expect(address).toMatch(/^\/[a-z-]+$/);
       expect(taken).not.toContain(address);

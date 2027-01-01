@@ -5,6 +5,7 @@
     "title": "Projects",
     "address": "/projects",
     "page": "/ui/projects",
+    "outside": ["/code/"],
     "entries": [
       {
         "title": "Projects",
