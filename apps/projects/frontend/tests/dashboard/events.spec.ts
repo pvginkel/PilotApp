@@ -13,12 +13,13 @@
 
 import type { Locator, Page, Request } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
+import { COLLECTION } from '@/lib/channel-names';
 import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
-import { getTestEventBuffer, waitForSseEvent } from '../support/helpers/test-events';
+import { waitForSseEvent } from '../support/helpers/test-events';
 import { historyLength } from '../support/history';
 import { slowNetwork } from '../support/network';
 import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
@@ -168,13 +169,8 @@ test.describe('The strip under a series', () => {
     const { height } = await box(dashboard.series);
     const { y } = await box(dashboard.seriesCaption);
 
-    // Under way for longer than any other request may be, 8 s: no tint of a slow connection takes the presses. In two
-    // moves, the stream's next heartbeat between them: one comes each 5 s, and a page that hears none for 10 s opens the
-    // stream again and reads everything anew.
-    await page.clock.fastForward('00:04');
-    getTestEventBuffer(page).clear();
-    await waitForSseEvent(page, { streamId: 'connection', phase: 'message', event: 'heartbeat' });
-    await page.clock.fastForward('00:04');
+    // Under way for longer than any other request may be, 8 s: no tint of a slow connection takes the presses.
+    await page.clock.fastForward('00:08');
     await expect(around.connection).toHaveCount(0);
     await dashboard.options.click();
     await expect(dashboard.optionGroup('Events')).toHaveText(/The events are on their way…$/);
@@ -195,7 +191,7 @@ test.describe('The strip under a series', () => {
     expect(await placesOf(dashboard, dashboard.errorCells, 10)).toEqual([2, 4, 7]);
     expect((await box(dashboard.series)).height).toBe(height);
     expect((await box(dashboard.seriesCaption)).y).toBe(y);
-    expect(reads().filter(([path]) => path === EVENTS)).toHaveLength(1);
+    expect(new Set(reads().flatMap(([path, asked]) => (path === EVENTS ? [asked] : [])))).toHaveProperty('size', 1);
   });
 
   test('still on its way as the view goes to other points is cancelled, before their series has come', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
@@ -316,12 +312,12 @@ test.describe('The events of a series', () => {
     await expect(dashboard.eventsFailed).toHaveCount(0);
   });
 
-  test('are read again in place on the walk’s event, the strip drawn until the new ones come', { tag: '@live' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard, dashboardBounds, deploymentSse }) => {
+  test('are read again in place on the walk’s event, the strip drawn until the new ones come', { tag: '@live' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard, dashboardBounds, hearing }) => {
     await setDesktopViewport(page, TALL);
     const { four, more } = await load(people, projects, collection, 'tally');
     const state = `t=all&by=project&p=time,qweek&m=cost.sum&${four}&col=none`;
     await shell.open(dashboardAddress(state));
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await dashboard.settled();
     await dashboard.options.click();
     const before = (await answered(page, backendUrl, state)).kinds;

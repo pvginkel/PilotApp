@@ -17,12 +17,7 @@
 import { test, expect } from '../../support/fixtures';
 import { allowClipboard, copied, pressCopy } from '../../support/clipboard';
 import { makeUnique } from '../../support/helpers';
-import { line, text } from './support';
-
-const blockStart = (type: 'text' | 'thinking' = 'text') =>
-  line({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type, [type]: '' } }, parent_tool_use_id: null });
-const delta = (words: string) =>
-  line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: words } }, parent_tool_use_id: null });
+import { blockStart, delta, text } from './support';
 
 test.describe('The Chat tab', () => {
   test('streams a chat that opens while it shows: the person’s message over their avatar, the server’s lines in the cue alone, the phantom, then the reply over Pilot’s avatar', { tag: ['@core', '@live'] }, async ({

@@ -80,11 +80,11 @@ test.describe('The side panel on a wide window', () => {
     overlay,
     docTabs,
     panel,
-    deploymentSse,
+    hearing,
   }) => {
     const p = await placed(people, projects);
     await timeline.open(p.id);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await panel.documentsTab.click();
 
     // The lists as the timeline gives them, each call's files, their folder and an answer not sent among them.

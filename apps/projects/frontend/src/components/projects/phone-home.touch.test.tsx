@@ -11,7 +11,6 @@ import { describe, expect, test } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { HomeFrame, HomeView } from '@/components/projects/phone-home';
 import { FoundProjects } from '@/components/projects/project-column';
-import { Tint } from '@/components/shell/connection-tint';
 import { PhoneBody } from '@/components/shell/phone-frame';
 import { WindowFrame } from '@/components/shell/window-frame';
 import type { ProjectTab } from '@/hooks/use-projects';
@@ -27,12 +26,10 @@ const named = (name: string, over: Partial<ProjectTab> = {}) => projectTab({ id:
 interface HomeProps {
   projects: ProjectTab[];
   archived?: ProjectTab[];
-  /** The connection is down. */
-  down?: boolean;
 }
 
 /** The home in a phone's frame, or the view its history's entry has over it, as `PhoneHome` draws the two. */
-function Home({ projects, archived, down = false }: HomeProps) {
+function Home({ projects, archived }: HomeProps) {
   const view = useRouterState({ select: (state) => state.location.state.homeView });
   const navigate = useNavigate();
   return (
@@ -50,7 +47,6 @@ function Home({ projects, archived, down = false }: HomeProps) {
           )}
         </PhoneBody>
       </div>
-      {down && <Tint retrying={false} />}
     </WindowFrame>
   );
 }
@@ -144,13 +140,5 @@ describe('The phone’s home', () => {
     await expect.element(view).toBeVisible();
     expect(names()).toEqual(['Harbour', 'Beacon']);
     expect(home.query()).toBeNull();
-  });
-
-  test('lies under a dropped connection’s tint', async () => {
-    const { screen, home } = await homeOf({ projects: [named('Lake')], down: true });
-    await expect.element(home).toBeVisible();
-    await expect.element(screen.getByTestId('shell.connection.badge')).toBeVisible();
-    expect(boxOf(screen.getByTestId('shell.connection'))).toMatchObject({ x: 0, y: 0, ...PHONE });
-    expect(document.elementFromPoint(10, 10)?.closest('[data-testid]')?.getAttribute('data-testid')).toBe('shell.connection');
   });
 });

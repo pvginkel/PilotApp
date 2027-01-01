@@ -93,19 +93,19 @@ export class SessionLogPage {
     this.debrief = this.overlay.getByTestId('overlay.debrief');
   }
 
-  /** Opens the session log at its address, once its project's timeline is read and its stream reads live on the browser's connection. */
+  /** Opens the session log at its address, once its project's timeline is read and its stream comes live. */
   async open(projectId: string, sessionId: string): Promise<void> {
     const reads = Promise.all([this.read('project.timeline'), this.live()]);
     await this.page.goto(sessionLogAddress(projectId, sessionId));
     await reads;
   }
 
-  /** The next time its stream has read its records with its view on the browser's connection, so that what is written after it comes live. */
+  /** The next time its stream has read its records and hears what is written from there on, which comes live. */
   live(): Promise<UiStateTestEvent> {
     return waitTestEvent<UiStateTestEvent>(
       this.page,
       'ui_state',
-      (event) => event.scope === 'session-log' && event.phase === 'ready' && event.metadata?.live === true,
+      (event) => event.scope === 'session-log' && event.phase === 'ready' && event.metadata?.status !== 'aborted',
     );
   }
 

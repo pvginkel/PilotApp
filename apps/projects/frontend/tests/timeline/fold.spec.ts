@@ -8,7 +8,7 @@
 
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
+import { Hearing } from '../support/hearing';
 import { TimelinePage } from '../support/page-objects/timeline-page';
 import { projectAddress } from '../support/projects';
 
@@ -26,7 +26,7 @@ test.describe('An open item’s fold', () => {
     const otherItem = new TimelinePage(other).item(notice);
     await other.goto(projectAddress(id));
     await expect(otherItem.root).toHaveAttribute('data-folded', 'false');
-    await createDeploymentSseHelper(other).ensureConnected();
+    await new Hearing(other).settled();
     await timeline.open(id);
     const item = timeline.item(notice);
 

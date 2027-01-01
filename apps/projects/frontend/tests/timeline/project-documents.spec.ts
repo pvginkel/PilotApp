@@ -107,12 +107,12 @@ test.describe('The project document', () => {
     projects,
     projectHead,
     overlay,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Before'), members: [me.handle!] });
     await overlay.openProjectDocument(id, 'draft');
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await expect(overlay.empty).toBeVisible();
 
     const renamed = makeUnique('After');
@@ -136,13 +136,13 @@ test.describe('Live', () => {
       people,
       projects,
       overlay,
-      deploymentSse,
+      hearing,
     }) => {
       const me = await people.signIn();
       const name = makeUnique('Live');
       const id = await projects.makeWithSession({ name, members: [me.handle!] });
       await overlay.openProjectDocument(id, role);
-      await deploymentSse.ensureConnected();
+      await hearing.settled();
       await expect(overlay.title).toHaveText(born ?? name);
       await expect(overlay.empty).toHaveText('Empty');
       await expect(overlay.writing).toHaveCount(0);
@@ -165,27 +165,27 @@ test.describe('A stream that comes back up', () => {
       people,
       projects,
       overlay,
-      shell,
+      around,
       outage,
-      deploymentSse,
+      hearing,
     }) => {
       const me = await people.signIn();
       const name = makeUnique('Down');
       const id = await projects.makeWithSession({ name, members: [me.handle!] });
       await overlay.openProjectDocument(id, role);
-      await deploymentSse.ensureConnected();
+      await hearing.settled();
       await expect(overlay.empty).toBeVisible();
 
-      // The stream goes down and stays down, each attempt to open it again failing: the page says so
-      // under its tint (F149).
+      // The stream goes down and stays down, each attempt to open it again failing: the shell says so,
+      // its tint over the page (F149).
       await outage.drop();
-      await expect(shell.connection).toBeVisible();
-      expect((await deploymentSse.getStatus()).isConnected).toBe(false);
+      await expect(around.connection).toBeVisible();
+      await hearing.lost();
 
       // The save's event reaches no one: the stream is down.
       await projects.saveProjectDocument(id, role, textOf(role, name));
       await outage.end();
-      await deploymentSse.connect();
+      await hearing.settled();
       await expect(overlay.document).toContainText(shows);
       await expect(overlay.empty).toHaveCount(0);
     });

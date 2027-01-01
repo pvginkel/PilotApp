@@ -38,14 +38,14 @@ test.describe('A conversation on the timeline', () => {
     timeline,
     conversations,
     conversation,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const name = makeUnique('Box');
     const project = await projects.makeWithSession({ name, members: [me.handle!] });
     await projects.place(project, { kind: 'question', title: 'Which lake?', text: QUESTION });
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await expect(projectList.badge(name)).toHaveText('1');
 
     const { caller } = await conversations.caller('RecipeBox-2', 'ui-sweep-triage');

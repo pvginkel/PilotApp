@@ -87,12 +87,12 @@ test.describe('The Projects screen behind the dashboard', () => {
     chat,
     chats,
     dashboard,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Behind'), members: [me.handle!] });
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await expect(chat.tab).toHaveAttribute('aria-selected', 'true');
     const { session } = await chats.start(project, 'Plan the route.');
     const seen = chat.acted('read');
@@ -126,13 +126,13 @@ test.describe('The Projects screen behind the dashboard', () => {
     around,
     timeline,
     dashboard,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.makeWithSession({ name: makeUnique('Behind'), members: [me.handle!] });
     await projects.place(project, { kind: 'document', title: 'Alpha', text: `---\ntitle: Alpha\n---\n\n${WORDS}\n` });
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const count = await timeline.items.count();
 
     await around.dashboardEntry.click();

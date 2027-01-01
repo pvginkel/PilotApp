@@ -73,6 +73,7 @@ test.describe('A view', () => {
     const { chip } = await tally(people, projects, collection);
     await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
+    await dashboard.hears();
     await dashboard.main.evaluate((main) => (main.scrollTop = 150));
     const left = await dashboard.scrollTop();
     expect(left).toBeGreaterThan(100);

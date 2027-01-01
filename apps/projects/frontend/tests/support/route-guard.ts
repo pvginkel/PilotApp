@@ -6,7 +6,7 @@
  * frame, has the screen's own address and asks Core for nothing, and the shell's page around it has Core's screen and what
  * it asks of this app. A page that the tab itself goes to, as an attachment or the way to sign in, can be either's, and so
  * can what the service worker asks, which is the shell's and answers for the app's. No request of a SharedWorker's is seen
- * here (infrastructure/sse/sse-connectivity.spec.ts has the address of its stream).
+ * here, which the shell alone has.
  */
 
 import { expect, type BrowserContext, type Request } from '@playwright/test';

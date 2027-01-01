@@ -89,7 +89,7 @@ test.describe('Pilot asking the writer', () => {
     chats,
     timeline,
     overlay,
-    deploymentSse,
+    hearing,
     page,
   }) => {
     const {
@@ -97,7 +97,7 @@ test.describe('Pilot asking the writer', () => {
       documents: [stoves],
     } = await written({ people, projects, controller, chats }, [[STOVES_PATH, STOVES]]);
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const gas = timeline.item(stoves).blockAt('D1');
     await expect(gas.head).toBeVisible();
     await expect(gas.writerAsked).toHaveCount(0);
@@ -160,7 +160,7 @@ test.describe('Pilot asking the writer', () => {
     chats,
     timeline,
     overlay,
-    deploymentSse,
+    hearing,
   }) => {
     const {
       project,
@@ -175,7 +175,7 @@ test.describe('Pilot asking the writer', () => {
     const [run] = (await controller.sessions(environment)).filter((name) => name !== 'claude-1');
 
     await overlay.open(project, stoves);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const section = overlay.clarification();
     await expect(section.question('D1').awaited).toHaveText('Awaiting the writer’s reply');
     await expect(overlay.strip.root).toHaveAttribute('data-doing', 'asking_writer');

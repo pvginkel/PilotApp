@@ -2,7 +2,7 @@
  * Infrastructure test fixtures.
  * Template-owned — provides generic test infrastructure (service management,
  * page enhancement, test event bridge, log collectors, toast helper,
- * file upload helper, deployment SSE, and auth factory).
+ * file upload helper, and auth factory).
  *
  * Domain fixtures in fixtures.ts extend these with app-specific page objects.
  */
@@ -17,10 +17,6 @@ import {
   releaseTestEventBridge,
 } from './helpers/test-events';
 import { ToastHelper, createToastHelper } from './helpers/toast-helpers';
-import {
-  DeploymentSseHelper,
-  createDeploymentSseHelper,
-} from './helpers/deployment-sse';
 import { FileUploadHelper, createFileUploadHelper } from './helpers/file-upload';
 import { AuthFactory } from './helpers/auth-factory';
 import { cloneSeed, databaseUrl, dropDatabase, RUN_PREFIX_VARIABLE } from './helpers/pg-admin';
@@ -56,7 +52,6 @@ export type InfrastructureFixtures = {
   testEvents: TestEventCapture;
   toastHelper: ToastHelper;
   fileUploadHelper: FileUploadHelper;
-  deploymentSse: DeploymentSseHelper;
   auth: AuthFactory;
   appShell: AppShellPage;
 };
@@ -256,20 +251,6 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
       const fileUploadHelper = createFileUploadHelper(page);
       await use(fileUploadHelper);
     },
-
-    deploymentSse: async ({ page }, use) => {
-      const helper = createDeploymentSseHelper(page);
-      try {
-        await use(helper);
-      } finally {
-        try {
-          await helper.disconnect();
-        } catch {
-          // Ignore cleanup failures; the page may have navigated away.
-        }
-      }
-    },
-
 
     appShell: async ({ page }, use) => {
       await use(new AppShellPage(page));

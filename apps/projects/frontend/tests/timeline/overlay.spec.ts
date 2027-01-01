@@ -161,7 +161,7 @@ test.describe('A document in its tab', () => {
     people,
     projects,
     overlay,
-    deploymentSse,
+    hearing,
   }) => {
     await setDesktopViewport(page, { width: 1280, height: 520 });
     const me = await people.signIn();
@@ -170,7 +170,7 @@ test.describe('A document in its tab', () => {
     const text = `---\ntitle: The long trip\n---\n\n${paragraphs}\n\n${TENT}\n${PITCH}`;
     const trip = await projects.place(id, { kind: 'document', title: 'The long trip', text });
     await overlay.open(id, trip);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await overlay.body.evaluate((body) => body.scrollTo({ top: 300 }));
     expect(await overlay.scrollTop()).toBe(300);
 

@@ -61,9 +61,11 @@ export const SHARED = [
   'types/',
   'hooks/use-person',
   'hooks/use-side-width', // the side panel's and the drawer's
-  'hooks/use-sse-task', // the dashboard's alone to use, and of any task
   'hooks/use-toast',
+  'lib/channel-names',
+  'lib/channels',
   'lib/file-size',
+  'lib/following',
   'lib/keys',
   'lib/swallow', // the dashboard's alone to use, and of any drag
   'lib/utils',

@@ -17,14 +17,14 @@ test.describe('A finished project’s timeline', () => {
     projectHead,
     projectList,
     timeline,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const name = makeUnique('Elsewhere');
     const id = await projects.makeWithSession({ name, members: [me.handle!] });
     const ask = await projects.place(id, { kind: 'question', title: 'Which lake?', text: QUESTION });
     await timeline.open(id);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await expect(projectList.tab(name, projectList.mine)).toBeVisible();
     await expect(timeline.finishedEnd).toHaveCount(0);
 

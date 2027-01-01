@@ -130,21 +130,21 @@ test.describe('Refetching', () => {
     people,
     projects,
     projectList,
-    shell,
+    around,
     outage,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const mine = await projects.make({ name: makeUnique('Mine'), members: [me.handle!] });
     await projectList.open(mine);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
 
     // A new project raises `project_changed`, which an open stream would bring in. The stream goes
     // down and stays down, each attempt to open it again failing: the page lies under its tint
     // (F149), and the list under it.
     await outage.drop();
-    await expect(shell.connection).toBeVisible();
-    expect((await deploymentSse.getStatus()).isConnected).toBe(false);
+    await expect(around.connection).toBeVisible();
+    await hearing.lost();
 
     const later = makeUnique('Later');
     await projects.make({ name: later, members: [me.handle!] });

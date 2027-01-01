@@ -110,14 +110,14 @@ test.describe('The time a running work item still takes', () => {
     timeline,
     projectHead,
     phoneTabs,
-    deploymentSse,
+    hearing,
   }) => {
     const kind = makeUnique('code-writer');
     const { project, work } = await running({ people, projects }, [{ kind, seconds: 600 }]);
     // A window wide enough for the work item's head to hold the badge in its row.
     await page.setViewportSize(WIDE);
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(work);
     await expect(item.work.running).toBeVisible();
     await expect(item.work.eta).toHaveCount(0);
@@ -180,13 +180,13 @@ test.describe('The time a running work item still takes', () => {
     projects,
     timeline,
     projectHead,
-    deploymentSse,
+    hearing,
   }) => {
     const { project, work } = await running({ people, projects });
     const kind = makeUnique('code-writer');
     await page.clock.install();
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(work);
     // Every past step of the kind took five seconds: within them the step that runs has a time left.
     await publish(projects, work, { kind, seconds: 5 });

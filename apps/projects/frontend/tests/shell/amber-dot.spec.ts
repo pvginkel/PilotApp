@@ -35,14 +35,14 @@ test.describe('The amber dot', () => {
     projects,
     projectHead,
     shell,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const { archived, calm, other } = await twoProjects(projects, me.handle!);
     try {
       await projectHead.open(calm);
       const dot = shell.homeButton.getByTestId('shell.home-button.dot');
-      await deploymentSse.ensureConnected();
+      await hearing.settled();
       await expect(dot).toHaveCount(0);
       const storm = await projects.place(other, { kind: 'question', title: 'Storm coming?', text: URGENT });
       await expect(dot).toBeVisible();
@@ -57,7 +57,7 @@ test.describe('The amber dot', () => {
       await page.setViewportSize({ width: 1000, height: 800 });
       const onToggle = shell.drawerToggle.getByTestId('shell.drawer-toggle.dot');
       await expect(onToggle).toBeVisible();
-      await deploymentSse.ensureConnected();
+      await hearing.settled();
       await projects.answer(flood, 'Q1', 'No');
       await expect(onToggle).toHaveCount(0);
       await expect(shell.drawerToggle).toBeVisible();

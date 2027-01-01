@@ -6,24 +6,24 @@
  * closes and shows again as it opens: a stopped row's icon a loader turning in grey and no second
  * Start offered, KubeCoder's list marking Start alone, so that a Retry waiting keeps the error's
  * icon and Retry. A start KubeCoder has not accepted within the route's wait, `waiting`, stays
- * pending until its end, `environment_start_ended`, listened for before the ask since it may come
- * before the answer; a stream that comes up again while one waits asks again, which joins the start
- * or answers the end it missed. A start that fails before KubeCoder accepted it is a toast in
+ * pending until its end, `environment_start_ended`, which each start hears for itself until then. It is
+ * asked for once it would hear that, since the end may come before the answer, and at once while the
+ * stream is broken; the stream's return (`channels.ts`) asks again for one that waits, which joins the
+ * start or answers the end it missed. A start that fails before KubeCoder accepted it is a toast in
  * KubeCoder's words, "Could not start <name> — <cause>" (F177.12); one that fails after, an
  * environment settling in error, is its row's to show. Its form events are `envs.start`'s and
  * `envs.retry`'s: `success` once KubeCoder accepted it, `error` for a failure before that.
  */
 
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { useSseContext } from '@/contexts/sse-context';
+import { useSyncExternalStore } from 'react';
 import { causeOf } from '@/hooks/use-env-acts';
 import { useToast } from '@/hooks/use-toast';
 import { usePostEnvironmentsStartByEnvId, type PersonStartSchema_ccd2dc9 } from '@/lib/api/generated/hooks';
+import { ENVIRONMENTS } from '@/lib/channel-names';
+import { follow } from '@/lib/channels';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
+import { frame } from '@/lib/frame';
 import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
-
-/** The server's event of a start's end, the route's answer's shape. */
-const ENDED = 'environment_start_ended';
 
 type PersonStart = PersonStartSchema_ccd2dc9;
 type Post = (envId: string) => Promise<PersonStart>;
@@ -31,12 +31,8 @@ type Post = (envId: string) => Promise<PersonStart>;
 /** The two presses that start: Start on a stopped environment, Retry on one in error. */
 export type StartVerb = 'start' | 'retry';
 
-interface Pending {
-  /** Asks again, once an answer has said the start waits on KubeCoder; null until one has. */
-  again: ((post: Post) => void) | null;
-}
-
-let pending: ReadonlyMap<string, Pending> = new Map();
+/** The environments whose start waits on KubeCoder. */
+let pending: ReadonlySet<string> = new Set();
 const listeners = new Set<() => void>();
 
 const subscribe = (listener: () => void) => {
@@ -46,7 +42,7 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-const set = (next: ReadonlyMap<string, Pending>) => {
+const set = (next: ReadonlySet<string>) => {
   pending = next;
   for (const listener of listeners) listener();
 };
@@ -62,38 +58,33 @@ export interface EnvStarts {
 }
 
 export function useEnvStarts(): EnvStarts {
-  const { isConnected, addEventListener } = useSseContext();
   const { mutateAsync } = usePostEnvironmentsStartByEnvId();
-  const post = useCallback<Post>((envId) => mutateAsync({ path: { env_id: envId } }), [mutateAsync]);
-  return useStarts({ connected: isConnected, post, onEnded: (heard) => addEventListener(ENDED, (data) => heard(data as PersonStart)) });
+  return useStarts({
+    post: (envId) => mutateAsync({ path: { env_id: envId } }),
+    onEnds: (heard, live) => follow([ENVIRONMENTS], { hears: { environment_start_ended: (outcome) => heard(outcome as PersonStart) }, live }),
+    streams: () => frame().stream.read(),
+  });
 }
 
 interface StartsProps {
-  /** The stream that tells of a start's end is up. */
-  connected: boolean;
-  /** Asks for the environment's start, or joins the one under way, and answers how it stands. The same function from draw to draw: a new one asks again for each start that waits. */
+  /** Asks for the environment's start, or joins the one under way, and answers how it stands. */
   post: Post;
-  /** Hears each start's end, any environment's, until the function it returns is called. */
-  onEnded: (heard: (outcome: PersonStart) => void) => () => void;
+  /** Hears each start's end, any environment's, until the function it returns is called; `live` as it does from then on, and each time it does again. */
+  onEnds: (heard: (outcome: PersonStart) => void, live: () => void) => () => void;
+  /** Whether the stream that tells of a start's end stands. */
+  streams: () => boolean;
 }
 
 /** The starts under way, one set for the page, and the press that adds one. */
-export function useStarts({ connected, post, onEnded }: StartsProps): EnvStarts {
+export function useStarts({ post, onEnds, streams }: StartsProps): EnvStarts {
   const { showError } = useToast();
   const now = useSyncExternalStore(subscribe, () => pending);
-
-  // A stream that came up again may have missed an end.
-  useEffect(() => {
-    if (!connected) return;
-    for (const start of pending.values()) start.again?.(post);
-  }, [connected, post]);
 
   const start = (environment: FleetEnvironment, verb: StartVerb, onAccepted: () => void) => {
     const envId = environment.env_id;
     const form = `envs.${verb}`;
     const fields = { env: envId };
-    const own: Pending = { again: null };
-    set(new Map(pending).set(envId, own));
+    set(new Set(pending).add(envId));
     let ended = false;
     // Whether an answer has said the start waits, its end then the event's; an end heard before
     // that waits for the answer.
@@ -104,7 +95,7 @@ export function useStarts({ connected, post, onEnded }: StartsProps): EnvStarts 
       if (ended) return;
       ended = true;
       off();
-      const next = new Map(pending);
+      const next = new Set(pending);
       next.delete(envId);
       set(next);
       if (outcome === null) return;
@@ -116,20 +107,14 @@ export function useStarts({ connected, post, onEnded }: StartsProps): EnvStarts 
       trackFormError(form, fields);
       showError(`Could not ${verb} ${labelOf(environment)} — ${causeOf(outcome)}`);
     };
-    const off = onEnded((outcome) => {
-      if (outcome.env_id !== envId) return;
-      if (waits) end(outcome);
-      else heard = outcome;
-    });
-    const ask = (send: Post) => {
-      send(envId).then(
+    const ask = () => {
+      post(envId).then(
         (answer) => {
           if (answer.state !== 'waiting') {
             end(answer);
             return;
           }
           waits = true;
-          own.again = ask;
           if (heard !== null) end(heard);
         },
         () => {
@@ -139,7 +124,15 @@ export function useStarts({ connected, post, onEnded }: StartsProps): EnvStarts 
       );
     };
     trackFormSubmit(form, fields);
-    ask(post);
+    const off = onEnds(
+      (outcome) => {
+        if (outcome.env_id !== envId) return;
+        if (waits) end(outcome);
+        else heard = outcome;
+      },
+      ask,
+    );
+    if (!streams()) ask();
   };
 
   return { starting: (envId) => now.has(envId), start };

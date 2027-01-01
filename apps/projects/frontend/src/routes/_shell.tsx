@@ -17,14 +17,12 @@
  * A press on an entry of the shell's navigation leads where the app says (`use-entry-presses.ts`).
  * Every text of a screen links through the link settings read here.
  * Once it shows, a route keeps the screen showing while it reads its own (`screen-reads.ts`).
- * While the connection to the server is down, the page lies under its tint (F149).
  */
 
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { createFileRoute, Outlet, useRouterState } from '@tanstack/react-router';
 import { usePhone } from 'pilot-ui';
 import { LinksProvider } from '@/components/shared/linked-text';
-import { ConnectionTint } from '@/components/shell/connection-tint';
 import { DeskFrame } from '@/components/shell/desk-frame';
 import { PhoneFrame } from '@/components/shell/phone-frame';
 import { useAppPage } from '@/hooks/use-app-page';
@@ -93,7 +91,6 @@ function Shell() {
         )}
         {besides}
       </div>
-      <ConnectionTint />
     </PersonProvider>
   );
 }

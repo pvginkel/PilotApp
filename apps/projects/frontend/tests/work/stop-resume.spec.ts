@@ -60,12 +60,12 @@ test.describe('Stop', () => {
     projects,
     timeline,
     projectList,
-    deploymentSse,
+    hearing,
   }) => {
     const { name, project } = await setUp({ people, projects });
     const work = await startIn(projects, project);
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const tile = timeline.item(work);
     const item = tile.work;
     // A count of 0 before the list is read proves nothing.
@@ -107,13 +107,13 @@ test.describe('Resume', () => {
     controller,
     timeline,
     page,
-    deploymentSse,
+    hearing,
   }) => {
     const { project } = await setUp({ people, projects });
     const work = await startIn(projects, project);
     const { id: environment } = await projects.environment(project, work);
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(work).work;
 
     // The interrupt meets the unreachable worker, so the stopped turn runs on.

@@ -42,6 +42,7 @@ test.describe('The view’s time', () => {
     await expect(dashboard.allValues).toHaveText(['$2.29']);
     expect(page.url()).toContain(`sel=${recipeBox}`);
 
+    await dashboard.hears();
     await dashboard.time.click();
     const entries = await historyLength(page);
     const reads = dashboard.rowsReads();

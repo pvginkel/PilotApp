@@ -165,13 +165,13 @@ test.describe('A claimed action', () => {
     controller,
     chats,
     timeline,
-    deploymentSse,
+    hearing,
   }) => {
     const fixtures = { people, projects, controller, chats };
     const { project, document, rotating } = await claimed(fixtures);
     const { environment, session } = await turnOf(fixtures, project, rotating);
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(document);
     const action = item.blockAt('A1');
     await expect(action.held.line).toBeVisible();
@@ -193,12 +193,12 @@ test.describe('A claimed action', () => {
     controller,
     chats,
     overlay,
-    deploymentSse,
+    hearing,
   }) => {
     const { project, document, rotating } = await claimed({ people, projects, controller, chats });
     await projects.answer(document, 'D1', 'Friday');
     await overlay.open(project, document);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await expect(overlay.strip.root).toHaveAttribute('data-doing', 'doing');
     const action = overlay.blockAt('A1');
     await expect(action.done).toBeDisabled();

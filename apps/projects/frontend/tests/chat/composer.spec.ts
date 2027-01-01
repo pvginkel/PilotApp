@@ -16,9 +16,8 @@
  * sent is src/lib/chat/view.test.ts's (C13).
  */
 
-import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
-import { makeUnique, waitTestEvent } from '../support/helpers';
+import { makeUnique } from '../support/helpers';
 import { slowNetwork } from '../support/network';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
@@ -142,40 +141,23 @@ test.describe('The Chat tab’s composer', () => {
     await expect(chat.replyEnds).toHaveCount(2);
   });
 
-  test('keeps the words not sent in the browser, keyed by the project, after a reload too, one while their send is on its way among them, until the server takes them; a new version does not reload the page while the field has the focus', { tag: '@persist' }, async ({
+  test('keeps the words not sent in the browser, keyed by the project, after a reload too, one while their send is on its way among them, until the server takes them', { tag: '@persist' }, async ({
     page,
-    backendUrl,
     people,
     projects,
     controller,
     timeline,
     chat,
     chats,
-    deploymentSse,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Kept'), members: [me.handle!] });
     const other = await projects.make({ name: makeUnique('Other'), members: [me.handle!] });
     const kept = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, string>, UNSENT_KEY);
     await timeline.open(project);
-    const { requestId } = await deploymentSse.ensureConnected();
-    const deploy = async (version: string) => {
-      const response = await page.request.post(`${backendUrl}/api/projects/testing/deployments/version`, { data: { request_id: requestId, version } });
-      expect(response.ok()).toBe(true);
-    };
-    const running = makeUnique('running');
-    await deploy(running);
-    await deploymentSse.waitForCurrentVersion(running);
 
     await chat.field.fill('Which stove?');
     expect(await kept()).toEqual({ [`chat/${project}`]: 'Which stove?' });
-    // A newer version waits for the field to lose the focus, the page as it was.
-    await page.evaluate(() => Object.assign(window, { beforeTheReload: true }));
-    const waits = waitTestEvent<UiStateTestEvent>(page, 'ui_state', (event) => event.scope === 'deployment.reload' && event.metadata?.held === 'focus');
-    await deploy(makeUnique('newer'));
-    await waits;
-    await chat.expectWords('Which stove?');
-    expect(await page.evaluate(() => 'beforeTheReload' in window)).toBe(true);
     await page.reload();
     await chat.expectWords('Which stove?');
     await timeline.open(other);

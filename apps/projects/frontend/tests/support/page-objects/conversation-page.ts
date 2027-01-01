@@ -52,19 +52,19 @@ export class ConversationPage {
     this.failed = this.overlay.getByTestId('overlay.failed');
   }
 
-  /** Opens the conversation's transcript at its address, once its stream reads live on the browser's connection. */
+  /** Opens the conversation's transcript at its address, once its stream comes live. */
   async open(projectId: string, conversationId: string): Promise<void> {
     const live = this.live(conversationId);
     await this.page.goto(conversationAddress(projectId, conversationId));
     await live;
   }
 
-  /** The next time the conversation's stream has read its records with its view on the browser's connection, so that what is written after it comes live. */
+  /** The next time the conversation's stream has read its records and hears what is written from there on, which comes live. */
   live(conversationId: string): Promise<UiStateTestEvent> {
     return waitTestEvent<UiStateTestEvent>(
       this.page,
       'ui_state',
-      (event) => event.scope === 'chat.section' && event.phase === 'ready' && event.metadata?.chat === conversationId && event.metadata.live === true,
+      (event) => event.scope === 'chat.section' && event.phase === 'ready' && event.metadata?.chat === conversationId,
     );
   }
 

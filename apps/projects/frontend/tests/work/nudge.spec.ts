@@ -82,7 +82,7 @@ test.describe("A run halted at its turn’s end", () => {
     timeline,
     sessionLog,
     projectList,
-    deploymentSse,
+    hearing,
     page,
   }) => {
     const { name, project, work, environment } = await running({
@@ -91,7 +91,7 @@ test.describe("A run halted at its turn’s end", () => {
       controller,
     });
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(work);
 
     await controller.usage({ seven_day: 0.92, five_hour: 0.1 });
@@ -141,7 +141,7 @@ test.describe("A run that a usage limit cut off while no halt held", () => {
     controller,
     timeline,
     sessionLog,
-    deploymentSse,
+    hearing,
     page,
   }) => {
     const { project, work, environment } = await running({
@@ -154,7 +154,7 @@ test.describe("A run that a usage limit cut off while no halt held", () => {
     // The page's today is the reset's day.
     await page.clock.install({ time: new Date(reset) });
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(work);
 
     await controller.finish(environment, "claude-1", "success", cutOff(`resets ${reset}`));

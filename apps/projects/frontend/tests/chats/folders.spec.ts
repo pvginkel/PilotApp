@@ -75,7 +75,7 @@ test.describe('The folder screen', () => {
     controller,
     chatScreen,
     outage,
-    deploymentSse,
+    hearing,
     page,
   }) => {
     await people.signIn();
@@ -84,16 +84,16 @@ test.describe('The folder screen', () => {
     await controller.setFolders(id, ['Example', 'ExampleSpecs']);
     await controller.holdFolders(id);
     await chatScreen.open();
-    await deploymentSse.ensureConnected();
+    await hearing.live();
     const picker = chatScreen.picker;
     const asked = starts(page);
 
     await picker.env(id).click();
     await expect(picker.skeleton).toHaveCount(2);
     await outage.drop();
-    await expect.poll(async () => (await deploymentSse.getStatus()).isConnected).toBe(false);
+    await hearing.lost();
     await outage.end();
-    await expect.poll(async () => (await deploymentSse.getStatus()).isConnected).toBe(true);
+    await hearing.live();
     await controller.holdFolders(id, false);
     await expect(picker.folderRows).toHaveText(['Example', 'ExampleSpecs']);
 
@@ -104,13 +104,13 @@ test.describe('The folder screen', () => {
     expect(await controller.status(id)).toBe('stopped');
   });
 
-  test('while the controller does not answer, a pick fails at once in those words', { tag: '@wire' }, async ({ people, controller, chatScreen, deploymentSse }) => {
+  test('while the controller does not answer, a pick fails at once in those words', { tag: '@wire' }, async ({ people, controller, chatScreen, hearing }) => {
     await people.signIn();
     const id = envId();
     await controller.addEnvironment(id, 'example/Example', { name: id });
     await chatScreen.open();
     // The stream is up before the spec sets off an event (PW-5).
-    await deploymentSse.ensureConnected();
+    await hearing.live();
     await expect(chatScreen.picker.env(id)).toBeVisible();
 
     await controller.outage(true);

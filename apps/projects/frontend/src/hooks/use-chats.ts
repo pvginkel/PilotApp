@@ -20,7 +20,6 @@
 
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { wallClock } from '@/hooks/use-now';
-import { changedUnshown } from '@/hooks/use-project-events';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { shownAtEnd, useShownAtEnd, type useSeen } from '@/hooks/use-seen';
 import {
@@ -34,6 +33,7 @@ import {
 import type { components } from '@/lib/api/generated/types';
 import type { RunsOn } from '@/lib/chat/runs-on';
 import { patchQueryData } from '@/lib/patch-query';
+import { changedUnshown } from '@/lib/read-again';
 import { trackFormError, trackFormSubmit, trackFormSuccess } from '@/lib/test/form-instrumentation';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 

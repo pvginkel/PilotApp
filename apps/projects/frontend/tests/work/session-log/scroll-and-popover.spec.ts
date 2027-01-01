@@ -61,7 +61,7 @@ test.describe('Off a phone, the session log’s popover', () => {
     timeline,
     sessionLog,
     debrief,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Popover'), members: [me.handle!] });
@@ -69,7 +69,7 @@ test.describe('Off a phone, the session log’s popover', () => {
     const { id: environment } = await projects.environment(project, work);
     await projects.debrief(work, 'It went well, if slowly.');
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(work);
     // Given while its turn runs, the Debrief shows from the turn's end.
     await expect(item.work.line).toBeVisible();

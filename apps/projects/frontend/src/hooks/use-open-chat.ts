@@ -1,19 +1,23 @@
 /**
  * The chat open in Chat's conversation (F178.3, F178.4), as GET /api/projects/ui/chat/<id> reads
  * it: its title, where it runs, whether its party answers and its people. Read again as it moves
- * (`standalone_chat_changed` naming it), as an environment is renamed or goes (`fleet_changed`), as
- * the stream comes up, so that nothing missed while it was down stays missed, and when the window
- * regains the focus. `failed` while its latest read failed, `notHeld` where it failed for Pilot
+ * (`standalone_chat_changed` naming it, the person's read mark in it among them), as an environment is
+ * renamed or goes (`fleet_changed`), as these begin to be heard and each time the stream is back
+ * (`channels.ts`), and when the window regains the focus. `failed` while its latest read failed, `notHeld` where it failed for Pilot
  * holding no such chat.
  */
 
 import { useEffect } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useSseContext } from '@/contexts/sse-context';
+import { usePerson } from '@/hooks/use-person';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/client';
 import type { components } from '@/lib/api/generated/types';
+import { CHATS, ENVIRONMENTS, marksOf } from '@/lib/channel-names';
+import { follow } from '@/lib/channels';
+import type { ChatChanged } from '@/lib/chat/transcript';
 import { patchQueryData } from '@/lib/patch-query';
+import { readAgain } from '@/lib/read-again';
 import { is404Error } from '@/lib/utils/error-parsing';
 
 export type OpenChat = components['schemas']['StandaloneChatSchema.10cbd67'];
@@ -39,7 +43,7 @@ export function knowOpenChat(queryClient: QueryClient, chat: OpenChat): void {
 
 export function useOpenChat(chatId: string): { chat: OpenChat | undefined; failed: boolean; notHeld: boolean } {
   const queryClient = useQueryClient();
-  const { isConnected, addEventListener } = useSseContext();
+  const { handle } = usePerson();
   const query = useQuery({
     queryKey: [KEY, chatId],
     queryFn: async ({ signal }) => {
@@ -52,18 +56,16 @@ export function useOpenChat(chatId: string): { chat: OpenChat | undefined; faile
 
   useEffect(() => {
     const again = () => void queryClient.invalidateQueries({ queryKey: [KEY, chatId] });
-    const unsubscribes = [
-      addEventListener('standalone_chat_changed', (data) => {
-        if ((data as { chat_id: string }).chat_id === chatId) again();
-      }),
-      addEventListener('fleet_changed', again),
-    ];
-    return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
-  }, [addEventListener, queryClient, chatId]);
-
-  useEffect(() => {
-    if (isConnected) void queryClient.invalidateQueries({ queryKey: [KEY, chatId] }, { cancelRefetch: false });
-  }, [isConnected, queryClient, chatId]);
+    return follow([CHATS, marksOf(handle), ENVIRONMENTS], {
+      hears: {
+        standalone_chat_changed: (data) => {
+          if ((data as ChatChanged).chat_id === chatId) again();
+        },
+        fleet_changed: again,
+      },
+      live: () => readAgain({ queryKey: [KEY, chatId] }),
+    });
+  }, [queryClient, chatId, handle]);
 
   return { chat: query.data, failed: query.error !== null, notHeld: is404Error(query.error) };
 }

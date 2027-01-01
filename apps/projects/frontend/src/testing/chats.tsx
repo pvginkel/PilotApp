@@ -62,14 +62,14 @@ type Run = Partial<ChatRun> & Partial<Pick<ChatStreamState, 'phantom'>> & { reco
 export function transcriptOf(...given: Run[]): ChatTranscript {
   const runs = given.map(({ records, phantom = null, ...over }, index) => ({
     run: { id: own(`run-${index + 1}`), opened_at: STARTED, closed_at: null, resumes: false, ...over },
-    stream: { ...initialStreamState, records, lastSeq: records.at(-1)?.seq ?? 0, phantom, status: 'open' as const },
+    stream: { ...initialStreamState, records, lastSeq: records.at(-1)?.seq ?? 0, phantom, live: true },
   }));
   return {
     runs: runs.map(({ run }) => run),
     streams: Object.fromEntries(runs.map(({ run, stream }) => [run.id, stream])),
     read: true,
     failed: false,
-    status: 'open',
+    live: true,
   };
 }
 

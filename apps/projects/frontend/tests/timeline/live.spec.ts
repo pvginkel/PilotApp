@@ -2,21 +2,21 @@
  * The screens kept live (F80.2): the server's `project_changed` reads again what the screens show
  * of the project it names — its timeline, its head and the tabs' badges — leaving a read under way
  * to land first, and a stream that comes back up reads them all again, covering whatever it missed
- * while it was down. A timeline no screen shows is read again once its project is shown, a work
- * item's move written into it after the change notwithstanding. The page whose write the event is
+ * while it was down. A timeline no screen shows is read again once its project is shown, whose work
+ * items' moves the page doesn't hear meanwhile. The page whose write the event is
  * reads nothing on it: its write reads every query again, once.
  */
 
 import type { Page, Request } from '@playwright/test';
-import type { TestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
 import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
-import { createDeploymentSseHelper, type DeploymentSseHelper } from '../support/helpers/deployment-sse';
+import { waitForSseEvent } from '../support/helpers/test-events';
+import { Hearing } from '../support/hearing';
 import { holdAnswers, PageFetches } from '../support/network';
 import { ProjectHeadPage } from '../support/page-objects/project-head-page';
 import type { TimelinePage } from '../support/page-objects/timeline-page';
-import { projectAddress } from '../support/projects';
+import { projectAddress, type Projects } from '../support/projects';
 
 const QUESTION = '```question id=Q1\n```\n';
 const DECISION = '```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
@@ -46,16 +46,12 @@ function readsOf(page: Page): Map<string, number> {
 }
 
 /**
- * Returns once the page has handled every event its stream was sent before the call, on which it sends the reads they
- * owe: a version sent here comes after them all, and is the page's first, for which nothing reloads.
+ * Returns once the page has handled every event that it was sent before the call, on which it sends the reads they
+ * owe: the event of a project made here, `handle`'s, comes after them all.
  */
-async function streamHeard(page: Page, backendUrl: string, deploymentSse: DeploymentSseHelper): Promise<void> {
-  const version = makeUnique('running');
-  const response = await page.request.post(`${backendUrl}/api/projects/testing/deployments/version`, {
-    data: { request_id: await deploymentSse.getRequestId(), version },
-  });
-  expect(response.ok()).toBe(true);
-  await deploymentSse.waitForCurrentVersion(version);
+async function streamHeard(page: Page, projects: Projects, handle: string): Promise<void> {
+  const last = await projects.make({ name: makeUnique('Last'), members: [handle] });
+  await waitForSseEvent(page, { streamId: 'project_changed', matcher: (event) => (event.data as { project_id: string }).project_id === last });
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
 }
 
@@ -66,14 +62,14 @@ test.describe('Live updates', () => {
     projects,
     projectList,
     timeline,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const name = makeUnique('Live');
     const id = await projects.makeWithSession({ name, members: [me.handle!] });
     const ask = await projects.place(id, { kind: 'question', title: 'Which lake?', text: QUESTION });
     await timeline.open(id);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await expect(projectList.badge(name)).toHaveText('1');
 
     await projects.answer(ask, 'Q1', 'North');
@@ -90,11 +86,10 @@ test.describe('Live updates', () => {
 
   test('a change made while the timeline is being read leaves that read to land, and the timeline is read again after it', { tag: '@cache' }, async ({
     page,
-    backendUrl,
     people,
     projects,
     timeline,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Under way'), members: [me.handle!] });
@@ -111,7 +106,7 @@ test.describe('Live updates', () => {
     });
     page.on('response', (response) => reads.delete(response.request()));
     await timeline.open(id);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     // The reads of the page's opening have landed, and those the stream's opening owed over them.
     await fetches.landed();
     await fetches.landed();
@@ -124,7 +119,7 @@ test.describe('Live updates', () => {
     const one = await projects.place(id, { kind: 'notice', title: 'One', text: 'One.\n' });
     const first = await read;
     const two = await projects.place(id, { kind: 'notice', title: 'Two', text: 'Two.\n' });
-    await streamHeard(page, backendUrl, deploymentSse);
+    await streamHeard(page, projects, me.handle!);
     expect(reads.has(first)).toBe(true);
     expect(most).toBe(1);
 
@@ -141,14 +136,14 @@ test.describe('Live updates', () => {
       people,
       projects,
       timeline,
-      deploymentSse,
+      hearing,
       testEvents,
     }) => {
       const me = await people.signIn();
       const id = await projects.makeWithSession({ name: makeUnique('Once'), members: [me.handle!] });
       const placed = await projects.place(id, { kind: write.kind, title: 'Which tent?', text: write.text });
       await timeline.open(id);
-      await deploymentSse.ensureConnected();
+      await hearing.settled();
       const item = timeline.item(placed);
       await expect(item.root).toBeVisible();
 
@@ -176,14 +171,14 @@ test.describe('Live updates', () => {
     projects,
     projectList,
     timeline,
-    deploymentSse,
+    hearing,
     testEvents,
   }) => {
     const me = await people.signIn();
     const name = makeUnique('Paused once');
     const id = await projects.makeWithSession({ name, members: [me.handle!], tasks: [{ id: 'a', title: 'Step a', status: 'pending' }] });
     await timeline.open(id);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const icon = projectList.statusIcon(name).root;
     await expect(icon).toHaveAttribute('data-status', 'idle');
 
@@ -207,13 +202,13 @@ test.describe('Live updates', () => {
     expect([...reads].filter(([, count]) => count > 1)).toEqual([]);
   });
 
-  test('a timeline left while an item of it is done is read again on the switch back, a work item’s move written into it after the change notwithstanding', { tag: '@cache' }, async ({
+  test('a timeline left while a work item of it moves, which the page doesn’t hear, and then while an item of it is done, is read again on each switch back', { tag: '@cache' }, async ({
     page,
     people,
     projects,
     projectList,
     timeline,
-    deploymentSse,
+    hearing,
     testEvents,
   }) => {
     const me = await people.signIn();
@@ -225,27 +220,29 @@ test.describe('Live updates', () => {
     const work = await projects.startWork(id, { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
     await expect.poll(async () => (await projects.work(id, work)).state).toBe('running');
     await timeline.open(id);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await expect(timeline.item(work).work.running).toBeVisible();
     await expect(timeline.item(route).root).not.toHaveAttribute('data-state', 'done');
 
     // The project's timeline stays in the cache, no screen showing it.
     await projectList.tab(other).click();
     await expect(page).toHaveURL(projectAddress(otherId));
+    await hearing.settled();
     await testEvents.clearEvents();
-    const heard = (stream: string, item?: string) => (event: TestEvent) => {
-      const data = event.kind === 'sse' && event.streamId === stream ? (event.data as { project_id: string; item_id?: string }) : undefined;
-      return data?.project_id === id && (item === undefined || data.item_id === item);
-    };
 
-    // The document is done: the project's change marks its timeline to be read again ...
-    await projects.doneByPilot(route);
-    await testEvents.waitForEvent(heard('project_changed'));
-    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
-    // ... and the work item's move, heard after it, is written into the timeline as read.
+    // No event of the project's own tells of the move.
     await projects.setProgress(work, [{ code: 'a', label: 'Step a', state: 'active' }]);
-    await testEvents.waitForEvent(heard('work_moved', work));
+    await streamHeard(page, projects, me.handle!);
+    const about = (await testEvents.getEvents()).filter((event) => event.kind === 'sse' && (event.data as { project_id?: string } | undefined)?.project_id === id);
+    expect(about).toEqual([]);
+    await projectList.tab(name).click();
+    await expect(page).toHaveURL(projectAddress(id));
+    await expect(timeline.item(work).work.progress).toHaveText('Step a');
 
+    await projectList.tab(other).click();
+    await expect(page).toHaveURL(projectAddress(otherId));
+    await projects.doneByPilot(route);
+    await streamHeard(page, projects, me.handle!);
     await projectList.tab(name).click();
     await expect(page).toHaveURL(projectAddress(id));
     await expect(timeline.item(route).root).toHaveAttribute('data-state', 'done');
@@ -258,7 +255,7 @@ test.describe('Live updates', () => {
     const otherHead = new ProjectHeadPage(other);
     await other.goto(projectAddress(id));
     await expect(otherHead.autopilot).toHaveAttribute('aria-checked', 'false');
-    await createDeploymentSseHelper(other).ensureConnected();
+    await new Hearing(other).settled();
 
     await projectHead.open(id);
     await projectHead.autopilot.click();
@@ -270,24 +267,24 @@ test.describe('Live updates', () => {
     people,
     projects,
     timeline,
-    shell,
+    around,
     outage,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Down'), members: [me.handle!] });
     await timeline.open(id);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
 
-    // The stream goes down and stays down, each attempt to open it again failing: the page says so
-    // under its tint (F149).
+    // The stream goes down and stays down, each attempt to open it again failing: the shell says so,
+    // its tint over the page (F149).
     await outage.drop();
-    await expect(shell.connection).toBeVisible();
-    expect((await deploymentSse.getStatus()).isConnected).toBe(false);
+    await expect(around.connection).toBeVisible();
+    await hearing.lost();
 
     const missed = await projects.place(id, { kind: 'notice', title: 'Missed', text: 'One.\n' });
     await outage.end();
-    await deploymentSse.connect();
+    await hearing.settled();
     await expect(timeline.item(missed).root).toBeVisible();
   });
 });

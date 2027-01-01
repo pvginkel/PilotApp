@@ -9,6 +9,7 @@
 
 import type { Page, Response } from '@playwright/test';
 import type { SseTestEvent } from '@/lib/test/test-events';
+import { COLLECTION } from '@/lib/channel-names';
 import { isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
@@ -87,12 +88,12 @@ test.describe('The dashboard’s banner', () => {
     shell,
     dashboard,
     dashboardBounds,
-    deploymentSse,
+    hearing,
   }) => {
     const { chip } = await tally(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}`;
     await shell.open(dashboardAddress(state));
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await expect(dashboard.rows).toHaveCount(2);
     await labelled(dashboard);
     await declareRefusals(page);
@@ -127,11 +128,11 @@ test.describe('The dashboard’s banner', () => {
     shell,
     dashboard,
     dashboardBounds,
-    deploymentSse,
+    hearing,
   }) => {
     const { chip } = await tally(people, projects, collection);
     await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     const misses = dashboard.quickFilter('Cache misses').count;
     await expect(misses).toHaveText('2');
     await labelled(dashboard);

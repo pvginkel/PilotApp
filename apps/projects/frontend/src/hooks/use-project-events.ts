@@ -7,10 +7,10 @@
  * conversation's do too, and the timeline shows them (F150.24). A save of any of
  * the project's documents, the handbook, the journal and the project document included, sends one where it
  * changes the text or makes its turn the document's writer, and a turn's end sends one for each
- * document it lets go: Pilot's dots come and go live (F35). An event reaches only the browsers
- * whose stream the sending process holds, so each time the stream comes up everything they show is
- * read again (design 2 §6.2). Nothing waits for the stream: the screens are read without it
- * (SSE-4). A read under way when the event arrives is left to land, and read again once it has.
+ * document it lets go: Pilot's dots come and go live (F35). Every project's events are heard for as long
+ * as the page is open, and all the screens show is read again as they begin to be heard and each time the stream is back (`channels.ts`):
+ * nothing waits for the stream, the screens are read without it (SSE-4). A read under way when the event
+ * arrives is left to land, and read again once it has (`read-again.ts`).
  * An event a page's write committed names that page, which reads nothing on it: the write's own
  * hook reads every query again once it is answered, so a click reads each query once. A query an
  * event names while no screen shows it is read when one shows it again, and until that read lands
@@ -20,35 +20,34 @@
  * the item's in its project's timeline as read, with no read of its own, and so in the session log
  * over it; a job's goes too where an item shows it, as its job or as the job after its turn
  * (F59.1). A read of the timeline under way when one arrives may have been made before it, so the
- * moves heard meanwhile go over that read once it lands.
+ * moves heard meanwhile go over that read once it lands. They are heard of the project alone that the
+ * page shows, behind Chat and the dashboard too. Another's timeline may have moved unheard, and is read again as it is shown.
  */
 
 import { useEffect } from 'react';
-import { hashKey, useQueryClient, type Query, type QueryClient, type QueryFilters, type QueryKey } from '@tanstack/react-query';
-import { useSseContext } from '@/contexts/sse-context';
+import { hashKey, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ItemDocument } from '@/hooks/use-document';
 import { LANDING } from '@/hooks/use-landing';
 import { PERMALINK, type Permalink } from '@/hooks/use-permalink';
 import { SENDER } from '@/lib/api/generated/hooks';
 import type { components } from '@/lib/api/generated/types';
+import { feedOf, PROJECTS } from '@/lib/channel-names';
+import { follow } from '@/lib/channels';
 import { patchQueryData } from '@/lib/patch-query';
+import { readAgain } from '@/lib/read-again';
 
 type Timeline = components['schemas']['TimelineSchema.1fdd8ae'];
 type Work = components['schemas']['TimelineSchema.1fdd8ae.WorkSchema'];
 type Job = components['schemas']['TimelineSchema.1fdd8ae.JobSchema'];
 
-/** The server's event, `{"project_id": <id>}`, with `"sender": <page>` where a page's write committed it. */
-const EVENT = 'project_changed';
-/** The server's event, `{"project_id": <id>, "item_id": <id>, "work": <the item's work>}`. */
-const WORK_EVENT = 'work_moved';
-
+/** What `project_changed` carries; `sender` is the page whose write committed it. */
 interface ProjectChanged {
   project_id: string;
   sender?: string;
 }
 
+/** What `work_moved` carries: the item's work. */
 interface WorkMoved {
-  project_id: string;
   item_id: string;
   work: Work;
 }
@@ -62,73 +61,31 @@ const JOURNAL = 'getProjectsJournalByProjectId';
 const DRAFT = 'getProjectsDraftByProjectId';
 const CHATS = 'getProjectsChatsByProjectId';
 
-/** The queries an event named while no screen showed them, by their hash, each until a read of it lands. */
-const unshown = new Set<string>();
-
-/** Whether a `project_changed` named the query while no screen showed it, and no read of it has landed since. */
-export const changedUnshown = (queryKey: QueryKey): boolean => unshown.has(hashKey(queryKey));
-
-/**
- * Reads again the queries `read` is handed, never over a read under way: a query whose read is under
- * way is read again once that read lands. A read made over one cancels it, so events closer together
- * than a read takes would keep every read from landing, and an `await` on the query's invalidation,
- * as Create project's, from ending. A read under way may predate the event, and is not taken for it.
- */
-function reader(queryClient: QueryClient): { read: (filters: QueryFilters) => void; stop: () => void } {
-  const cache = queryClient.getQueryCache();
-  const owed = new Set<Query>();
-  const readOne = (query: Query) => {
-    if (query.state.fetchStatus !== 'idle') {
-      owed.add(query);
-      return;
-    }
-    if (!query.isActive()) unshown.add(query.queryHash);
-    void queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true });
-  };
-  const unwatch = cache.subscribe((event) => {
-    if (event.type === 'removed') {
-      owed.delete(event.query);
-      unshown.delete(event.query.queryHash);
-    }
-    // A write of the cache's own is no read.
-    if (event.type === 'updated' && event.action.type === 'success' && event.action.manual !== true) unshown.delete(event.query.queryHash);
-    if (event.type !== 'updated' || event.query.state.fetchStatus !== 'idle' || !owed.delete(event.query)) return;
-    // Once every listener has heard the read land: the moves heard over it go onto it first.
-    const { query } = event;
-    queueMicrotask(() => readOne(query));
-  });
-  return {
-    read: (filters) => cache.findAll(filters).forEach(readOne),
-    stop: () => {
-      unwatch();
-      owed.clear();
+/** Reads again what the page holds of the projects. */
+function readProjectsAgain(projects: ReadonlySet<string>): void {
+  const keyed = [...projects].flatMap((project_id) =>
+    [HEAD, TIMELINE, HANDBOOK, JOURNAL, DRAFT, CHATS].map((key) => ({ queryKey: [key, { path: { project_id } }] })),
+  );
+  readAgain(
+    { queryKey: LISTS },
+    ...keyed,
+    // A document's read is keyed by its item; what it read names its project.
+    {
+      queryKey: [DOCUMENT],
+      predicate: (query) => {
+        const shown = query.state.data as ItemDocument | undefined;
+        return shown !== undefined && projects.has(shown.project_id);
+      },
     },
-  };
-}
-
-function readAgain(read: (filters: QueryFilters) => void, projects: ReadonlySet<string>): void {
-  read({ queryKey: LISTS });
-  for (const project_id of projects) {
-    for (const key of [HEAD, TIMELINE, HANDBOOK, JOURNAL, DRAFT, CHATS]) {
-      read({ queryKey: [key, { path: { project_id } }] });
-    }
-  }
-  // A document's read is keyed by its item; what it read names its project.
-  read({
-    queryKey: [DOCUMENT],
-    predicate: (query) => {
-      const shown = query.state.data as ItemDocument | undefined;
-      return shown !== undefined && projects.has(shown.project_id);
+    // A link's read is keyed by the link; what it read names its project.
+    {
+      queryKey: [PERMALINK],
+      predicate: (query) => {
+        const named = (query.state.data as Permalink | undefined)?.project;
+        return named !== undefined && named !== null && projects.has(named.id);
+      },
     },
-  });
-  // A link's read is keyed by the link; what it read names its project.
-  read({
-    queryKey: [PERMALINK],
-    predicate: (query) => {
-      const named = (query.state.data as Permalink | undefined)?.project;
-      return named !== undefined && named !== null && projects.has(named.id);
-    },
-  });
+  );
 }
 
 const timelineOf = (project_id: string) => [TIMELINE, { path: { project_id } }];
@@ -157,70 +114,77 @@ export function moveWork(queryClient: QueryClient, project: string, item: string
   );
 }
 
+/** Hears every project's events, for as long as the page is open. */
 export function useProjectEvents(): void {
   const queryClient = useQueryClient();
-  const { isConnected, addEventListener } = useSseContext();
 
   useEffect(() => {
-    // Events that arrive together are read again once, after them: without OIDC every
-    // connection hears each event once per person.
+    // Events that arrive together, as one act can send several, are read again once, after them.
     const pending = new Set<string>();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const { read, stop } = reader(queryClient);
-    const unsubscribe = addEventListener(EVENT, (data) => {
-      const { project_id, sender } = data as ProjectChanged;
-      if (sender === SENDER) return;
-      pending.add(project_id);
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        readAgain(read, new Set(pending));
-        // A landing's read is read again once its address is gone to, and the landing shown stays.
-        for (const project_id of pending) void queryClient.invalidateQueries({ queryKey: [LANDING, project_id], refetchType: 'none' });
-        pending.clear();
-      });
+    const unfollow = follow([PROJECTS], {
+      hears: {
+        project_changed: (data) => {
+          const { project_id, sender } = data as ProjectChanged;
+          if (sender === SENDER) return;
+          pending.add(project_id);
+          timer ??= setTimeout(() => {
+            timer = undefined;
+            readProjectsAgain(new Set(pending));
+            // A landing's read is read again once its address is gone to, and the landing shown stays.
+            for (const project_id of pending) void queryClient.invalidateQueries({ queryKey: [LANDING, project_id], refetchType: 'none' });
+            pending.clear();
+          });
+        },
+      },
+      live: () => {
+        // The timeline of the project shown is read with its moves (`useProjectMoves`).
+        readAgain({ queryKey: [TIMELINE], type: 'inactive' }, ...[...LISTS, HEAD, DOCUMENT, HANDBOOK, JOURNAL, DRAFT, CHATS, PERMALINK].map((key) => ({ queryKey: [key] })));
+        void queryClient.invalidateQueries({ queryKey: [LANDING], refetchType: 'none' });
+      },
     });
     return () => {
-      unsubscribe();
+      unfollow();
       clearTimeout(timer);
-      stop();
     };
-  }, [addEventListener, queryClient]);
+  }, [queryClient]);
+}
+
+/** Hears the moves of the work items of the project that the page shows, for as long as its screen stands. */
+export function useProjectMoves(projectId: string): void {
+  const queryClient = useQueryClient();
 
   useEffect(() => {
-    // The moves heard while a project's timeline is being read, by project, then by item.
-    const heard = new Map<string, Map<string, Work>>();
-    const unsubscribe = addEventListener(WORK_EVENT, (data) => {
-      const { project_id, item_id, work } = data as WorkMoved;
-      moveWork(queryClient, project_id, item_id, work);
-      if (queryClient.isFetching({ queryKey: timelineOf(project_id), exact: true }) === 0) return;
-      const moves = heard.get(project_id) ?? new Map<string, Work>();
-      moves.set(item_id, work);
-      heard.set(project_id, moves);
+    const timeline = { queryKey: timelineOf(projectId), exact: true };
+    // The moves heard while the timeline is being read, by item.
+    const heard = new Map<string, Work>();
+    const unfollow = follow([PROJECTS, feedOf(projectId)], {
+      hears: {
+        work_moved: (data) => {
+          const { item_id, work } = data as WorkMoved;
+          moveWork(queryClient, projectId, item_id, work);
+          if (queryClient.isFetching(timeline) > 0) heard.set(item_id, work);
+        },
+      },
+      live: () => readAgain(timeline),
     });
+    const read = hashKey(timeline.queryKey);
     const unwatch = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type !== 'updated' || event.query.queryKey[0] !== TIMELINE) return;
-      const project = (event.query.queryKey[1] as { path: { project_id: string } }).path.project_id;
+      if (event.type !== 'updated' || event.query.queryHash !== read) return;
       const { action } = event;
       // A read that starts is made after every move heard so far; one that lands may be older
       // than the moves heard while it was under way. A write of the cache's own is no read.
-      if (action.type === 'fetch' || action.type === 'error') heard.delete(project);
+      if (action.type === 'fetch' || action.type === 'error') heard.clear();
       if (action.type !== 'success' || action.manual === true) return;
-      const moves = heard.get(project);
-      heard.delete(project);
-      moves?.forEach((work, item) => moveWork(queryClient, project, item, work));
+      const moves = [...heard];
+      heard.clear();
+      for (const [item, work] of moves) moveWork(queryClient, projectId, item, work);
     });
     return () => {
-      unsubscribe();
+      unfollow();
       unwatch();
+      // From here on it moves unheard.
+      void queryClient.invalidateQueries({ ...timeline, refetchType: 'none' });
     };
-  }, [addEventListener, queryClient]);
-
-  useEffect(() => {
-    if (!isConnected) return;
-    void queryClient.invalidateQueries({ queryKey: LISTS });
-    void queryClient.invalidateQueries({ queryKey: [HEAD] });
-    void queryClient.invalidateQueries({ queryKey: [TIMELINE] });
-    for (const key of [DOCUMENT, HANDBOOK, JOURNAL, DRAFT, CHATS, PERMALINK]) void queryClient.invalidateQueries({ queryKey: [key] });
-    void queryClient.invalidateQueries({ queryKey: [LANDING], refetchType: 'none' });
-  }, [isConnected, queryClient]);
+  }, [projectId, queryClient]);
 }

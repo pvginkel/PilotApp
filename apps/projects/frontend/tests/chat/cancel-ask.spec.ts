@@ -30,14 +30,14 @@ test.describe('An ask the chat called off', () => {
     timeline,
     chat,
     chats,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.makeWithSession({ name: makeUnique('Called off'), members: [me.handle!] });
     const tent = await projects.place(project, { kind: 'decision', title: TENT, text: DECISION, by_pilot: true });
     const stove = await projects.place(project, { kind: 'action', title: STOVE, text: ACTION, by_pilot: true });
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(tent);
     await item.kind.click();
     await expect(item.root).toHaveAttribute('data-folded', 'true');

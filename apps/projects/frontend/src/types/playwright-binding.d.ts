@@ -12,31 +12,18 @@ type PlaywrightEventBinding = TestModeEnabled extends true
   ? (event: TestEvent) => void | Promise<void>
   : never;
 
-type PlaywrightResetDeploymentRequestIdBinding = TestModeEnabled extends true ? () => void : never;
-
-type PlaywrightSseForceReconnect = TestModeEnabled extends true ? () => void : never;
-
-type DeploymentSseStatus = {
-  isConnected: boolean;
-  requestId: string | null;
-};
-
-type PlaywrightDeploymentSseControls = TestModeEnabled extends true
-  ? {
-      connect: (requestId?: string) => void;
-      disconnect: () => void;
-      getStatus: () => DeploymentSseStatus;
-      getRequestId: () => string | null;
-      getCurrentVersion: () => string | null;
-    }
-  : never;
-
 declare global {
+  /** Channels of Core's that a part of the page follows, and whether it misses none of their events now (`lib/channels.ts`). */
+  interface FollowedChannels {
+    channels: readonly string[];
+    live: boolean;
+  }
+
   interface Window {
     __playwright_emitTestEvent?: PlaywrightEventBinding;
-    __resetDeploymentRequestId?: PlaywrightResetDeploymentRequestIdBinding;
-    __deploymentSseControls?: PlaywrightDeploymentSseControls;
-    __sseForceReconnect?: PlaywrightSseForceReconnect;
+    __followedChannels?: () => FollowedChannels[];
+    /** How many queries of the page's are being read. */
+    __queriesUnderWay?: () => number;
   }
 }
 

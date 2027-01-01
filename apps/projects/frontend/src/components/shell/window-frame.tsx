@@ -1,6 +1,6 @@
 /**
  * The app's frame, which fills the window at every step of the UI's size (`h-window`), whatever
- * stands in it: the bar of a new version of the app over the screen. It never scrolls itself.
+ * stands in it. It never scrolls itself.
  */
 
 import type { ReactNode } from 'react';

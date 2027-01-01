@@ -63,8 +63,6 @@ export { ProgressBar } from './progress-bar';
 // Debounced search input
 export { DebouncedSearchInput } from './debounced-search-input';
 
-// Deployment notification bar
-export { DeploymentNotificationBar } from './deployment-notification-bar';
 
 // External link
 export { ExternalLink, type ExternalLinkProps } from './external-link';

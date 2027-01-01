@@ -171,12 +171,12 @@ export class ChatPage {
     );
   }
 
-  /** The next time the chat's stream has read its records with its view on the browser's connection, so that what is written after it comes live. */
+  /** The next time the chat's stream has read its records and hears what is written from there on, which comes live. */
   live(chatId: string): Promise<UiStateTestEvent> {
     return waitTestEvent<UiStateTestEvent>(
       this.page,
       'ui_state',
-      (event) => event.scope === 'chat.section' && event.phase === 'ready' && event.metadata?.chat === chatId && event.metadata.live === true,
+      (event) => event.scope === 'chat.section' && event.phase === 'ready' && event.metadata?.chat === chatId,
     );
   }
 

@@ -87,7 +87,7 @@ test.describe("A device's notifications", () => {
       people,
       projects,
       shell,
-      deploymentSse,
+      hearing,
       device,
     }) => {
       const me = await people.signIn();
@@ -95,7 +95,7 @@ test.describe("A device's notifications", () => {
       const answered = await projects.place(project, { kind: 'question', title: 'Which lake?', text: QUESTION });
       const open = await projects.place(project, { kind: 'question', title: 'Which month?', text: QUESTION });
       await shell.open('/projects/draft-new');
-      await deploymentSse.ensureConnected();
+      await hearing.settled();
       for (const tag of [answered, open]) await device.deliver(pushUnder(page, tag));
       await expect.poll(() => device.tags()).toEqual([answered, open].sort());
 
@@ -109,14 +109,14 @@ test.describe("A device's notifications", () => {
       people,
       shell,
       controller,
-      deploymentSse,
+      hearing,
       device,
       backendUrl,
     }) => {
       await people.signIn();
       await controller.usage({ seven_day: 0.92, five_hour: 0.1 });
       await shell.open('/projects/draft-new');
-      await deploymentSse.ensureConnected();
+      await hearing.settled();
       for (const tag of ['week_halt', 'outage']) await device.deliver(pushUnder(page, tag, { title: 'Pilot', url: new URL('/', page.url()).href }));
       await expect.poll(() => device.tags()).toEqual(['outage', 'week_halt']);
 

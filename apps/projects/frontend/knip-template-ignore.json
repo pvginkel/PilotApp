@@ -4,7 +4,6 @@
   "src/vite-env.d.ts",
   "src/routes/__root.tsx",
 
-  "src/components/sse/**",
   "src/components/icons/ExternalLinkIcon.tsx",
   "src/components/icons/ImagePlaceholderIcon.tsx",
   "src/components/icons/UploadIcon.tsx",
@@ -17,14 +16,11 @@
 
   "src/hooks/use-confirm.ts",
   "src/hooks/use-copy-to-clipboard.ts",
-  "src/hooks/use-deployment-notification.ts",
   "src/hooks/use-form-instrumentation.ts",
   "src/hooks/use-form-state.ts",
   "src/hooks/use-paginated-fetch-all.ts",
-  "src/hooks/use-sse-task.ts",
   "src/hooks/use-toast.ts",
   "src/hooks/use-ui-setup.ts",
-  "src/hooks/use-version-sse.ts",
 
   "src/lib/api/api-error.ts",
   "src/lib/api/client.ts",
@@ -44,7 +40,6 @@
   "src/providers/**",
   "src/styles/**",
   "src/types/*.d.ts",
-  "src/workers/**",
 
   "scripts/eslint-rules/**",
   "vite.config.ts",
@@ -61,8 +56,6 @@
   "tests/support/global-teardown.ts",
   "tests/support/helpers.ts",
   "tests/support/helpers/auth-factory.ts",
-  "tests/support/helpers/deployment-reset.ts",
-  "tests/support/helpers/deployment-sse.ts",
   "tests/support/helpers/file-upload.ts",
   "tests/support/helpers/pg-admin.ts",
   "tests/support/helpers/test-events.ts",

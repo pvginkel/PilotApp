@@ -128,7 +128,7 @@ test.describe('The usage ring', () => {
     await shell.open();
     await expect(usage.ring).toHaveAccessibleName(named(30));
 
-    await outage.dropAround();
+    await outage.drop();
     await expect(topPage(page).getByTestId('shell.connection')).toBeVisible();
     await controller.usage({ seven_day: 0.77, five_hour: 0.1 });
     await expect(usage.ring).toHaveAccessibleName(named(30));

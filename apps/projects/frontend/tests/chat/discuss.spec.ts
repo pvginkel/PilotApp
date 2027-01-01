@@ -232,12 +232,12 @@ test.describe('The unread dot', () => {
     panel,
     chat,
     chats,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Unread'), members: [me.handle!] });
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await panel.documentsTab.click();
     await expect(chat.tabDot).toHaveCount(0);
 

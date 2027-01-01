@@ -7,7 +7,7 @@
  *
  * `people` signs the spec in as a fresh person, `projects` puts projects on the record, `links` sets
  * what links in text, `linkReads` holds the reads of links, `controller` drives the worker's fake controller, `editors` puts
- * environments with a VS Code in its fleet and reads what arrives there, `outage` takes the page's stream down, and the shell's, `shell` is the frame every
+ * environments with a VS Code in its fleet and reads what arrives there, `outage` takes the stream of Pilot's page down, `hearing` says when the app's page hears its server, `shell` is the frame every
  * screen of the app's sits in, `around` what Pilot's shell, Core's page, has around the app, `usage` the usage ring there and
  * the ring's popover, `profile` the person's own page, which is the shell's too, `projectList` the side column's
  * list, `projectHead` a project's head, `timeline` its timeline, `overlay` a document opened, in its
@@ -47,6 +47,7 @@ import { RUN_PREFIX_VARIABLE } from './helpers/pg-admin';
 import { Conversations } from './conversations';
 import { CustomRatios } from './custom-ratios';
 import { Outage } from './connection';
+import { Hearing } from './hearing';
 import { Conditions, Controller } from './controller';
 import { DashboardBounds } from './dashboard-bounds';
 import { Device } from './device';
@@ -91,6 +92,7 @@ interface DomainFixtures {
   controller: Controller;
   editors: Editors;
   outage: Outage;
+  hearing: Hearing;
   shell: ShellPage;
   around: AroundPage;
   usage: UsagePage;
@@ -166,10 +168,13 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   editors: async ({ page, controller, _serviceManager }, use) => {
     await use(new Editors(page, controller, _serviceManager.app.fakeEditorUrl));
   },
-  outage: async ({ page, backendUrl, frontendUrl }, use) => {
-    const outage = new Outage(page, backendUrl, frontendUrl);
+  outage: async ({ page, frontendUrl }, use) => {
+    const outage = new Outage(page, frontendUrl);
     await use(outage);
     await outage.end();
+  },
+  hearing: async ({ page }, use) => {
+    await use(new Hearing(page));
   },
   conditions: [
     async ({ playwright, _serviceManager }, use) => {

@@ -115,14 +115,14 @@ test.describe("Reading a chat of Chat's", () => {
     controller,
     chatScreen,
     standaloneChats,
-    deploymentSse,
+    hearing,
   }) => {
     await people.signIn();
     const env = stem();
     await controller.addEnvironment(env, 'example/Camp');
     const { chat, session } = await standaloneChats.inEnvironment(env, '/work/Camp', makeUnique('Which tent?'));
     await chatScreen.open();
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const list = chatScreen.list;
     await expect(list.row(chat.id)).toBeVisible();
     await expect(list.part(chat.id, 'unread')).toHaveCount(0);

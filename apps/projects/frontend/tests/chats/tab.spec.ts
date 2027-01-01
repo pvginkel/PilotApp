@@ -109,13 +109,13 @@ test.describe("The dot on Chat's entry", () => {
     around,
     chatScreen,
     standaloneChats,
-    deploymentSse,
+    hearing,
   }) => {
     await people.signIn();
     const { chat, session } = await standaloneChats.pilot(makeUnique('Which lake?'));
     await reply(controller, chats.store, session, 'The blue one.');
     await chatScreen.open();
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await chatScreen.list.row(chat.id).click();
     // Its mark's answer, come since the press or still to come: the wait's time holds nothing of the page's load.
     await chatScreen.chat.acted('read');
@@ -177,7 +177,7 @@ test.describe("The dot on Chat's entry", () => {
     chat,
     chatScreen,
     standaloneChats,
-    deploymentSse,
+    hearing,
     browserPush,
   }) => {
     await browserPush.install();
@@ -186,7 +186,7 @@ test.describe("The dot on Chat's entry", () => {
     await profile.open();
     await profile.turnDevice();
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await expect(chat.tab).toHaveAttribute('aria-selected', 'true');
     const { session: projectSession } = await chats.start(project, 'Plan the route.');
     const projectSeen = chat.acted('read');

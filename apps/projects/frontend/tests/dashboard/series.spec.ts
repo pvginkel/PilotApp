@@ -14,6 +14,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import { figure } from '@/lib/dashboard/figures';
+import { COLLECTION } from '@/lib/channel-names';
 import { isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
@@ -152,14 +153,14 @@ test.describe('A series’ read', () => {
     collection,
     shell,
     dashboard,
-    deploymentSse,
+    hearing,
   }) => {
     const { four, more } = await load(people, projects, collection);
     const state = `t=all&by=pturn&p=order&m=cost.sum&${four}&col=none`;
     const fetches = new PageFetches(page);
     const rows = dashboard.rowsReads();
     await shell.open(dashboardAddress(state));
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await expect(dashboard.seriesPanels).toHaveCount(1);
     await fetches.landed();
     const series = dashboard.seriesAnswered();

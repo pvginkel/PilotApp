@@ -360,7 +360,7 @@ test.describe('A link of Pilot’s into the plan', () => {
     projects,
     timeline,
     projectHead,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({
@@ -373,7 +373,7 @@ test.describe('A link of Pilot’s into the plan', () => {
     });
     const said = await projects.place(id, { kind: 'notice', title: 'First', text: `Start with ${new URL(process.env.FRONTEND_URL!).origin}${projectAddress(id)}/plan/t1-pitch-the-tent.\n` });
     await timeline.open(id);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const reference = timeline.item(said).text.getByTestId('reference');
     await expect(reference).toHaveText('Pitch the tent');
 

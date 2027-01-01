@@ -89,13 +89,13 @@ test.describe("Chat's list", () => {
     chats,
     chatScreen,
     standaloneChats,
-    deploymentSse,
+    hearing,
   }) => {
     await people.signIn({ name: 'Riley Invented' });
     const env = stem();
     await controller.addEnvironment(env, 'example/Camp', { name: `${env}-name` });
     await chatScreen.open();
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const list = chatScreen.list;
     const first = () => list.ids().then((listed) => listed[0]);
 

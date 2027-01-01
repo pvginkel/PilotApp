@@ -14,6 +14,7 @@
  */
 
 import type { Page, Request } from '@playwright/test';
+import { COLLECTION } from '@/lib/channel-names';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
@@ -200,59 +201,55 @@ test.describe('The quick filters', () => {
     await expect(dashboard.panel).toHaveCount(0);
   });
 
-  test('asks a count again as the stream comes back up where its answer came while the stream was down', { tag: '@live' }, async ({
-    page,
+  test('asks for a count once the stream is back where it is wanted while that is broken', { tag: '@live' }, async ({
     people,
     projects,
     collection,
     shell,
     dashboard,
-    deploymentSse,
+    hearing,
     outage,
   }) => {
     const { chip } = await tally(people, projects, collection);
     await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await expectSeeded(dashboard);
     await outage.drop();
+    await hearing.lost();
     const counts = dashboard.countsReads();
-    const started = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/projects/ui/dashboard/counts/quick-filters');
 
     await dashboard.quickFilter('Waits past the cache TTL').toggle.click();
-    await started;
     await expect(dashboard.rows).toHaveCount(1);
     await expect(dashboard.quickFilters).toHaveAttribute('aria-busy', 'true');
+    expect(counts()).toEqual([]);
 
     await outage.end();
 
     await expect(dashboard.quickFilter('Cache misses').count).toHaveText('1');
     await expect(dashboard.quickFilters).toHaveAttribute('aria-busy', 'false');
-    expect(counts()).toHaveLength(2);
-    expect(counts()[1]).toBe(counts()[0]);
+    expect(counts()).toHaveLength(1);
   });
 
-  test('reads the counts as the stream first stands where the dashboard opened with none, their answer then lost', { tag: '@live' }, async ({
-    page,
+  test('asks for the counts once the stream stands where the dashboard opened with none', { tag: '@live' }, async ({
     people,
     projects,
     collection,
     shell,
     dashboard,
-    deploymentSse,
     outage,
   }) => {
     const { chip } = await tally(people, projects, collection);
-    await outage.refuse();
-    const started = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/projects/ui/dashboard/counts/quick-filters');
+    await outage.drop();
+    const counts = dashboard.countsReads();
 
     await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(16);
-    await started;
     await expect(dashboard.quickFilter('Cache misses').count).toHaveText('–');
+    expect(counts()).toEqual([]);
 
     await outage.end();
-    await deploymentSse.ensureConnected();
 
     await expectSeeded(dashboard);
+    expect(counts()).toHaveLength(1);
   });
 });

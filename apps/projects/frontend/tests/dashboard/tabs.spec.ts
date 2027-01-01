@@ -11,6 +11,7 @@
  */
 
 import type { Locator, Page, Request } from '@playwright/test';
+import { COLLECTION } from '@/lib/channel-names';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
@@ -147,6 +148,7 @@ test.describe('The new tab’s panel', () => {
     });
     await dashboard.newView.click();
     await expect(dashboard.view(dashboard.savedViews, name)).toBeVisible();
+    await dashboard.hears();
     const reads = dashboard.rowsReads();
     favourites = 0;
 
@@ -242,11 +244,11 @@ test.describe('The view tabs', () => {
     collection,
     shell,
     dashboard,
-    deploymentSse,
+    hearing,
   }) => {
     const { chip, more } = await fourProjects(people, projects, collection);
     await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`, 'byproj'));
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await expect(dashboard.rows).toHaveCount(2);
     await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`, 'bycall'));
     await expect(dashboard.lineNames).toHaveText(['Project', 'Call']);

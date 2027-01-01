@@ -1,7 +1,9 @@
 import { expect, type Locator, type Page, type Request } from '@playwright/test';
 import type { RegisteredRouter } from '@tanstack/react-router';
+import { COLLECTION } from '@/lib/channel-names';
 import { apiParts, apiPath, isRequestTo } from '../api-routes';
 import { shellHeard } from '../framed-page';
+import { Hearing } from '../hearing';
 import { typeHash } from '../history';
 import { DashboardReader } from './dashboard-reader';
 
@@ -373,8 +375,14 @@ export class DashboardPage {
     );
   }
 
+  /** Resolves once it hears the collector's walks, and has read its figures again that it had read before. */
+  async hears(): Promise<void> {
+    await new Hearing(this.page).settled(COLLECTION);
+  }
+
   /** Resolves once the view stands where it stays: its quick filters' counts have come, and nothing over the card moves it any more; and its figures, with a series' events, which are asked after it. */
   async settled(): Promise<void> {
+    await this.hears();
     await expect(this.quickFilter('Cache misses').count).toHaveText(/\d/);
     await expect(this.measureHeadings).not.toHaveCount(0);
     await expect(this.series.and(this.page.locator('[aria-busy="true"]'))).toHaveCount(0);

@@ -22,14 +22,14 @@ test.describe('The progress button', () => {
     people,
     projects,
     timeline,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Progress'), members: [me.handle!] });
     const work = await projects.startWork(project, { title: 'Running slice 034', brief: 'Run the slice.', cwd: '/work/Example' });
     await expect.poll(async () => (await projects.work(project, work)).state).toBe('running');
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(work).work;
     await expect(item.running).toBeVisible();
     await expect(item.row).toHaveCount(0);

@@ -19,9 +19,6 @@ export class ShellPage {
   readonly centre: Locator;
   /** The loading bar, while a wait for the next screen's reads has lasted 200 ms. */
   readonly loading: Locator;
-  /** The tint of a dropped connection of the app's own, over its page (F149), and its badge. */
-  readonly connection: Locator;
-  readonly connectionBadge: Locator;
 
   constructor(private readonly page: Page) {
     this.drawerToggle = page.getByTestId('shell.drawer-toggle');
@@ -33,8 +30,6 @@ export class ShellPage {
     this.scrim = page.getByTestId('shell.scrim');
     this.centre = page.getByTestId('shell.centre');
     this.loading = page.getByTestId('shell.loading');
-    this.connection = page.getByTestId('shell.connection');
-    this.connectionBadge = page.getByTestId('shell.connection.badge');
   }
 
   /** Opens the app at `path`, once it is drawn and hears its person's input (`listening()`). */

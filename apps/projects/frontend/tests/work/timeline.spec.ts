@@ -37,14 +37,14 @@ test.describe('An open work item', () => {
     timeline,
     sessionLog,
     page,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Work'), members: [me.handle!] });
     // The environment the start creates is held `provisioning`.
     await controller.settleCreates(null);
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
 
     const work = await projects.startWork(project, { title: TITLE, brief: 'Survey.', cwd: '/work/Example' });
     const item = timeline.item(work);

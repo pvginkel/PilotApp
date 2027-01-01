@@ -4,7 +4,6 @@
  */
 
 import { createRootRoute, Outlet } from '@tanstack/react-router';
-import { DeploymentNotificationBar } from '@/components/primitives/deployment-notification-bar';
 import { WindowFrame } from '@/components/shell/window-frame';
 import { Providers } from '@/providers';
 
@@ -16,7 +15,6 @@ function RootLayout() {
   return (
     <Providers>
       <WindowFrame>
-        <DeploymentNotificationBar />
         <Outlet />
       </WindowFrame>
     </Providers>

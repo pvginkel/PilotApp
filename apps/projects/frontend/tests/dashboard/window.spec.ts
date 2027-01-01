@@ -13,6 +13,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import { figure } from '@/lib/dashboard/figures';
+import { COLLECTION } from '@/lib/channel-names';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { shellHeard, topPage } from '../support/framed-page';
@@ -124,6 +125,7 @@ test.describe('The window', () => {
     await setDesktopViewport(page, TALL);
     const { state, answer } = await byDay(page, backendUrl, { people, projects, collection });
     await open(shell, dashboard, state);
+    await dashboard.hears();
     await expect(dashboard.undoZoom).toHaveCount(0);
     const reads = dashboard.dashboardReads();
     const seen = await watch(page);
@@ -244,11 +246,11 @@ test.describe('The window', () => {
     await expect.poll(() => stateOf(page)).toBe(plain.replace('&col', '&b=misses&col'));
   });
 
-  test('stands in its place on the axis as the walk’s event brings more to it, the address as it was; a gesture under way is left alone, the new figures drawn as it ends', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
+  test('stands in its place on the axis as the walk’s event brings more to it, the address as it was; a gesture under way is left alone, the new figures drawn as it ends', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, hearing }) => {
     await setDesktopViewport(page, TALL);
     const { four, more } = await load(people, projects, collection, 'tally');
     await open(shell, dashboard, `t=all&by=pturn&p=order&m=calls.count&${four}&col=none`, 1);
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await dashboard.windowTool('in').click();
     await expect(dashboard.undoZoom).toHaveCount(1);
     const zoomed = await stateOf(page);

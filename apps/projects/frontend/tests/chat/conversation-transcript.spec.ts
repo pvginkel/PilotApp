@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from '../support/fixtures';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { historyLength } from '../support/history';
+import { noServer } from '../support/network';
 import { projectAddress } from '../support/projects';
 import { conversationAddress } from '../support/page-objects/conversation-page';
 
@@ -174,8 +175,7 @@ test.describe('A conversation’s transcript', () => {
     conversations,
     conversation,
   }) => {
-    const subject = makeUnique('subject');
-    const me = await people.signIn({ subject });
+    const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Failed'), members: [me.handle!] });
     const { caller } = await conversations.caller('RecipeBox-2');
     const { conversation: id, session } = await caller.start(project, 'Is the stock on?');
@@ -189,14 +189,14 @@ test.describe('A conversation’s transcript', () => {
     await conversation.open(project, id);
     await expect(conversation.texts).toHaveText(['Simmering.']);
 
-    // The browser's session now lacks the editor role, and the API refuses the timeline's next read.
-    await expectConsoleError(page, /403/);
-    await people.withoutRole({ subject });
+    // The timeline's next read has no server to answer it, and is given up after its tries, some 7 s.
+    await expectConsoleError(page, /ERR_BLOCKED_BY_CLIENT/);
+    const back = await noServer(page, `/api/projects/ui/projects/${project}/timeline`);
     await timeline.refocus();
-    await expect(conversation.failed).toHaveText('The conversation did not load.');
+    await expect(conversation.failed).toHaveText('The conversation did not load.', { timeout: 20_000 });
     await expect(conversation.transcript).toHaveCount(0);
 
-    await people.firstSignIn({ subject });
+    await back();
     await timeline.refocus();
     await expect(conversation.failed).toHaveCount(0);
     await expect(conversation.texts).toHaveText(['Simmering.']);

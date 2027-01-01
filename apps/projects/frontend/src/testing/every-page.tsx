@@ -143,8 +143,8 @@ function guards() {
   });
 
   test('a stream of the API’s', () => {
-    failedOn('A unit test has no backend, and this one asked it: /api/projects/ui/sse/stream');
-    new EventSource('/api/projects/ui/sse/stream').close();
+    failedOn('A unit test has no backend, and this one asked it: /api/projects/sse/stream');
+    new EventSource('/api/projects/sse/stream').close();
   });
 
   test('an image of the API’s', async () => {

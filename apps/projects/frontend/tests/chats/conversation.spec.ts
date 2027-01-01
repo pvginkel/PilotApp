@@ -17,17 +17,12 @@ import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { Controller } from '../support/controller';
-import { ZONE, clock, line, text, LONG } from '../chat/chat-tab/support';
+import { ZONE, blockStart, clock, delta, text, LONG } from '../chat/chat-tab/support';
 
 test.use({ timezoneId: ZONE });
 
 /** A unique stem for a spec's environments' ids and names, lower-case. */
 const stem = () => makeUnique('env').toLowerCase();
-
-const blockStart = () =>
-  line({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, parent_tool_use_id: null });
-const delta = (words: string) =>
-  line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: words } }, parent_tool_use_id: null });
 
 /** The session of the environment's that works on a turn, once one does: a resume's, its name freed by the close. */
 async function working(controller: Controller, envId: string): Promise<string> {

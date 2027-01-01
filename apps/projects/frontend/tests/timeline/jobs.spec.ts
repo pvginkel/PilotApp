@@ -55,14 +55,14 @@ test.describe('Pilot’s job on a line', () => {
     controller,
     timeline,
     sessionLog,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('On its line'), members: [me.handle!] });
     const started = await chats.opening(project);
     const question = await projects.place(project, { kind: 'question', title: 'Which lake?', text: QUESTION, by_pilot: true });
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(question);
     const job = item.job;
 
@@ -121,14 +121,14 @@ test.describe('Pilot’s job in what opens', () => {
     controller,
     overlay,
     sessionLog,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Head job'), members: [me.handle!] });
     const started = await chats.opening(project);
     const document = await projects.place(project, ROUTE);
     await overlay.open(project, document);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const job = overlay.job;
     await expect(job.root).toHaveCount(0);
 
@@ -177,14 +177,14 @@ test.describe('Pilot’s job in what opens', () => {
     chats,
     controller,
     sessionLog,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Log head job'), members: [me.handle!] });
     const started = await chats.opening(project);
     const { work, environment } = await runningWork(projects, project);
     await sessionLog.open(project, work);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const job = sessionLog.job;
     await expect(job.root).toHaveCount(0);
 

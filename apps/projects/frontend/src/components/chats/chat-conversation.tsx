@@ -42,7 +42,6 @@ import { ChatComposer } from '@/components/chats/chat-composer';
 import { ChatMark } from '@/components/chats/chat-mark';
 import { ChatWhere } from '@/components/chats/chat-where';
 import { GonePicker } from '@/components/chats/gone-environment';
-import { useSseContext } from '@/contexts/sse-context';
 import { chatComposerKey, useChatSeen } from '@/hooks/use-chat-acts';
 import { useChatEnd, type ChatReads } from '@/hooks/use-chat-end';
 import { useChatTranscript, type ChatTranscript } from '@/hooks/use-chat-transcript';
@@ -116,11 +115,7 @@ export function ChatConversation({ chatId, picking, onPicking, onHeld }: ChatCon
   const standIns = useStandIns(chatComposerKey(chatId));
   const { container, wrapper, stick, atEnd } = useChatEnd({ chat, failed, transcript }, covered);
   useChatSeen(chatId, atEnd, chat?.unread === true);
-  const { isConnected } = useSseContext();
-  useUiStateInstrumentation('chats.chat', {
-    isLoading: transcript.status !== 'open',
-    getReadyMetadata: () => ({ chat: chatId, live: isConnected, runs: transcript.runs.length }),
-  });
+  useUiStateInstrumentation('chats.chat', { isLoading: !transcript.live, getReadyMetadata: () => ({ chat: chatId, runs: transcript.runs.length }) });
   // Bound meanwhile, by this page's pick or another's: the picker goes with the bar. A chat still
   // loading is not bound, so that a reload of the picker's view keeps it.
   const bound = picking && gone === null && (chat !== undefined || failed);

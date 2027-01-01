@@ -75,6 +75,7 @@ import { enterPlan } from '@/hooks/use-open-steps';
 import { usePanel } from '@/hooks/use-panel';
 import { goToPlan, usePlanLanding, type PlanLanding } from '@/hooks/use-plan-place';
 import { knowAt, ShownProjectContext, useProjectIdAt, useShownProject } from '@/hooks/use-project-address';
+import { useProjectMoves } from '@/hooks/use-project-events';
 import { useProjectHead, type ProjectHead as ProjectHeadOf } from '@/hooks/use-projects';
 import { useTimelineItem, type TimelineItem } from '@/hooks/use-timeline';
 import { rememberInBrowser, type DocTab } from '@/lib/browser-state';
@@ -109,6 +110,7 @@ function Project() {
 function ProjectAt({ projectId, address }: { projectId: string; address: string }) {
   useEffect(() => rememberInBrowser({ project: projectId }), [projectId]);
   useEffect(() => enterPlan(projectId), [projectId]);
+  useProjectMoves(projectId);
   const { data } = useProjectHead(projectId);
   const archived = data?.archived ?? false;
   const autopilotOff = data?.autopilot === false;

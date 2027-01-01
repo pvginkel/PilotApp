@@ -63,14 +63,14 @@ test.describe('Close', () => {
     projects,
     timeline,
     projectList,
-    deploymentSse,
+    hearing,
     backendUrl,
     page,
   }) => {
     const { me, name, project } = await setUp({ people, projects });
     const work = await stoppedIn(projects, project);
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const tile = timeline.item(work);
     const item = tile.work;
     await expect(projectList.badge(name)).toHaveText('1');
@@ -107,13 +107,13 @@ test.describe('A work item Pilot closed', () => {
     timeline,
     chat,
     chats,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.makeWithSession({ name: makeUnique('Closed'), members: [me.handle!] });
     const work = await startIn(projects, project);
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const tile = timeline.item(work);
     await expect(tile.work.running).toBeVisible();
 

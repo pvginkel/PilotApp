@@ -12,6 +12,7 @@
  */
 
 import type { Locator } from '@playwright/test';
+import { COLLECTION } from '@/lib/channel-names';
 import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
@@ -215,13 +216,13 @@ test.describe('The list', () => {
     collection,
     shell,
     dashboard,
-    deploymentSse,
+    hearing,
   }) => {
     await setDesktopViewport(page, { width: 1280, height: 420 });
     const { names, chip, more } = await tally(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}&col=none&d=items&ig=call`;
     await shell.open(dashboardAddress(state, 'items'));
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await expect(dashboard.drawerItems).toHaveCount(16);
     await dashboard.drawerList.evaluate((list) => list.scrollTo(300, 180));
     expect(await dashboard.drawerScroll()).toEqual({ top: 180, left: 300 });

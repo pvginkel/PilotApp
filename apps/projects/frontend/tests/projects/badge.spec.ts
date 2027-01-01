@@ -8,7 +8,7 @@
 
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
+import { Hearing } from '../support/hearing';
 import { ProjectListPage } from '../support/page-objects/project-list-page';
 import { TimelinePage } from '../support/page-objects/timeline-page';
 import { projectAddress } from '../support/projects';
@@ -58,7 +58,7 @@ test.describe('A tab’s badge', () => {
     const badge = new ProjectListPage(other).badge(name);
     const chip = otherTimeline.openAbove;
     await other.goto(projectAddress(id));
-    await createDeploymentSseHelper(other).ensureConnected();
+    await new Hearing(other).settled();
     await expect(badge).toHaveText('1');
     await expect(badge).toHaveAttribute('data-ring', 'false');
     await expect(badge).toHaveAttribute('data-urgent', 'true');

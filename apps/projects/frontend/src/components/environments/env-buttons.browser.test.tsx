@@ -111,16 +111,30 @@ test('on a phone its buttons show always, at 32 px each, with no ⋯', async () 
 /** The node's cap refusing the environment's start, which stays as it was. */
 const capped = (id: string) => ({ env_id: id, state: 'failed', reason: CAPPED, title: CAPPED, detail: null, status: null }) as const;
 
+type Ends = Parameters<typeof useStarts>[0]['onEnds'];
+
+/** A page that hears how starts end from the first, and hears of none. */
+const hearsNone: Ends = (_heard, live) => {
+  live();
+  return () => undefined;
+};
+
+interface StartingProps extends ComponentProps<typeof EnvsOn> {
+  post: Post;
+  onEnds: Ends;
+  streams: boolean;
+}
+
 /** The popup on the page's own starts, as its container holds them, `post` asking for one. */
-function Starting({ post, ...given }: { post: Post } & ComponentProps<typeof EnvsOn>) {
-  const starts = useStarts({ connected: true, post, onEnded: () => () => undefined });
+function Starting({ post, onEnds, streams, ...given }: StartingProps) {
+  const starts = useStarts({ post, onEnds, streams: () => streams });
   return <EnvsOn {...given} starts={starts} />;
 }
 
-/** The popup on one environment, whose start `post` answers, by its row's parts. */
-async function startable(first: FleetEnvironment, post: Post) {
+/** The popup on one environment, whose start `post` answers and ends as `onEnds` tells, on a stream that `streams` or not, by its row's parts. */
+async function startable(first: FleetEnvironment, post: Post, onEnds = hearsNone, streams = true) {
   const toasts = newToasts();
-  const on = (now: FleetEnvironment) => (frame: PopupFrame) => <Starting environments={[now]} post={post} {...frame} />;
+  const on = (now: FleetEnvironment) => (frame: PopupFrame) => <Starting environments={[now]} post={post} onEnds={onEnds} streams={streams} {...frame} />;
   const { env, opener, root, redrawWith } = await openedPopup(on(first), { toasts });
   return { ...env(first.env_id), opener, root, toasts, redraw: (now: FleetEnvironment) => redrawWith(on(now)) };
 }
@@ -150,6 +164,48 @@ test('a Start waits on KubeCoder’s answer: the row’s icon the loader in grey
   await expect.element(state).toHaveAttribute('data-icon', 'vm-outline');
   expect(verbs()).toEqual(['start']);
   expect(toasts.showError.mock.calls).toEqual([[`Could not start ${id} — ${CAPPED}`]]);
+  expect(post.mock.calls).toEqual([[id]]);
+});
+
+test('a Start that waits ends by what the stream tells, of this environment alone, before the answer or after it, and is asked for again as a stream that broke is back', async () => {
+  const id = own('lab');
+  const waits = { env_id: id, state: 'waiting', reason: null, title: null, detail: null, status: null } as const;
+  const post = vi.fn<Post>(() => Promise.resolve(waits));
+  let told!: Parameters<Ends>;
+  const ended = vi.fn();
+  const onEnds: Ends = (...listeners) => {
+    told = listeners;
+    return ended;
+  };
+  const { state, row, button, toasts } = await startable(at(id, 'stopped'), post, onEnds);
+
+  await row.hover();
+  await button('start').click();
+  // Nothing is asked before the page would hear how it ends.
+  await expect.element(state).toHaveAttribute('data-icon', 'loading~spin');
+  expect(post).not.toHaveBeenCalled();
+  const [heard, live] = told;
+  live();
+  await expect.poll(() => post.mock.calls).toEqual([[id]]);
+  heard({ ...capped(id), env_id: own('other') });
+  await expect.element(state).toHaveAttribute('data-icon', 'loading~spin');
+
+  // The stream is back after it broke.
+  live();
+  await expect.poll(() => post.mock.calls).toEqual([[id], [id]]);
+  heard(capped(id));
+  await expect.element(state).toHaveAttribute('data-icon', 'vm-outline');
+  expect(toasts.showError.mock.calls).toEqual([[`Could not start ${id} — ${CAPPED}`]]);
+  expect(ended).toHaveBeenCalledTimes(1);
+});
+
+test('a Start pressed while the stream is broken is asked for at once', async () => {
+  const id = own('lab');
+  const post = vi.fn<Post>(() => Promise.resolve(capped(id)));
+  const { row, button, toasts } = await startable(at(id, 'stopped'), post, () => () => undefined, false);
+  await row.hover();
+  await button('start').click();
+  await expect.poll(() => toasts.showError.mock.calls).toEqual([[`Could not start ${id} — ${CAPPED}`]]);
   expect(post.mock.calls).toEqual([[id]]);
 });
 

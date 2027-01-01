@@ -66,6 +66,8 @@ export function setupQueryInstrumentation(queryClient: QueryClient): void {
     return;
   }
 
+  window.__queriesUnderWay = () => queryClient.isFetching();
+
   // Set up query cache observer for queries
   const queryCache = queryClient.getQueryCache();
   queryCache.subscribe((event) => {

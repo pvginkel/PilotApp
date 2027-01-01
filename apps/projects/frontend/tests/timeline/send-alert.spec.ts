@@ -27,7 +27,7 @@ test.describe('Pilot’s alert on a document', () => {
     people,
     projects,
     timeline,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.makeWithSession({ name: makeUnique('Alerted'), members: [me.handle!] });
@@ -35,7 +35,7 @@ test.describe('Pilot’s alert on a document', () => {
     const gear = await projects.place(project, { kind: 'document', title: 'The gear', text: `Pack for the weekend.\n\n${GEAR}` });
     await projects.alert(gear, { text: ALERT, awaits: `${field}/D1` });
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
 
     const item = timeline.item(gear);
     expect(await item.document.locator('> *').first().getAttribute('data-testid')).toBe('timeline.item.send-alert');

@@ -118,12 +118,12 @@ test.describe('A registered document', () => {
     controller,
     chats,
     timeline,
-    deploymentSse,
+    hearing,
   }) => {
     const { project, work, environment } = await running({ people, projects });
     const survey = await registered(controller, projects, environment, work, SURVEY_PATH, SURVEY);
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(survey);
     await expect(item.root).toHaveAttribute('data-state', 'pilots');
     await expect(item.lineTitle).toHaveText('survey.md');
@@ -158,7 +158,7 @@ test.describe('A registered document', () => {
     chats,
     timeline,
     overlay,
-    deploymentSse,
+    hearing,
   }) => {
     const { project, work, environment } = await running({ people, projects });
     const kit = await registered(controller, projects, environment, work, KIT_PATH, KIT);
@@ -169,7 +169,7 @@ test.describe('A registered document', () => {
     const job = await passOf(projects, project);
 
     await overlay.open(project, kit);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await expect(overlay.strip.root).toHaveAttribute('data-doing', 'pre_ruling');
     // The pass in its head too, over the strip (F28.10).
     await expect(overlay.job.root).toHaveAttribute('data-form', 'running');
@@ -236,7 +236,7 @@ test.describe('A registered document', () => {
     controller,
     chats,
     timeline,
-    deploymentSse,
+    hearing,
   }) => {
     const { project, work, environment } = await running({ people, projects });
     const survey = await registered(controller, projects, environment, work, SURVEY_PATH, SURVEY);
@@ -246,7 +246,7 @@ test.describe('A registered document', () => {
     await expect.poll(async () => (await projects.item(project, pitch)).title).toBe('Where do we pitch?');
     await controller.putFile(environment, SURVEY_PATH, SURVEY_EDITED);
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const surveyItem = timeline.item(survey);
     const pitchItem = timeline.item(pitch);
 

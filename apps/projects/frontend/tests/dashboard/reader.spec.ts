@@ -12,6 +12,7 @@
 
 import type { Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
+import { COLLECTION } from '@/lib/channel-names';
 import { apiPath, isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
@@ -288,7 +289,7 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
 });
 
 test.describe('The rail', () => {
-  test('and the conversation come back where they were read after another tab and a reload, a call selected; the walk’s event reads both again in place', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
+  test('and the conversation come back where they were read after another tab and a reload, a call selected; the walk’s event reads both again in place', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, hearing }) => {
     // Too low for its calls.
     await setDesktopViewport(page, { width: 1600, height: 356 });
     const { chip, spices, handle } = await tally(people, projects, collection);
@@ -296,7 +297,7 @@ test.describe('The rail', () => {
     const { reader } = dashboard;
     await expect(reader.bars).toHaveCount(7);
     await expect(reader.title).toHaveText(SPICES);
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await reader.line('Call 6').click();
     await reader.conversation.evaluate((box) => (box.scrollTop = 40));
     await expect.poll(() => dashboard.keptScroll('t1')).toMatchObject({ drawer: 40 });
@@ -311,7 +312,7 @@ test.describe('The rail', () => {
     await expect.poll(() => reader.scrollTop()).toBe(40);
     expect(await reader.selected()).toEqual({ lines: ['Call 6'], bars: ['Call 6'] });
 
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     const fetches = new PageFetches(page);
     await fetches.landed();
     // What the walk brings: the transcript has gone from the home since.

@@ -41,11 +41,10 @@
  * kept for as long as the tab is open; and so is the sort of the drawer's lists, one for every tab.
  */
 
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { InView } from 'pilot-ui';
-import { useSseContext } from '@/contexts/sse-context';
-import { ByCounts, useByCountTasks, useCountFollowed } from '@/hooks/use-by-counts';
+import { ByCounts, useByCountTasks } from '@/hooks/use-by-counts';
 import { useCallReads } from '@/hooks/use-call-reads';
 import { useCallSelection, type SelectedFrom } from '@/hooks/use-call-selection';
 import { drawnBy, ReadFailures, shapeOf, useDashboardView, useReadFailures, type DashboardView, type Failure } from '@/hooks/use-dashboard-view';
@@ -62,7 +61,7 @@ import { useViewWords, useWordsAgain } from '@/hooks/use-view-words';
 import { WriteFailures } from '@/hooks/use-view-writes';
 import { useWalkReads } from '@/hooks/use-walk-reads';
 import { useSeriesLine, useWindowing } from '@/hooks/use-windowing';
-import { byCountsQuery, type ByCountTasks, type Count } from '@/lib/dashboard/by-counts';
+import { byCountsQuery } from '@/lib/dashboard/by-counts';
 import type { Words } from '@/lib/dashboard/describe';
 import { itemLeft, UNSORTED, type ItemSorts } from '@/lib/dashboard/items';
 import { addressQuery, answerQuery, callsQuery, eventsQuery, itemsQuery, knowNormal, quickFilterCountsQuery, stateOf } from '@/lib/dashboard/queries';
@@ -89,7 +88,6 @@ import './dashboard.css';
 export function DashboardScreen({ shown }: { shown: boolean }) {
   useWalkReads();
   const byCounts = useByCountTasks();
-  const counting = useSyncExternalStore(byCounts.subscribe, byCounts.underWay);
   useViewTabsAt(shown);
   const { tabs, at } = useViewTabs();
   const moves = useViewTabMoves();
@@ -133,9 +131,6 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
                   {tabs.map((tab) => tab !== at && tab.now !== null && <KeptView key={tab.id} now={tab.now} />)}
                 </>
               )}
-              {counting.map((count) => (
-                <FollowedCount key={count.serial} tasks={byCounts} count={count} />
-              ))}
             </ByCounts.Provider>
           </ReadFailures.Provider>
         </WriteFailures.Provider>
@@ -191,8 +186,7 @@ const listLeft = (state: ViewState | null) => (state === null || readIn(state) =
 
 /** Whether the quick filters' counts of the view at `state` are still to come, which can add a line over the card: the main area is then being filled (`use-kept-scroll.ts`). */
 function useCountsPending(state: ViewState | null): boolean {
-  const { addEventListener, isConnected, requestId } = useSseContext();
-  return useQuery({ ...quickFilterCountsQuery(state === null ? '' : countsKey(state), addEventListener, isConnected ? requestId : null), enabled: false }).isPending;
+  return useQuery({ ...quickFilterCountsQuery(state === null ? '' : countsKey(state)), enabled: false }).isPending;
 }
 
 interface ViewMoves {
@@ -345,7 +339,6 @@ function ViewBar({ tab, now, one, moves, state, words, window, onState }: ViewBa
 /** A tab out of sight: its view's answers held, never read, so that they stay for as long as the tab, its series' events, its drawer's list, the conversation read in it with its texts, its values' labels and its two counts with them. */
 function KeptView({ now }: { now: string }) {
   const queryClient = useQueryClient();
-  const { addEventListener, isConnected, requestId } = useSseContext();
   const address = useQuery({ ...addressQuery(queryClient, now), enabled: false });
   const state = address.data === undefined ? null : readState(stateOf(address.data.address));
   useQuery({ ...answerQuery(state === null ? 'rows' : shapeOf(state), state === null ? '' : answerKey(state)), enabled: false });
@@ -354,14 +347,8 @@ function KeptView({ now }: { now: string }) {
   useQuery({ ...itemsQuery(state === null ? '' : itemsKey(conversation === null ? state : itemLeft(state))), enabled: false });
   useQuery({ ...callsQuery(conversation ?? ''), enabled: false });
   useHeldTexts(conversation);
-  useQuery({ ...quickFilterCountsQuery(state === null ? '' : countsKey(state), addEventListener, isConnected ? requestId : null), enabled: false });
+  useQuery({ ...quickFilterCountsQuery(state === null ? '' : countsKey(state)), enabled: false });
   useQuery({ ...byCountsQuery(state === null ? '' : scopeKey(state)), notifyOnChangeProps: [] });
   useValueLabels(state === null ? [] : [...valuesNamed(state), ...drawerNamed(state), ...focusNamed(state)], false);
-  return null;
-}
-
-/** By's count `count` followed over the stream while it is under way. */
-function FollowedCount({ tasks, count }: { tasks: ByCountTasks; count: Count }) {
-  useCountFollowed(tasks, count);
   return null;
 }

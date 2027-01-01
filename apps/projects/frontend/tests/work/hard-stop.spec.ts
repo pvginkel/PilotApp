@@ -25,7 +25,7 @@ test.describe('The hard stop', () => {
     timeline,
     sessionLog,
     projectList,
-    deploymentSse,
+    hearing,
     around,
     page,
   }) => {
@@ -35,7 +35,7 @@ test.describe('The hard stop', () => {
     const work = await projects.startWork(project, { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
     await expect.poll(async () => (await projects.work(project, work)).state).toBe('running');
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const item = timeline.item(work).work;
     await expect(item.running).toBeVisible();
 

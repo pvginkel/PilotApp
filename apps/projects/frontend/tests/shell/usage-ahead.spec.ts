@@ -191,7 +191,7 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     // the connection's tint, as presses on their way when the stream went. The other person takes the
     // extension back and gives it again, which their page shows by itself: this page still draws the
     // first one.
-    await outage.dropAround();
+    await outage.drop();
     await expect(topPage(page).getByTestId('shell.connection')).toBeVisible();
     await other.usage.extension.dispatchEvent('click');
     await expectGiven(other.usage.extension, false);

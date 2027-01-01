@@ -11,10 +11,8 @@ import { useRef, type RefObject } from 'react';
 import { sessionIn } from '@/components/overlay/session-in';
 import { SessionLogBody } from '@/components/overlay/session-log-body';
 import { SessionLogSheet } from '@/components/overlay/session-log-sheet';
-import { useSseContext } from '@/contexts/sse-context';
 import { useChatStream } from '@/hooks/use-chat-stream';
 import { useItemWrites } from '@/hooks/use-item-writes';
-import { useSessionTransport } from '@/hooks/use-session-transport';
 import { useSessionTurns } from '@/hooks/use-session-turns';
 import type { TimelineItem } from '@/hooks/use-timeline';
 import { useGetProjectsTimelineByProjectId } from '@/lib/api/generated/hooks';
@@ -48,12 +46,8 @@ interface SessionLogProps {
 
 /** The log on its session's stream and its turns' read. */
 function SessionLog({ item, work, body }: SessionLogProps) {
-  const { isConnected } = useSseContext();
-  const stream = useChatStream(useSessionTransport(), item.id);
-  useUiStateInstrumentation('session-log', {
-    isLoading: stream.status === 'connecting' || stream.status === 'dropped',
-    getReadyMetadata: () => ({ live: isConnected, lastSeq: stream.lastSeq }),
-  });
+  const stream = useChatStream(item.id);
+  useUiStateInstrumentation('session-log', { isLoading: !stream.live, getReadyMetadata: () => ({ lastSeq: stream.lastSeq }) });
   const sentTurns = useSessionTurns(item.id, stream.records, work.state);
   return <SessionLogBody item={item} work={work} stream={stream} sentTurns={sentTurns} body={body} />;
 }

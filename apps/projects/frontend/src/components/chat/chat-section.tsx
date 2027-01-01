@@ -19,10 +19,8 @@
  */
 
 import { Fragment, useLayoutEffect, useMemo, useRef } from 'react';
-import { useSseContext } from '@/contexts/sse-context';
 import { useChatStream } from '@/hooks/use-chat-stream';
 import { landings, standInLanded, streamHolds, tookStandInsPlace, type StandIn } from '@/hooks/use-stand-ins';
-import { useSessionTransport } from '@/hooks/use-session-transport';
 import { day, dayKey } from '@/lib/chat/format';
 import type { ChatStreamState } from '@/lib/chat/stream-state';
 import { buildChatView } from '@/lib/chat/view';
@@ -72,11 +70,10 @@ export const messageKey = (chatId: string, seq: number) => `${chatId}:${seq}`;
 
 /** A Session's chat, its records streamed from its own stream. */
 export function ChatSection(props: ChatSectionProps) {
-  const { isConnected } = useSseContext();
-  const stream = useChatStream(useSessionTransport(), props.chat.id);
+  const stream = useChatStream(props.chat.id);
   useUiStateInstrumentation('chat.section', {
-    isLoading: stream.status === 'connecting' || stream.status === 'dropped',
-    getReadyMetadata: () => ({ chat: props.chat.id, live: isConnected, lastSeq: stream.lastSeq }),
+    isLoading: !stream.live,
+    getReadyMetadata: () => ({ chat: props.chat.id, lastSeq: stream.lastSeq }),
   });
   return <ChatRecords {...props} stream={stream} />;
 }

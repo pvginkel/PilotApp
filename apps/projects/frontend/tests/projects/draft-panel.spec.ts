@@ -86,12 +86,12 @@ test.describe('The Draft tab', () => {
     projectHead,
     timeline,
     panel,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const { id } = await projects.makeDraft({ members: [me.handle!] });
     await projectHead.open(id);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await expect(panel.draft.empty).toBeVisible();
 
     // The first save shows live, Pilot's dots with it until his turn ends.
@@ -217,7 +217,7 @@ test.describe('A draft’s ask and its definition chat', () => {
     panel,
     definitionChat,
     chats,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const { id, folder } = await projects.makeDraft({ members: [me.handle!] });
@@ -225,7 +225,7 @@ test.describe('A draft’s ask and its definition chat', () => {
     await projects.saveProjectDocument(id, 'draft', draftText(title, SLEEP));
     await projects.endTurn(id);
     await projectHead.open(id);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
 
     const opened = await chats.opening(id, folder);
     await chats.send(id, 'The tent.');

@@ -9,6 +9,7 @@
  */
 
 import type { Page } from '@playwright/test';
+import { COLLECTION } from '@/lib/channel-names';
 import { apiPath, isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
@@ -61,12 +62,12 @@ test.describe('One walk', () => {
     around,
     dashboard,
     projectList,
-    deploymentSse,
+    hearing,
   }) => {
     const { chip, more, pause } = await tally(people, projects, collection);
     const fetches = new PageFetches(page);
     await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await expect(dashboard.quickFilter('Cache misses').count).toHaveText('2');
     // A second view, out of sight once the first shows again; By's counts counted in the first's scope.
     await dashboard.newView.click();
@@ -124,10 +125,10 @@ test.describe('One walk', () => {
     expect(withPane().find((read) => pathOf(read) === '/api/projects/ui/dashboard/values')).toMatch(/ project$/);
   });
 
-  test('reads nothing while the browser page is hidden, and as it shows the rows and the counts, once each', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, device, deploymentSse }) => {
+  test('reads nothing while the browser page is hidden, and as it shows the rows and the counts, once each', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, device, hearing }) => {
     const { chip, more } = await tally(people, projects, collection);
     await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await expect(dashboard.quickFilter('Cache misses').count).toHaveText('2');
     await device.hide();
     const reads = dashboard.dashboardReads();
@@ -146,13 +147,13 @@ test.describe('One walk', () => {
     expect(reads().map(pathOf).sort()).toEqual([COUNTS, ROWS]);
   });
 
-  test('’s reads a change of state supersedes are cancelled, the rows’ and the counts’ task, and the new state’s read', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
+  test('’s reads a change of state supersedes are cancelled, the rows’ and the counts’ task, and the new state’s read', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, hearing }) => {
     const { chip, more } = await tally(people, projects, collection);
     const state = `t=all&by=call&m=cost.sum&${chip}`;
     const other = `t=all&by=project&m=cost.sum&${chip}`;
     const fetches = new PageFetches(page);
     await shell.open(dashboardAddress(state));
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
     // The other state read once, so that a move to it waits on no normal form.
     await dashboard.go(dashboardAddress(other));

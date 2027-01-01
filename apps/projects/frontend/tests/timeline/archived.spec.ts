@@ -12,7 +12,7 @@ const DECISION = '```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
 const QUESTION = '```question id=Q1\n```\n';
 
 test.describe('An archived project’s timeline', () => {
-  test('stands a close disabled and drops Undo, as the API refuses them, until Bring back', { tag: '@live' }, async ({ people, projects, timeline, chat, deploymentSse }) => {
+  test('stands a close disabled and drops Undo, as the API refuses them, until Bring back', { tag: '@live' }, async ({ people, projects, timeline, chat, hearing }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({ name: makeUnique('Shelved'), members: [me.handle!] });
     const tent = timeline.item(await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION })).block.option('Dome');
@@ -20,7 +20,7 @@ test.describe('An archived project’s timeline', () => {
     await projects.answer(answeredId, 'Q1', 'May');
     const answered = timeline.item(answeredId);
     await timeline.open(id);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     await expect(tent).toBeEnabled();
     await answered.line.hover();
     await expect(answered.undo).toBeVisible();

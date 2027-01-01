@@ -251,7 +251,7 @@ test.describe('The dot on a phone', () => {
     around,
     chatScreen,
     standaloneChats,
-    deploymentSse,
+    hearing,
   }) => {
     await people.signIn();
     const seenOne = await standaloneChats.pilot(makeUnique('Which lake?'));
@@ -259,7 +259,7 @@ test.describe('The dot on a phone', () => {
     const inView = await standaloneChats.pilot(makeUnique('Which tent?'));
     const onList = await standaloneChats.pilot(makeUnique('Which stove?'));
     await chatScreen.open();
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const list = chatScreen.list;
 
     // Its chat seen in its view: no dot on the list or the entry after it.

@@ -97,13 +97,13 @@ test.describe('In the chat on a phone', () => {
     chat,
     chats,
     phoneTabs,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.makeWithSession({ name: makeUnique('Phone'), members: [me.handle!] });
     const packing = await projects.place(project, { kind: 'document', title: 'Packing', text: PACKING });
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const { session } = await chats.start(project, 'Gas for the stove.');
     await chats.answer(project, `${packing}/D1`, 'Gas', me.handle!, { toolUseId: 'toolu_stove' });
     await reply(controller, chats, session, 'stove', ROUTE);

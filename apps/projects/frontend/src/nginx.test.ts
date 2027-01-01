@@ -118,7 +118,7 @@ describe('The production nginx', () => {
       '/api/projects/sync/files/acme-rollout/timeline.json',
       '/api/projects/sync/files/draft-3/plan.json',
       '/api/projects/sync/files/acme-rollout/items/1-kick-off.md',
-      '/api/projects/ui/sse/stream',
+      '/api/projects/sse/stream',
       // No route has these: the backend answers them, with its 404, and never the page.
       '/api/projects',
       '/api/none.json',

@@ -42,7 +42,7 @@ test.describe('The week’s overrule', () => {
     controller,
     timeline,
     around,
-    deploymentSse,
+    hearing,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Overrule'), members: [me.handle!] });
@@ -50,7 +50,7 @@ test.describe('The week’s overrule', () => {
     const work = await projects.startWork(project, { title: 'Surveying the stylesheets', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
     await expect.poll(async () => (await projects.work(project, work)).state).toBe('held');
     await timeline.open(project);
-    await deploymentSse.ensureConnected();
+    await hearing.settled();
     const other = await openAnother(page, '/projects/draft-new');
     const item = timeline.item(work).work;
     const badge = around.goldBadge('week_halt');
@@ -104,7 +104,7 @@ test.describe('The week’s overrule', () => {
     // The stream goes down and stays down, each attempt to open it again failing. The page lies
     // under its tint (F149), which takes every press: the spec's presses go to the buttons under
     // it, as presses on their way when the stream went.
-    await outage.dropAround();
+    await outage.drop();
     await expect(topPage(page).getByTestId('shell.connection')).toBeVisible();
 
     // The week reaches the second limit, where run-out is offered: the browser does not hear it.

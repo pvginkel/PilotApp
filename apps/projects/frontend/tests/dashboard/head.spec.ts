@@ -13,6 +13,8 @@
 
 import { readFile } from 'node:fs/promises';
 import type { Locator, Page } from '@playwright/test';
+import { COLLECTION } from '@/lib/channel-names';
+import type { SseTestEvent } from '@/lib/test/test-events';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
@@ -23,6 +25,9 @@ import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-o
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
+
+/** What a task's event tells of it. */
+const typeOf = (event: SseTestEvent) => (event.data as { event_type: string }).event_type;
 
 /** The tally loaded on two projects of the person's, and the chip that keeps them; `more()` loads it on two more of theirs, outside the chip. */
 async function tally(people: People, projects: Projects, collection: Collection) {
@@ -72,8 +77,8 @@ test.describe('By', () => {
     await dashboard.by.click();
 
     // Each progress update carries one statement's counts, drawn as it comes, the statements after it counting none yet.
-    const update = await waitForSseEvent(page, { streamId: 'task', event: 'progress_update' });
-    const counted = extractSseData<{ data: { counts: { dimension: string; count: number }[] } }>(update)!.data.counts;
+    const update = await waitForSseEvent(page, { streamId: 'task_event', matcher: (event) => typeOf(event) === 'progress_update' });
+    const counted = extractSseData<{ data: { data: { counts: { dimension: string; count: number }[] } } }>(update)!.data.data.counts;
     expect(counted).toEqual(expect.arrayContaining([{ dimension: 'project', count: 2 }, { dimension: 'call', count: TALLY.calls }]));
     await expect(dashboard.entry('by', 'Project').count).toHaveText('2');
     await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
@@ -90,7 +95,7 @@ test.describe('By', () => {
     await expect(dashboard.entry('by', 'Pilot turn').count).toHaveText(String(TALLY.turns));
     await expect(dashboard.entry('by', 'Conversation').count).toHaveText('4');
     await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
-    await waitForSseEvent(page, { streamId: 'task', event: 'task_completed' });
+    await waitForSseEvent(page, { streamId: 'task_event', matcher: (event) => typeOf(event) === 'task_completed' });
     expect(asked()).toHaveLength(1);
     expect(await headings(dashboard)).toEqual(['Parts', 'Attributes']);
     await expect(dashboard.byMore).toHaveText(/^[1-9]\d* hidden$/);
@@ -170,6 +175,7 @@ test.describe('By', () => {
     const { chip, more } = await tally(people, projects, collection);
     await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(2);
+    await dashboard.hears();
     const asked = dashboard.byCountsReads();
     const rowsAsked = dashboard.rowsReads();
     await dashboard.by.click();
@@ -323,24 +329,26 @@ test.describe('By', () => {
     shell,
     dashboard,
     dashboardBounds,
-    deploymentSse,
+    hearing,
     outage,
   }) => {
     const { chip } = await tally(people, projects, collection);
     await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await expect(dashboard.rows).toHaveCount(2);
     const asked = dashboard.byCountsReads();
+    const cancels = dashboard.cancels();
     await dashboardBounds.set({ hold: true });
     await dashboard.by.click();
     await expect(dashboard.entry('by', 'Call').count).toHaveText(String(TALLY.calls));
 
-    // The stream's end cancels the count on the server, whose answer would never come.
+    // What comes of the count from here on is lost.
     await outage.drop();
-    await expect.poll(async () => (await deploymentSse.getStatus()).isConnected).toBe(false);
+    await hearing.lost();
     await outage.end();
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await expect.poll(() => asked().length).toBe(2);
+    expect(cancels()).toHaveLength(1);
     await dashboardBounds.set({});
 
     await expect(dashboard.entry('by', 'Conversation').count).toHaveText('4');

@@ -11,6 +11,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { components } from '@/lib/api/generated/types';
 import { figure } from '@/lib/dashboard/figures';
+import { COLLECTION } from '@/lib/channel-names';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
@@ -93,11 +94,11 @@ test.describe('Over a series', () => {
     expect(reads()).toEqual([]);
   });
 
-  test('says the new figures under a pointer that stands still as the walk’s event reads the series again', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
+  test('says the new figures under a pointer that stands still as the walk’s event reads the series again', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, hearing }) => {
     const { four, more } = await load(people, projects, collection, 'tally');
     await shell.open(dashboardAddress(`t=all&by=project&p=time,qweek&m=calls.count&${four}&col=none`));
     await dashboard.settled();
-    await deploymentSse.ensureConnected();
+    await hearing.settled(COLLECTION);
     await expect(dashboard.seriesPanels).toHaveCount(1);
     const surface = await box(dashboard.seriesSurface);
     await page.mouse.move(surface.x + surface.width - 40, surface.y + 100);

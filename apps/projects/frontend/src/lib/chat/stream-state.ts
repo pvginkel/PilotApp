@@ -9,7 +9,7 @@
  * - a delta whose block's marker this client has not seen is dropped (ruling 15): a viewer who
  *   opened, or reconnected, mid-block sees that block when its record lands;
  * - it goes when the main thread's next `assistant` record arrives, whatever it holds (ruling
- *   14), at the turn's end, and when the stream drops (ruling 16); other records leave it.
+ *   14), at the turn's end, and when the stream breaks (ruling 16); other records leave it.
  *
  * Each delta keeps where it starts and when it came, for the new text's fade (decision 1).
  */
@@ -44,7 +44,8 @@ export interface ChatStreamState {
   /** The text records whose block this client saw stream in: they replace the phantom, so they
    *  do not fade in again. */
   streamed: ReadonlySet<number>;
-  status: 'connecting' | 'open' | 'dropped' | 'ended';
+  /** What is written comes as it is written; not before the records so far are read, nor while the stream is broken. */
+  live: boolean;
 }
 
 export const initialStreamState: ChatStreamState = {
@@ -53,10 +54,10 @@ export const initialStreamState: ChatStreamState = {
   liveFrom: null,
   phantom: null,
   streamed: new Set(),
-  status: 'connecting',
+  live: false,
 };
 
-type StreamAction = { type: 'connecting' } | { type: 'frame'; frame: ChatFrame; now: number } | { type: 'dropped' };
+type StreamAction = { type: 'live'; live: boolean } | { type: 'frame'; frame: ChatFrame; now: number };
 
 const endsPhantom = (record: ChatRecord) =>
   record.kind === 'result' ||
@@ -78,19 +79,17 @@ function applyRecord(state: ChatStreamState, record: ChatRecord): ChatStreamStat
 
 export function streamReducer(state: ChatStreamState, action: StreamAction): ChatStreamState {
   switch (action.type) {
-    case 'connecting':
-      return { ...state, status: 'connecting', phantom: null };
-    case 'dropped':
-      return { ...state, status: 'dropped', phantom: null };
+    case 'live':
+      return { ...state, live: action.live, phantom: action.live ? state.phantom : null };
     case 'frame': {
       const { frame } = action;
       switch (frame.type) {
         case 'record':
           return applyRecord(state, frame.record);
         case 'caught-up':
-          return { ...state, status: 'open', liveFrom: state.liveFrom ?? state.lastSeq + 1 };
+          return { ...state, liveFrom: state.liveFrom ?? state.lastSeq + 1 };
         case 'end':
-          return { ...state, status: 'ended', phantom: null, liveFrom: state.liveFrom ?? state.lastSeq + 1 };
+          return { ...state, phantom: null };
         case 'partial': {
           const ev = frame.line.event;
           if (ev.type === 'content_block_start') {

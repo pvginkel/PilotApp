@@ -45,6 +45,20 @@ export async function holdAnswers(page: Page, path: string, search?: string): Pr
 }
 
 /**
+ * Each of the page's requests to an address that begins with `path` fails, as where the server behind it is away, until the
+ * returned call; every other request passes meanwhile.
+ */
+export async function noServer(page: Page, path: string): Promise<() => Promise<void>> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.setBlockedURLs', { urlPatterns: [{ urlPattern: `*://*:*${path}*`, block: true }] });
+  return async () => {
+    await cdp.send('Network.setBlockedURLs', { urlPatterns: [] });
+    await cdp.detach();
+  };
+}
+
+/**
  * How long past its response a fetch goes with no end reported before it counts as ended: Chromium
  * can report `requestfinished` or `requestfailed` for a fetch whose response has come tens of seconds
  * late, or not within the test's time, a fetch the page aborted with its body unread among them.

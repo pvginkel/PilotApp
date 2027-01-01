@@ -18,7 +18,6 @@ import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Diamond, Trash2, X } from 'lucide-react';
 import { ConfirmDialog } from 'pilot-ui';
-import { useSseContext } from '@/contexts/sse-context';
 import { useFailureShown } from '@/hooks/use-dashboard-view';
 import { useQuickFilterWrites } from '@/hooks/use-view-writes';
 import type { Words } from '@/lib/dashboard/describe';
@@ -39,8 +38,7 @@ export interface QuickFiltersProps {
 export function QuickFilters(props: QuickFiltersProps) {
   const { state } = props;
   const held = useQuery({ ...catalogueQuery('stored'), staleTime: 0 }).data?.quick_filters;
-  const { addEventListener, isConnected, requestId } = useSseContext();
-  const counts = useQuery({ ...quickFilterCountsQuery(countsKey(state), addEventListener, isConnected ? requestId : null), placeholderData: keepPreviousData });
+  const counts = useQuery({ ...quickFilterCountsQuery(countsKey(state)), placeholderData: keepPreviousData });
   useFailureShown(counts);
   const { remove } = useQuickFilterWrites();
   const offered = held?.filter((each) => each.offered) ?? [];

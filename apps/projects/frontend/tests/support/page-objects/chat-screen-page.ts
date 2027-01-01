@@ -281,12 +281,12 @@ export class ChatScreenPage {
     this.gonePicker = new EnvPickerPage(page, 'chats.gone.picker');
   }
 
-  /** The next time the open chat's transcript has read its records with its view on the browser's connection, so that what is written after it comes live. */
+  /** The next time the open chat's transcript has read its records and hears what is written from there on, which comes live. */
   live(chatId: string): Promise<UiStateTestEvent> {
     return waitTestEvent<UiStateTestEvent>(
       this.page,
       'ui_state',
-      (event) => event.scope === 'chats.chat' && event.phase === 'ready' && event.metadata?.chat === chatId && event.metadata.live === true,
+      (event) => event.scope === 'chats.chat' && event.phase === 'ready' && event.metadata?.chat === chatId,
     );
   }
 

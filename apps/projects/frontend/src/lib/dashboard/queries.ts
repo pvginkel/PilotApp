@@ -38,7 +38,7 @@ import type { Rows } from './rows-layout';
 import type { Strip } from './series-events';
 import type { Series } from './series-layout';
 import { entryOn, lookOf, readState, writeState, type ViewState } from './state';
-import { taskAnswer, type Listen } from './task';
+import { taskAnswer } from './task';
 
 type Address = components['schemas']['AddressResponseSchema.b67cf98'];
 type WholeTexts = components['schemas']['ReadingTextsResponseSchema.ac264a0'];
@@ -54,7 +54,7 @@ type CataloguePart = Catalogue['part'];
 /** The first part of the key of every query of the record's figures. */
 export const FIGURES = 'dashboard';
 
-/** The `meta` flag of a query whose answer comes over the stream: one the stream dropped never lands. */
+/** The `meta` flag of a query whose answer comes over the stream, which has it asked again by itself as that is back (`task.ts`). */
 export const OVER_STREAM = 'overStream';
 
 /**
@@ -289,20 +289,20 @@ export function valuesQuery(scope: string, dimension: string, search: string) {
 /**
  * The quick filters' counts and amounts in a view's scope, `key` the parts of its state they are read
  * of (`countsKey`), under the quick filters that are on: each one's count of what it keeps and its
- * figure's sum over it. Asked on the stream `stream`, where the page holds one, which the server
- * cancels the task with when it ends. A read cancelled cancels its task once the start has answered,
+ * figure's sum over it. A read cancelled cancels its task once the start has answered,
  * so the start is never cancelled itself: its task's id is always known.
  */
-export function quickFilterCountsQuery(key: string, listen: Listen, stream: string | null) {
+export function quickFilterCountsQuery(key: string) {
   return queryOptions({
     queryKey: [FIGURES, COUNTS, key],
     queryFn: ({ signal }) =>
-      taskAnswer<QuickFilterCounts>(listen, signal, async () => {
-        const { data, error, response } = await api.POST('/api/projects/ui/dashboard/counts/quick-filters', {
-          params: { query: { state: key, request_id: stream } },
-        });
-        if (error !== undefined) throw toApiError(error, response.status);
-        return data.task_id;
+      taskAnswer<QuickFilterCounts>({
+        signal,
+        start: async (request_id) => {
+          const { data, error, response } = await api.POST('/api/projects/ui/dashboard/counts/quick-filters', { params: { query: { state: key, request_id } } });
+          if (error !== undefined) throw toApiError(error, response.status);
+          return data.task_id;
+        },
       }),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
