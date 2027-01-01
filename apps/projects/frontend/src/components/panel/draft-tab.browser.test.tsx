@@ -2,7 +2,8 @@
  * A draft's Draft tab (F46.3) as its `project.md` is read: "Empty" before its first save, then its
  * title, its prose and its asks, Pilot's dots while his turn writes it and what Create project does
  * once none does; a read that fails says so in its place, and a later read draws the draft (F113). An ask
- * gone to (F41) is at the tab's top, flashed, in a page that is hidden as that is shown.
+ * gone to (F41) is at the tab's top, flashed, in a page that is hidden as that is shown, the last of two
+ * also where it comes just then.
  * That a save shows live and an ask is answered into `project.md` is tests/projects/draft-panel.spec.ts's.
  */
 
@@ -12,6 +13,7 @@ import { DraftSheet } from '@/components/panel/draft-tab';
 import { ScrollingBody } from '@/components/panel/panel';
 import { goToDraftBlock } from '@/hooks/use-draft-place';
 import { putUnsentText } from '@/hooks/use-unsent-text';
+import { onceSized } from 'pilot-ui';
 import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { section } from '@/testing/document';
@@ -131,6 +133,34 @@ describe('An ask gone to', () => {
     expect(top()).toBe(0);
   });
 
+  /** Has the tab go to the ask in the very frame in which the page is shown, and waits for what follows of it. */
+  async function goneToAsShown(at: Awaited<ReturnType<typeof drafted>>, block: string, on: Read) {
+    const last = new Promise((done) =>
+      onceSized(at.body.element(), () => {
+        goToDraftBlock(PROJECT_ID, block);
+        done(at.redraw(on));
+      }),
+    );
+    await showPage();
+    await last;
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+  }
+
+  test('last stands there also where it comes in the very frame in which the page is shown, another gone to', async () => {
+    const inSight = await drafted();
+    goToDraftBlock(PROJECT_ID, 'Q1');
+    await expect.poll(inSight.flashing).toEqual(['Q1']);
+    const stood = inSight.top();
+    await inSight.screen.unmount();
+
+    const at = await drafted();
+    await hidePage();
+    goToDraftBlock(PROJECT_ID, 'D1');
+    await at.redraw(read());
+    await goneToAsShown(at, 'Q1', read());
+    expect(at.top()).toBe(stood);
+  });
+
   test('of a draft that comes meanwhile stands there as on a page in sight, a text kept in the field over it too', async () => {
     putUnsentText(`${PROJECT_ID}/project.md/Q1/answer`, 'Two of us,\nthe dog,\nand perhaps Ben,\nwho says on Friday.');
     const asked = read({ body: [...draftOf().body, ...section('Who cooks?', block({ id: 'Q2', kind: 'question' })), prose('We take the slow road. '.repeat(120))] });
@@ -148,6 +178,15 @@ describe('An ask gone to', () => {
     // The field has its text's height a frame later, and moves the ask under it.
     await expect.poll(later.top).toBe(stood);
     expect(later.under('Who cooks?')).toBe(under);
+    await later.screen.unmount();
+
+    // So does one after which an ask was gone to that the draft doesn't hold.
+    await hidePage();
+    goToDraftBlock(PROJECT_ID, 'Q2');
+    const other = await drafted({ data: undefined, error: null });
+    await other.redraw(asked);
+    await goneToAsShown(other, 'Q9', asked);
+    expect(other.top()).toBe(stood);
   });
 
   test('that the draft lost before the page is shown, or whose draft did not load, is gone to nowhere', async () => {

@@ -5,13 +5,13 @@
  * asks over the tab and closes it once sent (F28.4), where a review's Reviewed leaves it open; and one
  * done reads *Done* in its head and its foot, its text as Done fixed it with neither Pilot's dots nor
  * *Edited* (F13.3), its answers closed (F31.2). Opened at a block in a page that is hidden, it goes there
- * as the page is shown. Its head's three lines are document-head.browser.test.tsx's,
+ * as the page is shown, and to the last of two also where that comes just then. Its head's three lines are document-head.browser.test.tsx's,
  * its tab in a project's line tests/projects/doc-tabs.spec.ts's and its view phone-views.spec.ts's there.
  */
 
 import { describe, expect, test, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
-import { formatTime } from 'pilot-ui';
+import { formatTime, onceSized } from 'pilot-ui';
 import { DEFERRED, type TimelineItem } from '@/hooks/use-timeline';
 import type { TimelineWrites } from '@/hooks/use-timeline-writes';
 import { putUnsentText } from '@/hooks/use-unsent-text';
@@ -92,6 +92,22 @@ describe('Opened at a block in a page that is hidden and shown again', () => {
     await redraw({ block: 'A1', press: 1 });
     await showPage();
     expect(top()).toBe(van);
+  });
+
+  test('the last of two stands there also where it comes in the very frame in which the page is shown', async () => {
+    const inSight = await opened({ block: 'Q1' });
+    const pitch = inSight.top();
+    await inSight.screen.unmount();
+
+    const { redraw, body, top, flashing } = await opened();
+    await hidePage();
+    await redraw({ block: 'A1' });
+    const last = new Promise((done) => onceSized(body.element(), () => done(redraw({ block: 'Q1' }))));
+    await showPage();
+    await last;
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    expect(top()).toBe(pitch);
+    await expect.poll(flashing).toContain('Q1');
   });
 
   test('one that opens meanwhile, its read after it, stands there as on a page in sight, a text kept in a field over the block too', async () => {

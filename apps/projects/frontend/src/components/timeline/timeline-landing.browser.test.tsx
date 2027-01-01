@@ -2,12 +2,14 @@
  * Where an address of the timeline lands (F97, F185.7): where reading starts, an item's top at the
  * top of the view, whatever its height, and a block's own section's heading where it has one, else
  * the block's top; the flash on the item or the block, never both. An address the timeline draws
- * nothing for leaves it at its end. In a page that is hidden it lands as the page is shown.
+ * nothing for leaves it at its end. In a page that is hidden it lands as the page is shown, at the last
+ * address also where that comes just then.
  */
 
 import { describe, expect, test } from 'vitest';
 import { commands, page, type Locator } from 'vitest/browser';
 import type { BodyPart, TimelineItem } from '@/hooks/use-timeline';
+import { onceSized } from 'pilot-ui';
 import { putUnsentText } from '@/hooks/use-unsent-text';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { hidePage, showPage } from 'pilot-ui/testing/hiding';
@@ -221,6 +223,22 @@ describe('In a page hidden and shown again', () => {
     await expect.poll(() => boxOf(box('lake')).height).toBe(height);
     expect(scrollTop()).toBe(stood);
     expect(topOf(box('tent'))).toBe(ITEM_MARGIN);
+  });
+
+  test.each([
+    { comes: 'in the frame of the showing', when: (then: () => void) => then() },
+    { comes: 'in the next one', when: (then: () => void) => void requestAnimationFrame(then) },
+  ])('the last of two links stands where it does on a page in sight, where it comes $comes', async ({ when }) => {
+    const { screen, item: box, root, topOf, fromEnd, redraw } = await feedOf({ data });
+    await expect.poll(fromEnd).toBeLessThan(2);
+    await hidePage();
+    await redraw({ address: at('opening') });
+    const last = new Promise((done) => onceSized(root.element(), () => when(() => done(redraw({ address: at('tent') })))));
+    await showPage();
+    await last;
+    await frames();
+    expect(topOf(box('tent'))).toBe(ITEM_MARGIN);
+    await expect.poll(() => flashing(screen)).toContain('tent');
   });
 
   test('an address left again before the page is shown is not gone to', async () => {

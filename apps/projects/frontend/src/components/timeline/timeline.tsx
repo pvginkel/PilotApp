@@ -35,8 +35,9 @@
  * flash on the block or the item, a jump's, which an arrival's is not (F185.7).
  *
  * In a page that is hidden it has no size: it stands as it was, and as the page is shown it goes to its
- * end where it follows that, and counts what is open above it. A scroll whose event comes only after the
- * hiding is read then, and after both it goes to the address it was opened at meanwhile.
+ * end where it follows that, else to where what was being read stands by then (read-place.ts), and counts
+ * what is open above it. A scroll whose event comes only after the hiding is read then. After all that it
+ * goes to the address it was opened at meanwhile.
  *
  * The timeline reads and writes, and its feed draws what was read and takes the writes as its own
  * calls.
@@ -46,6 +47,7 @@ import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type Ref
 import { flushSync } from 'react-dom';
 import { ArrowDown, ArrowUp, Flag, TriangleAlert } from 'lucide-react';
 import { cssPx, hasSize, pageZoom, ScrollBar, SizeObserver, smoothly, Time } from 'pilot-ui';
+import { readPlace } from '@/components/overlay/read-place';
 import { goOnceSized } from '@/components/overlay/scroll-to';
 import { LinkedText } from '@/components/shared/linked-text';
 import { ConversationItem } from '@/components/timeline/conversation';
@@ -176,10 +178,11 @@ export const Feed = memo(function Feed({ data, reading, readAgain, muted, writes
 });
 
 /**
- * Keeps the timeline at its end, where it stands there, as its content and its own height change, and
- * counts what is open above its banner. It answers the refs of the timeline, `feed`, of its content,
- * `inner`, and of what is pinned over that, `pins`; the items scrolled out `above`; the handler of the
- * timeline's scroll events; and what scrolls it to a thing.
+ * Keeps the timeline at its end, where it stands there, as its content and its own height change, holds
+ * what is being read elsewhere in it over a page that is hidden, and counts what is open above its banner.
+ * It answers the refs of the timeline, `feed`, of its content, `inner`, and of what is pinned over that,
+ * `pins`; the items scrolled out `above`; the handler of the timeline's scroll events; and what scrolls it
+ * to a thing.
  */
 function useFollowedEnd(data: TimelineData | undefined) {
   const feed = useRef<HTMLDivElement>(null);
@@ -252,12 +255,14 @@ function useFollowedEnd(data: TimelineData | undefined) {
   // resized, and nothing scrolls it: at its end, it stays there. Its content grows or shrinks: an
   // arrival keeps it at its end, and the reader's own open or close leaves it where it stands, no
   // longer following its end once that is out of reach, and following it again once their close
-  // brings it back. A change of the column's width is a reflow.
+  // brings it back. A change of the column's width is a reflow. Nothing but the end moves it in a page
+  // in sight, where the browser holds what is being read.
   useLayoutEffect(() => {
     const element = feed.current!;
     const column = inner.current!;
+    const place = readPlace(element, column, () => pins.current!.getBoundingClientRect().height);
     let width = column.offsetWidth;
-    const observer = new SizeObserver(() => {
+    const observer = new SizeObserver((_, shown) => {
       if (unread.current) readScroll();
       const reflowed = column.offsetWidth !== width;
       width = column.offsetWidth;
@@ -271,11 +276,17 @@ function useFollowedEnd(data: TimelineData | undefined) {
           released.current = false;
         }
       } else if (atEnd.current) toEnd();
+      else if (shown) place.putBack();
       countAbove();
+      place.note();
     });
     observer.observe(element);
     observer.observe(column);
-    return () => observer.disconnect();
+    element.addEventListener('scroll', place.note, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('scroll', place.note);
+    };
   }, [own]);
 
   return { feed, inner, pins, above, onScroll, scrollTo };

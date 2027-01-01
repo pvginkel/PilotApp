@@ -13,17 +13,28 @@ export function scrollToIn(body: HTMLElement, element: HTMLElement, behavior: Sc
   body.scrollTo({ top, behavior });
 }
 
+/** The last scroll to a place that was made in each box. */
+const lastScrolls = new WeakMap<HTMLElement, () => void>();
+
 /**
  * Goes to a place in `scroller` by `goTo` once that has a size: at once where it has one, else as the page that
  * is hidden is shown. A text field drawn while the page was hidden takes its text's height only in the frame
- * after that (text-field.tsx), and moves the place: the scroll that `goTo` answers is made there once more.
- * Answers what calls it off.
+ * after that (text-field.tsx), and moves the place: the scroll that `goTo` answers is made there once more,
+ * unless the box went to another place meanwhile. Answers what calls it off, but for that second scroll: a
+ * landing draws the page anew, and the effect that called for it lets go of it then.
  */
 export function goOnceSized(scroller: HTMLElement, goTo: () => (() => void) | undefined): () => void {
   const waits = !hasSize(scroller);
   return onceSized(scroller, () => {
     const scroll = goTo();
-    if (waits && scroll !== undefined) requestAnimationFrame(() => beforePaint(scroller, scroll));
+    if (scroll === undefined) return;
+    lastScrolls.set(scroller, scroll);
+    if (!waits) return;
+    requestAnimationFrame(() =>
+      beforePaint(scroller, () => {
+        if (lastScrolls.get(scroller) === scroll) scroll();
+      }),
+    );
   });
 }
 

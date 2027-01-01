@@ -14,7 +14,7 @@
  * gives it back as it closes to what had it before where the focus is lost then.
  * Its body keeps its scroll while what it shows is read again, and starts at its top for each thing
  * it shows afresh; in a page that is hidden its scroll is neither set back nor kept until the page is
- * shown. A segment in it goes to
+ * shown, and what was being read stands in its place then (read-place.ts). A segment in it goes to
  * its block in its body, which flashes (F33), and opened at a block it goes there once its body
  * draws it, in a page that is hidden as that is shown, and again at each press on the block's link;
  * either opens the block's collapsed section (F31.5), and lands on the section's heading where the
@@ -39,6 +39,7 @@ import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, use
 import { flushSync } from 'react-dom';
 import { ArrowLeft } from 'lucide-react';
 import { focusLost, LAYERS, onceSized, PopSheet, ScrollBar, SizeObserver, smoothly, useEscape } from 'pilot-ui';
+import { readPlace } from '@/components/overlay/read-place';
 import { goOnceSized, scrollToIn } from '@/components/overlay/scroll-to';
 import { blockKey, FlashContext, GoToContext, useFlashes } from '@/components/timeline/flash';
 import { landingOf, SectionsContext, useSections } from '@/components/timeline/sections';
@@ -134,6 +135,8 @@ export function Overlay({
     element.addEventListener('scroll', stop);
     return stop;
   }, [left, body]);
+  // Ahead of the block it may be opened at meanwhile, which then has the last word.
+  useHeldPlace(showing, body);
   // The view its body is in as it is drawn.
   const inView = useRef<PhoneView | null>(null);
   useLayoutEffect(() => {
@@ -227,6 +230,26 @@ export function Overlay({
       </GoToContext.Provider>
     </FlashContext.Provider>
   );
+}
+
+/** Holds what is being read in the body, which is another for each thing it shows, over a page that is hidden. */
+function useHeldPlace(showing: string, body: RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const element = body.current!;
+    const column = element.firstElementChild!;
+    const place = readPlace(element, column);
+    const observer = new SizeObserver((_, shown) => {
+      if (shown) place.putBack();
+      place.note();
+    });
+    observer.observe(element);
+    observer.observe(column);
+    element.addEventListener('scroll', place.note, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('scroll', place.note);
+    };
+  }, [showing, body]);
 }
 
 interface SheetProps extends Pick<OverlayProps, 'showing' | 'back' | 'titles' | 'doc' | 'lines' | 'acts' | 'alert' | 'onClose' | 'children'> {

@@ -2,17 +2,19 @@
  * The box of Pilot's questions to a document's writer and the reply, in the document opened (F52.2):
  * its head's stamps, each question after its block's id, the reply per question where it kept the
  * headings asked for and whole where it did not, and each question awaiting it until then. The
- * document opened at the box's address goes to it, flashed, in a page that is hidden as that is shown, as
- * an asked block's mark in the document does, at once under reduced motion. The address itself, and the reply joining the open page, are
- * tests/work/clarification.spec.ts's; a heading in the reply is clarification.browser.test.tsx's.
+ * document opened at the box's address goes to it, flashed, in a page that is hidden as that is shown, and
+ * to the link followed last where another comes just then, as an asked block's mark in the document does, at
+ * once under reduced motion. One that comes over what is being read while the page is hidden leaves that in
+ * its place. The address itself, and the reply joining the open page, are tests/work/clarification.spec.ts's;
+ * a heading in the reply is clarification.browser.test.tsx's.
  */
 
 import { describe, expect, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
-import { formatTime } from 'pilot-ui';
+import { formatTime, onceSized } from 'pilot-ui';
 import type { ItemDocument } from '@/hooks/use-document';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { scrolled, textsOf } from 'pilot-ui/testing/boxes';
+import { boxOf, scrolled, textsOf } from 'pilot-ui/testing/boxes';
 import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { documentOf, sheetOf } from '@/testing/sheet';
 import { block, option, prose } from '@/testing/timeline';
@@ -167,6 +169,23 @@ describe('The document goes to the box and flashes it', () => {
     expect(scrolled(body).top).toBe(0);
   });
 
+  test('and not a frame after it was gone to where a block’s link came as the page was shown', async () => {
+    const data = kit(asked);
+    const inSight = await opened({ data, block: 'D4' });
+    const { top } = scrolled(inSight.body);
+    await inSight.screen.unmount();
+
+    await hidePage();
+    const { body, box, redraw } = await opened({ data, box: true });
+    expect(top).not.toBe(scrolled(body).top);
+    const next = new Promise((done) => onceSized(body.element(), () => done(redraw({ box: false, block: 'D4' }))));
+    await showPage();
+    await next;
+    await expect.element(box).toHaveClass('flash');
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    expect(scrolled(body).top).toBe(top);
+  });
+
   test('from an asked block’s mark, a button there that leads nowhere, at once under reduced motion', async () => {
     const { body, box, markOf, address } = await opened({ data: kit(asked) });
     const mark = markOf('D4');
@@ -183,4 +202,21 @@ describe('The document goes to the box and flashes it', () => {
     await expect.element(box).toHaveClass('flash');
     await expect.element(address).toHaveTextContent('/');
   });
+});
+
+test('what is being read stands in its place as a page that was hidden is shown, the box having come over it meanwhile', async () => {
+  const came = { clarifications: [clarification({ reply: WHOLE, questions: [question('D2', STOVE), question('D4', CHAIN)] })] };
+  const { body, box, screen, redraw } = await opened({ data: kit({}) });
+  const block = screen.css('[data-testid="timeline.block"][data-block-id="D4"]');
+  const under = () => boxOf(block).top - boxOf(body).top;
+  const told = new Promise((done) => body.element().addEventListener('scroll', done, { once: true }));
+  body.element().scrollTop = under() - 20;
+  await told;
+  const [stood, { top }] = [under(), scrolled(body)];
+  await hidePage();
+  await redraw({ data: kit(came) });
+  await showPage();
+  expect(boxOf(box).height).toBeGreaterThan(50);
+  expect(Math.abs(under() - stood)).toBeLessThanOrEqual(1);
+  expect(scrolled(body).top - top).toBeGreaterThan(50);
 });

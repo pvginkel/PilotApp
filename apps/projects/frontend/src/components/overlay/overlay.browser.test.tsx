@@ -4,8 +4,9 @@
  * top, and one read to its end shows its end where its body reaches less far by then, and stays there
  * as its text grows; on a phone a view stands so once the view over it is taken off, also where that
  * came before the browser told of the last scroll or before the view's read was drawn; and both also in a
- * page that is hidden and shown again. The timeline
- * under the tabs, and a tab whose read is gone from the page meanwhile, are tests/projects/doc-tabs.spec.ts's.
+ * page that is hidden and shown again, there at what was being read, however high what stands above it is
+ * by then. The timeline under the tabs, and a tab whose read is gone from the page meanwhile, are
+ * tests/projects/doc-tabs.spec.ts's.
  */
 
 import { useState, type ReactNode } from 'react';
@@ -186,6 +187,92 @@ describe('A document’s tab', () => {
     await press('Show the-long-trip');
     await titled('the-long-trip');
     stands(top(), 420);
+  });
+});
+
+describe('What is being read in a page hidden and shown again', () => {
+  /** The trip in its frame, a tab or a phone's view, `above` of its paragraphs over the 40 that are read. */
+  const trip = (above: number, view: boolean) => (
+    <div className="flex h-window flex-col">
+      <div className="stage">
+        <PhoneViewContext value={view ? { back: () => undefined, under: null, scroll: 0, keep: () => undefined } : null}>
+          <DocTabContext value={view ? null : { close: () => undefined, scroll: 0, keep: () => undefined }}>
+            <Titled of="The trip">
+              <div>{paragraphs(above, 'the way there')}</div>
+              {paragraphs(40, 'the trip')}
+            </Titled>
+          </DocTabContext>
+        </PhoneViewContext>
+      </div>
+    </div>
+  );
+  const frames = () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+
+  async function reading(above: number, view: boolean) {
+    const at = await drawn(trip(above, view));
+    const line = at.screen.getByText('Paragraph 9 of the trip.');
+    const body = at.screen.getByTestId('overlay.body');
+    const under = () => boxOf(line).top - boxOf(body).top;
+    await at.read(Math.round(under()) - 50);
+    return { ...at, body, under, stood: under(), scrolled: at.top() };
+  }
+
+  const FRAMES = [
+    { frame: 'a tab', view: false, window: [1280, 720] },
+    { frame: 'a phone’s view', view: true, window: [390, 844] },
+  ] as const;
+
+  test.each(FRAMES)('stands where it stood in $frame, what is above it higher by then, and lower', async ({ view, window: [width, height] }) => {
+    await page.viewport(width, height);
+    const { screen, top, under, stood, scrolled } = await reading(1, view);
+    await hidePage();
+    await screen.rerender(trip(9, view));
+    await showPage();
+    stands(under(), stood);
+    expect(top() - scrolled).toBeGreaterThan(100);
+
+    await frames();
+    await hidePage();
+    await screen.rerender(trip(1, view));
+    await showPage();
+    stands(under(), stood);
+    stands(top(), scrolled);
+  });
+
+  test('stands where it stood as near to the end as what went above it is high', async () => {
+    const { screen, top, end } = await drawn(trip(9, false));
+    const [body, line] = [screen.getByTestId('overlay.body'), screen.getByText('Paragraph 40 of the trip.')];
+    const under = () => boxOf(line).top - boxOf(body).top;
+    // Read there over a hiding, which nothing came in and whose showing scrolls nothing.
+    body.element().scrollTop = end() - 60;
+    await hidePage();
+    await showPage();
+    const stood = under();
+    await hidePage();
+    await screen.rerender(trip(1, false));
+    await showPage();
+    stands(under(), stood);
+    stands(end() - top(), 60);
+  });
+
+  test('stands where it stood where the reader scrolled right before, and at its very top where it stood there', async () => {
+    const { screen, body, top, under, stood, read } = await reading(0, false);
+    body.element().scrollTop += 30;
+    await hidePage();
+    await screen.rerender(trip(9, false));
+    await showPage();
+    stands(under(), stood - 30);
+
+    await hidePage();
+    await screen.rerender(trip(0, false));
+    await showPage();
+
+    await read(0);
+    await hidePage();
+    await screen.rerender(trip(12, false));
+    await showPage();
+    await frames();
+    expect(top()).toBe(0);
   });
 });
 
