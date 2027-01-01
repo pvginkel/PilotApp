@@ -39,7 +39,12 @@ def on_the_stages_server(app: Any) -> Iterator[str]:
         # would take the sockets away from under it.
         server.trigger.pull_trigger(lambda: dispatcher.close(server))
         until(lambda: not server.active_channels, "the end of the connections")
-        server.trigger.pull_trigger(server.trigger.close)
+        # It closes the pipe that wakes it too. A pull queues what it is given and only then
+        # writes to that pipe, which a thread that is awake already would have closed by
+        # then. It needs the lock for what is queued, so here it closes behind the write.
+        with server.trigger.lock:
+            server.trigger.thunks.append(server.trigger.close)
+            server.trigger.pull_trigger()
         thread.join()
         server.task_dispatcher.shutdown()
 
