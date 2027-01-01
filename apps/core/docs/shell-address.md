@@ -65,8 +65,8 @@ An app asks for three things:
 
 **A plain link in a frame, which no router took, makes the browser load the shell's page into the frame.** That
 page finds itself in one, draws nothing and hands its address to the shell around it
-(`src/lib/leave-the-frame.ts`), which goes there and puts the app's page back in its frame. The browser has
-added an entry of its own for it, so one Back over it does nothing.
+(`src/lib/leave-the-frame.ts`), which goes there and puts the app's page back in its frame. The browser adds an
+entry of its own for it, under the shell's, and the Back that goes over that one does nothing.
 
 ## A press on an entry
 
