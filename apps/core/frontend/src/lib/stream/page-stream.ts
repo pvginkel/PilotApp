@@ -116,14 +116,15 @@ export class PageStream {
 
   /**
    * Core refused the stream. Whoever is signed in gets it at once, after a wait where Core has refused them too, and
-   * while nobody can say it is tried again after a wait. Nobody is on their way to the sign-in page already.
+   * while nobody can say it is tried again after a wait. Nobody is on their way to the sign-in page already. Where the
+   * stream stands again by then, as another tab had it opened, there is nothing left to do.
    */
   private async recover(): Promise<void> {
     const { link } = this;
     if (this.state.read() === 'stands') this.tellState('connecting');
     this.refusals += 1;
     const signedIn = await this.readSignedIn();
-    if (this.link !== link || signedIn === 'nobody') return;
+    if (this.link !== link || signedIn === 'nobody' || this.state.read() === 'stands') return;
     if (signedIn === 'unknown') this.tellState('retrying');
     const refused = signedIn === 'unknown' ? this.refusals : this.refusals - 1;
     clearTimeout(this.again);

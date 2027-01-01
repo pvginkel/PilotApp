@@ -150,3 +150,20 @@ test('a refusal is every tab’s to hear, and it is opened again by one that say
   join().want();
   expect(did()).toEqual(['want', 'open']);
 });
+
+test('every tab hears that it stands again after Core refused it while it stood', () => {
+  const { join, is, refused, stream } = tabs();
+  const [one, other] = [join(), join()];
+  one.want('log');
+  other.want('tide');
+  is({ stands: true, idle: false }, 'log', 'tide');
+  one.told();
+  other.told();
+
+  Object.assign(stream, { stands: false, idle: true });
+  refused();
+  one.open();
+  is({ stands: true }, 'log', 'tide');
+  const both: ToTab[] = [{ type: 'refused' }, { type: 'stands', asked: 1 }];
+  expect([one.told(), other.told()]).toEqual([both, both]);
+});

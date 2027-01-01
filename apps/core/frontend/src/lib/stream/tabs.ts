@@ -31,7 +31,10 @@ type Tell = (said: ToTab) => void;
 interface Tab {
   tell: Tell;
   channels: ReadonlySet<string>;
-  /** The number of its last word on them, 0 before the first, and that of the last that it was told it has. */
+  /**
+   * The number of its last word on them, 0 before the first, and that of the last that it was told it has, 0 where the
+   * stream is gone since.
+   */
   asked: number;
   told: number;
 }
@@ -46,7 +49,11 @@ export class Tabs {
       heard: (event) => {
         for (const { tell, channels } of this.tabs) if (channels.has(event.channel)) tell({ type: 'event', event });
       },
-      refused: () => this.tabs.forEach(({ tell }) => tell({ type: 'refused' })),
+      refused: () =>
+        this.tabs.forEach((tab) => {
+          tab.told = 0;
+          tab.tell({ type: 'refused' });
+        }),
     });
   }
 

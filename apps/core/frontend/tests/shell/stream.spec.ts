@@ -31,9 +31,9 @@ async function counted(request: APIRequestContext, backendUrl: string, counter: 
 /** How many events of channels it has handed to a stream. */
 const handedOn = (request: APIRequestContext, backendUrl: string) => counted(request, backendUrl, 'sse_events_sent_total{service="channel",status="success"}');
 
-/** How many changes of a stream's channels it has refused, as of one that it doesn't have. */
-const refusedChanges = (request: APIRequestContext, backendUrl: string) =>
-  counted(request, backendUrl, 'http_request_total{endpoint="api.ui.sse.change_channels",method="POST",status="409"}');
+/** How many changes of a stream's channels it has refused: by a 409 as of one that it doesn't have, by a 401 without a sign-in. */
+const refusedChanges = (request: APIRequestContext, backendUrl: string, status: 401 | 409) =>
+  counted(request, backendUrl, `http_request_total{endpoint="api.ui.sse.change_channels",method="POST",status="${status}"}`);
 
 /** Another tab of the browser's. */
 async function anotherTab(context: BrowserContext, siteUrl: string) {
@@ -153,13 +153,13 @@ for (const way of ['the worker', 'the page'] as const) {
       await expect(apps.harbour.stream).toHaveText(STANDS);
 
       // It ends at Core and says nothing of it.
-      const before = await refusedChanges(page.request, backendUrl);
+      const before = await refusedChanges(page.request, backendUrl, 409);
       await outage.silence();
       await apps.roll();
       await apps.harbour.follow(quay);
       await expect(apps.harbour.stream).toHaveText(BROKEN);
       // The first answer said so, and not the silence, before which the page would have asked again.
-      expect(await refusedChanges(page.request, backendUrl)).toBe(before + 1);
+      expect(await refusedChanges(page.request, backendUrl, 409)).toBe(before + 1);
       await expect(apps.harbour.log(quay)).toHaveText(/^not read yet/);
 
       await outage.end();
@@ -185,6 +185,29 @@ for (const way of ['the worker', 'the page'] as const) {
       await expect(apps.harbour.stream).toHaveText(STANDS);
       await apps.write(quay);
       await expect(apps.harbour.log(quay)).toHaveText(/^1 lines, 1 heard/);
+    });
+
+    test('that Core refuses while it stands, as a channel is dropped, is opened again once the sign-in is renewed', { tag: '@auth' }, async ({ page, people, shell, apps, backendUrl }) => {
+      const [quay, pier] = ['quay', 'pier'].map((name) => makeUnique(name));
+      const subject = randomUUID();
+      await people.signIn({ subject });
+      await shell.open('/harbour');
+      await shell.hasReadWhatStands();
+      for (const name of [quay, pier]) {
+        await apps.harbour.follow(name);
+        await expect(apps.harbour.log(name)).toHaveText(/^0 lines, 0 heard/);
+      }
+
+      const before = await refusedChanges(page.request, backendUrl, 401);
+      await people.signInRanOut({ subject });
+      const renewed = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/core/ui/auth/renew');
+      await apps.harbour.log(pier).getByText('Stop').click();
+      expect((await renewed).status()).toBe(200);
+      expect(await refusedChanges(page.request, backendUrl, 401)).toBe(before + 1);
+      await expect(apps.harbour.stream).toHaveText(STANDS);
+      await apps.write(quay);
+      await expect(apps.harbour.log(quay)).toHaveText(/^1 lines, 1 heard/);
+      await expect(page.getByTestId('shell.connection')).toHaveCount(0);
     });
 
     test('that Core refuses once the sign-in is over leads to the form', { tag: '@auth' }, async ({ page, people, auth, shell, apps, outage }) => {

@@ -14,7 +14,7 @@ async function opened() {
   stopClock();
   const said: FromTab[] = [];
   let tell!: (said: ToTab) => void;
-  let signedIn: SignedIn = 'somebody';
+  let signedIn: SignedIn | Promise<SignedIn> = 'somebody';
   const reach = (given: typeof tell) => {
     tell = given;
     return { say: (each: FromTab) => void said.push(each), leave: vi.fn() };
@@ -35,7 +35,7 @@ async function opened() {
       await advance(0);
     },
     states,
-    isSignedIn: (who: SignedIn) => void (signedIn = who),
+    isSignedIn: (who: typeof signedIn) => void (signedIn = who),
   };
 }
 
@@ -129,6 +129,18 @@ test('while nobody can say who is signed in it is tried again after each wait, a
   await tell({ type: 'refused' });
   await advance(60_000);
   expect(said()).toEqual([]);
+});
+
+test('one that is back before anybody can say who is signed in stays so, as where another tab had it opened', async () => {
+  const { states, tell, isSignedIn } = await opened();
+  await tell({ type: 'stands', asked: 1 });
+  let say!: (who: SignedIn) => void;
+  isSignedIn(new Promise((resolve) => (say = resolve)));
+  await tell({ type: 'refused' });
+  await tell({ type: 'stands', asked: 1 });
+  say('unknown');
+  await advance(0);
+  expect(states).toEqual(['stands', 'connecting', 'stands']);
 });
 
 test('back online it says so, for as long as it is open, and hears nothing behind that', async () => {
