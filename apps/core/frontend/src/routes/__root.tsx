@@ -9,12 +9,14 @@ import { Shell } from '@/components/shell/shell';
 import { WindowFrame } from '@/components/shell/window-frame';
 import { signIn } from '@/lib/api/fetch-extensions';
 import { whileOpen } from '@/lib/awake';
+import { startKeyboard } from '@/lib/keyboard';
 import { startLook } from '@/lib/look';
 import { startPresses } from '@/lib/presses';
 import { Providers } from '@/providers';
 
 startLook();
 startPresses();
+startKeyboard();
 whileOpen((date) => signIn.renewDueBy(date));
 
 export const Route = createRootRoute({
