@@ -97,16 +97,20 @@ def take_list(
     )
 
 
-def give(db: Session, lease_id: uuid.UUID, row: Environment) -> None:
-    """Give the lease the environment, whose row is locked."""
+def give(db: Session, lease_id: uuid.UUID, row: Environment) -> bool:
+    """Give the lease the environment, whose row is locked, and say whether Agents has the
+    lease."""
     lease = db.scalars(
         select(Lease)
         .where(Lease.id == lease_id)
         .with_for_update()
         .execution_options(populate_existing=True)
-    ).one()
+    ).one_or_none()
+    if lease is None:
+        return False
     lease.environment_id = row.id
     db.flush()
+    return True
 
 
 def leases_on(db: Session, env_id: str) -> tuple[EnvironmentLease, ...]:

@@ -112,10 +112,11 @@ class EnvironmentPool:
         logger.info("Created environment %s from %s, pool", created.env_id, repo)
         return answer
 
-    def give(self, db: Session, env_id: str, lease_id: uuid.UUID) -> None:
+    def give(self, db: Session, env_id: str, lease_id: uuid.UUID) -> bool:
         """Give the lease the environment that was created for it, in the
-        caller's transaction, which made its row."""
-        give(db, lease_id, lock_environment(db, env_id))
+        caller's transaction, which made its row, and say whether Agents has the
+        lease."""
+        return give(db, lease_id, lock_environment(db, env_id))
 
     def take(self, db: Session, repo: str, lease_id: uuid.UUID) -> Environment | None:
         """A free environment of the pool created from `repo`, given to the lease
@@ -141,7 +142,8 @@ class EnvironmentPool:
                 continue
             end_claim(row)
             row.delete_due_at = None
-            give(db, lease_id, row)
+            # The caller had Agents' answer to a list with the lease.
+            assert give(db, lease_id, row)
             return row
         return None
 

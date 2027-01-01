@@ -395,13 +395,13 @@ class HeldLayer:
         stops what Pilot has claimed: one whose reset was still to make, its
         claim cleared for it, is claimed again (`EnvironmentPool.reclaim`), so
         that a start cut before its reset leaves no environment of Pilot's
-        running outside the timer (refinement D1); a work item placed there by
-        name had no claim cleared for it, and claims none (DB 344). When it is
-        to be stopped follows from the leases on it."""
+        running outside the timer (refinement D1). Only one of the pool's has its
+        claim cleared, never one a work item was placed in by name (DB 344), nor
+        the store. When it is to be stopped follows from the leases on it."""
         if (
             session.environment_id is not None
             and session.conversation_id is None
-            and not _placed_by_name(db, self._uses().of(session), session)
+            and self._uses().of(session).pool(db, session) is not None
         ):
             self._pool.reclaim(db, session.environment_id)
 

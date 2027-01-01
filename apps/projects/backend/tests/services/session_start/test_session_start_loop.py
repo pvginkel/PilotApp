@@ -55,10 +55,13 @@ from tests.services.session_start.support import (
 from tests.services.session_start.support_runs import _turn_ends
 from tests.support.environments import claim_stop
 from tests.support.fake_controller import raw_turn
-from tests.support.leases import send_leases
+from tests.support.leases import KEPT_RUNNING, leased_as, send_leases
 from tests.support.supervisor import LogWaiter, Supervise, listening, wait_until
 
 pytestmark = pytest.mark.usefixtures("store")
+
+
+ADA = select(User).where(User.handle == "ada")
 
 
 def _created_elsewhere(
@@ -522,7 +525,7 @@ def _stop_then_resume(
 
     def stop_then_resume() -> None:
         with scoped_session(container) as db:
-            person = db.scalars(select(User).where(User.handle == "ada")).one()
+            person = db.scalars(ADA).one()
             starts.stop(db, run_id, person)
         with scoped_session(container) as db:
             starts.resume(db, run_id)
@@ -587,6 +590,76 @@ class TestRunOvertaken:
             claim_stop(container, environments, supervise).run(db)
 
         assert committed_fake.environment(env_id).status == "stopped"
+
+    def test_one_overtaken_behind_its_list_leaves_the_take_to_the_resumes_run(
+        self,
+        committed_app: Flask,
+        committed_fake: _Recording,
+        supervise: Supervise,
+    ) -> None:
+        """The lease that it waited for went with the Stop, so it would give the
+        environment to none."""
+        container = committed_app.container
+        starts, _, _, _ = _services(container, supervise)
+        project_id = _committed_project(container)
+        with scoped_session(container) as db:
+            _free(db, committed_fake)
+        run_id = _committed_work(starts, container, project_id)
+        overtakes = _stop_then_resume(starts, container, run_id)
+        have_lease = starts._leases.have_lease_on
+
+        def then_overtaken(env_id: str | None) -> None:
+            have_lease(env_id)
+            overtakes()
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(starts._leases, "have_lease_on", then_overtaken)
+            starts.run(run_id, LoopHandle(f"start:{run_id}"))
+        assert _committed(container, run_id).environment_id is None
+        assert committed_fake.calls == []
+
+        starts.run(run_id, LoopHandle(f"start:{run_id}"))
+
+        assert _committed_env(container, run_id) == FREE
+        assert committed_fake.created == []
+        assert committed_fake.environment(FREE).resets == 1
+        with scoped_session(container) as db:
+            assert leased_as(db, FREE) == [KEPT_RUNNING]
+
+    @pytest.mark.parametrize("listed", [True, False])
+    def test_one_overtaken_while_its_environment_is_created_gets_that_one(
+        self,
+        committed_app: Flask,
+        committed_fake: _Recording,
+        supervise: Supervise,
+        listed: bool,
+    ) -> None:
+        """Also where Agents has heard of the Stop and of the Resume meanwhile, by which
+        its lease is another one."""
+        container = committed_app.container
+        starts, _, _, _ = _services(container, supervise)
+        project_id = _committed_project(container)
+        run_id = _committed_work(starts, container, project_id)
+
+        def stop_then_resume() -> None:
+            for act in (
+                lambda db: starts.stop(db, run_id, db.scalars(ADA).one()),
+                lambda db: starts.resume(db, run_id),
+            ):
+                with scoped_session(container) as db:
+                    act(db)
+                if listed:
+                    send_leases(container)
+
+        committed_fake.during_provision = stop_then_resume
+
+        _overtaken_then_resumed(starts, run_id)
+
+        [env_id] = committed_fake.created
+        assert _committed_env(container, run_id) == env_id
+        assert _committed(container, run_id).state_code == SessionState.RUNNING
+        with scoped_session(container) as db:
+            assert leased_as(db, env_id) == [KEPT_RUNNING]
 
     def test_one_overtaken_while_it_creates_its_headless_session_leaves_that_one_unrecorded(
         self,
