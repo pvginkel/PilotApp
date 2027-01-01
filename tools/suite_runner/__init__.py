@@ -16,7 +16,8 @@ class App(NamedTuple):
     frontend_unit: str
     frontend: str
     beside: tuple["App", ...] = ()
-    """The apps whose backends its backend's suite and its Playwright suite run."""
+    """The apps whose backends its backend's suite and its Playwright suite run, and whose
+    frontends the second builds and runs too."""
 
 
 _CORE = App(

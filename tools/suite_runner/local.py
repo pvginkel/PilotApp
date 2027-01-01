@@ -19,7 +19,8 @@ of today's app's stands here for Core's of the same kind too:
      scripts/wait-for-services.py
   3. backend: run pytest
   4. frontend-unit, frontend: install the frontend's npm deps (standalone pnpm
-     project) and the Playwright browser
+     project) and the Playwright browser; for today's app's Playwright suite
+     Core's frontend's deps too, whose page, the shell, that run builds by itself
   5. frontend-unit: generate the API client and run the frontend's unit tests
      (Vitest)
   6. frontend: build the frontend once with VITE_TEST_MODE=true, and run
@@ -480,6 +481,15 @@ def _test_frontend(args, report_dir, app, extra, results):
     if unit:
         ok = _generate_and_run_vitest(args, report_dir, app, results)
     if playwright:
+        # Each worker has the app's page in theirs (apps/projects/frontend/tests/support/shell.ts).
+        beside = [
+            _install_npm(args, other.frontend, other.folder / "frontend", results)
+            for other in app.beside
+        ]
+        if not all(beside):
+            _skip([f"{app.frontend} build", f"{app.frontend} playwright"],
+                  "install failed", results)
+            return False
         ok = _build_and_run_playwright(args, report_dir, app, extra, results) and ok
     return ok
 

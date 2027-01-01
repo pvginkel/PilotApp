@@ -246,27 +246,44 @@ def test_cores_three_are_run_with_what_they_need_and_nothing_of_todays_app(
 
 
 CORES_ENVIRONMENT = "apps/core/backend: uv sync --locked"
+CORES_PAGE = (
+    "apps/core/frontend: pnpm install --frozen-lockfile"
+    " --config.confirmModulesPurge=false"
+)
 
 
 @pytest.mark.parametrize(
-    ("suite", "times"),
-    [("backend", 1), ("frontend", 1), ("backend,frontend", 1), ("frontend-unit", 0)],
+    ("suite", "of_core"),
+    [
+        ("backend", [CORES_ENVIRONMENT]),
+        # Playwright has the app's page in the shell's, which its run builds.
+        ("frontend", [CORES_ENVIRONMENT, CORES_PAGE]),
+        ("backend,frontend", [CORES_ENVIRONMENT, CORES_PAGE]),
+        ("frontend-unit", []),
+    ],
 )
-def test_todays_suites_that_run_a_core_have_its_environment_there(
-    runner: Runner, suite: str, times: int
+def test_todays_suites_that_run_a_core_have_what_it_needs_there(
+    runner: Runner, suite: str, of_core: list[str]
 ) -> None:
     assert runner.ends("--suite", suite) == 0
 
-    calls = runner.calls()
-    assert calls.count(CORES_ENVIRONMENT) == times
     # They run Core's backend, and none of Core's suites.
-    assert runner.calls("^apps/core/") == [CORES_ENVIRONMENT] * times
-    assert re.search(A_SUITE, calls[-1])
+    assert runner.calls("^apps/core/") == of_core
+    assert re.search(A_SUITE, runner.calls()[-1])
 
 
-@pytest.mark.parametrize("suite", ["backend", "frontend"])
-def test_neither_of_them_is_green_without_it(runner: Runner, suite: str) -> None:
-    runner.reds(CORES_ENVIRONMENT)
+@pytest.mark.parametrize(
+    ("suite", "red"),
+    [
+        ("backend", CORES_ENVIRONMENT),
+        ("frontend", CORES_ENVIRONMENT),
+        ("frontend", "apps/core/frontend: pnpm install"),
+    ],
+)
+def test_neither_of_them_is_green_without_it(
+    runner: Runner, suite: str, red: str
+) -> None:
+    runner.reds(red)
 
     assert runner.ends("--suite", suite) == 1
 
@@ -294,7 +311,11 @@ def test_a_step_that_fails_is_a_red_run_and_stops_no_other_app(
 
     other = {"core": "projects", "projects": "core"}[app]
     assert runner.calls(f"^apps/{other}/backend: uv run pytest")
-    assert runner.calls(f"^apps/{other}/frontend: pnpm playwright test")
+    assert runner.calls(f"^apps/{other}/frontend: pnpm test:unit")
+    # Today's Playwright suite has its page in Core's, which needs Core's install.
+    needed = (app, red) == ("core", "frontend: pnpm install")
+    playwright = runner.calls(f"^apps/{other}/frontend: pnpm playwright test")
+    assert bool(playwright) != needed
 
 
 @pytest.mark.parametrize("workers", ["as an argument", "in the environment"])
