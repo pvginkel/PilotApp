@@ -25,6 +25,7 @@ from typing import Any
 import pytest
 
 from scripts.tests.rolled import (
+    API_ALONE,
     BACKENDS,
     CORES,
     DOWN,
@@ -185,6 +186,11 @@ def test_a_gap_over_the_limit_has_its_own_exit(
             [Step(READY, NOT_PASSED_ON)],
             "the site did not come back",
             id="the API passed on to no app",
+        ),
+        pytest.param(
+            [Step(READY, API_ALONE)],
+            "the site did not come back",
+            id="today's page down behind the shell",
         ),
     ],
 )
@@ -449,7 +455,7 @@ class TestARead:
         def at(second: int) -> datetime:
             return _at("11:50:00") + timedelta(seconds=second)
 
-        ui, api = script.PROBES
+        ui, page, api = script.PROBES
         answers = [
             script.Read(at(began), at(ended), answer, url)
             for began, ended, answer, url in [
@@ -459,6 +465,7 @@ class TestARead:
                 (19, 21, "200", ui),
                 (22, 23, "502", ui),
                 (30, 31, "200", ui),
+                (32, 33, "200", page),
                 (40, 42, BACKENDS, api),
                 (43, 44, BACKENDS, api),
             ]
@@ -553,7 +560,7 @@ class TestWhateverHangs:
         assert time.monotonic() - began < NEVER
         assert git(stage.origin, "rev-parse", "main") != stage.pushed
 
-    @pytest.mark.parametrize("hangs", ["", NO_ROUTE], ids=["both", "one"])
+    @pytest.mark.parametrize("hangs", ["", NO_ROUTE], ids=["each", "one"])
     def test_the_sites_first_read_is_no_check(
         self,
         stage: Stage,
@@ -626,6 +633,7 @@ def test_what_it_reads_and_follows_and_for_how_long(
 ) -> None:
     assert script.PROBES == {
         "https://pilot-dev.home/": "200",
+        "https://pilot-dev.home/ui/projects/": "200",
         "https://pilot-dev.home/api/projects/no-such-address": BACKENDS,
     }
     assert " ".join(script.TRACK_BUILD) == (

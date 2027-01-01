@@ -23,6 +23,7 @@ from scripts.tests.rolled import (
     READY,
     ROLL,
     SERVING,
+    SHELL_ALONE,
     STARTING,
     STUCK,
     UP,
@@ -76,10 +77,13 @@ class TestTheTwoPods:
         ("roll", "new", "said"),
         [
             pytest.param(
-                ROLL,
+                [
+                    step._replace(site=SHELL_ALONE) if step.site == DOWN else step
+                    for step in ROLL
+                ],
                 "pilot-new\n",
                 "the old pod pilot-core-old stands: pilot-core did not roll",
-                id="today's alone",
+                id="today's alone, the shell up",
             ),
             pytest.param(
                 _whose(True, *ROLL),

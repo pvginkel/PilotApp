@@ -8,26 +8,29 @@ For example, in the background:
     scripts/roll-check.py -- git push origin main
 
 pilot-dev has two pods that the site needs: Core's, whose page server is the
-site's door, and today's app's, which that page server passes the site on to. Each
-rolls under the strategy Recreate: the old pod is gone before the new one starts,
-so every roll of either has a gap in which the site answers nothing. A push may
-roll both, as a build does, or one alone. The check says how long the gap was, and
-fails on a read that failed outside it. It rides the roll a push causes, and holds
-the push until it is measuring. Its files are in `roll` in the folder
-DEV_DELIVERY_DIR names, in tmp/roll without one:
+site's door and has the shell, and today's app's, whose page and API that page
+server passes on. Each rolls under the strategy Recreate: the old pod is gone
+before the new one starts, so every roll of either has a gap in which the site, or
+all of it that is today's app's, answers nothing. A push may roll both, as a build
+does, or one alone. The check says how long the gap was, and fails on a read that
+failed outside it. It rides the roll a push causes, and holds the push until it is
+measuring. Its files are in `roll` in the folder DEV_DELIVERY_DIR names, in
+tmp/roll without one:
 
 1. It lists the pods of the two Deployments, `pilot` and `pilot-core`, up to three
    tries, and takes one of each to watch, the old pods, named in `old`: the one
    that is ready, or the only one there is. Where either has none it stops, since
    nothing serves. A pod that ended, `Failed` or `Succeeded`, counts in no listing:
    it serves nothing, never will, and no roll deletes it. An eviction leaves one.
-2. It reads two addresses every half second: `/`, today's page, 200, and one under
-   `/api/projects/` that no route has, which needs no session and which the backend
-   answers itself, 404 with the error "Resource not found". The page server at the
-   door has a 404 of its own for what it passes on to no app, so what a JSON answer
-   names as its error is part of the answer, and that 404 is a failed read. Each
-   answer's UTC time, status and error, and URL are appended to `probes`.
-3. Once both URLs have answered, it runs the push command, its output passed
+2. It reads three addresses every half second: `/`, the shell, 200, which Core's
+   page server answers by itself whatever today's app does; `/ui/projects/`, today's
+   page, 200; and one under `/api/projects/` that no route has, which needs no
+   session and which the backend answers itself, 404 with the error "Resource not
+   found". The page server at the door has a 404 of its own for what it passes on to
+   no app, so what a JSON answer names as its error is part of the answer, and that
+   404 is a failed read. Each answer's UTC time, status and error, and URL are
+   appended to `probes`.
+3. Once every URL has answered, it runs the push command, its output passed
    through. A push that fails, or takes over two minutes, ends the check.
 4. It lists the pods every 5 s, appended to `pods` with the time: name, Deployment,
    phase, each container's readiness, the pod's own, its deletion's time and grace,
@@ -65,11 +68,11 @@ The gap, in which a failed read is the strategy's and no failure:
     It closes for each URL by itself, at its first good read after the old pod
     was gone, of each Deployment that rolls, which only new pods can have given.
     The front door may need a moment after a new pod is ready, and one URL may be
-    back before the other: those failed reads are the gap's. One that fails after
+    back before another: those failed reads are the gap's. One that fails after
     its URL came back is a failure.
-    The site is back once both URLs are and a listing showed a new pod ready for
+    The site is back once every URL is and a listing showed a new pod ready for
     each Deployment that rolls. It was down from when the first failed read in the
-    gap began until both URLs were back.
+    gap began until the last URL was back.
     With no roll there is no gap, and every failed read is a failure: the end of
     an old pod whose own ReplicaSet replaces it opens none.
     A failed read before the gap that a change of the site's door cost, by its name
@@ -128,6 +131,7 @@ OUT = Path(os.environ.get("DEV_DELIVERY_DIR") or ROOT / "tmp") / "roll"
 
 PROBES = {
     "https://pilot-dev.home/": "200",
+    "https://pilot-dev.home/ui/projects/": "200",
     "https://pilot-dev.home/api/projects/no-such-address": "404 Resource not found",
 }
 """Each URL the check reads, and what it answers when nothing is wrong."""
@@ -286,7 +290,7 @@ class Reads:
 
     @property
     def back(self) -> datetime | None:
-        """When both URLs were back, or None while one is not."""
+        """When the last URL was back, or None while one is not."""
         return max(self.returns.values()) if len(self.returns) == len(PROBES) else None
 
     @property
@@ -304,7 +308,7 @@ class Reads:
 
 
 class Probes:
-    """Two readers, one per URL, appending every answer to `probes`."""
+    """A reader per URL, appending every answer to `probes`."""
 
     def __init__(self) -> None:
         self.answers: list[Read] = []

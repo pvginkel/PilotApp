@@ -1,13 +1,14 @@
-"""The addresses of the two backends that the dev stack and the scripts call: each is
-one of today's app's or of Core's, by their committed descriptions, but for the roll
-check's, which none of them is. Nothing here runs them, and each fails on a stale one
-only once it is run against a backend."""
+"""The addresses that the dev stack and the scripts call, and those of the dev stack's
+own services. One of a backend's is today's app's or Core's, by their committed
+descriptions, but for the roll check's, which none of them is. Nothing here runs them,
+and each fails on a stale one only once it is run."""
 
 import json
 import re
 from urllib.parse import urlsplit
 
 import pytest
+import yaml
 
 from scripts.tests.support import ROOT, load
 
@@ -67,31 +68,69 @@ def test_the_editors_proxy_calls_the_fake_controller_where_the_backend_has_it() 
     assert "/api/projects/testing/controller/{path}" in paths
 
 
-def test_the_dev_stacks_page_finds_each_backend_where_the_stack_starts_it() -> None:
-    procfile = (ROOT / "Procfile.dev").read_text()
-    frontend = ROOT / "apps/projects/frontend"
+def _found(app: str) -> dict[str, str]:
+    """Where an app's dev server looks for each of the others, by its variable, where
+    the dev stack doesn't say."""
     settings = "".join(
-        (frontend / name).read_text()
+        (ROOT / "apps" / app / "frontend" / name).read_text()
         for name in ("vite.config.ts", "vite-proxy-extensions.ts")
     )
-
-    started = re.findall(r"cd apps/(\w+)/backend && .*PORT=(\d+)", procfile)
-    found = re.findall(
-        r"process\.env\.(\w+)_URL \|\| 'http://localhost:(\d+)'", settings
+    return dict(
+        re.findall(r"process\.env\.(\w+)_URL \|\| 'http://localhost:(\d+)'", settings)
     )
 
-    assert dict(started) == {"projects": "3501", "core": "3521"}
-    assert dict(found) == {
-        "BACKEND": dict(started)["projects"],
-        "CORE": dict(started)["core"],
+
+def _page_port(app: str) -> str:
+    """The port of an app's dev server."""
+    package = ROOT / "apps" / app / "frontend/package.json"
+    _, _, port = json.loads(package.read_text())["scripts"]["dev"].partition("--port ")
+    assert isinstance(port, str)
+    return port
+
+
+def test_the_dev_stacks_pages_find_each_backend_where_the_stack_starts_it() -> None:
+    procfile = (ROOT / "Procfile.dev").read_text()
+
+    started = dict(re.findall(r"cd apps/(\w+)/backend && .*PORT=(\d+)", procfile))
+
+    assert started == {"projects": "3501", "core": "3521"}
+    assert _found("core") == {"BACKEND": started["core"]}
+    assert _found("projects") == {
+        "BACKEND": started["projects"],
+        "CORE": started["core"],
         "CODE_PROXY": "3504",
     }
+
+
+def test_the_dev_stack_has_todays_page_in_the_shell_at_the_published_address() -> None:
+    procfile = (ROOT / "Procfile.dev").read_text()
+    config = yaml.safe_load((ROOT / ".kubecoder/config.yaml").read_text())
+
+    shell = f"http://localhost:{_page_port('core')}"
+    behind = re.findall(r"cd apps/core/frontend && APPS_URL=(\S+) pnpm dev", procfile)
+    pilots = re.findall(r"cd apps/projects/backend && .*BASEURL=(\S+)", procfile)
+    [published] = [port for port in config["ports"] if port["name"] == "frontend"]
+
+    assert behind == [f"http://localhost:{_page_port('projects')}"]
+    assert pilots == [shell]
+    assert shell == f"http://localhost:{published['port']}"
+
+
+def test_the_roll_check_reads_the_page_that_the_shell_has_in_its_frame(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    door, page, _ = load("roll-check", monkeypatch).PROBES
+    apps = ROOT / "apps/core/frontend/other-apps/apps.json"
+    pages = {app["name"]: app["page"] for app in json.loads(apps.read_text())}
+
+    assert urlsplit(door).path == "/"
+    assert urlsplit(page).path == f"{pages['projects']}/"
 
 
 def test_the_roll_check_reads_an_address_that_no_route_has(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _, probe = load("roll-check", monkeypatch).PROBES
+    *_, probe = load("roll-check", monkeypatch).PROBES
     address = urlsplit(probe).path
     paths = {
         path
@@ -107,7 +146,7 @@ def test_the_roll_check_reads_an_address_that_no_route_has(
 def test_the_roll_check_tells_the_backends_answer_there_from_cores(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _, answer = load("roll-check", monkeypatch).PROBES.values()
+    *_, answer = load("roll-check", monkeypatch).PROBES.values()
     handlers = ROOT / "apps/projects/backend/app/utils/flask_error_handlers.py"
     snippet = ROOT / "apps/core/frontend/snippets/no-address.conf"
     said = re.search(r"^return 404 '(.*)';$", snippet.read_text(), re.M)

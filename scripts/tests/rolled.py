@@ -49,17 +49,22 @@ def core(pods: str) -> str:
     return pods.replace("pilot-", "pilot-core-").replace(" pilot ", " pilot-core ")
 
 
+PAGE = "/ui/projects/"
+"""Today's page, which Core's page server passes on. `/` is the shell, its own."""
+
 NO_ROUTE = "/api/projects/no-such-address"
 BACKENDS = "404 Resource not found"
 CORES = "404 No app has this address"
 """What the backend says of an address that no route has, and Core's page server of
 one that it passes on to no app."""
 
-UP = {"/": "200", NO_ROUTE: BACKENDS}
-UI_ALONE = {"/": "200", NO_ROUTE: "502"}
-NOT_PASSED_ON = {"/": "200", NO_ROUTE: CORES}
-SWAPPED = {"/": BACKENDS, NO_ROUTE: "200"}
-DOWN = {"/": "502", NO_ROUTE: "502"}
+UP = {"/": "200", PAGE: "200", NO_ROUTE: BACKENDS}
+SHELL_ALONE = {"/": "200", PAGE: "502", NO_ROUTE: "502"}
+UI_ALONE = UP | {NO_ROUTE: "502"}
+API_ALONE = UP | {PAGE: "502"}
+NOT_PASSED_ON = UP | {NO_ROUTE: CORES}
+SWAPPED = UP | {"/": BACKENDS, NO_ROUTE: "200"}
+DOWN = dict.fromkeys(UP, "502")
 """What the site answers, as the check has it: a status, and behind it the error that
 a JSON answer names."""
 
