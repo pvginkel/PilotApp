@@ -164,10 +164,10 @@ class TestTheLift:
     def test_cut_at_the_opening_the_next_app_opens_the_store_and_lifts(
         self, app_runs: AppRuns, fake: ServedFakeController, behind: bool
     ) -> None:
+        with app_runs.on_its_own() as db:
+            store_environment(db)
         run = _app(app_runs, fake, hand_made=False)
         container = run.container
-        with scoped_session(container) as db:
-            store_environment(db)
         _updates(container)
         assert _wait_until_it_acted(container) == STORE_ENVIRONMENT_ID
 

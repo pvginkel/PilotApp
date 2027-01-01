@@ -14,6 +14,11 @@ From that commit on nothing of the app gets anywhere: what it has open in the da
 is rolled back and its locks are free, whatever it is about to ask of the database or of
 KubeCoder raises `AppEnded` on the thread that asks, no `after_commit()` callback of that
 commit runs, and its threads end. What KubeCoder was asked before that it does.
+
+**An environment of the fleet is inserted before the app starts,** by
+`app_runs.on_its_own()`. An app on the fleet makes Agents' row of each by itself, and a test
+that inserts one beside it meets the same key, by whichever is first. Beside a running app,
+a test has the app make the rows (`EnvironmentCopies.touch`).
 """
 
 import re
@@ -121,13 +126,8 @@ class AppRun:
     @contextmanager
     def on_its_own(self) -> Iterator[Session]:
         """A session on the database of the app, once that is over."""
-        engine = create_engine(self._url)
-        try:
-            with Session(engine) as db:
-                yield db
-                db.commit()
-        finally:
-            engine.dispose()
+        with _session_on(self._url) as db:
+            yield db
 
     def _wind_up(self) -> None:
         self.is_running = False
@@ -220,6 +220,14 @@ class AppRuns:
         self._app_settings = app_settings
         self._runs: list[AppRun] = []
 
+    @contextmanager
+    def on_its_own(self) -> Iterator[Session]:
+        """A session on the database while none of the apps runs, for what is to be there
+        before the next one starts."""
+        assert not any(run.is_running for run in self._runs), "an app is running"
+        with _session_on(self._url) as db:
+            yield db
+
     def start(
         self,
         *,
@@ -257,6 +265,17 @@ class AppRuns:
         for run in self._runs:
             if run.is_running:
                 run.stop()
+
+
+@contextmanager
+def _session_on(url: str) -> Iterator[Session]:
+    engine = create_engine(url)
+    try:
+        with Session(engine) as db:
+            yield db
+            db.commit()
+    finally:
+        engine.dispose()
 
 
 @contextmanager

@@ -2,7 +2,7 @@
 ended between two transactions leaves what it had committed and nothing else, its
 callbacks, its open transactions, its locks, its threads and its calls to KubeCoder
 included; and another one starts on the same database, its timers or its loops
-first."""
+first, with what the test wrote there while none ran."""
 
 import threading
 from collections.abc import Callable
@@ -122,6 +122,26 @@ class TestAnAppThatEnds:
 
         with pytest.raises(AppEnded):
             client.list_environments()
+
+
+class TestBeforeAnAppStarts:
+    def test_what_the_test_writes_is_there_for_it(self, app_runs: AppRuns) -> None:
+        with app_runs.on_its_own() as session:
+            _make_user(session, "ada", 1)
+
+        assert "ada" in _handles(app_runs.start())
+
+    def test_nothing_is_written_so_beside_one_that_runs(
+        self, app_runs: AppRuns
+    ) -> None:
+        run = app_runs.start()
+        with pytest.raises(AssertionError, match="an app is running"):
+            with app_runs.on_its_own():
+                pass
+
+        run.stop()
+        with app_runs.on_its_own() as session:
+            _make_user(session, "ada", 1)
 
 
 def _threads() -> set[str]:
