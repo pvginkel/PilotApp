@@ -8,8 +8,10 @@ import { createFileRoute } from '@tanstack/react-router';
 import { usePhone } from 'pilot-ui';
 import { ProfilePage } from '@/components/people/profile-page';
 import { BackBar } from '@/components/shell/bars';
+import { useDeviceNotifications } from '@/exceptions/device-notifications';
+import { useJoinCalls } from '@/exceptions/use-join-calls';
 import { useOverHome } from '@/hooks/use-over-home';
-import { isPerson, useSelf } from '@/hooks/use-self';
+import { isPerson, useSelf, type KnownPerson } from '@/hooks/use-self';
 import { useTurnAlarms } from '@/hooks/use-turn-alarms';
 import { browserHistory } from '@/lib/address';
 
@@ -21,11 +23,14 @@ function Profile() {
   const { data: self } = useSelf();
   const phone = usePhone();
   useOverHome(phone);
-  const turnAlarms = useTurnAlarms();
   return (
     <>
       {phone && <BackBar onBack={() => browserHistory.back()} />}
-      {self && isPerson(self) && <ProfilePage person={self} onTurnAlarms={turnAlarms} />}
+      {self && isPerson(self) && <PersonsProfile person={self} />}
     </>
   );
+}
+
+function PersonsProfile({ person }: { person: KnownPerson }) {
+  return <ProfilePage person={person} onTurnAlarms={useTurnAlarms()} device={useDeviceNotifications(person.handle)} joinCalls={useJoinCalls()} />;
 }

@@ -76,7 +76,7 @@ test('the browser’s bar has its colours before any script runs: the tabs’ ti
   }
 });
 
-test('the page asks Core’s screen’s API and no other, also for an app’s channels, but for its own version and the address of a condition’s button', { tag: '@platform' }, async ({ page, context, people, shell, apps, toastHelper }) => {
+test('the page asks Core’s screen’s API and no other, also for an app’s channels, but for its own version, what it shows of today’s app and the address of a condition’s button', { tag: '@platform' }, async ({ page, context, people, shell, apps, profile, toastHelper }) => {
   // Its stream is its own then, and no worker's, whose requests nobody sees here.
   await withoutSharedWorker(context);
   const asked = new Set<string>();
@@ -89,14 +89,22 @@ test('the page asks Core’s screen’s API and no other, also for an app’s ch
   await shell.open();
   await apps.harbour.follow(quay);
   await expect(apps.harbour.log(quay)).toHaveText(/^0 lines, 0 heard/);
+  const ofCore = ['auth/self', 'badges', 'conditions', 'people/self', 'sse/channels', 'sse/stream'].map((path) => `/api/core/ui/${path}`);
+  // The usage ring's, and whether the stage sends notifications.
+  const ofProjects = ['usage', 'web-push'].map((path) => `/api/projects/ui/${path}`);
   // And which version of it the page server has, a file of its own page.
-  const ofCore = [...['auth/self', 'badges', 'conditions', 'people/self', 'sse/channels', 'sse/stream'].map((path) => `/api/core/ui/${path}`), '/version.json'];
-  await expect.poll(() => [...asked].sort()).toEqual(ofCore);
+  const atFirst = [...ofCore, ...ofProjects, '/version.json'];
+  await expect.poll(() => [...asked].sort()).toEqual(atFirst);
 
   await apps.haveWeather(fog({ button: pilotsFor(3) }));
   await shell.goldBadges.click();
   await shell.goldButton.click();
   await toastHelper.waitForToast();
   // The toast asks whether it may show an error's detail.
-  expect([...asked].sort()).toEqual([...ofCore, '/api/core/ui/ui-setup', '/api/harbour/ui/pilots/3'].sort());
+  // And on the profile page, whether the person joins what is started for them.
+  await shell.user.click();
+  await shell.profile.click();
+  await expect(profile.root).toBeVisible();
+  const later = ['/api/core/ui/ui-setup', '/api/harbour/ui/pilots/3', '/api/projects/ui/people/self/join-calls'];
+  await expect.poll(() => [...asked].sort()).toEqual([...atFirst, ...later].sort());
 });

@@ -12,6 +12,8 @@
 !libs/react/pilot-ui/src
 !apps/core/libs/frame/package.json
 !apps/core/libs/frame/src
+!apps/agents/libs/ui/package.json
+!apps/agents/libs/ui/src
 apps/core/frontend/node_modules
 apps/core/frontend/.pnpm-store
 apps/core/frontend/.tanstack

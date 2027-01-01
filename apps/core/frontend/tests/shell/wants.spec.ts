@@ -67,6 +67,7 @@ test('on a phone the bar of the home and the navigation are there as the app tha
   await shell.open('/harbour');
   await expect(shell.homeHead).toContainText('Pilot');
   await expect(shell.avatar).toHaveText('AE');
+  await expect(shell.homeHead.getByTestId('shell.usage')).toBeVisible();
   await expect(apps.tabs).toBeVisible();
   const [head, frame, tabs] = await Promise.all([shell.homeHead, apps.harbour.element, apps.tabs].map(async (part) => (await part.boundingBox())!));
   expect([head.y, head.width, tabs.y + tabs.height]).toEqual([0, PHONE.width, PHONE.height]);
@@ -82,6 +83,7 @@ test('on a phone the bar of the home and the navigation are there as the app tha
 
   await apps.tab('Ships').click();
   await expect(shell.homeHead).toHaveCount(0);
+  await expect(shell.usage).toHaveCount(0);
   await expect(apps.tabs).toBeVisible();
   await page.goBack();
   await expect(shell.homeHead).toBeVisible();

@@ -1,6 +1,7 @@
 /**
- * What every address has around its screen: the bar over it, off a phone the top bar with the navigation and the gold
- * bar's badges, on one the gold bar's lines and the head of the home, where the app asks for that; and on a phone the
+ * What every address has around its screen: the offer of this browser's notifications over all of it, until it is
+ * answered; the bar, off a phone the top bar with the navigation, the gold bar's badges and the usage ring, on one the
+ * gold bar's lines and the head of the home with the ring, where the app asks for that; and on a phone the
  * navigation's tab line at the foot, unless the app has none there. The screen is an app's, in a frame of its own, or one
  * of the page's. At a first sign-in the handle step stands in the screen's place (F137), on a phone under the home's
  * head: no app's frame is made before it, and nothing that Core has of the apps shows. It starts anew as the window
@@ -22,6 +23,7 @@
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { usePhone } from 'pilot-ui';
 import { HandleStep } from '@/components/people/handle-step';
 import { AppFrameView } from '@/components/shell/app-frame';
@@ -34,6 +36,10 @@ import { BarEntries, PhoneEntries } from '@/components/shell/entries';
 import { GoldBadges, GoldBar } from '@/components/shell/gold-bar';
 import { KeysList } from '@/components/shell/keys-list';
 import { NoAnswer } from '@/components/shell/no-answer';
+import { useSignOut } from '@/exceptions/device-notifications';
+import { NotificationsOffer } from '@/exceptions/notifications-offer';
+import { AgentsUsageRing } from '@/exceptions/usage-ring';
+import { useAgentsUsageTold } from '@/exceptions/use-usage-told';
 import { useAppToasts } from '@/hooks/use-app-toasts';
 import { useConditionPress } from '@/hooks/use-condition-press';
 import { useEntryPress } from '@/hooks/use-entry-press';
@@ -49,7 +55,6 @@ import { browserHistory, usePlace } from '@/lib/address';
 import { ownCallSlow } from '@/lib/api/fetch-extensions';
 import { allPages } from '@/lib/app-frames';
 import { ENTRIES, entryAt, type Entry } from '@/lib/apps';
-import { signOut } from '@/lib/auth-redirect';
 import { pageStream } from '@/lib/event-stream';
 import { keyboardUp } from '@/lib/keyboard';
 import { useKeysListKey } from '@/lib/keys';
@@ -73,11 +78,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const stream = useSyncExternalStore(pageStream.state.onChange, pageStream.state.read);
   const slow = useSyncExternalStore(ownCallSlow.onChange, ownCallSlow.read);
   const keyboard = useSyncExternalStore(keyboardUp.onChange, keyboardUp.read);
+  const queryClient = useQueryClient();
   useNewerVersion();
   useOwedReload({
     of: 'page',
     isOwed: useSyncExternalStore(pageReload.isOwed.onChange, pageReload.isOwed.read),
-    hold: (returning) => reloadHold(allPages(), isAnySaving(), returning),
+    hold: (returning) => reloadHold(allPages(), isAnySaving() || queryClient.isMutating() > 0, returning),
     reload: pageReload.reload,
   });
   const { dots, conditions } = useStanding(self?.handle ?? null);
@@ -85,9 +91,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const openProfile = () => {
     if (!isProfile(href)) browserHistory.push(PROFILE, phone ? OVER_HOME : {});
   };
+  const signOut = useSignOut();
   const menu = self && <AvatarMenu self={self} onProfile={openProfile} onSignOut={signOut} />;
   const newcomer = self !== undefined && !isPerson(self);
   const person = self !== undefined && !newcomer;
+  const ring = person && <AgentsUsageRing />;
   const { shown } = frames;
   const { title, navigation = true, homeBar = false, dialog = false } = shown?.wants ?? {};
   usePageTitle(title);
@@ -97,15 +105,17 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <>
       <OwnPart under={dialog}>
+        {self && isPerson(self) && <NotificationsOffer handle={self.handle} />}
         {!phone && (
           <TopBar
             entries={person && <BarEntries entries={ENTRIES} current={current} dots={dots} onGo={go} addressOf={lastPlaceIn} />}
             badges={<GoldBadges {...gold} />}
+            ring={ring}
             menu={menu}
           />
         )}
         {phone && person && <GoldBar {...gold} />}
-        {phone && (newcomer || homeBar) && <HomeHead menu={menu} />}
+        {phone && (newcomer || homeBar) && <HomeHead ring={ring} menu={menu} />}
       </OwnPart>
       {newcomer && <HandleStep key={phone ? 'on a phone' : 'off a phone'} self={self} />}
       {person && (
@@ -140,6 +150,7 @@ interface ScreenProps {
 function Screen({ frames, self, children }: ScreenProps) {
   const { all, shown } = frames;
   const toasts = useAppToasts();
+  useAgentsUsageTold();
   const screen = useRef<HTMLElement>(null);
   const seen = shown?.standing === 'open';
   useFocusPlace(screen, seen ? `${shown.app.name}, ${shown.attempt}` : 'the page’s own');

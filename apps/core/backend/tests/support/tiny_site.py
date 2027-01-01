@@ -25,6 +25,10 @@ of that, it answers four calls more:
 
 The harbour's radar, `/radar/`, is a page of its own and no part of the shell, as the list says.
 
+Nothing of today's app runs here, for which the shell has a few things of its own. So whoever calls
+`/api/projects/` finds nothing there, and can be made to find it away by `PUT /testing/projects`,
+`not` or `late`.
+
 Each app's page has a version, which its page server names at `/ui/<app>/version.json` too.
 `POST /testing/<app>/release` is the next one of it, as after a build of the app alone.
 
@@ -44,7 +48,7 @@ from typing import Literal, get_args
 from uuid import UUID
 
 import httpx
-from flask import Flask, Response, jsonify, request, send_from_directory
+from flask import Flask, Response, abort, jsonify, request, send_from_directory
 from pilot_core_client.core import Core
 from pilot_core_client.kept import KeptCheck, KeptToken
 from pilot_core_client.people import UserSchema
@@ -233,6 +237,12 @@ def tiny_site(page: Path, harbour: Harbour) -> Flask:
         if path == "version.json":
             return jsonify(version=versions[app])
         return Response(_PAGE.format(app=app, version=versions[app], answers=answers))
+
+    @site.route("/api/projects/<path:_>", methods=["GET", "POST", "PUT", "DELETE"])
+    def todays_app(_: str) -> Response:
+        if manners.of("projects") == "not":
+            return Response(_AWAY, status=502)
+        abort(404)
 
     @site.get("/radar/")
     def its_radar() -> str:

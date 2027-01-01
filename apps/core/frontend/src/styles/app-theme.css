@@ -1,6 +1,7 @@
 /**
  * The page's styles over the template's: the library's (pilot-ui's styles.css), which has the colours, the type
- * and the shared parts, and over them each component folder's own, with the lengths of the page's layout.
+ * and the shared parts, and over them each component folder's own, with the lengths of the page's layout, and last
+ * those of what it shows of another app (src/exceptions/).
  * App-owned: copier writes it once and never updates it.
  *
  * The theme is the page's `data-theme`, set before the first render (src/lib/look.ts). The library's tokens are
@@ -11,6 +12,7 @@
 @import "../components/shell/shell.css";
 @import "../components/shell/gold-bar.css";
 @import "../components/people/people.css";
+@import "../exceptions/exceptions.css";
 
 :root {
   --topbar: 56px;

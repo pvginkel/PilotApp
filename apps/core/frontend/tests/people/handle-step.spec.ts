@@ -13,7 +13,17 @@ const DESK = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 800 };
 
 test.describe('The handle step', () => {
-  test('Enter chooses the handle, by which the page opens at the address asked for, the app’s frame not made before', { tag: ['@core', '@wire'] }, async ({ page, people, shell, handleStep, apps }) => {
+  test('Enter chooses the handle, by which the page opens at the address asked for, the app’s frame not made before, nor anything asked of today’s app', { tag: ['@core', '@wire'] }, async ({
+    page,
+    people,
+    shell,
+    handleStep,
+    apps,
+  }) => {
+    const ofProjects: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith('/api/projects/')) ofProjects.push(request.url());
+    });
     await people.firstSignIn({ name: 'Ada Lovelace' });
     await shell.open('/harbour?at=camp#tent-2');
     await expect(handleStep.field).toHaveValue('ada');
@@ -21,6 +31,8 @@ test.describe('The handle step', () => {
     await expect(shell.avatar).not.toHaveAttribute('data-colour');
     await expect(page.locator('iframe')).toHaveCount(0);
     await expect(apps.entries).toHaveCount(0);
+    await expect(shell.usage).toHaveCount(0);
+    expect(ofProjects).toEqual([]);
 
     const handle = makeUnique('ada', 8);
     await handleStep.field.fill(handle);
@@ -32,6 +44,7 @@ test.describe('The handle step', () => {
     await expect(page).toHaveURL('/harbour?at=camp#tent-2');
     await expect(apps.harbour.address).toHaveText('/harbour?at=camp#tent-2');
     await expect(apps.entry('Harbour')).toBeVisible();
+    await expect(shell.usage).toBeVisible();
 
     // Fixed once chosen: the next sign-in opens the page.
     await shell.open();
@@ -68,6 +81,7 @@ test.describe('The handle step', () => {
     await shell.open();
     await expect(shell.topBar).toHaveCount(0);
     await expect(shell.homeHead).toBeVisible();
+    await expect(shell.usage).toHaveCount(0);
 
     // It starts anew as the window crosses a phone's width, under the bar that it then has.
     await expect(handleStep.field).toHaveValue('ada');
@@ -83,11 +97,15 @@ test.describe('The handle step', () => {
       await expect(handleStep.field).toBeFocused();
     }
 
+    // The app, which has the head there again at its home, comes only once it was seen to go.
+    await apps.answers('harbour', 'late');
     await handleStep.field.fill(makeUnique('p', 8));
     await handleStep.choose.click();
     await expect(handleStep.root).toHaveCount(0);
     await expect(shell.homeHead).toHaveCount(0);
+    await apps.answers('harbour', 'well');
     await expect(apps.harbour.name).toBeVisible();
+    await expect(shell.homeHead.getByTestId('shell.usage')).toBeVisible();
     await expect(apps.tabs).toBeVisible();
   });
 });

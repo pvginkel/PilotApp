@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { waitForUiState, waitTestEvent } from '../helpers';
 
-/** What the page has around every screen: the bar in its two forms, with the avatar and its menu, the gold bar, and the sign-in's screens. */
+/** What the page has around every screen: the bar in its two forms, with the usage ring, the avatar and its menu, the gold bar, and the sign-in's screens. */
 export class ShellPage {
   readonly topBar: Locator;
   /** On a phone, the head of its home. */
@@ -24,6 +24,11 @@ export class ShellPage {
   /** The whole line of a condition, and its button, in the popover or the flyout that is open. */
   readonly goldText: Locator;
   readonly goldButton: Locator;
+  /** The usage ring, and the popover that it opens. */
+  readonly usage: Locator;
+  readonly usagePopover: Locator;
+  /** The offer of this browser's notifications. */
+  readonly offer: Locator;
   /** The list of keys. */
   readonly keys: Locator;
   /** What lies over the page's own parts while a modal dialog of an app's is open. */
@@ -52,6 +57,9 @@ export class ShellPage {
     this.goldFlyout = page.getByTestId('shell.gold-bar.popover');
     this.goldText = page.getByTestId('shell.gold-line.text');
     this.goldButton = page.getByTestId('shell.gold-line.button');
+    this.usage = page.getByTestId('shell.usage');
+    this.usagePopover = page.getByTestId('shell.usage.popover');
+    this.offer = page.getByTestId('shell.notifications-offer');
     this.keys = page.getByTestId('shell.keys');
     this.dimmed = page.getByTestId('shell.dimmed');
     this.connection = page.getByTestId('shell.connection');

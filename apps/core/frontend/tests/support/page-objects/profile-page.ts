@@ -2,12 +2,15 @@ import type { Locator, Page } from '@playwright/test';
 import type { FormTestEvent } from '@/lib/test/test-events';
 import { waitTestEvent } from '../helpers';
 
-/** The profile page (F134): the person and their handle, the alarms switch, and what Enter does in each chat; on a phone its arrow back. */
+/** The profile page (F134): the person and their handle, its switches, and on a phone its arrow back. */
 export class ProfilePage {
   readonly root: Locator;
   readonly name: Locator;
   readonly handle: Locator;
+  /** This browser's notifications. */
+  readonly device: Locator;
   readonly alarms: Locator;
+  readonly joinCalls: Locator;
   /** Enter in the chat of a project or a draft, and in Chat. */
   readonly enterInProjects: Locator;
   readonly enterInChat: Locator;
@@ -17,7 +20,9 @@ export class ProfilePage {
     this.root = page.getByTestId('profile');
     this.name = page.getByTestId('profile.name');
     this.handle = page.getByTestId('profile.handle');
+    this.device = page.getByTestId('profile.device');
     this.alarms = page.getByTestId('profile.alarms');
+    this.joinCalls = page.getByTestId('profile.join-calls');
     this.enterInProjects = page.getByTestId('profile.enter.project');
     this.enterInChat = page.getByTestId('profile.enter.chat');
     this.back = page.getByTestId('shell.back');

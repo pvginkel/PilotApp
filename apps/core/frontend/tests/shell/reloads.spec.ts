@@ -11,7 +11,7 @@
 import type { Page } from '@playwright/test';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { expect, test } from '../support/fixtures';
-import { waitTestEvent } from '../support/helpers';
+import { expectConsoleError, waitTestEvent } from '../support/helpers';
 
 const DESK = { width: 1280, height: 720 };
 
@@ -129,6 +129,28 @@ test('a newer version of the page has all of it loaded again, once no app would 
   await apps.entry('Lighthouse').click();
   await apps.areAt('lighthouse', '/lighthouse');
   expect(loaded).toEqual({ page: 1, harbour: 1, lighthouse: 1 });
+});
+
+test('a newer version of the page waits while the page writes something that holds no press, as Sign out taking the browser off the notifications', { tag: '@flow' }, async ({ page, people, shell, apps, device, pageServer }) => {
+  await expectConsoleError(page, /502/);
+  await device.hasSubscription('https://push.example/ada');
+  await people.signIn();
+  await shell.open('/harbour');
+  await apps.areAt('harbour', '/harbour');
+  await apps.answers('projects', 'late');
+  const loaded = loads(page);
+  const deleting = page.waitForRequest((request) => request.method() === 'DELETE');
+  await shell.user.click();
+  await shell.signOut.click();
+  await deleting;
+
+  await pageServer.release();
+  await apps.roll();
+  await held(page, 'page', 'saving');
+  expect(loaded.page).toBe(0);
+  await apps.answers('projects', 'not');
+  await expect.poll(() => loaded.page).toBe(1);
+  await apps.areAt('harbour', '/harbour');
 });
 
 test.describe('An app that says things of another version', () => {

@@ -1,0 +1,12 @@
+/* What the page shows of today's app, by the looks that this page doesn't have already. */
+@import "pilot-agents-ui/styles.css";
+
+@layer components {
+  /* The usage ring's place, 10px before the avatar in the top bar and in the home's head alike. */
+  .topbar .usage-wrap { margin-right: -6px; }
+
+  /* The offer of this browser's notifications (notifications-offer.tsx): a gold line of its own across the full
+     width of the page's top, over the top bar or a phone's conditions. */
+  .notifications-offer { flex: none; }
+  .notifications-offer .gold-line { padding: 8px 14px 8px 18px; border-bottom: 1px solid hsl(var(--gold-edge)); }
+}

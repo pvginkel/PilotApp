@@ -1,22 +1,29 @@
 /**
- * What the profile page (F134) shows: who the person is and their handle, shown and not editable (F137), the alarms
- * switch (F142.1), which is theirs on every browser, and what Enter does in a chat in this one, an app's setting that
- * the page has (enter-switches.tsx).
+ * What the profile page (F134) shows: who the person is and their handle, shown and not editable (F137), and the alarms
+ * switch (F142.1), which is theirs on every browser. The rest are today's app's, and the page has them (src/exceptions/):
+ * this browser's notifications, *Join projects started on my behalf*, and what Enter does in a chat in this browser.
  */
 
 import { useRef } from 'react';
 import { Avatar, ScrollBar, usePress } from 'pilot-ui';
 import { ProfileSwitch } from '@/components/people/profile-switch';
+import type { DeviceNotifications } from '@/exceptions/device-notifications';
+import { DeviceRow } from '@/exceptions/device-row';
 import { EnterSwitches } from '@/exceptions/enter-switches';
+import { JoinCallsRow } from '@/exceptions/join-calls-row';
+import type { JoinCalls } from '@/exceptions/use-join-calls';
 import type { KnownPerson } from '@/hooks/use-self';
 
 interface ProfilePageProps {
   person: KnownPerson;
   /** Turns the alarms switch; settles once the person is read again, or the turn is refused. */
   onTurnAlarms: (on: boolean) => Promise<void>;
+  /** This browser's notifications, for the person. */
+  device: DeviceNotifications;
+  joinCalls: JoinCalls;
 }
 
-export function ProfilePage({ person, onTurnAlarms }: ProfilePageProps) {
+export function ProfilePage({ person, onTurnAlarms, device, joinCalls }: ProfilePageProps) {
   const page = useRef<HTMLDivElement>(null);
   const press = usePress();
   return (
@@ -36,6 +43,7 @@ export function ProfilePage({ person, onTurnAlarms }: ProfilePageProps) {
               </span>
               <p>The short name that stands for you in Pilot&rsquo;s files. It cannot be changed.</p>
             </dd>
+            <DeviceRow {...device} />
             <dt>Alarms</dt>
             <dd>
               <ProfileSwitch
@@ -46,6 +54,7 @@ export function ProfilePage({ person, onTurnAlarms }: ProfilePageProps) {
                 testId="profile.alarms"
               />
             </dd>
+            <JoinCallsRow {...joinCalls} />
             <EnterSwitches />
           </dl>
         </section>

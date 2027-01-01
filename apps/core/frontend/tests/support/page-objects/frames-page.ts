@@ -159,8 +159,8 @@ export class FramesPage {
     );
   }
 
-  /** From here on an app's servers answer so (apps/core/backend/tests/support/tiny_site.py). */
-  async answers(app: App, answers: Answers): Promise<void> {
+  /** From here on an app's servers answer so (apps/core/backend/tests/support/tiny_site.py), or what stands for today's app's. */
+  async answers(app: App | 'projects', answers: Answers): Promise<void> {
     const response = await this.page.request.put(`${this.siteUrl}/testing/${app}`, { data: { answers } });
     expect(response.status()).toBe(204);
   }
@@ -205,6 +205,7 @@ export class FramesPage {
   async clearUp(): Promise<void> {
     await this.answers('harbour', 'well');
     await this.answers('lighthouse', 'well');
+    await this.answers('projects', 'well');
     if (this.hasWeather) await this.haveWeather();
   }
 }

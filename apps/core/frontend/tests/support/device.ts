@@ -39,6 +39,13 @@ export class Device {
 
   constructor(private readonly page: Page) {}
 
+  /** From the next load on the browser says that it has a push subscription of this endpoint: no push service can be had here. */
+  async hasSubscription(endpoint: string): Promise<void> {
+    await this.page.addInitScript((endpoint) => {
+      PushManager.prototype.getSubscription = () => Promise.resolve({ endpoint, unsubscribe: () => Promise.resolve(true) } as unknown as PushSubscription);
+    }, endpoint);
+  }
+
   /** Resolves once the service worker controls the page. */
   async controlled(): Promise<void> {
     await this.page.evaluate(async () => {

@@ -11,7 +11,11 @@ import { expect, onTestFinished, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import { LOOK, SIZE, startLook, THEME } from '@/lib/look';
 
-const kept = () => JSON.parse(localStorage.getItem('pilot.shell')!) as unknown;
+/** The two as the page's entry has them, beside what else it keeps. */
+const kept = () => {
+  const { theme, size } = JSON.parse(localStorage.getItem('pilot.shell')!) as Record<string, unknown>;
+  return { theme, size };
+};
 const keep = (saved: unknown) => localStorage.setItem('pilot.shell', JSON.stringify(saved));
 
 /** The page's own theme and zoom. */
@@ -51,7 +55,8 @@ test('what an app keeps on the page’s origin is let be', () => {
   THEME.keep('system');
   expect(kept()).toEqual({ theme: 'system', size: 3 });
   expect(stands()).toEqual(['light', String(32 / 30)]);
-  expect({ ...localStorage }).toEqual({ ...theirs, 'pilot.shell': JSON.stringify(kept()) });
+  localStorage.removeItem('pilot.shell');
+  expect({ ...localStorage }).toEqual(theirs);
 });
 
 test('the apps are told of the theme as it is drawn, the system’s too, and of the size as it was picked', async () => {
