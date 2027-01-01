@@ -85,6 +85,30 @@ class AppRun:
         )
         self.end()
 
+    @contextmanager
+    def ended_at(
+        self, owner: Any, call: str, *, behind: bool = False
+    ) -> Iterator[None]:
+        """The app ends at the first `call`, a method's name, that is made of `owner` from
+        here on: as it is made, or right `behind` what it did, whose answer nobody gets."""
+        made = getattr(owner, call)
+
+        def ends(*args: Any, **kwargs: Any) -> Any:
+            if behind:
+                made(*args, **kwargs)
+            self._end_here()
+            self._give_up()
+
+        setattr(owner, call, ends)
+        try:
+            yield
+        except AppEnded:
+            pass
+        assert self._over.wait(WAIT_SECONDS), (
+            f"the app made no {call} in {WAIT_SECONDS} s"
+        )
+        self.end()
+
     def end(self) -> None:
         """End the app at once, wherever it is."""
         self._end_here()

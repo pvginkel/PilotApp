@@ -1,7 +1,8 @@
-"""A call to Agents that gets no answer, as a test causes it at the call. The real
-Agents runs, and nothing stands in for it (D426)."""
+"""A call to Agents that gets no answer, or something that happens before its caller has the
+answer, as a test causes it at the call. The real Agents runs, and nothing stands in for it
+(D426)."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -54,3 +55,27 @@ def unanswered(
         yield lost
     finally:
         delattr(agents, call)
+
+
+@contextmanager
+def behind(
+    container: ServiceContainer, call: str, act: Callable[[], None]
+) -> Iterator[None]:
+    """While it is open, `act` is done once behind the first `call`, a method's name, that
+    ``container``'s Agents answers, before whoever made it goes on."""
+    agents: Agents = container.agents()
+    made = getattr(agents, call)
+    pending = [act]
+
+    def answered(*args: Any, **kwargs: Any) -> Any:
+        answer = made(*args, **kwargs)
+        if pending:
+            pending.pop()()
+        return answer
+
+    setattr(agents, call, answered)
+    try:
+        yield
+    finally:
+        delattr(agents, call)
+    assert not pending, f"{call} was never made"
