@@ -129,8 +129,10 @@ it](shell.md#a-connection-that-is-down-or-slow). A call that takes its time by d
 - **`saving(underWay)` says whether a write of the app's is under way**, by a press or by none, each time that
   this changes. It holds back [a reload](shell.md#reloads-and-versions) that would take the page, and no press.
 - **`reload()` has the app's page loaded again**, once that takes nothing from the person. An app watches its
-  own version and asks once for each new one, or it would be loaded again and again. Nothing holds back a page
-  that loads itself again.
+  own version and asks once for each new one, or it would be loaded again and again.
+- **Nothing holds back a page that loads itself again**, by `location.reload()`. The shell [hides
+  it](shell.md#the-frames) until it has connected again, at its place, and its `arrival()` says there what it
+  said before.
 
 ## The words and their version
 

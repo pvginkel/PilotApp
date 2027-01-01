@@ -85,14 +85,18 @@ Agents' library
 - **Nobody sees a page in a frame before the app has connected and said what it wants of the shell.** Until then
   the frame is there at its full size and can't be seen, also where the person went on to another app meanwhile,
   since a page that opens with no size takes itself for a phone's.
+- **A page that goes out of its frame by itself is out of sight from that moment on**, as one that the browser's
+  menu loads again there. Whatever comes in its place has to connect before anybody sees it, as the first did.
 - **An app that hasn't done so within five seconds counts as one that doesn't answer**, whatever page the frame
-  got, as the page server's error where the app is away. The bar and the navigation stay (D507). In the app's
-  place stands "Harbour doesn't answer", by its title, and "Pilot tries again until it does." A new frame takes
-  the place of the old one 1, 2, 4 and then every 5 seconds after its page has loaded, or after 30 seconds where
-  none came, until the app answers. It opens at the address of that moment, and nobody has to press anything.
+  got, as the page server's error where the app is away. The seconds begin anew once that page has loaded. The
+  bar and the navigation stay (D507). In the app's place stands "Harbour doesn't answer", by its title, and
+  "Pilot tries again until it does." A new frame takes the place of the old one a second later, and the next
+  ones 2, 4 and then every 5 seconds after the page before has loaded, or after 30 seconds where none came,
+  until the app answers. It opens at the address of that moment, and nobody has to press anything.
 - **What a page in a frame has asked for goes with it.** Where the app's page is loaded again in the same frame,
-  or another frame takes its place, its channels, its wishes, its dialog and its presses are gone, and the new
-  page connects as a new one. Its toasts stay.
+  or another frame takes its place, its wishes, its dialog and its presses are gone at once, so that no dialog
+  of a page that is gone keeps the shell dark. The new page connects as a new one, and asks for its channels
+  anew. Its toasts stay.
 
 ## What an app has of the shell's page
 
@@ -131,8 +135,9 @@ names no other time.
   commit of Pilot's (D506).
 
 **At a first sign-in the shell asks for the handle** (`src/components/people/handle-step.tsx`), under the bar,
-and on a phone under the home's head. Until the person [has one](people.md#a-persons-calls) no frame is made,
-and neither the navigation nor Profile is there.
+and on a phone under the home's head. The step starts anew as the window crosses a phone's width, without what
+was typed. Until the person [has a handle](people.md#a-persons-calls) no frame is made, and neither the
+navigation nor Profile is there.
 
 ## The profile page
 
