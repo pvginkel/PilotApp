@@ -1,4 +1,4 @@
-"""Agents' rows of the leases: how a holder's list is taken.
+"""Agents' rows of the leases: how a holder's list is taken, and which an environment has.
 
 An app has registrations of its own, which are the truth, and sends the whole list of them,
 one list after the other. The rows here are the copy: whatever a list has is there behind
@@ -24,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.agents.lease_answers import LeasesAnswer, ListedLease
+from app.agents.lease_answers import EnvironmentLease, LeasesAnswer, ListedLease
 from app.agents.models import Environment, Lease, LeaseHolder
 
 logger = logging.getLogger(__name__)
@@ -82,6 +82,16 @@ def take_list(
         leases={lease.id: lease.environment_id for lease in taken},
         left_out=frozenset(left_out),
     )
+
+
+def leases_on(db: Session, env_id: str) -> tuple[EnvironmentLease, ...]:
+    """The leases on the environment, whoever holds them, the one placed first first."""
+    rows = db.execute(
+        select(Lease.holder, Lease.held_for, Lease.reason, Lease.strength, Lease.since)
+        .where(Lease.environment_id == env_id)
+        .order_by(Lease.since, Lease.id)
+    )
+    return tuple(EnvironmentLease(*row) for row in rows)
 
 
 def _is_the_newest(db: Session, holder: str, number: int) -> bool:

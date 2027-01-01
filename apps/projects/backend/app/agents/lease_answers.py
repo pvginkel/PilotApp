@@ -1,4 +1,5 @@
-"""What an app tells Agents of its leases, and what Agents answers to it."""
+"""What an app tells Agents of its leases, what Agents answers to it, and what an answer on
+an environment has of the leases there."""
 
 import uuid
 from datetime import datetime
@@ -41,6 +42,18 @@ class ListedLease(NamedTuple):
     environment_name: str | None = None
     """For one from the pool: what its environment is to be named after, None for no
     name."""
+
+
+class EnvironmentLease(NamedTuple):
+    """A lease that an environment has, by its holder's last list."""
+
+    holder: str
+    """The app that holds it."""
+    held_for: str
+    """The holder's own name for what it is for, which nobody else can read."""
+    reason: str
+    strength: LeaseStrength
+    since: datetime
 
 
 class LeasesAnswer(NamedTuple):

@@ -31,6 +31,7 @@ from app.agents.environment_answers import (
     EnvironmentAnswer,
     ToldEnvironment,
 )
+from app.agents.lease_rows import leases_on
 from app.agents.models import EVENTS, Environment
 
 _CHANGED = "agents_environments_changed"
@@ -149,7 +150,9 @@ def as_it_is(db: Session, env_id: str) -> EnvironmentAnswer | None:
     # it.
     as_of = EVENTS.up_to(db)
     told = next(_told(db, [env_id]), None)
-    return None if told is None else EnvironmentAnswer(told, as_of)
+    if told is None:
+        return None
+    return EnvironmentAnswer(told, as_of, leases_on(db, env_id))
 
 
 def told_of(db: Session, env_ids: Iterable[str]) -> dict[str, ToldEnvironment]:

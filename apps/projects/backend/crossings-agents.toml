@@ -62,7 +62,6 @@ wiring = [
 outside_imports_agents = [
     "app.services.environment_store_refresh -> app.agents.controller_environments",
     "app.services.environment_store_refresh -> app.agents.environment_upkeep",
-    "app.services.environment_warnings -> app.agents.environment_free",
     "app.services.relay_send -> app.agents.environment_service",
     "app.services.session_start_held -> app.agents.environment_pool",
     "app.services.session_start_held -> app.agents.environment_service",

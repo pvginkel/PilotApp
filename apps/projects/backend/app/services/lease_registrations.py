@@ -84,6 +84,8 @@ STORE = "store"
 """What the store's lease is held for, and so is that of the store that the deployment
 names. A work item's is held for `work/<id>`, a chat's for `chat/<id>`."""
 
+_WORK = "work/"
+
 STORES_REASON = "Pilot runs in it"
 """Why the store is kept, in a line for a person."""
 
@@ -428,6 +430,14 @@ def for_a_chat(chat_id: uuid.UUID) -> str:
     return f"chat/{chat_id}"
 
 
+def work_held_for(held_for: str) -> uuid.UUID | None:
+    """The Work, a work item's or a job's, that a lease of this app's is held for; None
+    for a chat's lease and for the store's."""
+    if not held_for.startswith(_WORK):
+        return None
+    return uuid.UUID(held_for.removeprefix(_WORK))
+
+
 def _held_for(of: Need | LeaseRegistration) -> uuid.UUID | str | None:
     """What tells a registration from every other: its Work, its chat, or for the store its
     environment."""
@@ -440,7 +450,7 @@ def _is_a_stores(need: Need) -> bool:
 
 def _as_listed(row: LeaseRegistration) -> ListedLease:
     if row.work_id is not None:
-        held_for = f"work/{row.work_id}"
+        held_for = f"{_WORK}{row.work_id}"
     elif row.standalone_chat_id is not None:
         held_for = for_a_chat(row.standalone_chat_id)
     else:

@@ -653,7 +653,11 @@ class ProcessLayer(containers.DeclarativeContainer):
     )
     # The facts of Pilot's warnings on the popup's acts (F177.9, F177.13)
     environment_warnings = providers.Factory(
-        EnvironmentWarnings, db=db_session, environment_store=environment_store
+        EnvironmentWarnings,
+        db=db_session,
+        agents=agents,
+        lease_sender=lease_sender,
+        environment_store=environment_store,
     )
 
     # The Sessions' hubs, the live frames on the browsers' connections (design 2

@@ -6,6 +6,7 @@ from typing import Literal, NamedTuple
 from pydantic import BaseModel
 
 from app.agents.controller_shapes import EnvironmentStatus
+from app.agents.lease_answers import EnvironmentLease
 from app.core_exceptions import ExternalServiceException
 from app.services.controller_problems import ControllerProblem
 
@@ -41,6 +42,8 @@ class EnvironmentAnswer(NamedTuple):
     as_of: int
     """The number of the newest event when it was read. The environment was read behind
     it, so it has the change of every event up to this number."""
+    leases: tuple[EnvironmentLease, ...]
+    """What keeps it, the one placed first first. No event tells of these."""
 
 
 class FleetAnswer(NamedTuple):

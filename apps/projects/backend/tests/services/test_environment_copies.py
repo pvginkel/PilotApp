@@ -67,7 +67,7 @@ def _told(name: str, state: str = "running", env_id: str = ENV) -> ToldEnvironme
 def _by_an_answer(
     copies: EnvironmentCopies, db: DbSession, told: ToldEnvironment, number: int
 ) -> None:
-    copies.take(db, EnvironmentAnswer(told, number))
+    copies.take(db, EnvironmentAnswer(told, number, ()))
 
 
 def _by_an_event(
@@ -356,12 +356,12 @@ class TestAnAnswerToAnAct:
     ) -> None:
         add_environment(session, ENV, "Before", last_state="running")
 
-        copies.heard(session, EnvironmentAnswer(_told("After"), 8))
+        copies.heard(session, EnvironmentAnswer(_told("After"), 8, ()))
 
         assert _copy(session) == ("After", "example/Example", "running", 8)
 
     def test_it_makes_none(self, session: DbSession, copies: EnvironmentCopies) -> None:
-        copies.heard(session, EnvironmentAnswer(_told("Untouched"), 8))
+        copies.heard(session, EnvironmentAnswer(_told("Untouched"), 8, ()))
 
         assert _copy(session) is None
 

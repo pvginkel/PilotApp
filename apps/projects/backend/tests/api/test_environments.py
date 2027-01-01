@@ -26,6 +26,8 @@ from tests.support.environments import (
     agent_session,
     committed_column,
     environment_copy,
+    invented_project,
+    pool_environment,
     store_environment,
 )
 from tests.support.fake_controller import ControllerClient, ServedFakeController
@@ -589,6 +591,33 @@ class TestGetEnvironmentWarnings:
             "waiting": [],
             "store": True,
         }
+
+    def test_a_turn_that_has_just_begun_is_there(self, committed_app: Flask) -> None:
+        """On real commits: the list of the leases, Agents' answer and what the request
+        itself reads each have a transaction of their own, and the request leaves none
+        open to the next one on its thread."""
+        container: ServiceContainer = committed_app.container
+        with scoped_session(container) as db:
+            project = invented_project(db)
+            pool_environment(db, ENV)
+            run = agent_session(db, project, SessionState.STARTING)
+            container.record_service().place_work(project, run, "Renaming the badge")
+
+        client = committed_app.test_client()
+        answers = [client.get(f"{ENVIRONMENTS}/{ENV}/warnings") for _ in range(2)]
+
+        named = {"running": ["Renaming the badge"], "waiting": [], "store": False}
+        assert [answer.get_json() for answer in answers] == [named, named]
+
+    @no_answer
+    def test_with_no_answer_of_agents_the_read_fails(
+        self, client: FlaskClient, container: ServiceContainer, arrived: bool
+    ) -> None:
+        """So the popup asks no question that leaves the warnings out."""
+        with unanswered(container, "take_leases", arrived=arrived):
+            response = client.get(f"{ENVIRONMENTS}/{ENV}/warnings")
+
+        assert response.status_code == 502
 
     def test_one_pilot_never_touched_warns_of_nothing(
         self, client: FlaskClient

@@ -3,7 +3,9 @@ real HTTP: each on a file as KubeCoder's own route has it, in a stopped environm
 too, and KubeCoder's refusals and its silence as they are."""
 
 import hashlib
+import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -17,7 +19,10 @@ from app.agents.calls import (
     UNANSWERED,
     Agents,
     EnvironmentAnswer,
+    EnvironmentLease,
     FileContent,
+    LeaseStrength,
+    ListedLease,
     PersonStartFailed,
     StreamedEnvironment,
     StreamedSession,
@@ -180,6 +185,32 @@ class TestAgentsFiles:
         assert controller_outage.holds
 
 
+def _lease(
+    held_for: str,
+    *,
+    env_id: str | None = ENV,
+    hour: int = 9,
+    strength: LeaseStrength = LeaseStrength.KEPT_RUNNING,
+    repo: str | None = None,
+) -> ListedLease:
+    return ListedLease(
+        id=uuid.uuid4(),
+        held_for=held_for,
+        reason=f"The reason of {held_for}",
+        strength=strength,
+        since=datetime(2026, 12, 9, hour, tzinfo=UTC),
+        environment_id=env_id,
+        repo=repo,
+    )
+
+
+def _on_it(holder: str, lease: ListedLease) -> EnvironmentLease:
+    """What an answer on the environment has of the lease."""
+    return EnvironmentLease(
+        holder, lease.held_for, lease.reason, lease.strength, lease.since
+    )
+
+
 class TestAnEnvironment:
     """The calls on an environment as it is, each in transactions of its own."""
 
@@ -201,6 +232,26 @@ class TestAnEnvironment:
         )
         assert agents.known_environment(ENV) == answer
         assert fake_controller.calls == []
+
+    def test_its_answer_has_the_leases_on_it_whoever_holds_them(
+        self, agents: Agents, session: Session
+    ) -> None:
+        """Each as its holder's last list has it, the one placed first first."""
+        reported_environment(session, ENV)
+        reported_environment(session, "env-b")
+        assert agents.environment(ENV).leases == ()
+        ours, elsewhere = _lease("work/1", hour=11), _lease("work/2", env_id="env-b")
+        waits = _lease("work/3", env_id=None, repo="example/Example")
+        agents.take_leases("garden", 1, [ours, elsewhere, waits])
+        theirs = _lease("window/1", hour=10, strength=LeaseStrength.RESERVED)
+        agents.take_leases("code", 1, [theirs])
+
+        answer = agents.environment(ENV)
+
+        assert answer.leases == (_on_it("code", theirs), _on_it("garden", ours))
+        assert agents.known_environment(ENV) == answer
+        agents.take_leases("garden", 2, [])
+        assert agents.environment(ENV).leases == (_on_it("code", theirs),)
 
     def test_one_that_it_has_not_is_asked_for_once_and_told_of(
         self, agents: Agents, session: Session, fake_controller: ServedFakeController
@@ -382,6 +433,31 @@ class TestSettling:
 
         [told] = session.scalars(select(EVENTS.table.c.id)).all()
         assert told > answer.as_of
+
+    def test_it_has_the_leases_as_they_are_at_the_waits_end(
+        self,
+        agents: Agents,
+        session: Session,
+        container: ServiceContainer,
+        fake_controller: ServedFakeController,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        reported_environment(session, ENV)
+        fake_controller.add_environment(ENV, status="starting")
+        client = container.controller_environments()
+        read = client.get_environment
+        lease = _lease("work/1")
+
+        def leased_meanwhile(env_id: str, **wait: Any) -> ControllerEnvironment:
+            report: ControllerEnvironment = read(env_id, **wait)
+            agents.take_leases("garden", 1, [lease])
+            return report
+
+        monkeypatch.setattr(client, "get_environment", leased_meanwhile)
+
+        answer = agents.settling_environment(ENV, 1)
+
+        assert answer.leases == (_on_it("garden", lease),)
 
     def test_with_a_time_it_waits_until_it_has_come_to_rest(
         self, agents: Agents, fake_controller: ServedFakeController

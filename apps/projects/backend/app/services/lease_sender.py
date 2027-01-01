@@ -9,8 +9,9 @@ time.
 
 A change only asks for a list, and never waits for it. **What needs its lease before it goes
 on sends the list by itself** and has the answer: the start of a Session (`have_lease_on`),
-and a message to a chat's open run (`have_lease_ahead`). Two lists can then be on their way
-at once, and Agents takes no older one behind a newer.
+and a message to a chat's open run (`have_lease_ahead`). So does what tells a person what the
+leases are for (`EnvironmentWarnings`). Two lists can then be on their way at once, and
+Agents takes no older one behind a newer.
 
 **A lease that Agents left out**, since it has none of the environment, ends the wait too.
 The environment is then asked for, and where KubeCoder has it, it is Agents' from there on
@@ -92,12 +93,22 @@ class LeaseSender:
 
     def send(self) -> LeasesAnswer:
         """Send the list as the record is now, and give the answer. Whoever calls it has no
-        transaction open.
+        transaction open, and is no request (`send_on`).
 
         Raises:
             ControllerUnreachable: Agents did not answer
         """
         return self._sent(self._registrations.bring_in_line())
+
+    def send_on(self, db: Session) -> LeasesAnswer:
+        """`send` for a request, whose session `db` is, with no transaction open: the step
+        is a transaction of that.
+
+        Raises:
+            ControllerUnreachable: Agents did not answer
+        """
+        _, answer = self._stepped(db)
+        return answer
 
     def have_lease_on(self, env_id: str | None) -> None:
         """Return once Agents has answered a list with what the record has now, for the
@@ -129,10 +140,16 @@ class LeaseSender:
     def _sent_ahead(
         self, db: Session, chat_id: uuid.UUID
     ) -> tuple[ListedLease | None, LeasesAnswer]:
-        listed = self._registrations.step(db, ahead_for=chat_id)
-        db.commit()
+        listed, answer = self._stepped(db, ahead_for=chat_id)
         leases = {lease.held_for: lease for lease in listed.leases}
-        return leases.get(for_a_chat(chat_id)), self._sent(listed)
+        return leases.get(for_a_chat(chat_id)), answer
+
+    def _stepped(
+        self, db: Session, ahead_for: uuid.UUID | None = None
+    ) -> tuple[LeaseList, LeasesAnswer]:
+        listed = self._registrations.step(db, ahead_for=ahead_for)
+        db.commit()
+        return listed, self._sent(listed)
 
     def _is_there_now(self, answer: LeasesAnswer, env_id: str | None) -> bool:
         """Whether Agents had none of the environment, so that a lease on it isn't among

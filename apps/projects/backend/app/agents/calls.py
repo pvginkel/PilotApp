@@ -42,8 +42,13 @@ from app.agents.fleet_shapes import (
     SetupOverall,
     SetupStepStatus,
 )
-from app.agents.lease_answers import LeasesAnswer, LeaseStrength, ListedLease
-from app.agents.lease_rows import take_list
+from app.agents.lease_answers import (
+    EnvironmentLease,
+    LeasesAnswer,
+    LeaseStrength,
+    ListedLease,
+)
+from app.agents.lease_rows import leases_on, take_list
 from app.agents.models import EVENTS
 from app.agents.repository_index_service import RepositoryIndex, RepositoryIndexService
 from app.services.controller_problems import ControllerUnreachable
@@ -68,6 +73,7 @@ __all__ = [
     "Agents",
     "EditorState",
     "EnvironmentAnswer",
+    "EnvironmentLease",
     "EnvironmentMode",
     "EnvironmentStatus",
     "FileContent",
@@ -101,9 +107,9 @@ class Agents:
     call again.
 
     A call on an environment has a transaction of its own, so it comes before its
-    caller's or behind the commit of that. Its answer has the environment as it is
-    and the number of the newest event, and a copy that is newer than that number
-    keeps what it has.
+    caller's or behind the commit of that. Its answer has the environment as it is,
+    with its leases, and the number of the newest event, and a copy that is newer than
+    that number keeps what it has.
 
     A file's path is absolute, under the environment's `/work`. A call on a file
     goes to KubeCoder alone, which reads and writes a stopped environment's files
@@ -160,6 +166,8 @@ class Agents:
         report = self._client().get_environment(
             env_id, wait="settled" if wait_ms else None, wait_ms=wait_ms
         )
+        with self._transaction() as db:
+            leases = leases_on(db, env_id)
         return EnvironmentAnswer(
             ToldEnvironment(
                 id=report.env_id,
@@ -168,6 +176,7 @@ class Agents:
                 state=report.status,
             ),
             as_of,
+            leases,
         )
 
     def last_said(self, env_id: str) -> StreamedEnvironment:
