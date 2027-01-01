@@ -4,11 +4,11 @@ Agents' events reach the copies, and an app that ends in between misses nothing.
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import Delete, Update, delete, select, update
 
 from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
-from app.models import Environment, StandaloneChatRun
+from app.models import FOLLOWED_APPS, Environment, StandaloneChatRun
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from tests.support.app_runs import AppRun, AppRuns
@@ -103,3 +103,32 @@ def test_a_stop_reaches_the_copy_and_the_session_there_once_the_app_is_back(
 
     wait_until(closed, "the chat's run closed")
     assert _copy(container) == ("Alpha", "stopped")
+
+
+@pytest.mark.parametrize(
+    "number",
+    [
+        pytest.param(delete(FOLLOWED_APPS.table), id="with-no-number"),
+        pytest.param(
+            update(FOLLOWED_APPS.table).values(last_event=1000), id="with-a-refused-one"
+        ),
+    ],
+)
+def test_an_app_that_begins_to_follow_has_each_copy_as_the_environment_stands(
+    app_runs: AppRuns, fake_controller: ServedFakeController, number: Delete | Update
+) -> None:
+    """The event of a change from before it begins is never given to it."""
+    fake_controller.add_environment(ENV, name="Alpha", status="running")
+    run = _start(app_runs, fake_controller)
+    wait_until(lambda: ENV in _agents(run.container), "the fleet's list")
+    run.container.environment_copies().touch(ENV)
+    with run.ended(behind="agents.environments"):
+        fake_controller.set_status(ENV, "stopped")
+    with run.on_its_own() as db:
+        db.execute(number)
+
+    # With no controller, so that nothing but Agents' rows can say how it stands.
+    container = app_runs.start().container
+
+    assert _agents(container) == {ENV: ("Alpha", "stopped")}
+    wait_until(lambda: _copy(container) == ("Alpha", "stopped"), "the copy")
