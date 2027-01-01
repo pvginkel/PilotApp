@@ -117,8 +117,9 @@ Any other slice goes on to step 3, and its criteria are settled on `pilot-dev`.
 
 The dev stack is today's app with Core's backend beside it, all in the `modern-app` tool container:
 
-- Core's backend on 3521, on the database `pilot_core` of the environment's PostgreSQL sidecar. It
-  has the Users. Core's page and its page server are not in the stack;
+- Core's backend on 3521, on the database `pilot_core` of the environment's PostgreSQL sidecar. It has the
+  Users. Core's page, [the shell](../apps/core/docs/shell.md), and its page server are not in the stack, and [a
+  command of its own](../apps/core/docs/shell-tests.md#looking-at-the-shell) starts the shell;
 - today's backend (Flask, debug mode) on 3501, which serves the SSE stream too, on the database
   `pilot` there. It has Core's address and follows it, so its Users are copies of Core's;
 - the Vite dev server on 3500, the page's address, which passes `/api/core/` on to Core's backend

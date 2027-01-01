@@ -94,11 +94,12 @@ with a `pyproject.toml` or a `package.json`, in the top-level `libs/` or in the 
 
 - **Which libraries it may take:** those of the top-level `libs/`,
   [`pilot-dsl`](../apps/projects/docs/block-dsl.md#the-package), [`pilot-platform`](events.md),
-  [`pilot-scenario`](../apps/projects/docs/collection.md#testing-it) and [`pilot-ui`](pilot-ui.md),
-  and those of the apps that it depends on by its line in `apps/dependencies.toml`, as today's app
-  takes Core's client package and [Agents' React library](../apps/agents/docs/pilot-agents-ui.md).
-  Each app has a line there, and no app depends on itself through others. A library is held to its
-  own folder in the same way, and a top-level one takes from no app.
+  [`pilot-scenario`](../apps/projects/docs/collection.md#testing-it) and [`pilot-ui`](pilot-ui.md), its own, as
+  Core's page takes [`pilot-core-frame`](../apps/core/docs/frame-library.md), and those of the apps that it
+  depends on by its line in `apps/dependencies.toml`, as today's app takes Core's client package and [Agents'
+  React library](../apps/agents/docs/pilot-agents-ui.md). Each app has a line there, and no app depends on
+  itself through others. A library is held to its own folder in the same way, and a top-level one takes from no
+  app.
 - **How it takes one:** by the library's name, never by a path into its folder, and only where the
   project that imports it names it, with the path to it, in its own `pyproject.toml` or
   `package.json`. The build reads there which apps to test when a library changes
@@ -161,18 +162,18 @@ that project, so it is fixed; an input validated at the boundary is not checked 
 Every change ships with a test. A feature without one is incomplete, and "verified by hand" is no
 substitute: the point of a test is that it runs again next time.
 
-`kc project test` is hermetic. It reaches no KubeCoder controller, no push service, no collector, no
-Claude session, no YouTrack and no GitHub: the server's jobs are tested against a fake controller, a
-fake sidecar and a fake push service, a conversation's reading against a fake collector, the
-editors' proxy against a fake editor, the block DSL as a pure library, and today's app's UI in two
-suites, its logic and its components in the frontend's unit suite
-([`unit-tests.md`](../apps/projects/docs/unit-tests.md)), with no backend and none faked, and what
-only the whole app shows in the Playwright suite, against the backend it boots per worker. Another
-app of Pilot's is never faked: both suites of today's app that need somebody signed in run [a real
-Core](suites.md#the-core-beside-a-suite), and only its Keycloak is a fake (D426), and the fleet's MCP
-server's suite runs [both apps](../apps/mcp/docs/server.md#testing-it) that it calls. It is green from
-any environment with no credentials. Checks that need the real fleet belong to the slice's
-Acceptance ([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
+`kc project test` is hermetic. It reaches no KubeCoder controller, no push service, no collector, no Claude
+session, no YouTrack and no GitHub: the server's jobs are tested against a fake controller, a fake sidecar and a
+fake push service, a conversation's reading against a fake collector, the editors' proxy against a fake editor,
+the block DSL as a pure library, and today's app's UI in two suites, its logic and its components in the
+frontend's unit suite ([`unit-tests.md`](../apps/projects/docs/unit-tests.md)), with no backend and none faked,
+and what only the whole app shows in the Playwright suite, against the backend it boots per worker. Core's page,
+[the shell](../apps/core/docs/shell-tests.md), has two suites of the same kind. Another app of Pilot's is never
+faked: both suites of today's app that need somebody signed in run [a real
+Core](suites.md#the-core-beside-a-suite), and only its Keycloak is a fake (D426), and the fleet's MCP server's
+suite runs [both apps](../apps/mcp/docs/server.md#testing-it) that it calls. It is green from any environment
+with no credentials. Checks that need the real fleet belong to the slice's Acceptance
+([`slice-test-plan.md`](slice-test-plan.md)), not to the suite.
 
 ## A behaviour is proven at the lowest layer that can show it
 

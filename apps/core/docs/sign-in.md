@@ -62,8 +62,32 @@ alone, and its answer says what became of it:
   one that was given or the one that came of it, never by what a token says of itself. The memory is
   this process's alone, and where a token lives less than twenty seconds, it is half that life. A
   failure is not remembered.
-- **When to ask is the page's to decide**, by `renew_in`, which `self` has too
-  ([today's page](../../projects/docs/sign-in.md#the-page-and-its-sign-in)).
+- **When to ask is the page's to decide**, by `renew_in`, which `self` has too: [the
+  shell's](#the-shell-and-its-sign-in), and [today's
+  page's](../../projects/docs/sign-in.md#the-page-and-its-sign-in), which asks for itself.
+
+## The shell and its sign-in
+
+**[The shell](shell.md) signs a person in and keeps them signed in, and no app in its frames does either**
+(D421). In this section a path that begins with `src/` counts from `apps/core/frontend/`.
+
+- **Who gets in** (`src/components/auth/auth-gate.tsx`). Nobody signed in is led to the form, and back to the
+  address that they asked for, with what is behind its `#`. An account without `editor` sees "No Access", with
+  Log Out the only thing to do. Where the read of who is signed in fails for another reason, the page says so,
+  with a Retry. An open page stays open where a later read alone fails.
+- **The shell renews the sign-in for as long as it is open, whether or not anybody uses it**
+  (`src/lib/sign-in.ts`, `src/lib/awake.ts`). It looks at the date every five seconds, and as the page wakes, by
+  the browser's words that it is in sight, runs again, is shown anew, has the focus or the network. So a page
+  that slept past the end renews at once. Each look goes as far ahead as the last one took, since a browser lets
+  a page out of sight look once a minute or not at all.
+- **A call that came too late**, answered `401`, waits for a renewal and is sent once more, its body with it.
+  All that wait share the one, the apps' calls among them: an app in a frame [asks the
+  shell](frame-library.md#a-call-to-the-apps-own-backend).
+- **While nobody can say whether the sign-in is good**, the page asks again after 1, 2, 4 and then every 5
+  seconds. What waits lies under [the tint](shell.md#a-connection-that-is-down-or-slow) once it has waited for
+  long.
+- **Only a refusal leads to the form**, Core's `401` to a renewal.
+- **Sign out** is in the avatar's menu, at the handle step too, and goes to Core's sign-out.
 
 ## What a sign-in is checked with
 
@@ -167,16 +191,18 @@ A test has it do what no caller can, under `/api/core/testing`:
 | `DELETE keycloak/sign-ins` | ends every sign-in, so that Keycloak refuses to renew any |
 | `POST keycloak/key` | has Keycloak sign with a new key |
 | `POST keycloak/services` `{client_id, client_secret, roles?, expires_in?}` | gives Keycloak a client that a service signs in as itself with |
+| `POST sse/outage` `{silent?}`, `DELETE sse/outage` | takes the pages' streams away, and gives them back ([`channels.md`](channels.md#testing-it)) |
 
 The fake's form has the fields Subject, Name, Email and Roles, and whoever fills it in is who they say.
 How else it is simpler than Keycloak is at the head of its module.
 
 ## Testing it
 
-`kc project test --project core:backend` runs the suite. A test takes the fixture `signing_core`, a Core
-with the sign-in on that answers over a port of its own (`backend/tests/support/signing_core.py`), whose
-`browser()` is somebody with no sign-in and `signed_in()` one who has. `tests/api/test_auth.py` pins the
-routes, `test_app_token.py` the call for a token, `test_oidc_hooks.py` the check of a caller,
-`tests/services/` the renewal, the read from Keycloak and what counts as a refusal, and
-`tests/test_config.py` what production asks for. The whole way with a browser, against a sign-in that
-runs out under an open page, is [today's app's suite's](../../projects/docs/sign-in.md#testing-it).
+`kc project test --project core:backend` runs the suite. A test takes the fixture `signing_core`, a Core with
+the sign-in on that answers over a port of its own (`backend/tests/support/signing_core.py`), whose `browser()`
+is somebody with no sign-in and `signed_in()` one who has. `tests/api/test_auth.py` pins the routes,
+`test_app_token.py` the call for a token, `test_oidc_hooks.py` the check of a caller, `tests/services/` the
+renewal, the read from Keycloak and what counts as a refusal, and `tests/test_config.py` what production asks
+for. The whole way with a browser, against a sign-in that runs out under an open page, is in
+`tests/shell/sign-in.spec.ts`, `auth-gate.spec.ts` and `late-calls.spec.ts` of [the shell's
+suite](shell-tests.md#the-browser-suite), and in [today's app's](../../projects/docs/sign-in.md#testing-it).

@@ -89,6 +89,27 @@ what the app answers to it are at `ConditionButtonSchema` in the package.
 and only where something changed, for badges to those people alone whose own did. Where Core ends between
 the two, the pages' streams end with it, and each page reads again once it is back.
 
+### What the shell draws
+
+**[The shell](shell.md) shows both from its load on, on every screen**, whichever app is in view and with no
+frame of it made (`apps/core/frontend/src/hooks/use-standing.ts`). It reads them as it opens, again once Core
+has its channels for the page, at each word on those, and each time [its stream](channels.md#the-shells-stream)
+is back.
+
+- **A badge is a dot at the entry of the navigation** whose [`badge.entry`](shell.md#the-list-of-the-apps) is
+  its word. A word that no entry has shows nowhere. The shell clears none, and a visit doesn't either: the app
+  hears that it is in view, and its backend sends a list without the badge.
+- **A condition is a badge in the top bar**, its icon and `words` with since when it holds, and on a phone a
+  line across the page's top without the time (`apps/core/frontend/src/components/shell/gold-bar.tsx`). Where
+  the bar is too short for all of them, each badge is its icon alone. The whole line, `title` with since when
+  and `detail`, is the badge's tooltip. A badge with a button opens a popover with the line and the button
+  instead, so that a stray press on the bar does nothing. So does each line on a phone.
+- **A moment is written by the clock, with its date where it isn't of today.**
+- **A press on the button** is a `POST` without a body to its address, with the sign-in of whoever presses, and
+  [one of all the presses that write](shell.md#the-focus-the-keys-and-the-presses). A toast says what the app
+  answers, `done` where it did it and its `error` where it refused. That address is the only one outside Core's
+  own API that the shell calls.
+
 ## The tables
 
 | Table | What a row is |
@@ -109,6 +130,8 @@ and `ConditionsService`, in `backend/app/services/`).
 In `backend/tests/`, `api/test_lists.py`, `test_badges.py` and `test_conditions.py` pin the routes, a Core that
 ends between the commit and the event among them. `services/test_badges_service.py`,
 `test_conditions_service.py` and `test_sources_service.py` pin what becomes of a list, and `models/` what the
-database holds. `test_tiny_app_lists.py` has the [tiny app](channels.md#testing-it) send its lists by the
-client package, while Core is away too. `support/lists.py` has lists for a test. The badges beside a move of
-the Users are in the suite of [the moves](../../../docs/data-moves.md).
+database holds. `test_tiny_app_lists.py` has the [tiny app](channels.md#testing-it) send its lists by the client
+package, while Core is away too. `support/lists.py` has lists for a test. How the shell draws what it reads is
+in `tests/shell/standing.spec.ts` and `gold-bar.spec.ts` of [its suite](shell-tests.md#the-browser-suite), and
+in the unit tests beside the gold bar and the navigation. The badges beside a move of the Users are in the suite
+of [the moves](../../../docs/data-moves.md).

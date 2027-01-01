@@ -302,9 +302,8 @@ components in `frontend/src/components/chats/`:
   (`chat-screen-popup.browser.test.tsx`), and the gone environment's picker as the window crosses a
   phone's width (`chat-screen-crossing.browser.test.tsx`).
 - **The tabs**: Chat's dot in the top bar and the tab marked there
-  (`src/components/shell/screen-nav.browser.test.tsx` and `screen-nav-shown.browser.test.tsx`), and the
-  home's tab line (`home-tabs.browser.test.tsx` beside them), its dot in
-  `src/components/shared/tab-line.browser.test.tsx`.
+  (`src/components/shell/screen-nav.browser.test.tsx` and `screen-nav-shown.browser.test.tsx`), and the home's
+  tab line (`home-tabs.browser.test.tsx` beside them), its dot in `pilot-ui`'s `tab-line.browser.test.tsx`.
 
 The divider itself, its bounds and its arrow keys are in
 `src/components/shared/list-divider.browser.test.tsx`, and the composer's box and a message's words

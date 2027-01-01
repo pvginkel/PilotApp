@@ -60,11 +60,12 @@ The databases stay as they are. This section goes once no environment has the ol
   `run-suite` orchestrator (`tools/suite_runner/`, CI's entry point to the apps' suites and the
   libraries'); the `Procfile.dev` dev stack and its `scripts/dev.py` launcher; the `Jenkinsfile`; and
   the `Jenkinsfile.architecture` that publishes the hand-authored model in `docs/architecture/`.
-- **`apps/core/`** — Core, the app that Pilot's other apps are to stand on: its `frontend/`, whose
-  nginx is the page server that Pilot's address leads to, passing the site on to today's app; its
-  `backend/`, on a database of its own, which has the Users and signs them in; `libs/client/`, its
-  client package (Python), which the other apps take by path; and its docs, in `docs/`. A path
-  into it is written from the root.
+- **`apps/core/`** — Core, the app that Pilot's other apps are to stand on: its `frontend/`, the shell,
+  a page that shows each app in a frame and that no address leads to, and whose nginx is the page server
+  that Pilot's address leads to, passing the site on to today's app; its `backend/`, on a database of its
+  own, which has the Users and signs them in; `libs/client/`, its client package (Python), which the
+  other apps take by path; `libs/frame/`, its library for an app's page in the shell's frame (TypeScript);
+  and its docs, in `docs/`. A path into it is written from the root.
 - **`apps/mcp/`** — the fleet's MCP server, `server/` (Python, uv), the image `pilot-tools`: a small
   service on no template, with no database and no page, whose tools call today's app; and its docs, in
   `docs/`.
@@ -149,8 +150,8 @@ template-owned file to add app behaviour; use the extension points instead:
 | Services each Playwright worker runs | `startAppServices()` in `apps/projects/frontend/tests/support/app-services-extensions.ts` |
 | Steps of the Playwright run's setup, and the seed databases of those services | `loadAppGlobalSetup()` and `loadAppSeeds()` in `apps/projects/frontend/tests/support/global-setup-extensions.ts` |
 
-Core has the same places under `apps/core/`, but no unit suite, and its screens' routes stand
-directly in `src/routes/`. The MCP server is on no template.
+Core has the same places under `apps/core/`, and its screens' routes stand directly in `src/routes/`.
+The MCP server is on no template.
 
 Template-owned code is improved in this repo, not in the template repos (D018): where the template
 gets something wrong, or does less well than the work needs, the file is changed here, with no need
@@ -259,7 +260,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`docs/deployment.md`](docs/deployment.md): the dev and prd stages and how a change reaches each.
 - [`docs/data-moves.md`](docs/data-moves.md): how data goes over from one app to another on a stage, and what to do where a database was set back.
 - [`docs/events.md`](docs/events.md): `pilot-platform`: how an app tells of a change, how another follows it, and when an event goes.
-- [`docs/pilot-ui.md`](docs/pilot-ui.md): `pilot-ui`, the shared React parts: how a project takes them and stays off an old copy, the colours and type, menus, dialogs, toasts, a time, Esc, and what measures a box.
+- [`docs/pilot-ui.md`](docs/pilot-ui.md): `pilot-ui`, the shared React parts: how a project takes them and stays off an old copy, the colours and type, the theme and the size, menus, dialogs, toasts, a phone's tab line, a time, Esc, the one press that writes, and what measures a box.
 - [`docs/health.md`](docs/health.md): a backend's checks and problems, and for how long it had no trouble.
 - [`apps/core/docs/api.md`](apps/core/docs/api.md): Core's API: its addresses, who may call a route and its two descriptions.
 - [`apps/core/docs/sign-in.md`](apps/core/docs/sign-in.md): the sign-in, which is Core's: Keycloak, the renewal, an app's own token and the test mode.
@@ -268,6 +269,10 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`apps/core/docs/channels.md`](apps/core/docs/channels.md): the channels, by which an app's backend tells the open pages at once of a change.
 - [`apps/core/docs/what-stands.md`](apps/core/docs/what-stands.md): the badges and the conditions, which the apps send Core as whole lists.
 - [`apps/core/docs/client-package.md`](apps/core/docs/client-package.md): Core's client package, by which another app checks a sign-in, calls Core and sends to the pages.
+- [`apps/core/docs/shell.md`](apps/core/docs/shell.md): the shell, Core's page: the list of the apps, their frames, the bars, the profile page, the focus and the reloads.
+- [`apps/core/docs/shell-address.md`](apps/core/docs/shell-address.md): the address bar and the browser's history under the shell, and a press on an entry of the navigation.
+- [`apps/core/docs/frame-library.md`](apps/core/docs/frame-library.md): `pilot-core-frame`, what an app's page does to stand in the shell's frame, and what the two say to each other.
+- [`apps/core/docs/shell-tests.md`](apps/core/docs/shell-tests.md): the shell's two suites, the tiny app in its frames, and the shell started by hand.
 - [`apps/agents/docs/pilot-agents-ui.md`](apps/agents/docs/pilot-agents-ui.md): Agents' React library: the usage ring and what a page hands it.
 - [`apps/mcp/docs/server.md`](apps/mcp/docs/server.md): the fleet's MCP server: its tools, how one calls today's app, what an agent is told where that goes wrong, its wait for Pilot, its suite.
 - [`apps/projects/docs/external-api.md`](apps/projects/docs/external-api.md): the app's external API: what the other apps and the tools call as a service, who gets in, and how a work item stands now.

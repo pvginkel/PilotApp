@@ -36,11 +36,13 @@ trouble](../../../docs/health.md#for-how-long-there-was-no-trouble), and nothing
 `403`, one with `editor` too. A name that isn't on the list is a `404`. With the sign-in off, as in the
 dev stack, nobody has a client, and whoever calls may tell.
 
-**The list of the apps is `_APPS` in `backend/app/app_config.py`**: `core`, which calls nobody and has no
-client, and `projects`, today's app, with the setting that names its client on the stage,
-`PROJECTS_CLIENT_ID`. It is all that Core's backend says of another app (D427). A new app with a backend is
-a line there and a setting beside it. In production Core refuses to serve while such a setting is empty,
-since whatever that app told would be refused, and no event would ever go. Its commands need none.
+**The apps are Core itself, which calls nobody and has no client, and those of [the
+list](shell.md#the-list-of-the-apps) that name a setting for theirs**, `client_setting`, in the list's order.
+Today that is `projects`, with `PROJECTS_CLIENT_ID`. Core's backend reads the list as it loads
+(`backend/app/app_config.py`) and says nothing else of another app (D427), so a new app with a backend is an
+entry there and its setting on each stage, and no line of the backend's code. In production Core refuses to
+serve while such a setting is empty, since whatever that app told would be refused, and no event would ever go.
+Its commands need none.
 
 **Core tells of itself in the same way**, but with no call and no client (`CoreTelling`,
 `backend/app/services/core_telling.py`), the first time a minute after its start.

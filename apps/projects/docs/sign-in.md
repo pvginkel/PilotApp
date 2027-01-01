@@ -61,11 +61,12 @@ settings](core.md#as-whom-it-calls)).
 
 ## The page and its sign-in
 
-**Today's page asks Core for all that a sign-in needs**: who is signed in, the way to sign in, the
-sign-out and the renewal; and for [the person](#the-person-on-the-record), the handle they choose and
-their alarms switch. It asks nothing else of Core (D468). By Pilot's design the shell alone renews a
-sign-in and a screen calls its own app alone; until the shell is there, the page does both. An access
-token lasts five minutes, so an open page renews it again and again (`frontend/src/lib/sign-in.ts`):
+**Today's page asks Core for all that a sign-in needs**: who is signed in, the way to sign in, the sign-out and
+the renewal; and for [the person](#the-person-on-the-record), the handle they choose and their alarms switch. It
+asks nothing else of Core (D468). By Pilot's design [the
+shell](../../core/docs/sign-in.md#the-shell-and-its-sign-in) alone renews a sign-in and a screen calls its own
+app alone; for as long as no address leads to the shell, the page does both. An access token lasts five minutes,
+so an open page renews it again and again (`frontend/src/lib/sign-in.ts`):
 
 - **Ahead of the end while the page is in use**: at the page's beat, every thirty seconds while it
   is visible and had input in the last two minutes ([`notifications.md`](notifications.md#online)),

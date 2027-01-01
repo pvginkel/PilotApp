@@ -15,10 +15,10 @@ are the template's (`CLAUDE.md` § Template ownership). The app's own:
 
 - **A screen** is a route under the shell, `src/routes/_shell/<name>.tsx`; `/` is
   `_shell/index.tsx`.
-- **What every app's screen needs** is the library `pilot-ui`'s
-  ([`pilot-ui.md`](../../../docs/pilot-ui.md)), imported by that name: the colours and the type, the
-  buttons, `Menu`, `Popover`, `PopSheet`, `Dialog`, `AskPop`, the toast, `Avatar`, `Time`, `ScrollBar`,
-  Esc's order, `cssPx()`, and what measures a box.
+- **What every app's screen needs** is the library `pilot-ui`'s ([`pilot-ui.md`](../../../docs/pilot-ui.md)),
+  imported by that name: the colours and the type, the theme and the size of the UI, `usePhone()`, the buttons,
+  `usePress()`, the text field's look, `Menu`, `Popover`, `PopSheet`, `Dialog`, `AskPop`, the toast, `Avatar`,
+  `Time`, `ScrollBar`, `TabLine`, Esc's order, `cssPx()`, and what measures a box.
 - **The usage ring** is the library `pilot-agents-ui`'s
   ([`pilot-agents-ui.md`](../../agents/docs/pilot-agents-ui.md)), which is Agents'.
 - **The app's styles** are `src/styles/app-theme.css`, which imports the two libraries' stylesheets first
@@ -28,29 +28,30 @@ are the template's (`CLAUDE.md` § Template ownership). The app's own:
 
 ## The shell
 
-`src/routes/_shell.tsx` is a layout route that draws one of two frames, by `usePhone()`
-(`src/hooks/use-phone.ts`). A phone is told by its screen: a window under 744px, or a screen under
-600px either way, `(max-width: 743px), (max-device-width: 599px), (max-device-height: 599px)`, so
-that a phone on its side stays one and a desktop window takes the phone's layout only below 744px.
-That query is every phone rule's, the stylesheets' `@media` blocks, the library's `phone:` variant
-of a utility and the browser bar's `theme-color`s (below), and off a phone is its
-negation, `@media not (…)` or `off-phone:`, never a width of its own; `isPhone()` reads it outside a
-component, and `onPhoneChange()` hears a window cross it. The breakpoints of the template's own
-primitives are not the phone's. Off a phone, `DeskFrame` (`components/shell/desk-frame.tsx`): the
-offer of the browser's notifications while it shows, the top bar, then, in `.app`'s grid, the side
-column (`nav.tabs`, the project list) and the centre (`main.centre`) beside it, where the child
-route shows; at the narrow width, a window from 744px and below 1200px on a screen that is no
-phone's (`useNarrow()`, `src/hooks/use-narrow.ts`), the side column is the drawer over the centre
-instead (below), the rest as on a wide window. On a phone, `PhoneFrame` (`phone-frame.tsx`): no top
-bar and no drawer, the offer while it shows, the gold bar across the page's top, and under it the
-centre, which holds the home at the bare address or a screen opened from it (below). A screen whose
-phone use differs draws a phone component of its own under the same address, as a project's does
-([`projects-screen.md`](projects-screen.md)). The shell reads the signed-in person through
-`useSelf()`, at Core (`GET /api/core/ui/people/self`), and runs `useAppPage`, the page's beat, and
-`useNotificationClosing`, its closing of the device's notifications
-([`notifications.md`](notifications.md)); the phone's frame draws nothing until the person is read.
-Until they have a handle, the handle step stands in place of the side column and the centre, under
-the top bar, or on a phone under the home's head; a screen under the shell reads the person with
+On this page the shell is this app's own, and not [Core's page](../../core/docs/shell.md), in which an app
+stands in a frame.
+
+`src/routes/_shell.tsx` is a layout route that draws one of two frames, by `usePhone()` of
+[`pilot-ui`](../../../docs/pilot-ui.md#the-colours-and-the-type). A phone is told by its screen: a window under
+744px, or a screen under 600px either way,
+`(max-width: 743px), (max-device-width: 599px), (max-device-height: 599px)`, so that a phone on its side stays
+one and a desktop window takes the phone's layout only below 744px. That query is every phone rule's, the
+stylesheets' `@media` blocks, the library's `phone:` variant of a utility and the browser bar's `theme-color`s
+(below), and off a phone is its negation, `@media not (…)` or `off-phone:`, never a width of its own;
+`isPhone()` reads it outside a component. The breakpoints of the template's own primitives are not the phone's.
+Off a phone, `DeskFrame` (`components/shell/desk-frame.tsx`): the offer of the browser's notifications while it
+shows, the top bar, then, in `.app`'s grid, the side column (`nav.tabs`, the project list) and the centre
+(`main.centre`) beside it, where the child route shows; at the narrow width, a window from 744px and below
+1200px on a screen that is no phone's (`useNarrow()`, `src/hooks/use-narrow.ts`), the side column is the drawer
+over the centre instead (below), the rest as on a wide window. On a phone, `PhoneFrame` (`phone-frame.tsx`): no
+top bar and no drawer, the offer while it shows, the gold bar across the page's top, and under it the centre,
+which holds the home at the bare address or a screen opened from it (below). A screen whose phone use differs
+draws a phone component of its own under the same address, as a project's does
+([`projects-screen.md`](projects-screen.md)). The shell reads the signed-in person through `useSelf()`, at Core
+(`GET /api/core/ui/people/self`), and runs `useAppPage`, the page's beat, and `useNotificationClosing`, its
+closing of the device's notifications ([`notifications.md`](notifications.md)); the phone's frame draws nothing
+until the person is read. Until they have a handle, the handle step stands in place of the side column and the
+centre, under the top bar, or on a phone under the home's head; a screen under the shell reads the person with
 `usePerson()`, whose handle, name and avatar slot are never null.
 
 Off a phone the app has three screens, each a tab of the top bar: Projects, the frame and its routes;
@@ -230,15 +231,14 @@ under it.
   that died silently is found by its heartbeat ([`sign-in.md`](sign-in.md)). The gold bar is the
   server saying the controller is unreachable to a browser still connected, and under the tint it
   may be stale.
-- **The browser's bar** takes the bottom tabs' tint (`--side`) on a phone (D194), one colour with a
-  project's head and its tabs, from the page as it is served: the page head names three
-  `theme-color`s by `media`, a phone's in the dark scheme, a phone's (the phone's query, above) and,
-  with no `media`, the top bar's blue, `#568ed2`, and the browser takes the first that holds, so
-  that off a phone the bar is the top bar's blue. The two phone colours are `--side` as each scheme
-  computes it, `#111824` and `#f9fafb`. A theme chosen over the OS's gives both phone metas that
-  theme's tint, set as the app starts and at the choice (`applyTheme()`, `src/lib/theme.ts`), which
-  sets their `content` and never their `media`. On a phone a screen with no project's head, as the
-  profile, stands on the page's colour under the tinted bar.
+- **The browser's bar** takes the bottom tabs' tint (`--side`) on a phone (D194), one colour with a project's
+  head and its tabs, from the page as it is served: the page head names three `theme-color`s by `media`, a
+  phone's in the dark scheme, a phone's (the phone's query, above) and, with no `media`, the top bar's blue,
+  `#568ed2`, and the browser takes the first that holds, so that off a phone the bar is the top bar's blue. The
+  two phone colours are `--side` as each scheme computes it, `#111824` and `#f9fafb`. A theme chosen over the
+  OS's gives both phone metas that theme's tint, set as the app starts and at the choice (`tintBar()`,
+  `src/lib/look.ts`), which sets their `content` and never their `media`. On a phone a screen with no project's
+  head, as the profile, stands on the page's colour under the tinted bar.
 - **The phone's screen.** The app is as tall as the screen the browser shows: `h-window` on
   the app's frame (`WindowFrame`, `components/shell/window-frame.tsx`) and on the auth gate's screens,
   `100dvh` over the page's zoom ([below](#the-uis-size)), never `h-screen`, `100vh`, which a phone's
@@ -263,10 +263,10 @@ They are unlayered, so they win over the template's layered `index.css`, its
 `prefers-color-scheme: dark` block included, and each theme sets every colour `index.css` sets, so a
 choice other than the system's leaves none of the template's showing.
 
-The theme (`src/lib/theme.ts`) is System, Light or Dark, remembered in the browser. `startTheme()`
-sets `data-theme` when the shell's module loads, before the first render, and while the choice is
-System it follows the OS live. Before it runs, `index.css`'s own tokens show, with the same
-background and text.
+The theme is System, Light or Dark, remembered in the browser. `startLook()` (`src/lib/look.ts`) hands that
+choice, and the UI's size, to [`pilot-ui`](../../../docs/pilot-ui.md#the-theme-and-the-size) when the shell's
+module loads, before the first render, which sets `data-theme` by it and follows the OS live while the choice is
+System. Before it runs, `index.css`'s own tokens show, with the same background and text.
 
 **The type scale** is one on every screen, which a phone takes a step up through the page's zoom, 107%
 until the person picks a size ([below](#the-uis-size)), its body reading 16px. Which text takes which
@@ -297,14 +297,11 @@ its hue gold in each theme, and `src/components/overlay/pilot-strip.browser.test
 
 ## The UI's size
 
-The UI's size (`src/lib/zoom.ts`) is [the page's zoom](../../../docs/pilot-ui.md#the-pages-zoom), in
-five steps a thirtieth apart, 29/30 to 33/30 (`SIZES`), half a pixel each on the 15px body: 97, 100,
-103, 107 and 110%. Until the person picks one a browser stands at the second, 100%, off a phone, and
-at the fourth, 107%, on one, and a window that crosses the phone's query takes the other default; a
-step picked holds on both. The pick is the browser's, `size` in its state, the step from 0
-([below](#what-the-browser-remembers)). `startSize()` sets it as the shell's module loads, beside
-`startTheme()`, before the first render; `useSize()` gives the step the page stands at and the pick of
-one, which zooms the page at once and fires no `resize`.
+The UI's size is [`pilot-ui`'s](../../../docs/pilot-ui.md#the-theme-and-the-size), the page's zoom in five
+steps, 97, 100, 103, 107 and 110%, half a pixel each on the 15px body. Until the person picks one a browser
+stands at the second, 100%, off a phone, and at the fourth, 107%, on one; a step picked holds on both. The pick
+is the browser's, `size` in its state, the step from 0 ([below](#what-the-browser-remembers)), which
+`startLook()` hands to the library beside the theme. A pick zooms the page at once and fires no `resize`.
 
 **Its slider** is Size in the profile menu, under Theme (`SizeSlider`, `profile-menu.tsx`,
 `shell.profile.size`): a range between a small A and a large one, its thumb at the page's step, its
@@ -505,13 +502,10 @@ Beside [`pilot-ui`'s](../../../docs/pilot-ui.md), in `src/components/shared/`:
   breaks the line; Ctrl+Enter, Cmd+Enter on a Mac, calls its `onSend` where the field has one Send,
   and Esc its `onEscape` where something holds it. While it has the focus, its parent, the row
   holding what sends it, is kept in view.
-- `TabLine({label, tabs, shown, onTab, testId})` (`tab-line.tsx`): a tab line at the foot of a
-  phone's page, each tab its icon over its name, the one showing in the primary's tint, its icon on
-  a pill, a tab's dot and its count on the icon's corner; a use gives its tabs, each a key, a name,
-  an icon, a dot and a count, the one showing and what a press does: a project's tabs
+- The tab line at the foot of a phone's page is [`pilot-ui`'s
+  `TabLine`](../../../docs/pilot-ui.md#the-tab-line), which has two uses: a project's tabs
   ([`projects-screen.md`](projects-screen.md)) and the home's ([`chat-screen.md`](chat-screen.md#on-a-phone)).
-  While a phone's keyboard is up the line is not drawn, the page taking its room
-  ([above](#the-shell)).
+  Each tells it whether a phone's keyboard is up, by `useKeyboardUp()` ([above](#the-shell)).
 - **A drag line** (`.drag-line` in `shared.css`, `useDragLine`, `src/hooks/use-drag-line.ts`): the
   divider over the edge of what it sizes, a `separator`, which, dragged or moved 16px a press by the
   arrow keys while it has the focus, sets that width between its bounds; its use gives the width
@@ -536,30 +530,28 @@ Beside [`pilot-ui`'s](../../../docs/pilot-ui.md), in `src/components/shared/`:
 - `ReadyBox({stuck?, className?, testId, children})` (`ready-box.tsx`): Create project's box, the ready
   box ([`timeline.md`](timeline.md)) and a chat's gone environment's bar.
 
-**Buttons that write or start work.** A press that writes goes through `usePress()`'s `run`
-(`src/hooks/use-press.ts`), the app's one press that writes: from the press until its write's promise
-settles, the read of an `UNTIL_READ` write included, another press that writes does nothing, wherever
-it is on the page, and `run` answers null. The button pressed is disabled from the press, its hook's
-pending reading `press.held`, which renders on the click. Once its write has waited a third of a
-second, its icon gives way to the spinner (`BusyIcon`,
-[`pilot-ui.md`](../../../docs/pilot-ui.md#buttons)), until the button's own wait ends; a button with
-no icon has the spinner alone at its start, a pre-approval's in its check's place, a document's option
-row at its end, the row chosen and the others faded. Every button that writes takes it, a question's
-act in its question, the button that asks keeping its own icon ([below](#the-one-question)), but the
-gold bar's overrule, whose popover closes on the press, the auto pilot switch and the menu's Join and
-Leave, which take the one press and no spinner; the chat's Send and the profile's switches take
-neither. With the network down the query client pauses a write, and its press holds until the
-connection is back. A button that starts Pilot's work says so under the mouse by Pilot's mark in its
-icon's place (`starts` of `BusyIcon`, or `StartsWork`), the spinner taking the mark's place once
-pressed. Marked by the server's reading, `close_starts_work`: a one-ask item's Send, an action's Done,
-a document's *Send answers* and its dialog's Confirm, and a review's Reviewed
-([`timeline.md`](timeline.md)). Marked always: Resume on a work item, the act of the question of
-Retry, on a work item and on a job, and of Create project, a wait's request, the auto pilot dialog's
-Yes, the gold bar's overrule, with Lucide's play, and the ready box's Resume. Never marked: the usage
-ring's pre-approvals, which let nothing go when pressed, Undo, Stop, Close, Stop and take over, the
-run's Cancel and its *End that work*, Discuss, the chat's Send, Read, an option, Yes or No, Archive or
-Keep, the status icon's pause and resume, the project's menu, and the buttons of Retry and Create
-project that only ask.
+**Buttons that write or start work.** A press that writes goes through the `run` of `pilot-ui`'s
+[`usePress()`](../../../docs/pilot-ui.md#the-press-that-writes), the page's one press that writes: from the
+press until its write's promise settles, the read of an `UNTIL_READ` write included, another press that writes
+does nothing, wherever it is on the page, and `run` answers null. The button pressed is disabled from the press,
+its hook's pending reading `press.held`, which renders on the click. Once its write has waited a third of a
+second, its icon gives way to the spinner (`BusyIcon`, [`pilot-ui.md`](../../../docs/pilot-ui.md#buttons)),
+until the button's own wait ends; a button with no icon has the spinner alone at its start, a pre-approval's in
+its check's place, a document's option row at its end, the row chosen and the others faded. Every button that
+writes takes it, a question's act in its question, the button that asks keeping its own icon
+([below](#the-one-question)), but the gold bar's overrule, whose popover closes on the press, the auto pilot
+switch and the menu's Join and Leave, which take the one press and no spinner; the chat's Send and the profile's
+switches take neither. With the network down the query client pauses a write, and its press holds until the
+connection is back. A button that starts Pilot's work says so under the mouse by Pilot's mark in its icon's
+place (`starts` of `BusyIcon`, or `StartsWork`), the spinner taking the mark's place once pressed. Marked by the
+server's reading, `close_starts_work`: a one-ask item's Send, an action's Done, a document's *Send answers* and
+its dialog's Confirm, and a review's Reviewed ([`timeline.md`](timeline.md)). Marked always: Resume on a work
+item, the act of the question of Retry, on a work item and on a job, and of Create project, a wait's request,
+the auto pilot dialog's Yes, the gold bar's overrule, with Lucide's play, and the ready box's Resume. Never
+marked: the usage ring's pre-approvals, which let nothing go when pressed, Undo, Stop, Close, Stop and take
+over, the run's Cancel and its *End that work*, Discuss, the chat's Send, Read, an option, Yes or No, Archive or
+Keep, the status icon's pause and resume, the project's menu, and the buttons of Retry and Create project that
+only ask.
 
 **A pane's drawn scrollbar.** Every pane that scrolls a page's content draws [`pilot-ui`'s
 bar](../../../docs/pilot-ui.md#a-panes-drawn-scrollbar) in place of the browser's: the timeline, the
@@ -571,12 +563,12 @@ go of the chat's and the session log's end, and of the place the chat's *Load pr
 chat* keeps, as a press in the pane does. A code block, a tool call's detail, a menu and a text field
 keep the browser's bar, and `src/index.css`'s thin bar stands for them.
 
-`shared.css` has the text field (`.field` in a `.field-row` with its button beside it, level with its
-bottom edge), the find field (`.find`), `.chip`, the steps behind a button (`.plan-ring`, `.plan-pop`,
-`.plan-step`), `.empty-state`, `.mention`, `.prose` (its lists with their bullets and numbers, a task
-list's checkboxes), `.delta-fresh`, `.unread`, the chat's unread dot ([`chats.md`](chats.md)), and
-`@keyframes live-pulse`. The buttons, `.link`, by which `Clamp`'s Show more and a confirmation's
-Details are drawn, and `.switch`, the head's auto pilot switch and the profile's three, are the
+`shared.css` has the find field (`.find`), `.chip`, the steps behind a button (`.plan-ring`, `.plan-pop`,
+`.plan-step`), `.empty-state`, `.mention`, `.prose` (its lists with their bullets and numbers, a task list's
+checkboxes), `.delta-fresh` and `@keyframes live-pulse`. The buttons, the text field (`.field` in a `.field-row`
+with its button beside it, level with its bottom edge), `.unread`, the chat's unread dot
+([`chats.md`](chats.md)), a tab's count (`.ptab-count`), `.link`, by which `Clamp`'s Show more and a
+confirmation's Details are drawn, and `.switch`, the head's auto pilot switch and the profile's three, are the
 library's.
 
 ### The one question
@@ -854,11 +846,11 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   default, and a component's own unit test the measure it writes back under the zoom, as
   `src/components/shared/list-divider-size.browser.test.tsx` does the lists' divider's.
 - `DrawnBar` and `expectDrawnBar` (`tests/support/scroll-bar.ts`) read a pane's drawn scrollbar,
-  `tests/shell/scrollbar.spec.ts` pinning that every pane has one; a popover's scroll is read in its
-  body, `<testId>.body`. The unit tests of the timeline's components (`src/components/timeline/`) pin
-  a busy button, a notice's Read's among them, and `src/hooks/use-press.browser.test.tsx` that one
-  press writes at a time. `src/components/timeline/starts-work.browser.test.tsx` pins the mark: a
-  marked button holds two svgs, its icon and `.job-glyph`.
+  `tests/shell/scrollbar.spec.ts` pinning that every pane has one; a popover's scroll is read in its body,
+  `<testId>.body`. The unit tests of the timeline's components (`src/components/timeline/`) pin a busy button, a
+  notice's Read's among them, and `pilot-ui`'s `use-press.browser.test.tsx` that one press writes at a time.
+  `src/components/timeline/starts-work.browser.test.tsx` pins the mark: a marked button holds two svgs, its icon
+  and `.job-glyph`.
 - `browserPush` gives the spec's browser its notifications permission and a subscription from the
   worker's fake push service, and reads the pushes it took; `device` hands a push to the page's
   service worker and reads what stands on the device ([`notifications.md`](notifications.md)).

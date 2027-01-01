@@ -402,13 +402,14 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      not under `/api/projects/`, which it answers itself: a JSON `404` whose `error` is `No app has
      this address`.
 
-   An address under `/api/projects/` or `/api/core/` that no route has gets a JSON `404` too, that
-   app's backend's, whose `error` is `Resource not found`. A `502` of Core's page server is the
-   backend behind the address not answering: Pilot's own pod, or, under `/api/core/`, Core's. **Of
-   Core's backend its API is all that an address leads to, and to Core's own page none does**, though
-   its image carries it: `/metrics` and `/health/readyz` are today's page here, `200` `text/html`, as
-   every path that the UI's nginx does not know, and `/` has today's page's title and never Core's,
-   "The app that the other apps of Pilot stand on":
+   An address under `/api/projects/` or `/api/core/` that no route has gets a JSON `404` too, that app's
+   backend's, whose `error` is `Resource not found`. A `502` of Core's page server is the backend behind the
+   address not answering: Pilot's own pod, or, under `/api/core/`, Core's. **Of Core's backend its API is all
+   that an address leads to, and to Core's own page none does**, though its image carries it: `/metrics` and
+   `/health/readyz` are today's page here, `200` `text/html`, as every path that the UI's nginx does not know,
+   and `/` is today's page and never Core's, [the shell](../apps/core/docs/shell.md). The two have the same
+   title and the same head, so the script that `/` names tells them apart: today's has `pilot.unsent` in it, by
+   which that page keeps a field's words in the browser, and the shell's `pilot.shell`:
 
    ```bash
    for path in /health /api/core /api/projects /api/tasks/1 /api/core/no-such-address /api/core/metrics /api/projects/no-such-address; do
@@ -416,7 +417,8 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -w '\n%{http_code} %{content_type}\n' "https://pilot-dev.home$path"
    done
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code} %{content_type}\n' https://pilot-dev.home/metrics   # 200 text/html
-   curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none https://pilot-dev.home/ | grep -o '<title>.*</title>'   # Pilot - AI powered work orchestration
+   SCRIPT=$(curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none https://pilot-dev.home/ | grep -o '/assets/index-[^"]*\.js'); echo "$SCRIPT"
+   curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none "https://pilot-dev.home$SCRIPT" | grep -oE 'pilot\.(unsent|shell)' | sort | uniq -c   # pilot.unsent alone
    ```
 
    **Core's API checks its caller at every route but a few.** What a sign-in is checked with, the

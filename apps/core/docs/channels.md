@@ -97,6 +97,35 @@ page reads, and what changes from there on comes as an event.
 place, and where its page takes so little that 1,000 events wait for it. The page opens it again and reads
 its data again. Whoever is signed in is checked as it opens, so an open one outlives the sign-in.
 
+## The shell's stream
+
+**[The shell](shell.md) has the one stream of Pilot's page, and hands each event to who listens to its
+channel**: its own parts, and the apps in its frames, which listen by [the
+library](frame-library.md#the-events). An event of a channel that nobody listens to goes nowhere, and an app out
+of view goes on getting its own. In this section a path that begins with `src/` counts from
+`apps/core/frontend/`.
+
+- **All tabs of a browser share one**, through a shared worker (`src/workers/stream-worker.ts`). It has the
+  channels that the tabs want together, gives each tab the events of its own, and takes a channel off with the
+  last tab that wanted it. A tab holds a lock for as long as it is there, by which the worker knows that it is
+  gone, however it went.
+- **The page has the stream itself** where the browser has no shared worker or no locks, which it has at a
+  secure address alone, and on the dev server. The same code runs there (`src/lib/stream/tabs.ts`,
+  `core-stream.ts`).
+- **The worker's version is its address**, in which the build has a hash of its code. A tab of before goes on
+  with the old worker, and one of a newer build starts its own.
+- **The address of a stream names as many channels as fit in 7,500 characters**, and a call adds the rest.
+  Whoever asked for a channel is told once the stream has it, and reads its data then.
+- **The stream is opened again for as long as it takes**: after 1, 2, 4 and then every 5 seconds where it broke,
+  at once where nothing was heard of it for two heartbeats, and at once as the browser is back online. Each has
+  an id of its own, and all channels that are wanted by then.
+- **Where Core refuses it, the page reads who is signed in**, which [renews a
+  sign-in](sign-in.md#the-shell-and-its-sign-in) that ran out, and has it opened again. That holds for a refused
+  change of its channels too, and every tab on it hears that the stream is back. Where nobody is signed in any
+  more, the page is on its way to the form.
+- **Each time the stream stands again everybody reads their data again**, the shell's own parts and the apps. A
+  stream that stays away [shows on the page](shell.md#a-connection-that-is-down-or-slow).
+
 ## What each one holds
 
 **A web socket and a stream each hold one of the server's threads** for as long as they are open, of the 50
@@ -109,8 +138,14 @@ In `backend/tests/`, `api/test_channels.py` pins the web socket's route and `api
 both over real connections (`support/channels.py`): the fixture `every_site` has a test run with the
 sign-in on, on Flask's own server and on the one of a stage, and with it off.
 
-**A tiny app sends as another app does** (`support/tiny_app.py`), by the client package, to a real Core. It
-is an invented harbour on the list of the test's Core alone, and a page of its own listens
+**A tiny app sends as another app does** (`support/tiny_app.py`), by the client package, to a real Core. It is
+an invented harbour on the list of the test's Core alone, and a page of its own listens
 (`test_tiny_app_channels.py`). It does wrong what an app can do wrong: it sends to another app's channel and
-sends an event over the limit. On the line between the two (`support/line.py`) a test has the web socket
-cut or fall silent, and `ItsCore` is a Core that ends and comes back.
+sends an event over the limit. On the line between the two (`support/line.py`) a test has the web socket cut or
+fall silent, and `ItsCore` is a Core that ends and comes back. It stands in the frames of [the shell's
+suite](shell-tests.md#the-tiny-app) too, where `tests/shell/stream.spec.ts` has the shell's stream on both of
+its ways, through the worker and in the page.
+
+**In [the test mode](sign-in.md#the-test-mode) a test can take the pages' streams away**:
+`POST /api/core/testing/sse/outage` `{silent?}` ends every stream and answers `503` to whoever opens one, or,
+silent, has the open ones say nothing more, until the `DELETE` of that address.

@@ -1,11 +1,12 @@
 # pilot-ui, the shared React parts
 
-What every app's screen needs, once: the colours and the type, the buttons, the menus, popovers,
-dialogs and toasts, the avatar, a time as it is written, the order in which Esc closes them, and the one
-piece that measures a box. It is the TypeScript library `pilot-ui`, in `libs/react/pilot-ui`. It takes from
-no app and names none, so an app hands it whatever is its own, as the page's theme and its zoom. What
-today's app makes of it is in [`ui.md`](../apps/projects/docs/ui.md). A library of an app's own can stand on
-it, as [that of Agents](../apps/agents/docs/pilot-agents-ui.md) with the usage ring.
+What every app's screen needs, once: the colours and the type, the theme and the size of the UI, the question
+whether this is a phone, the buttons, the text field, the menus, popovers, dialogs and toasts, a phone's tab
+line, the avatar, a time as it is written, the order in which Esc closes them, the one press that writes at a
+time, and the one piece that measures a box. It is the TypeScript library `pilot-ui`, in `libs/react/pilot-ui`.
+It takes from no app and names none, so an app hands it whatever is its own, as where the choice of a theme is
+kept. What today's app makes of it is in [`ui.md`](../apps/projects/docs/ui.md). A library of an app's own can
+stand on it, as [that of Agents](../apps/agents/docs/pilot-agents-ui.md) with the usage ring.
 
 The image of today's app's page is called `pilot-ui` too, `registry:5000/pilot-ui`
 ([`deployment.md`](deployment.md#the-build)). On this page the name is the library's, and a path that
@@ -33,9 +34,9 @@ has one of each.
   Tailwind's `components` layer, where the later of two rules of one weight wins, so that the page's
   win over them. The sheet names its own folder to Tailwind (`@source`): Tailwind looks for no class in
   an installed package unless it is told to, and says nothing of those it left out.
-- **The theme**, `data-theme` on the root element, `light` or `dark`, before it draws anything. The
-  library has no colours for a page without one.
-- **The zoom**, by `zoomPage()`, where the page has one ([below](#the-pages-zoom)).
+- **The theme**, `data-theme` on the root element, `light` or `dark`, before it draws anything, by
+  `startTheme()` ([below](#the-theme-and-the-size)). The library has no colours for a page without one.
+- **The size of the UI**, by `startSize()`, where the page has one.
 - **What is in view**, where it keeps a screen drawn out of sight: `<InView value={…}>` around each
   ([below](#esc)).
 - **Whether a toast may show an error's detail** ([below](#toasts)).
@@ -115,16 +116,39 @@ theme lacks a colour of the other's.
 follow the step. Text sized to its shape keeps a size of its own, as an avatar's letters do, and so
 does mono: `code` at 0.86em, `.mono` at 0.92em, `pre` at 13 px and `kbd` at 11 px (`src/base.css`).
 
-**A phone is told by its screen** in the variants `phone:` and `off-phone:`, the second the negation of
-the first: a window under 744 px, or a screen under 600 px either way. A phone on its side so stays one.
+**A phone is told by its screen** in the variants `phone:` and `off-phone:`, the second the negation of the
+first: a window under 744 px, or a screen under 600 px either way. A phone on its side so stays one. In code
+`usePhone()` answers it, and `isPhone()` outside a component (`src/use-phone.ts`).
 
 **A link**, an `<a>`, underlines under the mouse. `.link`, a button that reads as one, never does
 (D196): only what goes somewhere underlines.
 
+## The theme and the size
+
+**A page hands in where the choice is kept, and the library sets it on the page and follows it.** Nobody applies
+it by hand. A `Setting` has `read()` and `onChange(listener)`, and a `KeptSetting`, one that a person picks on
+the page, `keep(value)` beside them (`src/setting.ts`). `onChange` may be called for other changes too, since
+the library looks whether its own value is another one. `useSetting(setting)` gives a component the value and
+the pick of another.
+
+- **`startTheme(setting, colour?)`** sets `data-theme`, for `system`, `light` or `dark` (`THEMES`), and follows
+  the system's live where that is the choice (`src/page-theme.ts`). `colour` is called with the theme as chosen,
+  for what the page has beside the palette, as a phone's browser bar.
+- **`startSize(setting)`** zooms the page to the step that the person picked, from 0 (`src/size.ts`). There are
+  five, a thirtieth apart, 29/30 to 33/30 (`SIZES`): 97, 100, 103, 107 and 110%. With `null`, none picked, it is
+  the second off a phone and the fourth on one, and a window that crosses over takes the other.
+  `useSize(setting)` gives the step that the page stands at, and the pick.
+
+Each runs once, before the first render. **A page that has a media query of its own makes it behind
+`startSize()`**: a page tells of its queries in the order they were made, and a window that crosses both then
+has its new size before anything is drawn anew.
+
 ## The page's zoom
 
-`zoomPage(zoom)` sets CSS `zoom` on `<html>`, and `--zoom` beside it with the same value, so that every
-length follows it, text, icons, borders and heights alike. Which zoom that is, is the page's to say.
+`zoomPage(zoom)`, by which `startSize()` sets the size, puts `--zoom` on `<html>`, and the stylesheet zooms the
+page by it (`src/zoom.css`), so that every length follows it, text, icons, borders and heights alike. **A page
+with another page in it, which has a size of its own, takes the zoom off its root** in its stylesheet and puts
+it on its own parts, as [the shell](../apps/core/docs/shell.md#the-theme-and-the-size) does.
 
 **Under it the page measures in two units.** `getBoundingClientRect`, a pointer's `clientX` and
 `clientY`, `innerWidth` and `innerHeight`, and the root's `clientWidth` and `clientHeight` are the
@@ -203,8 +227,9 @@ thing opened last is on top. The layers are numbers, bottom to top in `LAYERS`: 
 frame](#the-popover-frame); `popover`; `menu`, with which an act's question stands; and `dialog`. A
 page puts its own parts at the numbers between.
 
-- **Esc is the page's outside a text field alone**, and with no modifier held. `isPageKey()` says so
-  of any key.
+- **Esc is the page's outside a text field alone**, and with no modifier held. `isPageKey()` says so of any key,
+  of one in a frame's page too, whose fields it knows by that page's own types.
+- **`useAnythingOpen()`** says whether anything is open that goes by `useEscape`, in view or not.
 - **What is open in a screen out of view is passed over** until its screen shows, but for a dialog and
   what stands over one, which stand over the page whichever screen shows. A page says which is in view
   by `InView`, and `useInView()` reads it: true where nothing says otherwise.
@@ -316,6 +341,36 @@ icon on the capitals of its text, and `.icon-cap` does so in a flex row. `.switc
   on a button with no `BusyIcon`, as the button's direct child. The swap is CSS alone, under
   `@media (hover: hover)`, so a phone shows the icon, and so does a button that takes no press.
   `CutGlyph` draws any other mark cut so.
+
+### The press that writes
+
+**One press that writes is under way at a time in a page**, by `usePress()` (`src/use-press.ts`).
+`run(write, key?)` runs the write and answers its promise. Until that settles another `run`, wherever it is on
+the page, does nothing and answers null. `held` is the key under which the component's own press waits, by which
+its button is disabled, and null while none does.
+
+**`sharePresses({ elsewhere, tell })` makes one of the presses of several pages** that a person has before them,
+as [the shell and the apps in its frames](../apps/core/docs/shell.md#the-focus-the-keys-and-the-presses):
+`elsewhere()` says whether one is under way in another page, and `tell()` is told as one of this page's begins
+and ends. It runs once, before the first render.
+
+## The text field and the tab line
+
+**`field` is the look of a text field**, one line of 38 px at rest, and `field-row` that of the line that it
+shares with its button (`src/field.css`). What makes a field grow with its text is the page's.
+
+### The tab line
+
+`TabLine({label, tabs, shown, onTab, keyboardUp, testId})` is the line at the foot of a phone's page, each tab
+its icon over its name, the one that shows in the primary's tint, its icon on a pill. What the tabs are and what
+a press does is the page's.
+
+- **A tab's `dot` is the words that a screen reader has after the tab's name**, as "a reply unread", and without
+  them there is no dot. Its `count` stands on the icon's corner too, none at 0.
+- **The line isn't drawn while `keyboardUp`**, and its page takes the room. Whether a phone's keyboard is up,
+  the page has to know by itself.
+- **The dot and the count are the classes `unread` and `ptab-count`** (`src/marks.css`), for whatever else has
+  one.
 
 ## The avatar and Pilot's mark
 

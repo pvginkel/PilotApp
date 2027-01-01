@@ -63,18 +63,18 @@ suite](suites.md#the-roots-own-suite). [What changed](#the-parts-a-build-runs) d
 build runs. A red one holds back every app (D423): no image reaches a stage, and no app goes out
 alone. Its stages, in order, those with no part named being of `projects`, today's app's:
 
-1. **`Checkout`** makes the tree whole, since nothing may write into it while the suites take their
-   copies, and judges which parts run. It writes the commit to `git-rev` in each app's `frontend/`,
-   which the suites' tree, which holds no `.git`, and the page's image read, so that Pilot's profile
-   menu ([`ui.md`](../apps/projects/docs/ui.md)) and Core's `/version.json` name the commit the page
-   is built from. That is the commit of the build that made the image, which a later build or a
-   promotion only tags again: production's menu names the commit of the build it promoted, or, where
-   that one did not run today's app's part, of the earlier build that did.
+1. **`Checkout`** makes the tree whole, since nothing may write into it while the suites take their copies, and
+   judges which parts run. It writes the commit to `git-rev` in each app's `frontend/`, which the suites' tree,
+   which holds no `.git`, and the page's image read, so that Pilot's profile menu
+   ([`ui.md`](../apps/projects/docs/ui.md)) and [the shell](../apps/core/docs/shell.md#reloads-and-versions),
+   with its `/version.json`, name the commit the page is built from. That is the commit of the build that made
+   the image, which a later build or a promotion only tags again: production's menu names the commit of the
+   build it promoted, or, where that one did not run today's app's part, of the earlier build that did.
 2. **`Build codeproxy`** builds the editors' proxy and the fake editor into `codeproxy/bin/`
    (`codeproxy/scripts/build.sh`, in the `golang` container). Every worker of the browser suite runs
    both, and the suite's Job has no Go to build them with, so they go to it with the tree
    ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)).
-3. **`Test and build images`** starts twenty stages at once, of which the unit suite's waits for
+3. **`Test and build images`** starts twenty-one stages at once, of which the unit suite's waits for
    Playwright's to end. A red one stops no other, so a build's page names every failure:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
      ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), at four workers;
@@ -83,7 +83,7 @@ alone. Its stages, in order, those with no part named being of `projects`, today
      red, so the time a build's page gives the stage has that wait in it;
    - `Test backend (1 of 2)` and `Test backend (2 of 2)`, a half of the backend's suite each
      ([`suites.md`](suites.md#the-halves-ci-runs)), on three processes each;
-   - `Test core`, Core's part: [its two suites](suites.md#cores-suites), one after the other;
+   - `Test core`, Core's part: [its three suites](suites.md#cores-suites), one after the other;
    - `Test mcp`, the MCP server's part: [its suite](suites.md#the-mcp-servers-suite), which runs the
      backends of Core and of today's app;
    - `Test sidecar`, `go vet` and `go test -race` of `sidecar/` in a `golang` container on the image
@@ -101,6 +101,8 @@ alone. Its stages, in order, those with no part named being of `projects`, today
    - `Test pilot-platform`, `Test pilot-ui` and `Test moves`, of the root's part too: the tests of [the
      library of the events](events.md), of [the shared React parts](pilot-ui.md) and of [the moves of
      data](data-moves.md);
+   - `Test pilot-core-frame`, the part `core-libs` too: the tests of [Core's library for an app in a
+     frame](../apps/core/docs/frame-library.md);
    - `Test pilot-agents-ui`, the part `agents-libs`: the tests of [Agents' React
      library](../apps/agents/docs/pilot-agents-ui.md);
    - `Check for transcripts`, of no part: every build that does any work looks for a committed
@@ -123,17 +125,18 @@ alone. Its stages, in order, those with no part named being of `projects`, today
    promotion has made them ([below](#how-a-change-gets-to-production)). The step edits those lines in
    place and never creates a key, so the seven keys stay in each file.
 
-**Six images are built with the repository's root as their context**: `pilot` and `pilot-core` for
-Core's client package and `pilot-platform`, which both backends take by path, and `pilot` for today's
-app's client package and two more of the top-level libraries too, the collector's for the packages it
-takes so, `pilot-tools` for the client packages of both apps, `pilot-ui` for the library of the same name
+**Six images are built with the repository's root as their context**: `pilot` and `pilot-core` for Core's client
+package and `pilot-platform`, which both backends take by path, `pilot-core` for [the list of the
+apps](../apps/core/docs/shell.md#the-list-of-the-apps) too, which stands with Core's page, and `pilot` for
+today's app's client package and two more of the top-level libraries, the collector's for the packages it takes
+so, `pilot-tools` for the client packages of both apps, `pilot-ui` for the library of the same name
 ([`pilot-ui.md`](pilot-ui.md)), Agents' `pilot-agents-ui` and the backend's OpenAPI documents, and
-`pilot-core-ui` so that it can take a library of the top-level `libs/` (D438). What such an image takes
-of the root is listed in the `Dockerfile.dockerignore` beside its `Dockerfile`, which kaniko goes by.
-The other two are built from their own folders. Lint holds what an image copies to its app and the
-libraries that the app uses
-([`change-discipline.md`](change-discipline.md#what-an-app-takes-from-outside-its-folder)), so that a
-change that leaves an app's part out changes none of its images.
+`pilot-core-ui` for `pilot-ui`, Core's `pilot-core-frame` and the OpenAPI documents of Core's backend (D438).
+What such an image takes of the root is listed in the `Dockerfile.dockerignore` beside its `Dockerfile`, which
+kaniko goes by. The other two are built from their own folders. Lint holds what an image copies to its app and
+the libraries that the app uses
+([`change-discipline.md`](change-discipline.md#what-an-app-takes-from-outside-its-folder)), so that a change
+that leaves an app's part out changes none of its images.
 
 **Every image is built by `buildImage` of the `Jenkinsfile`**, which removes
 `/kaniko/Dockerfile.dockerignore` and then calls the pipeline library's `helmCharts.kaniko2`. kaniko
@@ -154,10 +157,10 @@ in the registry, and dev's pod and every `dev-latest`, the dev store's `pilot-sy
 at the last green build's. One that fails as it writes its pins has moved `dev-latest` already. A new
 build aborts one still running, and Jenkins aborts one that takes over 60 minutes (D371).
 
-**The halves of the backend's suite, the frontend's two suites, Core's two together, the MCP server's,
-`pilot-platform`'s, `pilot-ui`'s, `pilot-agents-ui`'s and the moves' run in a pod of their own each**, a
-Kubernetes Job, through the pipeline library's `modernApp.testSuites`; each but the unit suite's and the
-two React libraries' has a PostgreSQL in it. The other ten stages run in the build's one agent pod,
+**The halves of the backend's suite, the frontend's two suites, Core's three together, the MCP server's,
+`pilot-platform`'s, `pilot-ui`'s, `pilot-core-frame`'s, `pilot-agents-ui`'s and the moves' run in a pod of their
+own each**, a Kubernetes Job, through the pipeline library's `modernApp.testSuites`; each but the unit suite's
+and the three React libraries' has a PostgreSQL in it. The other ten stages run in the build's one agent pod,
 which prefers srvk8s1, the node for Jenkins' pods (D366).
 
 - **Playwright's**, `pilot-frontend-validation-<n>`, prefers srvk8s1 too, for the cores
@@ -176,25 +179,25 @@ which prefers srvk8s1, the node for Jenkins' pods (D366).
   Playwright's does, and is limited to six of srvk8s1's eight cores, which leaves two to
   production's pods there. The `Jenkinsfile` has it wait inside its own stage, in place of a stage
   after Playwright's, which a red Playwright would skip.
-- **Core's**, `pilot-core-validation-<n>`, goes where the backend's two do and requests as little.
-  Its limit is one core, since beside one of them on a small node it takes from the share that
-  production's pods have there.
+- **Core's**, `pilot-core-validation-<n>`, goes where the backend's two do and requests as little. Its limit is
+  one core, since beside one of them on a small node it takes from the share that production's pods have there,
+  and the times that its unit suite gives a test are sized for that.
 - **The MCP server's, `pilot-platform`'s and the moves'**, `pilot-mcp-validation-<n>`,
   `pilot-platform-validation-<n>` and `pilot-moves-validation-<n>`, go where Core's does, with the same
   request and the same limit. The processes of the first, the two apps among them, mostly wait for each
   other, so one core does for them all.
-- **`pilot-ui`'s and `pilot-agents-ui`'s**, `pilot-ui-validation-<n>` and
-  `pilot-agents-ui-validation-<n>`, go there too, as small. Neither can wait for Playwright's as the unit
-  suite's does, since a build that runs no part but theirs has none. So the times that their settings give a
-  test are sized for one core of a busy node ([`pilot-ui.md`](pilot-ui.md#its-suite)).
+- **The three React libraries'**, `pilot-ui-validation-<n>`, `pilot-core-frame-validation-<n>` and
+  `pilot-agents-ui-validation-<n>`, go there too, as small. None can wait for Playwright's as the unit suite's
+  does, since a build that runs no part but theirs has none. So the times that their settings give a test are
+  sized for one core of a busy node ([`pilot-ui.md`](pilot-ui.md#its-suite)).
 
-None of the ten tolerates srvk8s4's taint, and none states a memory request: the cluster sets it,
-from what a Job of the same name used before, so one under a new name has none on its first day. The
-build's description opens with [what it runs and why](#the-parts-a-build-runs) and has a part for
-each Job after that, in the order they ended, `… | exit=0; core-backend …; core-frontend … | exit=0;
-mcp-server … | exit=0; frontend … | exit=0; backend … | exit=0; backend … | exit=0; frontend-unit
-…`; its test report counts those that ran, and its archive has each one's logs, in the folder of its
-Job's name without the number.
+None of the eleven tolerates srvk8s4's taint, and none states a memory request: the cluster sets it, from what a
+Job of the same name used before, so one under a new name has none on its first day. The build's description
+opens with [what it runs and why](#the-parts-a-build-runs) and has a part for each Job after that, in the order
+they ended,
+`… | exit=0; core-backend …; core-frontend-unit …; core-frontend … | exit=0; mcp-server … | exit=0; frontend … | exit=0; backend … | exit=0; backend … | exit=0; frontend-unit …`;
+its test report counts those that ran, and its archive has each one's logs, in the folder of its Job's name
+without the number.
 
 #### The parts a build runs
 
@@ -219,11 +222,12 @@ owed too. What changed asks for:
   | A change of | What runs for it |
   |---|---|
   | Core's client package | `core-libs`, and `core`, `projects` and `mcp`, which all take it |
+  | `pilot-core-frame` | `core-libs`, and `core`, whose frontend takes it |
   | today's app's client package | `projects-libs`, and `projects` and `mcp`, which take it |
   | `pilot-agents-ui` | `agents-libs`, and `projects`, whose frontend takes it |
   | `pilot-platform` | the root's part, `core` and `projects` |
   | `pilot-dsl` or `pilot-scenario` | the root's part and `projects` |
-  | `pilot-ui` | the root's part, `agents-libs` and `projects`, and any other app whose frontend takes it |
+  | `pilot-ui` | the root's part, `agents-libs`, `core-libs`, `core` and `projects` |
 
 - **A part runs whole or not at all.** The stages of one that does not run are left out, and turn
   nothing red.
@@ -265,6 +269,9 @@ Which paths count, and how such a push is followed, is in
 [`slice-delivery.md`](slice-delivery.md#following-a-build).
 
 ### An open page on a new version
+
+This is today's app's page. What the shell does is on [a page of its
+own](../apps/core/docs/shell.md#reloads-and-versions).
 
 A page hears of a new deployment over its live stream
 (`use-version-sse.ts`, the template's) and does what `NEW_VERSION` in
@@ -600,22 +607,22 @@ in the same pod, and today's app, at the UI's nginx, `http://pilot`.
   this address`, for `/api/core` and `/api/projects` with nothing behind them and for whatever else is
   under `/api/`. An address under one of the two that no route has gets that app's backend's
   `404`, `Resource not found`.
-- **Of Core's backend its API is all that an address leads to**, and never its health, its metrics
-  or its drain. To Core's page, which the image carries, none does.
+- **Of Core's backend its API is all that an address leads to**, and never its health, its metrics or its drain.
+  To Core's page, [the shell](../apps/core/docs/shell.md), which the image carries, none does.
 - **What it passes on goes through as it is.** The answer gets no header of Core's and is compressed
   only where the UI's nginx did, a stream comes line by line, and an editor's WebSocket may be quiet
   for an hour, as at the UI's nginx.
-- **Its routes are written by hand in one folder**, `apps/core/frontend/other-apps/`, where all that
-  Core's settings say of another app stands, but for [the list of the
-  apps](../apps/core/docs/events.md#how-the-apps-are), which is its backend's (D427): each an
-  address and the Service it goes to, all of them passed on by one snippet, `snippets/pass-on.conf`.
-  The page and the editors go by the route for whatever has none of its own, `/`.
+- **Its routes are written by hand in one folder**, `apps/core/frontend/other-apps/`, where all that Core's
+  settings say of another app stands, beside [the list of the
+  apps](../apps/core/docs/shell.md#the-list-of-the-apps) (D427): each an address and the Service it goes to, all
+  of them passed on by one snippet, `snippets/pass-on.conf`. The page and the editors go by the route for
+  whatever has none of its own, `/`.
 - **The site is up only while both pods are ready.** A Service leads to a pod only while all its
   containers are, so where Core's backend or its database fails, Pilot's site is gone with it. Where
   Pilot's own pod is not ready, Core's page server stays up and answers `502` for what it would pass
   on.
 
-`apps/core/frontend/tests/nginx.spec.ts` pins the routes and how they pass on, and
+`apps/core/frontend/tests/nginx.spec.ts` pins the routes, that they fit the list, and how they pass on, and
 `apps/projects/frontend/src/nginx.test.ts` the UI's nginx behind them.
 
 ### The editors' proxy's container

@@ -224,9 +224,10 @@ test('a save on its way disables its button', async () => {
 `write.reject(new Error('…'))` in place of the resolve gives the refused look. Nothing is slowed,
 and nothing waits on real time.
 
-**A write still held at the test's end is let go there.** The app has one press that writes at a time
-(`src/hooks/use-press.ts`), for the whole page, and a write left waiting would hold the presses of
-the tests after it. A promise a test makes in another way it settles itself, in `onTestFinished()`.
+**A write still held at the test's end is let go there.** The app has [one press that writes at a
+time](../../../docs/pilot-ui.md#the-press-that-writes), for the whole page, and a write left waiting would hold
+the presses of the tests after it. A promise a test makes in another way it settles itself, in
+`onTestFinished()`.
 
 **A copy is read from its write**: `const copied = copies()` before the press, `await copied.text()`
 or `await copied.html()` after it. The clipboard itself, `navigator.clipboard.readText()`, is one for
@@ -270,11 +271,10 @@ spec's is, with nothing in the browser's storage, the focus in the page and the 
 sets what it needs, and nothing has to be put back. What it set is the page's once the call is
 awaited, and a component drawn after it stands in it:
 
-- **`page.viewport(390, 844)`** makes the page a phone's. The window is the screen as well, so the
-  phone's layout and its size, 107 %, come with it, and a window under 600 px high reads as a
-  phone's too: the app's query for a phone (`src/hooks/use-phone.ts`) follows it in each of its
-  parts, the device's size among them. A figure read from a box is then the page's length times
-  32/30, as in a spec ([`ui.md`](ui.md#testing-it)).
+- **`page.viewport(390, 844)`** makes the page a phone's. The window is the screen as well, so the phone's
+  layout and its size, 107 %, come with it, and a window under 600 px high reads as a phone's too: the query for
+  a phone (`usePhone()` of `pilot-ui`) follows it in each of its parts, the device's size among them. A figure
+  read from a box is then the page's length times 32/30, as in a spec ([`ui.md`](ui.md#testing-it)).
 - **`commands.desktopScreen()`**, of `vitest/browser` as every command here, puts the window, as it
   is, on a desktop's screen, 1920 by 1080, so that a small window there is no phone's by its device,
   until the next `page.viewport()`.

@@ -147,8 +147,9 @@ projects:
 
   core:frontend:
     description: >-
-      Core's React SPA, one page yet, with a generated OpenAPI client; Playwright
-      E2E suite that boots Core's backend per worker.
+      Core's React SPA, the shell that shows each app in a frame, with a generated
+      OpenAPI client; Playwright E2E suite that boots Core's backend and the tests'
+      tiny app per worker.
     cwd: apps/core/frontend
     setup:
       - cexec modern-app pnpm install --frozen-lockfile --config.confirmModulesPurge=false
@@ -159,7 +160,7 @@ projects:
     # `pnpm build` also runs `pnpm check`; the lint verb below repeats it so the
     # gate stands on its own.
     build: cexec modern-app pnpm build
-    # Whole, whatever the driver says changed: it is over in seconds. On one
+    # Whole, whatever the driver says changed: it is over in minutes. On one
     # worker, its config's own count, so without the test suite lock, and with
     # none of the driver's variables read. On a production build in test mode,
     # which `vite preview` serves under PLAYWRIGHT_PREVIEW_MODE, the build and
