@@ -51,6 +51,7 @@ def _record_of_every_kind(session: DbSession) -> None:
     """Revision 0079's schema with the pool's environments gone, stopped and running;
     the operator's own, the hand-made store among them; one no report ever reached; and
     four stores that three of the updates made, the last of them the store."""
+    run_revision(session, "0084", "downgrade")
     run_revision(session, "0083", "downgrade")
     run_revision(session, "0082", "downgrade")
     run_revision(session, "0080", "downgrade")
@@ -119,6 +120,7 @@ class TestRevision0080:
     def test_its_downgrade_gives_the_store_its_use_and_its_upgrade_takes_it(
         self, session: DbSession
     ) -> None:
+        run_revision(session, "0084", "downgrade")
         run_revision(session, "0083", "downgrade")
         run_revision(session, "0082", "downgrade")
         run_revision(session, "0080", "downgrade")
@@ -132,6 +134,7 @@ class TestRevision0080:
         assert _values_of_the_use(session) == ["pool"]
         run_revision(session, "0082", "upgrade")
         run_revision(session, "0083", "upgrade")
+        run_revision(session, "0084", "upgrade")
         assert schema_differences(session) == []
 
     def test_each_store_is_tied_to_the_latest_create_made_before_it_was(

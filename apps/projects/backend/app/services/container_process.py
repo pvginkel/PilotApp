@@ -24,6 +24,7 @@ from app.agents.environment_upkeep import EnvironmentUpkeep
 from app.agents.events import AgentsEventCleanUp, AgentsEventStream
 from app.agents.fleet_consumer import FleetConsumer
 from app.agents.fleet_view import FleetView
+from app.agents.lease_starts import LeaseStarts
 from app.agents.repository_index_service import RepositoryIndexService
 from app.app_config import AppSettings
 from app.config import Settings
@@ -543,6 +544,14 @@ class ProcessLayer(containers.DeclarativeContainer):
         delete_after_seconds=app_config.provided.environment_delete_after_seconds,
     )
     register_for_background_startup(lambda c: c.environment_pool())
+    # What a start of Pilot's asks for under its lease: its environment, and that it is
+    # brought up.
+    lease_starts = providers.Singleton(
+        LeaseStarts,
+        container=__self__,
+        environment_service=environment_service,
+        environment_pool=environment_pool,
+    )
     # The store, the record's or, while it names none, the setting's (F170.2).
     environment_store = providers.Singleton(
         EnvironmentStore,
@@ -731,8 +740,6 @@ class ProcessLayer(containers.DeclarativeContainer):
         container=__self__,
         supervisor=supervisor,
         session_streams=session_stream_service,
-        environment_service=environment_service,
-        environment_pool=environment_pool,
         environment_copies=environment_copies,
         lease_sender=lease_sender,
         relay_service=relay_service,

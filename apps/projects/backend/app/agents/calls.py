@@ -2,6 +2,7 @@
 of it that a module outside may import, and what Agents' client package holds once
 Agents is an app of its own."""
 
+import uuid
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -23,7 +24,10 @@ from app.agents.environment_answers import (
     LEAVING,
     UNANSWERED,
     EnvironmentAnswer,
+    EnvironmentStartFailed,
     FleetAnswer,
+    GivenEnvironment,
+    LeaseUnknown,
     PersonStartAnswer,
     PersonStarted,
     PersonStartFailed,
@@ -62,6 +66,7 @@ if TYPE_CHECKING:
     from app.agents.events import AgentsEventStream
     from app.agents.fleet_consumer import FleetConsumer
     from app.agents.fleet_view import FleetView
+    from app.agents.lease_starts import LeaseStarts
     from app.services.container import ServiceContainer
 
 __all__ = [
@@ -76,13 +81,16 @@ __all__ = [
     "EnvironmentAnswer",
     "EnvironmentLease",
     "EnvironmentMode",
+    "EnvironmentStartFailed",
     "EnvironmentStatus",
     "FileContent",
     "Fleet",
     "FleetAnswer",
     "FleetEnvironment",
+    "GivenEnvironment",
     "IssueSeverity",
     "LeaseStrength",
+    "LeaseUnknown",
     "LeasesAnswer",
     "ListedLease",
     "PersonStartAnswer",
@@ -306,6 +314,63 @@ class Agents:
         environments: EnvironmentService = self._container.environment_service()
         with self._transaction() as db:
             return take_list(db, holder, number, leases, environments.arm)
+
+    def give_environment(
+        self, lease_id: uuid.UUID, *, afresh_for: str
+    ) -> GivenEnvironment:
+        """Give a lease from the pool its environment, for a start in a tree made afresh,
+        and answer once it has its name: the one that the lease has, else a free one, else
+        one that is created. One that is being deleted or gone is replaced. Only
+        `bring_up_environment` waits for it to run.
+
+        `afresh_for` is the holder's id of this try, the same one however often the call is
+        made for it. Which try a tree was last made for stays with the lease.
+
+        Raises:
+            LeaseUnknown: Agents has no such lease: a list with it comes first
+            ControllerProblem: The controller refused the create or the name
+        """
+        starts: LeaseStarts = self._container.lease_starts()
+        given = starts.give(lease_id, afresh_for)
+        answer = self.known_environment(given.env_id)
+        assert answer is not None
+        return GivenEnvironment(answer, given.is_fresh)
+
+    def bring_up_environment(
+        self, env_id: str, lease_id: uuid.UUID | None, *, afresh_for: str | None = None
+    ) -> EnvironmentAnswer:
+        """Bring up the environment that a lease is on, and answer once it runs, an hour
+        later at the most. With `afresh_for`, one from the pool whose tree was not made for
+        that try yet is reset for it, which ends whatever runs there. Any other is started
+        as it stands, and is asked for nothing where it runs or is coming up.
+
+        `lease_id` is None for a start that no lease is for: a session's in an environment
+        that was the store once.
+
+        Raises:
+            LeaseUnknown: Agents has no such lease there: a list with it comes first
+            EnvironmentStartFailed: The controller refused the start or the reset, or the
+                environment came to rest otherwise than running
+        """
+        starts: LeaseStarts = self._container.lease_starts()
+        starts.bring_up(env_id, lease_id, afresh_for)
+        answer = self.known_environment(env_id)
+        assert answer is not None
+        return answer
+
+    def leave_environment(
+        self,
+        env_id: str,
+        next_lease_id: uuid.UUID | None = None,
+        *,
+        afresh_for: str | None = None,
+    ) -> None:
+        """An environment that was created for a start which moved on before it was the
+        start's. The lease `next_lease_id` has it where that one waits for one, or has it
+        already, as if it had been made for its try `afresh_for`. Else it is stopped at
+        once, unless somebody has it or a lease that waits will get it."""
+        starts: LeaseStarts = self._container.lease_starts()
+        starts.leave(env_id, next_lease_id, afresh_for)
 
     def put_environment(
         self, env_id: str, name: str, *, own_from: str | None = None

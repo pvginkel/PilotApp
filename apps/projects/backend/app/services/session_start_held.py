@@ -14,8 +14,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
-from app.agents.environment_pool import EnvironmentPool, awaits_reset, is_pooled
-from app.agents.environment_service import ClaimedStart, EnvironmentService
+from app.agents.calls import LEAVING
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.models import Environment, Hold, Turn
@@ -34,7 +33,7 @@ from app.services.lease_sender import LeaseSender
 from app.services.pilot_server import PilotServer
 from app.services.relay_send import STARTING
 from app.services.relay_service import RelayService
-from app.services.session_record_service import SessionRecordService
+from app.services.session_record_service import SessionRecordService, last_record
 from app.services.session_stream_service import SessionStreamService
 from app.services.session_use import FollowUp, SessionUse, SessionUses
 from app.services.start_gate import HALTS, Held, WorkSlots, carried, held_reason, queued
@@ -128,8 +127,6 @@ class HeldLayer:
         container: "ServiceContainer",
         supervisor: Supervisor,
         session_streams: SessionStreamService,
-        environment_service: EnvironmentService,
-        environment_pool: EnvironmentPool,
         environment_copies: EnvironmentCopies,
         lease_sender: LeaseSender,
         relay_service: RelayService,
@@ -155,11 +152,6 @@ class HeldLayer:
                 the client
             supervisor: Runs the start loops and the probe
             session_streams: Woken by the records the start writes
-            environment_service: Resets, starts or settles the environment for
-                the claim's use
-            environment_pool: Takes or creates a work item's environment,
-                renames it, takes it back or claims it again, and stops one no
-                Session took
             environment_copies: Makes the copy of the environment a Session
                 names, and brings it up to date by each answer
             lease_sender: Has Agents answer a list with a start's lease before
@@ -182,9 +174,6 @@ class HeldLayer:
         self._container = container
         self._supervisor = supervisor
         self._streams = session_streams
-        self._environments = environment_service
-        self._claimed = ClaimedStart(environment_service)
-        self._pool = environment_pool
         self._copies = environment_copies
         self._leases = lease_sender
         self._relays = relay_service
@@ -333,17 +322,16 @@ class HeldLayer:
         """The start of a `starting` Session begun through the gate, its slot
         taken (`WorkSlots.took`), and its loop run once the transaction
         commits. In its Environment, the phase that brings it up, unless the
-        Session has its controller session already. One with no Environment
-        yet, or with one whose reset is still to make, enters its phase at the
-        create, at the rename or as it takes the store."""
+        Session has its controller session already. One in a tree made afresh
+        enters its phase once Agents has named the environment; one that was
+        in a phase as it was held, and has done nothing since, says so again."""
         use = self._uses().of(session)
         environment = _environment(db, session)
-        if (
-            environment is not None
-            and session.controller_session is None
-            and not _unreset(db, use, session, environment)
-        ):
-            self._phase(db, session.id, _bringing_up(db, use, session, environment))
+        if environment is not None and session.controller_session is None:
+            if not _afresh(db, use, session):
+                self._phase(db, session.id, _starting(environment))
+            elif _latest_phase(db, session.id) is not None:
+                self._phase(db, session.id, _preparing(environment))
         self._slots.took(use.gate(db, session))
         after_commit(_LoopStart(self, session.id))
 
@@ -351,59 +339,39 @@ class HeldLayer:
         self, db: Session, session: AgentSession, held: Held | None, at: datetime
     ) -> None:
         """Under the lock of a Session `held`, or going on from it: its Hold
-        turned as the gate has it at `at` (`turn_hold`), and its environment
-        with it (F171.1). Once a pause or a usage halt is what holds it, its
-        lease keeps its environment up no more (`KEEPS_NOTHING_UP`), which is
-        the shutdown timer's again (`_hand_to_timer`). A claim there no longer says
-        that its reset was made, so once the Session goes on, or waits for
-        another reason, that reset is to make again (`_take_back`)."""
+        turned as the gate has it at `at` (`turn_hold`). Once a pause or a
+        usage halt is what holds it, its lease keeps its environment up no more
+        (`KEEPS_NOTHING_UP`; F171.1), which the shutdown timer may have stopped
+        meanwhile. So behind one a start on a new conversation is another try,
+        its tree made afresh again (`session_start_environment`), and lets go
+        an environment that is leaving."""
         before = turn_hold(db, session, held, at)
-        if held is not None and KINDS[held.reason] in KEEPS_NOTHING_UP:
-            if before not in KEEPS_NOTHING_UP:
-                self._hand_to_timer(db, session)
-        elif before in KEEPS_NOTHING_UP:
-            self._take_back(db, session)
+        keeps_it_up = held is None or KINDS[held.reason] not in KEEPS_NOTHING_UP
+        if before in KEEPS_NOTHING_UP and keeps_it_up:
+            self._let_go_if_afresh(db, session)
 
-    def _take_back(self, db: Session, session: AgentSession) -> None:
-        """The environment of the pool that a start on a new conversation,
-        its headless session still to create, is to run in taken back, its
-        reset to make (`_retake`). Any other start's is left as it is: one a
-        conversation goes on in, one a work item was placed in by name (DB
-        344), the store."""
-        if (
-            session.environment_id is not None
-            and session.controller_session is None
-            and session.conversation_id is None
-            and self._uses().of(session).pool(db, session) is not None
+    def _let_go_if_afresh(self, db: Session, session: AgentSession) -> None:
+        """A start in a tree made afresh, its headless session still to create,
+        lets its environment go where that is leaving. Any other start keeps
+        its own: one a conversation goes on in, one a work item was placed in
+        by name (DB 344), the store."""
+        if session.controller_session is None and _afresh(
+            db, self._uses().of(session), session
         ):
-            self._retake(db, session, session.environment_id)
+            self._let_go_if_leaving(db, session)
             self._run_moved(db, session)
 
-    def _retake(self, db: Session, session: AgentSession, env_id: str) -> None:
-        """The Session's environment taken back, its claim cleared, so that
-        its reset is still to make (`EnvironmentPool.retake`); one gone or
-        deleting it lets go, and its start takes a free one or creates one."""
-        if not self._pool.retake(db, env_id):
+    def _let_go_if_leaving(self, db: Session, session: AgentSession) -> None:
+        """The Session's environment, if it has one, let go where it is being
+        deleted or gone: its start is given another."""
+        environment = _environment(db, session)
+        if environment is not None and environment.last_state in LEAVING:
             logger.info(
-                "Session %s lets environment %s go: it is leaving", session.id, env_id
+                "Session %s lets environment %s go: it is leaving",
+                session.id,
+                environment.id,
             )
             session.environment_id = None
-
-    def _hand_to_timer(self, db: Session, session: AgentSession) -> None:
-        """The environment the Session stops, fails or is held by a pause or a
-        usage halt in, if it has one, in the shutdown timer's reach, which
-        stops what Pilot has claimed: one whose reset was still to make, its
-        claim cleared for it, is claimed again (`EnvironmentPool.reclaim`), so
-        that a start cut before its reset leaves no environment of Pilot's
-        running outside the timer (refinement D1). Only one of the pool's has its
-        claim cleared, never one a work item was placed in by name (DB 344), nor
-        the store. When it is to be stopped follows from the leases on it."""
-        if (
-            session.environment_id is not None
-            and session.conversation_id is None
-            and self._uses().of(session).pool(db, session) is not None
-        ):
-            self._pool.reclaim(db, session.environment_id)
 
     def _hold(
         self, db: Session, session_id: uuid.UUID, error: ControllerUnreachable
@@ -457,8 +425,7 @@ class HeldLayer:
         sends ended, and a `server` record saying so unless that Turn's failed
         send `recorded` one, in its use's words, of `reason` and the
         controller's words alone, `words`, empty where it gave none
-        (`SessionUse.start_reason`). Then its environment is handed to the
-        shutdown timer (`_hand_to_timer`), and a work item's slot opens once
+        (`SessionUse.start_reason`). A work item's slot opens once
         this commits. A Block the failure leaves to a person is handed at it
         (`SessionUse.sides`). Its use writes what the failure owes, told of
         what its record says and of the controller's `refusal` that failed
@@ -493,7 +460,6 @@ class HeldLayer:
         if handing is not None:
             hand_over(db, handing, turn.ended_at)
         self._moved(db, session, state=True)
-        self._hand_to_timer(db, session)
         self._slots.left(session, SessionState.STARTING, use.gate(db, session))
         follow_up = use.start_failed(db, session, said, refusal)
         if follow_up is not None:
@@ -600,38 +566,43 @@ def _environment(db: Session, session: AgentSession) -> Environment | None:
 
 def _placed_by_name(db: Session, use: SessionUse, session: AgentSession) -> bool:
     """Whether the Session of the use `use` is placed in its Environment by
-    name (DB 344): its start takes neither the store nor the pool's."""
+    name (DB 344): its start takes neither the store nor one of the pool."""
     return not use.in_store(db, session) and use.pool(db, session) is None
 
 
-def _unreset(
-    db: Session, use: SessionUse, session: AgentSession, environment: Environment
-) -> bool:
-    """Whether the Session's environment is still to be named, stopped and
-    reset: the pool's with no claim, the take's or the fresh Resume's
-    cleared, for a start on a new conversation (review B3); never one the
-    work item was placed in by name (DB 344)."""
-    return (
-        awaits_reset(db, environment.id)
-        and session.conversation_id is None
-        and not _placed_by_name(db, use, session)
+def _afresh(db: Session, use: SessionUse, session: AgentSession) -> bool:
+    """Whether the start of the Session of the use `use` runs in a tree made
+    afresh: in an environment of the pool, on a new conversation or while it has
+    none yet. Never in one the work item was placed in by name (DB 344), nor in
+    the store."""
+    return use.pool(db, session) is not None and (
+        session.conversation_id is None or session.environment_id is None
     )
 
 
-def _bringing_up(
-    db: Session, use: SessionUse, session: AgentSession, environment: Environment
-) -> str:
-    """The phase that brings the Session's environment up (decision 38):
-    "Preparing" one of the pool's for a start on a new conversation, which
-    created or reset it, else "Starting" it, as one a work item was placed
-    in by name is (DB 344)."""
-    if (
-        is_pooled(db, environment.id)
-        and session.conversation_id is None
-        and not _placed_by_name(db, use, session)
-    ):
-        return f"Preparing {environment.name}…"
+def _preparing(environment: Environment) -> str:
+    """The phase of a start whose environment's tree is made afresh (decision 38)."""
+    return f"Preparing {environment.name}…"
+
+
+def _starting(environment: Environment) -> str:
+    """The phase of any other start that brings its environment up."""
     return f"Starting {environment.name}…"
+
+
+def _latest_phase(db: Session, session_id: uuid.UUID) -> str | None:
+    """The words of the phase the Session's start is in, by its last record;
+    None where that is no phase: nothing was said yet, or something has
+    happened since."""
+    last = last_record(db, session_id)
+    if (
+        last is None
+        or last.record.kind_code is not RecordKind.SERVER
+        or last.record.payload.get("type") != STARTING
+    ):
+        return None
+    words: str = last.record.payload["text"]
+    return words
 
 
 def _latest_turn(db: Session, session_id: uuid.UUID) -> Turn:

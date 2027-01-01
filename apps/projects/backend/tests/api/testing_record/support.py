@@ -11,8 +11,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import models
-from app.agents.environment_pool import EnvironmentPool
-from app.agents.environment_service import EnvironmentService
 from app.models import Turn
 from app.models.reference import TurnCause
 from app.services.chat_close_service import ChatCloseService
@@ -236,16 +234,6 @@ def _starts(
 ) -> SessionStartService:
     """The session starts, on a supervisor of their own whose loops never run."""
     supervisor, _ = supervise(container)
-    environments = EnvironmentService(
-        container=container,
-        stop_after_seconds=1800,
-    )
-    pool = EnvironmentPool(
-        container=container,
-        supervisor=supervisor,
-        environment_service=environments,
-        delete_after_seconds=604800,
-    )
     slots = WorkSlots(work_max=3, project_max=3)
     container.turn_end_read_service.override(
         providers.Object(
@@ -262,8 +250,6 @@ def _starts(
         lease_sender=container.lease_sender(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
-        environment_service=environments,
-        environment_pool=pool,
         relay_service=RelayService(
             container=container,
             supervisor=supervisor,

@@ -10,8 +10,6 @@ from sqlalchemy.orm import Session as DbSession
 from werkzeug.wrappers import Request, Response
 
 from app import models
-from app.agents.environment_pool import EnvironmentPool
-from app.agents.environment_service import EnvironmentService
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, _Delivery
 from app.models import Conversation, Project, Turn, User
@@ -98,16 +96,6 @@ def _starts(
     run, handing Pilot's server at `MCP_URL`, `work_max` running work items
     leaving a work item no slot."""
     supervisor, _ = supervise(container)
-    environments = EnvironmentService(
-        container=container,
-        stop_after_seconds=1800,
-    )
-    pool = EnvironmentPool(
-        container=container,
-        supervisor=supervisor,
-        environment_service=environments,
-        delete_after_seconds=604800,
-    )
     slots = WorkSlots(work_max=work_max, project_max=work_max)
     pilot_server = PilotServer(MCP_URL)
     container.turn_end_read_service.override(
@@ -138,8 +126,6 @@ def _starts(
         lease_sender=container.lease_sender(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
-        environment_service=environments,
-        environment_pool=pool,
         relay_service=relays,
         controller_outage=container.controller_outage(),
         work_slots=slots,

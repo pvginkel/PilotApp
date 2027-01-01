@@ -35,8 +35,8 @@ class LeaseHolder(db.Model):  # type: ignore[name-defined]
 class Lease(db.Model):  # type: ignore[name-defined]
     """What an app says that it needs an environment for: one by name, or one of the pool,
     which it may still wait for. It is the copy of what the holder has, but for the
-    environment of one of the pool's, which is Agents' to give. Only a list of the holder's
-    takes it away. It never expires."""
+    environment of one of the pool's, which is Agents' to give, and for whom its tree was
+    last made. Only a list of the holder's takes it away. It never expires."""
 
     __tablename__ = "leases"
     __table_args__ = (
@@ -66,3 +66,7 @@ class Lease(db.Model):  # type: ignore[name-defined]
     )
     """None while it waits for one. While a row names an environment of the pool, nothing
     else gets that, and it isn't deleted."""
+    fresh_for: Mapped[str | None] = mapped_column(Text)
+    """The holder's id of the last try for which that environment's tree was made afresh,
+    by its create or by a reset. None for one whose reset is still to come, and for one by
+    name, which is never made afresh."""

@@ -49,7 +49,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.controller_shapes import ControllerEnvironment, ReportedEnvironment
-from app.agents.environment_answers import EnvironmentAnswer
+from app.agents.environment_answers import EnvironmentAnswer, EnvironmentStartFailed
 from app.agents.environment_rows import as_it_is, report_first
 from app.agents.lease_rules import kept_from_others, kept_running
 from app.agents.models import Environment
@@ -70,18 +70,6 @@ controller's clock."""
 _FAILED_SETTLES = ("error", "stopped", "deleting")
 _AT_REST = ("running", *_FAILED_SETTLES)
 """The statuses a settled wait answers at; a wait run out can read running too."""
-
-
-class EnvironmentStartFailed(ExternalServiceException):
-    """The controller refused the start, or the environment settled other than
-    `running`: a session start fails on it (F125)."""
-
-    def __init__(self, env_id: str, cause: str, *, words: str = "") -> None:
-        """`words` are the controller's alone for it (F183.4): a refusal's
-        title, the newest error issue's; empty where it gave none."""
-        self.env_id = env_id
-        self.words = words
-        super().__init__(f"start environment {env_id}", cause)
 
 
 class StartUse(ABC):
@@ -388,9 +376,7 @@ class EnvironmentService:
         """The claim of a bring-up Pilot's call scheduled, in a transaction of
         its own before its wait: its pod unknown until it settles."""
         with scoped_session(self._container) as db:
-            row = lock_environment(db, env_id)
-            row.server_started_at = datetime.now(UTC)
-            row.started_pod_at = None
+            claim(lock_environment(db, env_id))
 
     def _client(self) -> ControllerEnvironments:
         client: ControllerEnvironments = self._container.controller_environments()
@@ -514,6 +500,13 @@ def _settle_claim(row: Environment, settled: ControllerEnvironment) -> None:
             row.id,
         )
         end_claim(row)
+
+
+def claim(row: Environment) -> None:
+    """Put Pilot's claim on the environment, its row locked, for a bring-up that is its
+    own, its pod unknown until that settles."""
+    row.server_started_at = datetime.now(UTC)
+    row.started_pod_at = None
 
 
 def end_claim(row: Environment) -> None:

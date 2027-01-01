@@ -134,7 +134,8 @@ def _lost_before_its_reset(
     monkeypatch: pytest.MonkeyPatch,
 ) -> models.Session:
     """A start that took a running environment and lost the controller at the
-    stop before its reset: held there by the outage, its claim cleared."""
+    stop before its reset: held there by the outage, its pod not known for its
+    own."""
     _free(db, fake, state="running")
     run = _start(starts, db, project)
     client = container.controller_environments()
@@ -151,14 +152,15 @@ def _lost_before_its_reset(
     clear_after_commit_callbacks()
     run = _read(db, run.id)
     assert (run.state_code, run.environment_id) == (SessionState.HELD, FREE)
-    assert _claim(_row(db, FREE)) == (None, None, None)
+    claimed, pod, due = _claim(_row(db, FREE))
+    assert claimed is not None and (pod, due) == (None, None)
     return run
 
 
-class TestClaimCleared:
-    """A start whose environment's claim was cleared for its reset, held by a
-    pause or a usage halt: its environment is under Pilot's claim and timer
-    again, and its reset is still to make."""
+class TestHeldBeforeItsReset:
+    """A start whose environment is still to be reset, held by a pause or a
+    usage halt: its environment is under Pilot's claim and timer, and its reset
+    is still to make."""
 
     @pytest.mark.parametrize("stopped", [True, False], ids=["stopped", "still-up"])
     @pytest.mark.parametrize("by", HOLDS)
@@ -181,8 +183,8 @@ class TestClaimCleared:
 
         assert run.state_code == SessionState.HELD
         send_leases(starts._container)
-        claimed, pod, due = _claim(_row(session, env_id))
-        assert claimed is not None and pod is None
+        claimed, _, due = _claim(_row(session, env_id))
+        assert claimed is not None
         assert due is not None and due > datetime.now(UTC)
         _round(claims, session)
         assert fake.environment(env_id).status == "running"
@@ -221,12 +223,12 @@ class TestClaimCleared:
         )
         # Waiting for the controller alone, its environment is left to it.
         _round(claims, session)
-        assert _claim(_row(session, FREE)) == (None, None, None)
+        assert _row(session, FREE).stop_due_at is None
+        assert fake.environment(FREE).status == "running"
 
         _holds(session, project, by)
         _release(starts)
 
-        assert _row(session, FREE).server_started_at is not None
         _due(claims, session, FREE)
         if stopped:
             _round(claims, session)
@@ -452,8 +454,8 @@ class TestHeldAtItsFirstSend:
         # Its claim stands: the timer takes the environment at its turn's end.
         assert _row(session, env_id).started_pod_at is not None
 
-    @pytest.mark.parametrize("claim", ["its-own", "the-timers"])
-    def test_it_goes_on_in_a_tree_made_anew_whatever_the_claim_there_reads(
+    @pytest.mark.parametrize("stopped_by", ["someone", "the-timer"])
+    def test_it_goes_on_in_a_tree_made_anew_whoever_stopped_its_environment(
         self,
         one_slot: SessionStartService,
         claims: ClaimStop,
@@ -461,14 +463,14 @@ class TestHeldAtItsFirstSend:
         session: DbSession,
         project: Project,
         controller_outage: ControllerOutage,
-        claim: str,
+        stopped_by: str,
     ) -> None:
-        """Its environment stopped with a claim standing there: someone
-        stopped it, or the timer did, and a second pause claimed it again."""
+        """Someone's stop leaves its claim there, and the timer's ends it, before
+        a second pause."""
         starts = one_slot
         run = self._held_there(starts, fake, session, project, controller_outage)
         env_id = _env(session, run.id)
-        if claim == "its-own":
+        if stopped_by == "someone":
             fake.set_status(env_id, "stopped")
         else:
             _due(claims, session, env_id)
@@ -478,7 +480,7 @@ class TestHeldAtItsFirstSend:
                 _holds(session, project, "pause", on=paused)
                 _release(starts)
             _slot_freed(session, project)
-        assert _row(session, env_id).server_started_at is not None
+        assert fake.environment(env_id).status == "stopped"
 
         _holds(session, project, "pause", on=False)
         _goes_on(starts, session, run.id)

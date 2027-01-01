@@ -182,10 +182,9 @@ class TestRunResets:
         run = _read(session, run.id)
         assert (run.state_code, run.environment_id) == (SessionState.HELD, FREE)
         assert controller_outage.holds
-        # Made at the controller, but its rows say no claim: still to make.
+        # Made at the controller, but Agents never heard so: still to make.
         assert fake.environment(FREE).resets == 1
-        row = _row(session, FREE)
-        assert (row.server_started_at, row.started_pod_at) == (None, None)
+        assert _row(session, FREE).started_pod_at is None
 
         controller_outage.probe_answered()
         _release(starts)
@@ -270,8 +269,8 @@ class TestRunResets:
         controller_outage: ControllerOutage,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        # Taken running under Pilot's claim, its claim cleared at the take, and
-        # its stop unanswered (V19; D1).
+        # Taken running, claimed anew at the take, and its stop unanswered (V19;
+        # D1).
         starts, environments, _, _ = _services(
             container, supervise, stop_after=timedelta(0)
         )
@@ -288,7 +287,7 @@ class TestRunResets:
         _run(starts, run)
         assert _read(session, run.id).state_code == SessionState.HELD
         row = _row(session, FREE)
-        assert (row.server_started_at, row.stop_due_at) == (None, None)
+        assert (row.started_pod_at, row.stop_due_at) == (None, None)
         assert fake.environment(FREE).status == "running"
         monkeypatch.undo()
         fake.outage(on=False)

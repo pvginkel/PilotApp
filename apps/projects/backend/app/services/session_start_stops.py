@@ -420,10 +420,8 @@ class StopsLayer(StartLoopLayer):
         record to the end the controller's interrupt gives it once this
         commits; a start held or under way has its Turn ended unsent, a
         `stopped-unsent` record its last, and its loop sends nothing more, and
-        one held before its first Turn, a job before its brief, has none. Its
-        environment is handed to the shutdown timer (`_hand_to_timer`); a
-        start held before it had one arms none. A held start's Hold ends. A
-        work item's slot opens once this commits."""
+        one held before its first Turn, a job before its brief, has none. A held
+        start's Hold ends. A work item's slot opens once this commits."""
         before = session.state_code
         session.state_code = SessionState.STOPPED
         session.stopped_at = at
@@ -444,7 +442,6 @@ class StopsLayer(StartLoopLayer):
                 turn_id=turn.id,
                 turn=turn.seq,
             )
-        self._hand_to_timer(db, session)
         self._moved(db, session, state=True)
         self._slots.left(session, before, self._uses().of(session).gate(db, session))
         logger.info("Session %s stopped by %s, %s", session.id, person.handle, before)

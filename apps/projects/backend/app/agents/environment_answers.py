@@ -1,6 +1,7 @@
 """What Agents says of an environment, in its event and in its answers alike, and how a
-start of one for a person stands or failed."""
+start of one, for a person or under a lease, stands or failed."""
 
+import uuid
 from typing import Literal, NamedTuple
 
 from pydantic import BaseModel
@@ -44,6 +45,15 @@ class EnvironmentAnswer(NamedTuple):
     it, so it has the change of every event up to this number."""
     leases: tuple[EnvironmentLease, ...]
     """What keeps it, the one placed first first. No event tells of these."""
+
+
+class GivenEnvironment(NamedTuple):
+    """The environment of the pool that a lease has, for a start in a tree made afresh."""
+
+    answer: EnvironmentAnswer
+    is_fresh: bool
+    """Whether its tree was made for this try already, by its create or by a reset, so
+    that bringing it up resets nothing."""
 
 
 class FleetAnswer(NamedTuple):
@@ -138,3 +148,26 @@ class PersonStartFailed(ExternalServiceException):
         start for a person fails on at once and a Session's start is held on
         (F183.2)."""
         return self.reason == UNANSWERED
+
+
+class EnvironmentStartFailed(ExternalServiceException):
+    """The controller refused the start, or the environment settled other than
+    `running`: a session start fails on it (F125)."""
+
+    def __init__(self, env_id: str, cause: str, *, words: str = "") -> None:
+        """`words` are the controller's alone for it (F183.4): a refusal's
+        title, the newest error issue's; empty where it gave none."""
+        self.env_id = env_id
+        self.words = words
+        super().__init__(f"start environment {env_id}", cause)
+
+
+class LeaseUnknown(ExternalServiceException):
+    """Agents has no such lease, or none on that environment: no list has had it yet, or
+    a later one left it out."""
+
+    def __init__(self, lease_id: uuid.UUID, *, made: str | None = None) -> None:
+        """`made` is the environment that was created for the lease before it was found
+        gone, which nobody has; None where none was."""
+        self.made = made
+        super().__init__("start under a lease", f"Agents has no lease {lease_id}")

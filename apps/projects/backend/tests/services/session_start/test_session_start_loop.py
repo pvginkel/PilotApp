@@ -13,7 +13,6 @@ from flask import Flask
 from sqlalchemy import select
 
 from app import models
-from app.agents.environment_pool import EnvironmentPool
 from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.models import Item, User
@@ -33,7 +32,6 @@ from tests.services.session_start.support import (
     MCP_URL,
     PREPARING,
     REPO,
-    SLUG,
     START_LOGGER,
     SUPERVISOR_LOGGER,
     _committed,
@@ -55,7 +53,7 @@ from tests.services.session_start.support import (
 from tests.services.session_start.support_runs import _turn_ends
 from tests.support.environments import claim_stop
 from tests.support.fake_controller import raw_turn
-from tests.support.leases import KEPT_RUNNING, leased_as, send_leases
+from tests.support.leases import KEPT_RUNNING, given_to, leased_as, send_leases
 from tests.support.supervisor import LogWaiter, Supervise, listening, wait_until
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -64,17 +62,14 @@ pytestmark = pytest.mark.usefixtures("store")
 ADA = select(User).where(User.handle == "ada")
 
 
-def _created_elsewhere(
-    container: ServiceContainer, pool: EnvironmentPool, run_id: uuid.UUID
-) -> str:
-    """The environment a process now gone created for the Session's start,
-    its row and the Session's Environment committed, its bring-up's settle
-    never read."""
-    created = container.controller_environments().create_environment(REPO, SLUG)
+def _created_elsewhere(container: ServiceContainer, run_id: uuid.UUID) -> str:
+    """The environment a process now gone had created for the Session's start,
+    its lease's and the Session's committed, its bring-up never asked for."""
+    given = given_to(container, run_id).answer
     with scoped_session(container) as db:
-        container.environment_copies().take(db, pool.record_created(db, created, REPO))
-        db.get_one(models.Session, run_id).environment_id = created.env_id
-    return created.env_id
+        container.environment_copies().take(db, given)
+        db.get_one(models.Session, run_id).environment_id = given.environment.id
+    return given.environment.id
 
 
 class TestStartLoop:
@@ -168,9 +163,9 @@ class TestStartLoop:
     ) -> None:
         container = committed_app.container
         project_id = _committed_project(container)
-        cut, environments, pool, _ = _services(container, supervise)
+        cut, _, _, _ = _services(container, supervise)
         run_id = _committed_work(cut, container, project_id)
-        env_id = _created_elsewhere(container, pool, run_id)
+        env_id = _created_elsewhere(container, run_id)
         _, _, _, coordinator = _services(container, supervise)
 
         coordinator.fire_startup()
@@ -198,7 +193,7 @@ class TestStartLoop:
         run_id = _committed_work(cut, container, project_id)
         # The cut process created the environment and the session and sent
         # the brief; the send's commit was lost.
-        env_id = _created_elsewhere(container, pool, run_id)
+        env_id = _created_elsewhere(container, run_id)
         client = container.controller_sessions()
         name = client.create_headless_session(env_id, HeadlessCreateRequest()).name
         with scoped_session(container) as db:
@@ -407,7 +402,7 @@ class TestStartLoop:
         supervise: Supervise,
     ) -> None:
         container = committed_app.container
-        starts, _, pool, _ = _services(container, supervise)
+        starts, _, _, _ = _services(container, supervise)
         project_id = _committed_project(container)
         run_id = _committed_work(starts, container, project_id)
         other: list[str] = []
@@ -415,7 +410,7 @@ class TestStartLoop:
         def another_process_creates_first() -> None:
             # Its create and its row committed before this run's create is
             # answered (§8.1).
-            other.append(_created_elsewhere(container, pool, run_id))
+            other.append(_created_elsewhere(container, run_id))
 
         committed_fake.during_provision = another_process_creates_first
 
@@ -455,9 +450,10 @@ class TestStartLoop:
                 row = _row(db, FREE)
                 seen.append(
                     (
-                        db.get_one(models.Session, run_id).environment_id,
-                        row.server_started_at,
+                        leased_as(db, FREE),
+                        row.server_started_at is not None,
                         row.delete_due_at,
+                        db.get_one(models.Session, run_id).environment_id,
                     )
                 )
 
@@ -465,7 +461,8 @@ class TestStartLoop:
 
         starts.run(run_id, LoopHandle(f"start:{run_id}"))
 
-        assert seen == [(FREE, None, None)]
+        # Its lease's at Agents, and the Session's once it has its name.
+        assert seen == [([KEPT_RUNNING], True, None, None)]
         assert _committed(container, run_id).state_code == SessionState.RUNNING
 
     def test_an_environment_left_free_is_unnamed_then_deleted_by_the_delete_timer(

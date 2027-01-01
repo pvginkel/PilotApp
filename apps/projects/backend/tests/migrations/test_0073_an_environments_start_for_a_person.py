@@ -15,6 +15,7 @@ class TestRevision0073:
     def test_its_downgrade_takes_the_start_and_its_upgrade_adds_it(
         self, session: DbSession
     ) -> None:
+        run_revision(session, "0084", "downgrade")
         run_revision(session, "0083", "downgrade")
         run_revision(session, "0082", "downgrade")
         run_revision(session, "0073", "downgrade")
@@ -27,11 +28,13 @@ class TestRevision0073:
         run_revision(session, "0073", "upgrade")
         run_revision(session, "0082", "upgrade")
         run_revision(session, "0083", "upgrade")
+        run_revision(session, "0084", "upgrade")
 
         assert schema_differences(session) == []
 
     def test_every_environment_has_none(self, session: DbSession) -> None:
         reported_environment(session)
+        run_revision(session, "0084", "downgrade")
         run_revision(session, "0083", "downgrade")
         run_revision(session, "0082", "downgrade")
         run_revision(session, "0073", "downgrade")

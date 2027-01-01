@@ -208,7 +208,7 @@ class TestStopUntaken:
         created = pool.create(REPO, "camp", uuid.uuid4())
         pool.record_created(session, created, REPO)
 
-        pool.stop_untaken(created.env_id, uuid.uuid4())
+        pool.stop_untaken(created.env_id)
 
         assert fake_controller.environment(created.env_id).status == "stopped"
         row = environment_row(session, created.env_id)
@@ -230,7 +230,7 @@ class TestStopUntaken:
         session.commit()
         fake_controller.outage()
         with pytest.raises(ControllerUnreachable):
-            pool.stop_untaken(created.env_id, uuid.uuid4())
+            pool.stop_untaken(created.env_id)
         fake_controller.outage(on=False)
 
         claims = claim_stop(container, service, supervise)
@@ -250,7 +250,7 @@ class TestStopUntaken:
         pool.record_created(session, created, REPO)
         leased(session, created.env_id)
 
-        pool.stop_untaken(created.env_id, uuid.uuid4())
+        pool.stop_untaken(created.env_id)
 
         assert fake_controller.environment(created.env_id).status == "running"
         assert fake_controller.calls == ["POST /environments"]
@@ -269,7 +269,7 @@ class TestStopUntaken:
         pool.record_created(session, created, REPO)
         waits = waiting_lease(session)
 
-        pool.stop_untaken(created.env_id, uuid.uuid4())
+        pool.stop_untaken(created.env_id)
 
         assert fake_controller.calls == ["POST /environments"]
         row = environment_row(session, created.env_id)
@@ -283,28 +283,12 @@ class TestStopUntaken:
         session.flush()
         assert pool.take(session, REPO, waits.id) is row
 
-    def test_one_that_its_own_lease_alone_waits_for_is_stopped(
-        self,
-        pool: EnvironmentPool,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        """The start has moved on, and the list without its lease is still to come."""
-        its_own = waiting_lease(session)
-        created = pool.create(REPO, "camp", its_own.id)
-        pool.record_created(session, created, REPO)
-
-        pool.stop_untaken(created.env_id, its_own.id)
-
-        assert fake_controller.environment(created.env_id).status == "stopped"
-        assert claim_of(environment_row(session, created.env_id)) == NO_CLAIM
-
 
 class TestTake:
     """A free environment of Pilot's own taken for a start (§13.5; DB 240;
     refinement D1; V18)."""
 
-    def test_a_free_one_of_the_repository_is_taken_its_claim_and_deadline_cleared(
+    def test_a_free_one_of_the_repository_is_taken_claimed_anew_its_deadlines_cleared(
         self,
         pool: EnvironmentPool,
         fake_controller: ServedFakeController,
@@ -319,8 +303,13 @@ class TestTake:
         assert _taken(pool, session) == ENV
 
         row = environment_row(session)
-        assert claim_of(row) == NO_CLAIM
-        assert row is not None and row.delete_due_at is None
+        assert row is not None and row.server_started_at is not None
+        assert row.server_started_at >= now
+        assert (row.started_pod_at, row.stop_due_at, row.delete_due_at) == (
+            None,
+            None,
+            None,
+        )
         assert fake_controller.calls == []
 
     @pytest.mark.parametrize("strength", LeaseStrength)

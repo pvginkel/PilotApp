@@ -360,14 +360,14 @@ class ResumeLayer(StopsLayer):
     def _fresh(self, db: Session, session: AgentSession) -> None:
         """A Resume with no conversation to continue, a fresh start (review
         B1): in a headless session of its own, never one an earlier start
-        left there, in its environment taken back, its reset still to make
-        (`_retake`). A work item placed in its environment by name keeps it as
-        it is, neither taken back nor let go (DB 344)."""
+        left there, and in its environment, unless that is leaving: one of the
+        pool is reset for it (`session_start_environment`). A work item placed
+        in its environment by name keeps it as it is (DB 344)."""
         session.controller_session = None
         if session.environment_id is not None and not _placed_by_name(
             db, self._uses().of(session), session
         ):
-            self._retake(db, session, session.environment_id)
+            self._let_go_if_leaving(db, session)
         self._run_moved(db, session)
 
     def _settle_missed(self, db: Session, session_id: uuid.UUID) -> None:

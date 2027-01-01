@@ -8,7 +8,8 @@ lease's age nor a holder's silence takes one away.
 
 **Which environment a lease of the pool's has is Agents' own,** whatever a list says: the
 holder saves it behind Agents, so that a list can come in which doesn't have it yet. Only
-once that environment is being deleted or gone does Agents go by the list.
+once that environment is being deleted or gone does Agents go by the list. For which try
+its tree was made afresh is Agents' own too, and goes with the environment.
 
 **When an environment is to be stopped follows from the lists.** Its deadline is set as the
 last lease goes that keeps it running, and cleared as one comes.
@@ -19,8 +20,9 @@ the holder's can have a list under way at once, and the older one may come in la
 **What is locked, and in what order:** the holder, by which its lists follow each other;
 then the environments that a lease comes to or leaves, or is of another strength on, by
 their ids; then the holder's leases, by theirs. Whoever gives a lease its environment, or
-decides by the leases on one (`lease_rules`), locks in this order too. So a list waits for
-whoever has such an environment's row, and who finds one locked passes over it.
+decides by the leases on one (`lease_rules`), locks in this order too, or locks the lease
+and then only environments whose row nobody has. So a list waits for whoever has such an
+environment's row, and who finds one locked passes over it.
 """
 
 import logging
@@ -97,18 +99,27 @@ def take_list(
     )
 
 
-def give(db: Session, lease_id: uuid.UUID, row: Environment) -> bool:
-    """Give the lease the environment, whose row is locked, and say whether Agents has the
-    lease."""
-    lease = db.scalars(
+def lock_lease(db: Session, lease_id: uuid.UUID) -> Lease | None:
+    """The lease, locked and read afresh; None where Agents has none."""
+    return db.scalars(
         select(Lease)
         .where(Lease.id == lease_id)
         .with_for_update()
         .execution_options(populate_existing=True)
     ).one_or_none()
+
+
+def give(
+    db: Session, lease_id: uuid.UUID, row: Environment, fresh_for: str | None = None
+) -> bool:
+    """Give the lease the environment, whose row is locked, and say whether Agents has the
+    lease. Its tree was made afresh for the try `fresh_for`, None where it is still to be
+    reset."""
+    lease = lock_lease(db, lease_id)
     if lease is None:
         return False
     lease.environment_id = row.id
+    lease.fresh_for = fresh_for
     db.flush()
     return True
 
@@ -186,6 +197,8 @@ def _write(
         if row is None:
             row = Lease(id=lease.id, holder=holder)
             db.add(row)
+        elif row.environment_id != env_id:
+            row.fresh_for = None
         for column, value in lease._replace(environment_id=env_id)._asdict().items():
             setattr(row, column, value)
     for row in rows.values():

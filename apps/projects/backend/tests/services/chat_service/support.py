@@ -12,8 +12,6 @@ from sqlalchemy.orm import Session as DbSession
 from werkzeug.wrappers import Request, Response
 
 from app import models
-from app.agents.environment_pool import EnvironmentPool
-from app.agents.environment_service import EnvironmentService
 from app.models import Chat, Item, Project, Turn, User
 from app.models.reference import CloseCause, RecordKind, SessionState
 from app.services.brief_service import QUOTED_HEADING
@@ -105,16 +103,6 @@ def _starts(
     """The start and the relay on a supervisor of their own, whose loops never
     run, handing Pilot's server at `MCP_URL`."""
     supervisor, _ = supervise(container)
-    environments = EnvironmentService(
-        container=container,
-        stop_after_seconds=1800,
-    )
-    pool = EnvironmentPool(
-        container=container,
-        supervisor=supervisor,
-        environment_service=environments,
-        delete_after_seconds=604800,
-    )
     slots = WorkSlots(work_max=3, project_max=3)
     pilot_server = PilotServer(MCP_URL)
     container.turn_end_read_service.override(
@@ -145,8 +133,6 @@ def _starts(
         lease_sender=container.lease_sender(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
-        environment_service=environments,
-        environment_pool=pool,
         relay_service=relays,
         controller_outage=container.controller_outage(),
         work_slots=slots,

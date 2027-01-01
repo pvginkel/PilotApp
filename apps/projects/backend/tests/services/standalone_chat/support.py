@@ -14,8 +14,6 @@ from werkzeug.wrappers import Request, Response
 from app import models
 from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_person_start import PersonStart
-from app.agents.environment_pool import EnvironmentPool
-from app.agents.environment_service import EnvironmentService
 from app.models import StandaloneChat, StandaloneChatRun, Turn, User
 from app.models.reference import SessionState
 from app.services.chat_close_service import ChatCloseService
@@ -156,7 +154,6 @@ def _services(
     run, handing Pilot's server at `MCP_URL` to a create with a surface."""
     _person_start(container)
     supervisor, _ = supervise(container)
-    environments = EnvironmentService(container=container, stop_after_seconds=1800)
     slots = WorkSlots(work_max=3, project_max=3)
     pilot_server = PilotServer(MCP_URL)
     container.turn_end_read_service.override(
@@ -187,13 +184,6 @@ def _services(
         lease_sender=container.lease_sender(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
-        environment_service=environments,
-        environment_pool=EnvironmentPool(
-            container=container,
-            supervisor=supervisor,
-            environment_service=environments,
-            delete_after_seconds=604800,
-        ),
         relay_service=relays,
         controller_outage=container.controller_outage(),
         work_slots=slots,

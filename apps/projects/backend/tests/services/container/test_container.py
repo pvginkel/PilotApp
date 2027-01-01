@@ -270,6 +270,7 @@ class TestSessionStartWiring:
             db.add(project)
             db.flush()
             project_id = project.id
+        container.lease_starts()
         starts = container.session_start_service()
         assert isinstance(starts, SessionStartService)
         coordinator = container.lifecycle_coordinator()
@@ -319,6 +320,7 @@ class TestSessionStartWiring:
             db.add(project)
             db.flush()
             project_id = project.id
+        container.lease_starts()
         starts = container.session_start_service()
         coordinator = container.lifecycle_coordinator()
 

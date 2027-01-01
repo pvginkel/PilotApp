@@ -39,7 +39,7 @@ from tests.services.session_start.support import (
 from tests.services.standalone_chat.support import _chats, _person_start
 from tests.support.agents import no_answer, unanswered
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
-from tests.support.leases import KEPT_RUNNING, On, held_at_agents
+from tests.support.leases import KEPT_RUNNING, On, held_at_agents, send_leases
 from tests.support.locks import in_thread
 from tests.support.supervisor import WAIT_SECONDS, Supervise
 
@@ -199,6 +199,8 @@ class TestAStartsLease:
             return _chat(db, project, store, SessionState.STARTING).id
 
         run_id = starts.written(in_the_store)
+        # As the app's first list has it, which the store's own lease is in.
+        send_leases(starts.container)
 
         with unanswered(starts.container, "take_leases", arrived=False) as lost:
             starts.run(run_id)

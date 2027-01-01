@@ -5,19 +5,16 @@ brief or a Resume's (`SessionStartService`)."""
 import logging
 import time
 import uuid
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.calls import FAILED, PersonStartFailed
-from app.agents.controller_shapes import ControllerEnvironment
-from app.agents.environment_service import EnvironmentStartFailed, coming_up
+from app.agents.calls import FAILED, EnvironmentStartFailed, PersonStartFailed
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.models import Document, Environment, Item, LeaseRegistration, Turn
+from app.models import Document, Item, Turn
 from app.models import Session as AgentSession
 from app.models.reference import RecordKind, SessionState
 from app.services.controller_problems import (
@@ -29,20 +26,22 @@ from app.services.controller_session_shapes import (
     HeadlessCreateRequest,
     SessionSnapshot,
 )
-from app.services.environment_store import NO_STORE
 from app.services.relay_send import SESSION_GONE
 from app.services.session_record_service import read_records
-from app.services.session_scope import ScopedCreate, scoped_create
+from app.services.session_start_environment import (
+    EnvironmentLayer,
+    _Pending,
+    _pending,
+)
 from app.services.session_start_held import (
     START_JOB,
-    HeldLayer,
-    _bringing_up,
+    _afresh,
     _environment,
     _latest_turn,
     _sends,
-    _unreset,
+    _starting,
 )
-from app.services.session_use import MissingFolder, SessionUses
+from app.services.session_use import MissingFolder
 from app.services.supervisor import LoopHandle
 from app.services.write_back_service import WRITE_BACK_REFUSED
 
@@ -60,47 +59,7 @@ _NO_FOLDER = (ControllerProblemType.NOT_FOUND, ControllerProblemType.NOT_A_DIREC
 """The refusals of a cwd's listing that say it is no folder."""
 
 
-@dataclass(frozen=True)
-class _Pending:
-    """A `starting` Session, as its start loop's run reads it."""
-
-    env_id: str | None
-    """None until its start provides its environment."""
-    bringing_up: bool
-    """A bring-up of Pilot's there awaits its settle: its claim has no pod
-    yet."""
-    unreset: bool
-    """The environment is the pool's with no claim, for a start on a new
-    conversation: a take's or a fresh Resume's, its rename, its stop and its
-    reset still to make (review B3). Never one the work item was placed in
-    by name (DB 344)."""
-    in_store: bool
-    """Its use's start takes the store (`SessionUse.in_store`)."""
-    for_person: bool
-    """Its use's start brings the environment it was placed in by name up
-    for a person (`SessionUse.for_person`)."""
-    checked_folder: str | None
-    """The cwd its start lists before its create (`SessionUse.checks_folder`);
-    None for none."""
-    controller_session: str | None
-    token_hash: str
-    """The hash of the token its controller session's create minted."""
-    conversation_id: str | None
-    create: ScopedCreate
-    turn_id: int
-    """The Turn the start sends: the brief, or a Resume's."""
-    resuming: bool
-    """The Turn is a Resume's: the Session's controller session may be gone,
-    or its environment stopped, since it last ran."""
-
-    @property
-    def environment(self) -> str:
-        # A start past its environment's bring-up has its Environment.
-        assert self.env_id is not None
-        return self.env_id
-
-
-class StartLoopLayer(HeldLayer):
+class StartLoopLayer(EnvironmentLayer):
     """Runs the start loop of each `starting` Session."""
 
     def run(self, session_id: uuid.UUID, handle: LoopHandle) -> None:
@@ -132,18 +91,8 @@ class StartLoopLayer(HeldLayer):
         folder's wait has passed (`_create_session`), and a cwd its use has
         listed before the create that is no folder (`_check_folder`).
 
-        The bring-up: a Session with no Environment whose use's start takes
-        the store takes it and starts it (`_in_store`); any other takes a
-        free one of the pool (`_take`), or has one created (`_create`) and
-        its bring-up awaited, as its use names it (`SessionUse.pool`); one
-        whose environment's reset is still to make has it renamed so
-        (`_named`) and reset; one whose environment
-        has a bring-up of Pilot's still to settle, a create's, a reset's or a
-        start's, has it awaited, never a second scheduled; any other has its
-        environment started, one placed there by name among them, whose
-        environment is never taken, named or reset (DB 344), and which its use
-        may have started for a person (`SessionUse.for_person`) rather than
-        under Pilot's claim.
+        How its environment is brought up is `_bring_up`'s: the one that it has,
+        the store, or one of the pool in a tree made afresh.
         """
         pending = self._leased(session_id)
         if pending is None:
@@ -250,7 +199,8 @@ class StartLoopLayer(HeldLayer):
         if not self._written_back(session_id, turn_id, handle):
             return None
         try:
-            if not self._bring_up(session_id, pending) or handle.stopping:
+            up = self._bring_up(session_id, pending)
+            if up is None or handle.stopping:
                 return None
             with scoped_session(self._container) as db:
                 creating = self._creating(db, session_id, turn_id)
@@ -259,7 +209,7 @@ class StartLoopLayer(HeldLayer):
             with scoped_session(self._container) as db:
                 # It runs now: a stop of before that is told of late says nothing
                 # about the Session.
-                self._copies.follow(db, creating.environment)
+                self._copies.take(db, up)
             injected = self._pilot_server.inject(creating.create)
             created = None
             if creating.controller_session is None:
@@ -320,10 +270,10 @@ class StartLoopLayer(HeldLayer):
     ) -> _Pending | None:
         """Under the Session's lock, while it is `starting` on the controller
         session `gone` read, by its name and the token its create minted: a
-        `server` record saying it is gone, the Session left with none, its
-        environment taken back where the start is on a new conversation
-        (`_take_back`), and otherwise the phase that starts it; the start as
-        its rows then have it. None when it has moved on."""
+        `server` record saying it is gone, the Session left with none, and the
+        phase that starts its environment, or, where the start runs in a tree
+        made afresh, another try, and the environment let go if it is leaving;
+        the start as its rows then have it. None when it has moved on."""
         records = self._records(db)
         session = records.lock_session(session_id)
         if session.state_code != SessionState.STARTING or (
@@ -338,11 +288,12 @@ class StartLoopLayer(HeldLayer):
         )
         session.controller_session = None
         self._run_moved(db, session)
-        self._take_back(db, session)
-        use = self._uses().of(session)
+        self._let_go_if_afresh(db, session)
         environment = _environment(db, session)
-        if environment is not None and not _unreset(db, use, session, environment):
-            self._phase(db, session_id, _bringing_up(db, use, session, environment))
+        if environment is not None and not _afresh(
+            db, self._uses().of(session), session
+        ):
+            self._phase(db, session_id, _starting(environment))
         logger.info(
             "Session %s goes on in a new controller session: %s", session_id, reason
         )
@@ -402,111 +353,6 @@ class StartLoopLayer(HeldLayer):
         `turn_id`."""
         with scoped_session(self._container) as db:
             return _sends(db, db.get_one(AgentSession, session_id), turn_id)
-
-    def _bring_up(self, session_id: uuid.UUID, pending: _Pending) -> bool:
-        """The Session's environment brought up as its rows have it, and its
-        settle awaited (`run`): one it was placed in by name started for a
-        person where its use says so (`_start_for_person`); with none, the
-        store where its use's start takes it (`_in_store`), else the pool's
-        (`_take`, `_create`). Returns
-        False when the Session moved on before it took an environment, one
-        this run's create made for it stopped at once and left free, or before
-        its reset.
-
-        Raises:
-            ControllerProblem: The controller refused the create, the rename
-                or the stop
-            EnvironmentStartFailed: It refused the start or the reset, or the
-                environment settled other than `stopped` after its stop or
-                other than `running` after its bring-up
-            PersonStartFailed: A start for a person failed
-            ControllerUnreachable: The controller did not answer a call
-            ExternalServiceException: The controller failed otherwise
-        """
-        if pending.env_id is None:
-            if pending.in_store:
-                return self._in_store(session_id)
-            taking = self._take(session_id, pending.turn_id)
-            if taking is None:
-                return False
-            pending, lease_id = taking
-            if pending.env_id is None:
-                env_id, taken = self._create(session_id, lease_id)
-                if not taken:
-                    self._pool.stop_untaken(env_id, lease_id)
-                    return False
-                self._environments.settle(env_id, self._claimed)
-                return True
-        if pending.for_person:
-            self._start_for_person(pending.env_id)
-        elif pending.unreset:
-            if not self._named(session_id, pending.env_id):
-                return False
-            self._environments.reset(pending.env_id, self._claimed)
-        elif pending.bringing_up:
-            self._environments.settle(pending.env_id, self._claimed)
-        else:
-            self._environments.start(pending.env_id, self._claimed)
-        return True
-
-    def _start_for_person(self, env_id: str) -> None:
-        """The environment brought up by Pilot's start for a person
-        (`Agents.bring_up_for_person`), joining one under way, its use stamped,
-        with no claim (DB 683). A call the controller did not answer is
-        the outage's, which holds the Session, never a failure of the
-        start's own (F183.2).
-
-        Raises:
-            ControllerUnreachable: The controller did not answer a call
-            PersonStartFailed: The start failed otherwise, in the
-                controller's words (F183.4)
-        """
-        self._container.agents().bring_up_for_person(env_id)
-
-    def _in_store(self, session_id: uuid.UUID) -> bool:
-        """The environment of a Session whose use's start takes the store
-        (`SessionUse.in_store`), the store as it stands now (design 3 §12;
-        F81, F170.2): its copy made on Pilot's first touch
-        (`EnvironmentCopies`), the Session's under its lock while it is
-        still `starting` with none, with the phase that starts it; then
-        started, and its settle awaited (`EnvironmentService.start`). No timer
-        of Pilot's stops the store. Returns False when the Session moved on
-        first.
-
-        Raises:
-            ControllerProblem: The controller has no such environment
-            EnvironmentStartFailed: It refused the start, or the store settled
-                other than `running`
-            ControllerUnreachable: The controller did not answer a call
-            ExternalServiceException: There is no store, or the controller
-                failed otherwise
-        """
-        with scoped_session(self._container) as db:
-            store = self._stores.store_id(db)
-        if store is None:
-            raise ExternalServiceException("start the store", NO_STORE)
-        self._copies.touch(store)
-        with scoped_session(self._container) as db:
-            session = self._records(db).lock_session(session_id)
-            if (
-                session.state_code != SessionState.STARTING
-                or session.environment_id is not None
-            ):
-                return False
-            session.environment_id = store
-            self._run_moved(db, session)
-            self._phase(
-                db,
-                session_id,
-                _bringing_up(
-                    db,
-                    self._uses().of(session),
-                    session,
-                    db.get_one(Environment, store),
-                ),
-            )
-        self._environments.start(store, self._claimed)
-        return True
 
     def _check_folder(self, env_id: str, cwd: str) -> None:
         """The cwd of a Session whose use checks it (`SessionUse.checks_folder`)
@@ -569,122 +415,6 @@ class StartLoopLayer(HeldLayer):
             if handle.wait(self._folder_retry):
                 return None
 
-    def _take(
-        self, session_id: uuid.UUID, turn_id: int
-    ) -> tuple[_Pending, uuid.UUID] | None:
-        """Under the Session's lock, while it is `starting` to send the Turn
-        `turn_id`, with no Environment: a free environment of the pool made from
-        the repository its use names (`SessionUse.pool`) taken for it and given
-        to its lease, and committed before any controller call
-        (`EnvironmentPool.take`). Returns the Session's start as its rows then
-        have it, with no Environment when none was free to take, and its lease,
-        which Agents has for as long as it is that start (`_leased`); None when
-        it has moved on: stopped, resumed since, which has a run of its own, or
-        given its Environment by another process."""
-        with scoped_session(self._container) as db:
-            session = self._records(db).lock_session(session_id)
-            if not _sends(db, session, turn_id) or session.environment_id is not None:
-                return None
-            pool = self._uses().of(session).pool(db, session)
-            # `start_work` places every Session with no Environment by repository.
-            assert pool is not None
-            lease_id = _lease_of(db, session_id)
-            assert lease_id is not None
-            environment = self._pool.take(db, pool.repo, lease_id)
-            if environment is not None:
-                session.environment_id = environment.id
-                self._run_moved(db, session)
-                logger.info(
-                    "Session %s took environment %s", session_id, environment.id
-                )
-            pending = _pending(db, self._uses(), session_id)
-            assert pending is not None
-            return pending, lease_id
-
-    def _named(self, session_id: uuid.UUID, env_id: str) -> bool:
-        """The environment its start took renamed as its use names it
-        (`SessionUse.pool`; §13.5), and the phase that prepares it, while the
-        Session is still `starting` there. Returns whether it is.
-
-        Raises:
-            ControllerProblem: The controller refused the rename
-            ControllerUnreachable: The controller did not answer
-            ExternalServiceException: The controller failed otherwise
-        """
-        with scoped_session(self._container) as db:
-            session = db.get_one(AgentSession, session_id)
-            pool = self._uses().of(session).pool(db, session)
-        # An environment whose reset is still to make is the pool's (`_unreset`).
-        assert pool is not None
-        renamed = self._pool.name(env_id, pool.slug)
-        with scoped_session(self._container) as db:
-            session = self._records(db).lock_session(session_id)
-            self._copies.take(db, renamed)
-            if (
-                session.state_code != SessionState.STARTING
-                or session.environment_id != env_id
-            ):
-                return False
-            self._phase(db, session_id, f"Preparing {renamed.environment.name}…")
-            return True
-
-    def _create(self, session_id: uuid.UUID, lease_id: uuid.UUID) -> tuple[str, bool]:
-        """An environment of the pool created from the repository its use
-        names, named as it names it (`SessionUse.pool`; §13.5), and its row
-        committed before its bring-up is waited on, with the Session's
-        Environment and that of its lease while it is still `starting` with
-        none (`_created`). Returns its id and whether the Session took it.
-
-        Raises:
-            ControllerProblem: The controller refused the create
-            ControllerUnreachable: The controller did not answer
-            ExternalServiceException: The controller failed otherwise
-        """
-        with scoped_session(self._container) as db:
-            session = db.get_one(AgentSession, session_id)
-            pool = self._uses().of(session).pool(db, session)
-        # `start_work` places every Session with no Environment by repository.
-        assert pool is not None
-        created = self._pool.create(pool.repo, pool.slug, lease_id)
-        with scoped_session(self._container) as db:
-            return created.env_id, self._created(db, session_id, created, pool.repo)
-
-    def _created(
-        self,
-        db: Session,
-        session_id: uuid.UUID,
-        created: ControllerEnvironment,
-        repo: str,
-    ) -> bool:
-        """Under the Session's lock, the row of the environment its start
-        created, and its copy; while the Session is `starting` with no
-        Environment, it is the Session's and its lease's, with the phase that
-        prepares it, and True. One that moved on, stopped or given its
-        Environment by another process, leaves the environment free, and False;
-        so does one that was resumed just now, whose lease Agents has yet to
-        hear of."""
-        session = self._records(db).lock_session(session_id)
-        made = self._pool.record_created(db, created, repo)
-        self._copies.take(db, made)
-        environment = made.environment
-        lease_id = _lease_of(db, session_id)
-        if (
-            session.state_code != SessionState.STARTING
-            or session.environment_id is not None
-            or lease_id is None
-            or not self._pool.give(db, environment.id, lease_id)
-        ):
-            logger.info(
-                "Session %s moved on while environment %s was created for it",
-                session_id,
-                environment.id,
-            )
-            return False
-        session.environment_id = environment.id
-        self._run_moved(db, session)
-        self._phase(db, session_id, f"Preparing {environment.name}…")
-        return True
-
     def _creating(
         self, db: Session, session_id: uuid.UUID, turn_id: int
     ) -> _Pending | None:
@@ -699,39 +429,6 @@ class StartLoopLayer(HeldLayer):
         if pending.controller_session is None:
             self._phase(db, session_id, CREATING)
         return pending
-
-
-def _pending(db: Session, uses: SessionUses, session_id: uuid.UUID) -> _Pending | None:
-    """The Session's start as its rows have it, its create scoped by its use
-    among `uses`; None when it is not `starting`."""
-    session = db.get_one(AgentSession, session_id)
-    if session.state_code != SessionState.STARTING:
-        return None
-    use = uses.of(session)
-    turn = _latest_turn(db, session_id)
-    environment = _environment(db, session)
-    return _Pending(
-        env_id=session.environment_id,
-        bringing_up=environment is not None and coming_up(db, environment.id),
-        unreset=environment is not None and _unreset(db, use, session, environment),
-        in_store=use.in_store(db, session),
-        for_person=use.for_person(db, session),
-        checked_folder=session.cwd if use.checks_folder(db, session) else None,
-        controller_session=session.controller_session,
-        token_hash=session.token_hash,
-        conversation_id=session.conversation_id,
-        create=scoped_create(db, session, use),
-        turn_id=turn.id,
-        resuming=turn.seq > 1,
-    )
-
-
-def _lease_of(db: Session, session_id: uuid.UUID) -> uuid.UUID | None:
-    """The lease of a work item's start, as this app has it now; None for one that needs
-    none any more."""
-    return db.scalars(
-        select(LeaseRegistration.id).where(LeaseRegistration.work_id == session_id)
-    ).one_or_none()
 
 
 def _refusal(error: ExternalServiceException) -> ControllerProblem | None:

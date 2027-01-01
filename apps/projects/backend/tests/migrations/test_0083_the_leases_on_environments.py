@@ -35,8 +35,10 @@ TABLES = {
 
 
 def _made_anew(session: DbSession) -> None:
+    run_revision(session, "0084", "downgrade")
     run_revision(session, "0083", "downgrade")
     run_revision(session, "0083", "upgrade")
+    run_revision(session, "0084", "upgrade")
 
 
 def _what(row: LeaseRegistration) -> Need:
@@ -49,6 +51,7 @@ class TestRevision0083:
     def test_its_way_down_drops_both_sides_and_its_way_up_makes_them(
         self, session: DbSession
     ) -> None:
+        run_revision(session, "0084", "downgrade")
         run_revision(session, "0083", "downgrade")
 
         database = inspect(session.connection())
@@ -57,6 +60,7 @@ class TestRevision0083:
         assert _named_like_it(session) == []
 
         run_revision(session, "0083", "upgrade")
+        run_revision(session, "0084", "upgrade")
 
         assert schema_differences(session) == []
 

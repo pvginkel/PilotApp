@@ -40,7 +40,6 @@ from tests.services.session_start.support import (
     _free,
     _read,
     _Recording,
-    _row,
     _run,
     _start,
     _turns,
@@ -60,7 +59,7 @@ from tests.services.session_start.support_runs import (
     _store_tree,
     _turn_ends,
 )
-from tests.support.environments import environment_rows
+from tests.support.environments import environment_rows, is_leaving
 from tests.support.fake_controller import raw_turn
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 
@@ -457,8 +456,7 @@ class TestTheTimelineFollowsTheRun:
         env_id = _env(session, failed.id)
         if leaving:
             fake.remove_environment(env_id)
-            _row(session, env_id).last_state = "gone"
-            session.flush()
+            is_leaving(session, env_id, "gone")
         clear_after_commit_callbacks()
 
         starts.resume(session, failed.id)

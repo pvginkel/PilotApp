@@ -9,14 +9,16 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.calls import GONE, LeasesAnswer, LeaseStrength
+from app.agents.calls import GONE, GivenEnvironment, LeasesAnswer, LeaseStrength
 from app.agents.models import Lease, LeaseHolder
+from app.database import scoped_session
 from app.models import Document, Environment, Item, LeaseRegistration, Project
 from app.models import Session as AgentSession
 from app.models.reference import HoldKind, SessionState, WorkTrigger
 from app.services.container import ServiceContainer
 from app.services.lease_registrations import UNTITLEDS_REASON, Need
 from app.services.lease_sender import HOLDER, LeaseSender
+from app.services.session_start_environment import _try
 from app.services.standalone_chat_use import run_chat
 from tests.support.environments import (
     ENV,
@@ -90,6 +92,22 @@ def send_leases(container: ServiceContainer) -> LeasesAnswer:
     while an app runs."""
     sender: LeaseSender = container.lease_sender()
     return sender.send()
+
+
+def given_to(container: ServiceContainer, run_id: uuid.UUID) -> GivenEnvironment:
+    """The environment that Agents gives the lease of the work item, by a call that a
+    process makes for its start and does nothing more behind, once Agents has the lease."""
+    send_leases(container)
+    with scoped_session(container) as db:
+        lease_id, afresh_for = lease_of(db, run_id), _try(db, run_id)
+    return container.agents().give_environment(lease_id, afresh_for=afresh_for)
+
+
+def lease_of(db: Session, run_id: uuid.UUID) -> uuid.UUID:
+    """The id of the lease that the work item has now."""
+    return db.scalars(
+        select(LeaseRegistration.id).where(LeaseRegistration.work_id == run_id)
+    ).one()
 
 
 class Record:

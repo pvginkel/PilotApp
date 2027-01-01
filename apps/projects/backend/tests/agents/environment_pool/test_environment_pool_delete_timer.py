@@ -40,7 +40,6 @@ from tests.support.environments import (
     agent_session,
     chat_run,
     claim_of,
-    claim_stop,
     committed_column,
     environment_row,
     past_due,
@@ -50,12 +49,11 @@ from tests.support.environments import (
     store_environment,
 )
 from tests.support.fake_controller import (
-    ControllerClient,
     ServedFakeController,
     client_of,
 )
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
-from tests.support.leases import RESERVED, leased, send_leases
+from tests.support.leases import leased, send_leases
 from tests.support.locks import in_thread
 from tests.support.supervisor import Supervise, listening
 
@@ -147,99 +145,6 @@ class TestName:
             pool.name(ENV, "camp")
 
         assert raised.value.problem_type is problem_type
-
-
-class TestRetake:
-    """The environment a work item's fresh-start Resume runs in again (review
-    B1, B3; V23)."""
-
-    def test_its_claim_is_cleared_its_reset_still_to_make(
-        self,
-        pool: EnvironmentPool,
-        fake_controller: ServedFakeController,
-        session: Session,
-    ) -> None:
-        now = datetime.now(UTC)
-        row = pool_environment(session, state="running", claimed=True)
-        row.started_pod_at = now - timedelta(hours=1)
-        row.stop_due_at = now + STOP_AFTER
-        session.flush()
-
-        assert pool.retake(session, ENV) is True
-
-        assert claim_of(environment_row(session)) == NO_CLAIM
-        assert fake_controller.calls == []
-
-    @pytest.mark.parametrize("leaving", ["deleting", GONE])
-    def test_one_leaving_is_let_go_as_it_is(
-        self, pool: EnvironmentPool, session: Session, leaving: str
-    ) -> None:
-        pool_environment(session, state=leaving, claimed=True)
-
-        assert pool.retake(session, ENV) is False
-
-        row = environment_row(session)
-        assert row is not None and row.server_started_at is not None
-
-
-class TestReclaim:
-    """An environment of Pilot's own whose start ended before its reset,
-    handed to the shutdown timer (V19; refinement D1)."""
-
-    def test_one_with_no_claim_is_claimed_with_no_pod(
-        self, pool: EnvironmentPool, session: Session
-    ) -> None:
-        before = datetime.now(UTC)
-        pool_environment(session, state="running")
-
-        pool.reclaim(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None and row.server_started_at is not None
-        assert row.server_started_at >= before
-        assert (row.started_pod_at, row.stop_due_at) == (None, None)
-
-    def test_a_claim_it_has_stands(
-        self, pool: EnvironmentPool, session: Session
-    ) -> None:
-        row = pool_environment(session, state="running", claimed=True)
-        row.started_pod_at = datetime.now(UTC) - timedelta(hours=1)
-        session.flush()
-        claim = claim_of(row)
-
-        pool.reclaim(session, ENV)
-
-        assert claim_of(environment_row(session)) == claim
-
-    def test_one_pilot_did_not_create_is_left_unclaimed(
-        self, pool: EnvironmentPool, session: Session
-    ) -> None:
-        reported_environment(session, started=False)
-
-        pool.reclaim(session, ENV)
-
-        assert claim_of(environment_row(session)) == NO_CLAIM
-
-    def test_the_timer_then_stops_it_once_nothing_waits_to_start_there(
-        self,
-        container: ServiceContainer,
-        controller_client: ControllerClient,
-        fake_controller: ServedFakeController,
-        supervise: Supervise,
-        session: Session,
-    ) -> None:
-        service, pool = _services(container, supervise, stop_after=timedelta(0))
-        pool_environment(session, state="running")
-        fake_controller.add_environment(ENV, status="running")
-        leased(session, strength=RESERVED)
-
-        pool.reclaim(session, ENV)
-        claims = claim_stop(container, service, supervise)
-        claims.run(session)  # armed
-        claims.run(session)
-
-        assert fake_controller.environment(ENV).status == "stopped"
-        assert claim_of(environment_row(session)) == NO_CLAIM
 
 
 def _released_around(row: Environment | None, before: datetime) -> bool:

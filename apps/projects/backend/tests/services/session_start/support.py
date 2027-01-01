@@ -18,6 +18,7 @@ from app.agents.environment_claim_stop import ClaimStop
 from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import EnvironmentService
 from app.agents.environment_upkeep import EnvironmentUpkeep
+from app.agents.lease_starts import LeaseStarts
 from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, WorkMoved
@@ -224,8 +225,8 @@ def _services(
     their own of `work_max` and `project_max`, as a process of its own has;
     their creates hand Pilot's MCP server at `mcp_url`, none when it is None.
     The start is the container's, which the job after a worker's turn starts
-    through, and so are the environments', which a list of the leases arms and
-    clears the deadlines by."""
+    through, and so are the environments', by which a list of the leases arms and
+    clears the deadlines, and what Agents gives and brings up an environment by."""
     supervisor, coordinator = supervise(container)
     environments = EnvironmentService(
         container=container,
@@ -242,6 +243,9 @@ def _services(
         supervisor=supervisor,
         environment_service=environments,
         delete_after_seconds=delete_after.total_seconds(),
+    )
+    container.lease_starts.override(
+        providers.Object(LeaseStarts(container, environments, pool))
     )
     slots = WorkSlots(work_max=work_max, project_max=project_max)
     pilot_server = PilotServer(mcp_url)
@@ -273,8 +277,6 @@ def _services(
         lease_sender=container.lease_sender(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
-        environment_service=environments,
-        environment_pool=pool,
         relay_service=relays,
         controller_outage=outage or container.controller_outage(),
         work_slots=slots,

@@ -61,7 +61,7 @@ from tests.services.session_start.support_runs import (
     _stopped_item,
     _turn_ends,
 )
-from tests.support.environments import claim_stop
+from tests.support.environments import claim_stop, is_leaving
 from tests.support.estimates import ESTIMATES
 from tests.support.leases import send_leases
 from tests.support.supervisor import Supervise
@@ -207,11 +207,9 @@ class TestResume:
         run = starts.resume(session, failed.id)
         clear_after_commit_callbacks()
 
-        # Taken back as a take takes one: its claim cleared, its reset still
-        # to make, its phase the rename's, and the earlier start's controller
-        # session not its own.
+        # Its reset is still to make, its phase the rename's, and the earlier
+        # start's controller session not its own.
         assert run.controller_session is None
-        assert _claim(_row(session, env_id)) == (None, None, None)
         assert len(_records(session, run.id)) == records
 
         _run(starts, run)
@@ -245,8 +243,7 @@ class TestResume:
             fake.remove_environment(env_id)
         else:
             fake.set_status(env_id, "deleting")
-        _row(session, env_id).last_state = leaving
-        session.flush()
+        is_leaving(session, env_id, leaving)
         calls = len(_calls_on(fake, env_id))
 
         run = starts.resume(session, failed.id)
@@ -271,7 +268,7 @@ class TestResume:
         person: User,
         controller_outage: ControllerOutage,
     ) -> None:
-        # V19, D1: its claim cleared at its Resume, its reset never made.
+        # V19, D1: its reset never made.
         starts, environments, _, _ = _services(
             container, supervise, stop_after=timedelta(0)
         )
@@ -281,7 +278,6 @@ class TestResume:
         run = starts.resume(session, failed.id)
         clear_after_commit_callbacks()
         assert run.state_code == SessionState.HELD
-        assert _claim(_row(session, env_id)) == (None, None, None)
 
         starts.stop(session, run.id, person)
         clear_after_commit_callbacks()

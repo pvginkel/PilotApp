@@ -150,6 +150,14 @@ def environment_copy(db: Session, env_id: str = ENV) -> Environment | None:
     ).one_or_none()
 
 
+def is_leaving(db: Session, env_id: str, state: str) -> None:
+    """The environment is being deleted, or gone, and both sides have heard of it."""
+    for row in (environment_row(db, env_id), environment_copy(db, env_id)):
+        assert row is not None
+        row.last_state = state
+    db.flush()
+
+
 def add_agents_environment(
     db: Session, env_id: str, name: str, **columns: Any
 ) -> AgentsEnvironment:

@@ -8,11 +8,11 @@ transaction: its Item, its Work, which keeps the repository, its Session, with
 no Environment until its start provides one (DB 107), and its first Turn, the
 brief. The gate (§13.4) decides the Session's state: `held` while it is
 closed, with nothing run for it, else `starting`. A `starting` Session's start
-loop, `start:<id>`, runs once that commits: it takes a free environment of
-the pool made from the repository, the take committed before any controller
-call and the environment then renamed after the Project and reset, or creates
-one, whose row commits before its bring-up is waited on; then it creates the
-headless session, Pilot's MCP server handed to it with a token minted for it
+loop, `start:<id>`, runs once that commits: Agents gives it, under its lease,
+an environment of the pool made from the repository, a free one or one it
+creates, named after the Project, which is the Session's before its bring-up is
+waited on, a free one's reset among it (`session_start_environment`); then it
+creates the headless session, Pilot's MCP server handed to it with a token minted for it
 (`PilotServer`), and sends the brief, whose `202` starts the relay.
 `start_work_in` places one in an environment by name instead, its Session
 there from its birth (DB 344): its loop starts that environment and goes on
@@ -38,8 +38,8 @@ placed with no Turn: its brief is composed from the record as it stands when
 the gate lets it go on (F59), as its first Turn, its Work's switch the one that
 brief states (F54.7).
 Its environment is the store as it stands when its start takes one
-(`EnvironmentStore`): its row made on Pilot's first touch, then started
-(`EnvironmentService.start`); no timer of Pilot's stops the store. Its create
+(`EnvironmentStore`): its row made on Pilot's first touch, then started under
+the store's own lease; no timer of Pilot's stops the store. Its create
 is boxed (`scoped_create`), and a `422` while its project's folder is not yet
 on disk is made again for a bounded time (`FOLDER_WAIT_SECONDS`), then fails
 the start with the controller's title (TD §4.2; F125).

@@ -60,7 +60,7 @@ from tests.services.session_start.support_runs import (
 )
 from tests.support.environments import brought, environment_rows
 from tests.support.estimates import ESTIMATES
-from tests.support.leases import send_leases
+from tests.support.leases import KEPT_RUNNING, leased_as, send_leases
 from tests.support.supervisor import Supervise
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -482,7 +482,7 @@ class TestRunTakes:
             assert _calls_on(fake, env_id) == []
             assert fake.environment(env_id).name == env_id.upper()
 
-    def test_a_stop_while_it_is_renamed_leaves_it_bound_to_the_item_under_the_timer(
+    def test_a_stop_while_it_is_renamed_leaves_it_free_under_the_timer(
         self,
         container: ServiceContainer,
         starts: SessionStartService,
@@ -509,14 +509,15 @@ class TestRunTakes:
         clear_after_commit_callbacks()
 
         run = _read(session, work.id)
-        assert (run.state_code, run.environment_id) == (SessionState.STOPPED, FREE)
+        assert (run.state_code, run.environment_id) == (SessionState.STOPPED, None)
         # Nothing of its start: the stop's record alone.
         assert _server(session, run.id) == [(1, {"type": STOPPED_UNSENT})]
         assert fake.sessions(FREE) == []
-        # Nothing of it is reset, and the Stop claimed it, its reset still to
-        # make: nothing runs there, so the timer stops it.
+        # Nothing of it is reset, and it was claimed as it was taken, so the
+        # timer stops it once its lease has gone.
         assert fake.environment(FREE).resets == 0
         send_leases(container)
+        assert leased_as(session, FREE) == []
         row = _row(session, FREE)
         assert row.server_started_at is not None and row.stop_due_at is not None
         assert row.started_pod_at is None
@@ -546,15 +547,14 @@ class TestRunTakes:
         _run(starts, run)
 
         run = _read(session, run.id)
-        assert (run.state_code, run.environment_id) == (SessionState.HELD, FREE)
+        assert (run.state_code, run.environment_id) == (SessionState.HELD, None)
         assert _server(session, run.id) == []
         row = _row(session, FREE)
-        # Taken: its claim and its deadline cleared, its name not yet the slug.
-        assert (row.server_started_at, row.delete_due_at, row.name) == (
-            None,
-            None,
-            FREE,
-        )
+        # Its lease has it, and no other start gets it: its deadline cleared, its
+        # name not yet the slug.
+        send_leases(container)
+        assert leased_as(session, FREE) == [KEPT_RUNNING]
+        assert (row.delete_due_at, row.name) == (None, FREE)
         assert controller_outage.holds
 
         monkeypatch.undo()
@@ -586,7 +586,7 @@ class TestRunTakes:
 
         run = _assert_failed(session, run.id)
         assert run.error is not None and "409 conflict" in run.error
-        assert run.environment_id == FREE
+        assert run.environment_id is None
 
     def test_a_free_environment_is_taken_by_the_next_start_named_after_its_project(
         self,

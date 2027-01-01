@@ -10,7 +10,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import EnvironmentService
 from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
@@ -88,12 +87,6 @@ def _built(
         container=container,
         stop_after_seconds=1800,
     )
-    pool = EnvironmentPool(
-        container=container,
-        supervisor=supervisor,
-        environment_service=environments,
-        delete_after_seconds=604800,
-    )
     slots = WorkSlots(work_max=3, project_max=3)
     pilot_server = PilotServer(None)
     container.turn_end_read_service.override(
@@ -124,8 +117,6 @@ def _built(
         lease_sender=container.lease_sender(),
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
-        environment_service=environments,
-        environment_pool=pool,
         relay_service=relays,
         controller_outage=container.controller_outage(),
         work_slots=slots,
