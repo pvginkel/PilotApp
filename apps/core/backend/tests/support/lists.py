@@ -74,7 +74,7 @@ TODAYS = [
         "button": {
             "words": "Go on to 97%",
             "does": "Work items go on until 97% of the week’s quota is used.",
-            "address": "/api/projects/ui/usage/overrule?kind=allowance",
+            "address": "/api/projects/ui/quota-overrules/allowance",
         },
     },
     {

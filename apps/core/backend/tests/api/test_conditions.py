@@ -69,7 +69,7 @@ class TestSendConditions:
         assert [each["button"] and each["button"]["address"] for each in read] == [
             None,
             None,
-            "/api/projects/ui/usage/overrule?kind=allowance",
+            "/api/projects/ui/quota-overrules/allowance",
             None,
         ]
 
