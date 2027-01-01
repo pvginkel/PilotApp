@@ -17,7 +17,6 @@ import { ChatListFrame } from '@/components/chats/chat-list';
 import { ConversationHeadFrame, NewChatTitles, PickedLine } from '@/components/chats/chat-screen';
 import { ChatsFrame } from '@/components/chats/chats-frame';
 import { EnvPickerSheet } from '@/components/environments/env-picker';
-import { HomeTabLine } from '@/components/shell/home-tabs';
 import { useChatAddress, useLastChat, usePhoneHistory, usePickers } from '@/hooks/use-chat-screen';
 import { useNewChat } from '@/hooks/use-new-chat';
 import type { Fleet } from '@/lib/fleet';
@@ -79,7 +78,6 @@ function Screen({ shown = true }: { shown?: boolean }) {
               {null}
             </ChatListFrame>
           }
-          tabs={<HomeTabLine shown="chat" dot={false} />}
           picker={
             pickers.modal ? (
               <EnvPickerSheet form="modal" {...lists} onPick={pickInModal} onClose={pickers.close} opener={pickers.opener} testId="modal" />
@@ -115,7 +113,6 @@ async function chat(at = '/#chat/') {
     list: screen.getByTestId('chats.list'),
     newChat: screen.getByTestId('chats.list.new'),
     find: screen.getByTestId('chats.list.find'),
-    tabs: screen.getByTestId('home.tabs'),
     conversation: screen.getByTestId('chats.conversation'),
     head: screen.getByTestId('chats.head'),
     back: screen.getByTestId('chats.back'),
@@ -259,9 +256,9 @@ test('the modal closes as the window crosses a phone’s width', async () => {
   await expect.element(modal.root).not.toBeInTheDocument();
 });
 
-test('on a phone a new chat with nothing picked is a view over the list, the page form across it under its head, no tabs', async () => {
+test('on a phone a new chat with nothing picked is a view over the list, the page form across it under its head', async () => {
   await page.viewport(390, 844);
-  const { list, tabs, conversation, head, back, title, line, column, page: picker } = await chat('/#chat/new');
+  const { list, conversation, head, back, title, line, column, page: picker } = await chat('/#chat/new');
 
   await expect.element(title).toHaveTextContent('New chat');
   await expect.element(line).toHaveTextContent('');
@@ -271,7 +268,6 @@ test('on a phone a new chat with nothing picked is a view over the list, the pag
   expect(frame.y).toBeGreaterThan(boxOf(head).y);
   expect(picker.back.query()).toBeNull();
   expect(fromTheWindow(conversation)).toEqual(FILLED);
-  await expect.element(tabs).not.toBeVisible();
   await expect.element(list).not.toBeVisible();
 });
 

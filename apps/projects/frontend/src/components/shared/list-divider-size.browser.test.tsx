@@ -10,7 +10,6 @@ import { expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@/components/chats/chats.css';
 import { ListDivider } from '@/components/shared/list-divider';
-import { SizeSlider } from '@/components/shell/profile-menu';
 import { usePageListWidth } from '@/hooks/use-list-width';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
@@ -20,7 +19,7 @@ const WIDE = 1600;
 /** The first step's zoom and the last's, 97 % and 110 %. */
 const [LEAST, MOST] = [29 / 30, 33 / 30];
 
-/** Chat's screen off a phone (chat-screen.tsx), the slider of the UI's size in the conversation. */
+/** Chat's screen off a phone (chat-screen.tsx). */
 function Chats() {
   const [columns, setColumns] = useState<HTMLDivElement | null>(null);
   usePageListWidth();
@@ -32,9 +31,7 @@ function Chats() {
             <aside className="cl" data-testid="list" />
             <ListDivider columns={columns} testId="divider" />
           </div>
-          <main className="cv">
-            <SizeSlider />
-          </main>
+          <main className="cv" />
         </div>
       </section>
     </div>
@@ -70,10 +67,7 @@ test('at 110 % the lists’ divider follows the pointer; the lists’ widest is 
   await reads(355, Math.floor(WIDE / MOST / 2));
   expect(width()).toBeCloseTo(355 * MOST, 0);
 
-  const size = screen.getByRole('slider', { name: 'Size' });
-  (size.element() as HTMLElement).focus();
-  await userEvent.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}');
-  await expect.element(size).toHaveAttribute('aria-valuetext', '97%');
+  pickSize(0);
   const widest = Math.floor(WIDE / LEAST / 2);
   await reads(355, widest);
   await drag(1000, true);

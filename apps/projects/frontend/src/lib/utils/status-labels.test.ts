@@ -1,20 +1,18 @@
 /**
  * How a project's standing reads (STATUS-4), and how a work item's session does: its one line on the
  * timeline (F26.1, F26.2), its session log's tail (F69.2) and a job's button (F59.1), each from the
- * session as the API gives it; and what a usage halt says it does (F135.6). The line itself is
+ * session as the API gives it. The line itself is
  * src/components/timeline/work-line.browser.test.tsx's, and a session that moves live the specs' of
  * tests/work/.
  */
 
 import { describe, expect, test } from 'vitest';
-import type { components } from '@/lib/api/generated/types';
 import { wordsText } from '@/lib/chat/tools';
-import { conditionLine, jobForm, jobHaltLabel, projectStatusLine, sessionLogTail, stepReading, workLine } from '@/lib/utils/status-labels';
+import { jobForm, jobHaltLabel, projectStatusLine, sessionLogTail, stepReading, workLine } from '@/lib/utils/status-labels';
 import { PILOT, work } from '@/testing/timeline';
 
 type Work = ReturnType<typeof work>;
 type CurrentLine = NonNullable<Work['current_line']>;
-type Condition = components['schemas']['ConditionsSchema.6c014b4.ConditionSchema'];
 
 const ME: NonNullable<Work['stopped_by']> = { kind: 'person', handle: 'ada', name: 'Ada Example', initials: 'AE', avatar_slot: 1 };
 const AT = '2026-10-20T09:20:00Z';
@@ -134,20 +132,4 @@ test('a job of Pilot’s under the store’s update is under way on its item whi
   const form = jobForm(stopped({ pilots_own: true, stopped_by: PILOT, stopped_cause: 'store_update' }));
   expect(form).toBe('stopped');
   expect(jobHaltLabel(form as 'stopped')).toBe('Stopped');
-});
-
-test.each<[string, Partial<Condition>, title: string, used: string]>([
-  ['the week’s', { code: 'week_halt', share: 0.92 }, 'Work items have been halted at the week’s usage limit', '92% of the week’s quota is used.'],
-  [
-    'the five-hour',
-    { code: 'five_hour_halt', share: 0.8 },
-    'Work items have been halted at the five-hour usage limit',
-    '80% of the five-hour window’s quota is used.',
-  ],
-])('%s halt whose setting is no new work says that no work item starts, and nothing of the running ones', (_, over, title, used) => {
-  const halt: Condition = { code: 'week_halt', setting: 'no_new_work', share: null, since: AT, stale: false, taken_at: AT, offer: null, target: null, ...over };
-  expect(conditionLine(halt, new Date(AT).toDateString())).toMatchObject({
-    title,
-    detail: `${used} No work item starts until a reading puts it under the limit; chats and Pilot’s own jobs go on.`,
-  });
 });

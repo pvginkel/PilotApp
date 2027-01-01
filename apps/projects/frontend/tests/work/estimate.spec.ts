@@ -1,6 +1,6 @@
 /**
  * The time a running work item still takes, as its badge (F156.7, F156.8), on the work item and after the
- * project's name in its head, never on the top bar. It comes with the list its run publishes, with the
+ * project's name in its head. It comes with the list its run publishes, with the
  * server's figures; a step's move reaches the work item's badge through the live event, with no read of
  * the timeline, and the head's follows it; it stands under the item's head while the window is too
  * narrow for its row; nothing shows, and nothing in its place, where the server gives no estimate, or
@@ -103,14 +103,13 @@ const cells = (row: Locator) => row.locator('th, td');
 const pageNow = (page: Page) => page.evaluate(() => Date.now());
 
 test.describe('The time a running work item still takes', () => {
-  test('comes with the run’s list on the work item and after the project’s name, never on the top bar, with the server’s figures; moves with the list through the live event alone, stands under the head where a narrower window cuts its row, and goes once the work item stops', { tag: ['@core', '@live'] }, async ({
+  test('comes with the run’s list on the work item and after the project’s name, with the server’s figures; moves with the list through the live event alone, stands under the head where a narrower window cuts its row, and goes once the work item stops', { tag: ['@core', '@live'] }, async ({
     page,
     people,
     projects,
     timeline,
     projectHead,
     phoneTabs,
-    shell,
     deploymentSse,
   }) => {
     const kind = makeUnique('code-writer');
@@ -133,7 +132,6 @@ test.describe('The time a running work item still takes', () => {
     await publish(projects, work, { kind, ahead: 1 });
     await expect(item.work.eta).toHaveText('20 min');
     await expect(projectHead.eta).toHaveText('20 min');
-    await expect(shell.topBar.locator('.eta-badge')).toHaveCount(0);
     // In the project's head, right after its name.
     expect(await projectHead.name.evaluate((name) => name.nextElementSibling!.querySelector('[data-testid="project.eta"]') !== null)).toBe(true);
     // The figures as the server gives them, in the head under the work item's title.

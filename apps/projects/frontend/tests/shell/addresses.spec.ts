@@ -30,13 +30,13 @@ async function reply(controller: Controller, envId: string, session: string, wor
 const mark = (root: Locator) => root.evaluate((element) => void (element.dataset.marked = 'yes'));
 
 test.describe('An address that Chat or the dashboard had once', () => {
-  test('opened from a link, behind the bare address or a project’s, leads to the same chat or view, its new address in its place in the history and the project behind it; each screen’s tab leads to its own, and a reload keeps all of it', { tag: ['@core', '@flow'] }, async ({
+  test('opened from a link, behind the bare address or a project’s, leads to the same chat or view, its new address in its place in the history and the project behind it; each screen’s entry leads to its own, and a reload keeps all of it', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
     controller,
     chats,
-    shell,
+    around,
     timeline,
     dashboard,
     chatScreen,
@@ -49,31 +49,31 @@ test.describe('An address that Chat or the dashboard had once', () => {
     await reply(controller, chats.store, session, 'The blue one.');
     await timeline.open(last);
 
-    for (const [address, project] of [
-      ['/', last],
-      [projectAddress(behind), behind],
+    // The entry's own link leads to the home where the address had no project, which goes on to the one remembered.
+    for (const [address, project, link] of [
+      ['/', last, '/projects'],
+      [projectAddress(behind), behind, projectAddress(behind)],
     ]) {
       await page.goto(OUTSIDE);
       const entries = await historyLength(page);
       await page.goto(`${address}#chat/${chat.id}`);
       await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
       await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
-      await expect(shell.projectsTab).toHaveAttribute('href', projectAddress(project));
-      await expect(shell.chatTab).toHaveAttribute('href', '/projects/chat');
-      await expect(shell.dashboardTab).toHaveAttribute('href', '/projects/dashboard');
+      await expect(around.projectsEntry).toHaveAttribute('href', link);
+      await expect(around.chatEntry).toHaveAttribute('href', `/projects/chat/${chat.id}`);
 
       await page.goto(`${address}#dash/${BY_PROJECT}`);
       await expect(dashboard.byHeading).toHaveText('Project');
       const [tab] = await dashboard.keptTabs();
       await expect(page).toHaveURL(dashboardAddress(BY_PROJECT, tab.id));
-      await expect(shell.projectsTab).toHaveAttribute('href', projectAddress(project));
-      await expect(shell.dashboardTab).toHaveAttribute('href', dashboardAddress(BY_PROJECT, tab.id));
+      await expect(around.projectsEntry).toHaveAttribute('href', link);
+      await expect(around.dashboardEntry).toHaveAttribute('href', dashboardAddress(BY_PROJECT, tab.id));
       expect(await historyLength(page)).toBe(entries + 2);
 
       await page.reload();
       await expect(dashboard.byHeading).toHaveText('Project');
       await expect(page).toHaveURL(dashboardAddress(BY_PROJECT, tab.id));
-      await shell.projectsTab.click();
+      await around.projectsEntry.click();
       await expect(page).toHaveURL(projectAddress(project));
       await expect(timeline.root).toBeVisible();
 
@@ -92,7 +92,7 @@ test.describe('An address that Chat or the dashboard had once', () => {
     projects,
     controller,
     chats,
-    shell,
+    around,
     timeline,
     dashboard,
     chatScreen,
@@ -137,7 +137,7 @@ test.describe('An address that Chat or the dashboard had once', () => {
 
     await page.goForward();
     await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(page).toHaveURL(projectAddress(project));
     await expect(timeline.root).toHaveAttribute('data-marked', 'yes');
   });

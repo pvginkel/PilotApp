@@ -176,26 +176,26 @@ test('Other’s console closes on its cross and on Esc in its field, keeping wha
   expect(unsent()).not.toHaveProperty([`${asked.id}/D1/choice`]);
 });
 
-test('Esc outside its field closes Other’s console after everything else, the usage ring’s popover too, though that opened first', async () => {
+test('Esc outside its field closes Other’s console after everything else, the dashboard’s drawer too, though that opened first', async () => {
   const beside = await mount(
     <Popover
-      label="The week’s usage"
-      className="usage-pop"
-      testId="usage"
-      layer={APP_LAYERS.usage}
+      label="The items"
+      className=""
+      testId="items"
+      layer={APP_LAYERS.drawer}
       trigger={({ toggle }) => (
         <button type="button" className="btn" onClick={toggle}>
-          Usage
+          Items
         </button>
       )}
     >
-      <p>38 % of the week</p>
+      <p>38 calls</p>
     </Popover>,
   );
-  const popover = beside.getByTestId('usage');
+  const popover = beside.getByTestId('items');
   const { block: tent } = await boxOfItem(decision('esc'));
 
-  await beside.getByRole('button', { name: 'Usage' }).click();
+  await beside.getByRole('button', { name: 'Items' }).click();
   await expect.element(popover).toBeVisible();
   // By the keyboard, since a press on Other would close the popover, being outside it.
   (tent.other.element() as HTMLElement).focus();

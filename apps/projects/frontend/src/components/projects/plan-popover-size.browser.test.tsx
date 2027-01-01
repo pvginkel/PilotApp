@@ -15,7 +15,7 @@ import { ProjectFrame } from '@/components/projects/project-frame';
 import { ProjectHeadFrame } from '@/components/projects/project-head';
 import { StandingMenu } from '@/components/projects/project-menu';
 import { DeskBody } from '@/components/shell/desk-frame';
-import { TopBarFrame } from '@/components/shell/top-bar';
+import { DrawerButton } from '@/components/shell/drawer';
 import { WindowFrame } from '@/components/shell/window-frame';
 import { useFlipPress } from '@/hooks/use-autopilot-flip';
 import { usePageListWidth } from '@/hooks/use-list-width';
@@ -30,19 +30,18 @@ import { projectHead } from '@/testing/project';
 const none = () => Promise.reject(new Error('Something was written'));
 const nothing = () => undefined;
 
-/** The app off a phone with a project open: the top bar over the lists, a closed drawer at the narrow width, and the project's page, its side panel on the Chat tab. */
+/** The app off a phone with a project open: the lists, a closed drawer with its button at the narrow width, and the project's page, its side panel on the Chat tab. */
 function Desk({ project }: { project: ProjectHead }) {
   const [own, setOwn] = useState<HTMLElement | null>(null);
   const [head, setHead] = useState<HTMLElement | null>(null);
   const flip = useFlipPress(project, none);
-  const narrow = useNarrow();
+  const drawer = useNarrow() ? { open: false, toggle: nothing, close: nothing } : null;
   usePageListWidth();
   return (
     <InProject>
       <WindowFrame>
         <div className="screen-stack">
-          <TopBarFrame conditions={[]} onOverrule={none} menu={null} />
-          <DeskBody away={false} drawer={narrow ? { open: false, toggle: nothing, close: nothing } : null} list={null}>
+          <DeskBody away={false} drawer={drawer} toggle={drawer && <DrawerButton drawer={drawer} tinted={false} />} list={null}>
             <ProjectFrame
               ref={setOwn}
               head={

@@ -16,7 +16,6 @@ import { ChatListFrame } from '@/components/chats/chat-list';
 import { ConversationHeadFrame, NewChatTitles } from '@/components/chats/chat-screen';
 import { ChatsFrame } from '@/components/chats/chats-frame';
 import { EnvPickerSheet } from '@/components/environments/env-picker';
-import { HomeTabLine } from '@/components/shell/home-tabs';
 import { useChatAddress, useEnvironmentsPopup, useLastChat, usePhoneHistory, usePickers } from '@/hooks/use-chat-screen';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { EnvsOn } from '@/testing/env-popup';
@@ -72,7 +71,6 @@ function Screen({ shown = true }: { shown?: boolean }) {
               {null}
             </ChatListFrame>
           }
-          tabs={<HomeTabLine shown="chat" dot={false} />}
           picker={
             pickers.modal ? (
               <EnvPickerSheet

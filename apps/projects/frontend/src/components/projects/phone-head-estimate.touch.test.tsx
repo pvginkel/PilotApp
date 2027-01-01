@@ -11,7 +11,7 @@
 import { expect, test } from 'vitest';
 import { page, type Locator } from 'vitest/browser';
 import { PhoneHeadFrame } from '@/components/projects/phone-head';
-import { HomeArrow } from '@/components/shell/home-head';
+import { HomeArrow } from '@/components/shell/home-button';
 import { Feed } from '@/components/timeline/timeline';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';

@@ -14,7 +14,6 @@ test.describe('The usage ring’s popover', () => {
     controller,
     shell,
     usage,
-    deploymentSse,
   }) => {
     await people.signIn();
     const answer = (percent: number, product: number) => {
@@ -23,7 +22,6 @@ test.describe('The usage ring’s popover', () => {
     };
     await controller.usage({ seven_day: 0.62, five_hour: 0.12 }, answer(62, 91));
     await shell.open();
-    await deploymentSse.ensureConnected();
     await usage.ring.click();
 
     await expect(usage.limits).toHaveCount(1);

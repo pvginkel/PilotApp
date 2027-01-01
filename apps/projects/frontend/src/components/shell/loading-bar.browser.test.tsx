@@ -1,5 +1,5 @@
 /**
- * The loading bar, in the frame's box under the top bar, on a phone at the page's top, while the router
+ * The loading bar, at the top of the page, while the router
  * waits for what the next screen reads: once the wait has lasted 200 ms a thin line across the page, over
  * the screen left, until the next one comes; a shorter wait shows none. Its stretch keeps moving under
  * reduced motion. Where a switch waits, and for what, is screen-switch.spec.ts's.
@@ -8,7 +8,6 @@
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { HomeHeadFrame } from '@/components/shell/home-head';
 import { LoadingBar } from '@/components/shell/loading-bar';
 import { PhoneBody } from '@/components/shell/phone-frame';
 import { boxOf } from 'pilot-ui/testing/boxes';
@@ -21,7 +20,6 @@ type Read = ReturnType<typeof held>;
 /** The frame off a phone (desk-frame.tsx) over the screen of a place. */
 const Desk = () => (
   <div className="screen-stack h-window">
-    <header className="topbar" data-testid="topbar" />
     <div className="app">
       <LoadingBar />
       <main className="centre">
@@ -31,14 +29,11 @@ const Desk = () => (
   </div>
 );
 
-/** The frame on a phone, the screen under a home's head. */
+/** The frame on a phone. */
 const Phone = () => (
   <div className="screen-stack h-window">
-    <PhoneBody conditions={[]} onOverrule={() => Promise.reject(new Error('An overrule was made'))} away={false}>
-      <div className="home">
-        <HomeHeadFrame menu={null} />
-        <Outlet />
-      </div>
+    <PhoneBody away={false}>
+      <Outlet />
     </PhoneBody>
   </div>
 );
@@ -90,17 +85,15 @@ describe('The loading bar', () => {
     stopClock();
   });
 
-  test('shows once a wait has lasted 200 ms, under the top bar, across the page, over the screen left, until the next one comes', async () => {
-    const { screen, bar, shown, to } = await atTheLake();
+  test('shows once a wait has lasted 200 ms, across the page’s top, over the screen left, until the next one comes', async () => {
+    const { bar, shown, to } = await atTheLake();
     const read = await to('woods');
     await advance(199);
     expect(bar.query()).toBeNull();
     await advance(1);
     expect(bar.query()).not.toBeNull();
     expect(shown()).toBe('lake');
-    const [line, top] = [boxOf(bar), boxOf(screen.getByTestId('topbar'))];
-    expect([line.x, line.width, line.height]).toEqual([0, 1280, 3]);
-    expect(line.y).toBeCloseTo(top.bottom, 0);
+    expect(boxOf(bar)).toMatchObject({ x: 0, y: 0, width: 1280, height: 3 });
 
     read.resolve();
     await advance(0);
@@ -128,15 +121,14 @@ describe('The loading bar', () => {
 
   test('lies at the page’s top on a phone, across it, over the screen left', async () => {
     await page.viewport(390, 844);
-    const { screen, bar, shown, to } = await atTheLake(Phone);
+    const { bar, shown, to } = await atTheLake(Phone);
     await to('woods');
     await advance(200);
     expect(shown()).toBe('lake');
-    const [line, app] = [boxOf(bar), boxOf(screen.getByTestId('shell.app'))];
-    expect([line.x, line.width]).toEqual([0, 390]);
+    const line = boxOf(bar);
+    expect(line).toMatchObject({ x: 0, y: 0, width: 390 });
     // 3 px of the page's at a phone's zoom, 107 %.
     expect(line.height).toBeCloseTo((3 * 32) / 30, 1);
-    expect(line.y).toBeCloseTo(app.y, 0);
   });
 
   test('keeps its stretch moving under reduced motion', async () => {

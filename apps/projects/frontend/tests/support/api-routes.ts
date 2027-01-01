@@ -30,6 +30,9 @@ const DESCRIPTIONS = [resolve(import.meta.dirname, '../../openapi-cache/openapi.
 /** All that the shell's page asks of this app's API, by the part of its description that Core keeps. */
 const OF_THE_SHELL = resolve(CORE, 'frontend/src/exceptions/projects-api.json');
 
+/** Where the buttons of this app's conditions on the gold bar lead, which the shell has of Core with each condition. */
+const OF_THE_CONDITIONS = ['POST /api/projects/ui/quota-overrules/allowance', 'POST /api/projects/ui/quota-overrules/run_out'];
+
 /** Where the API answers the screen. */
 const SCREENS = '/api/projects/ui/';
 
@@ -98,7 +101,7 @@ export function isTheApps(method: string, path: string): boolean {
 
 /** Whether it is the shell's page's to make: at the address of Core's own screen, or one of those to this app. */
 export function isTheShells(method: string, path: string): boolean {
-  return path.startsWith(CORES_SCREEN) || shellsRoutes().some((route) => route.method === method && takes(route, path));
+  return path.startsWith(CORES_SCREEN) || OF_THE_CONDITIONS.includes(`${method} ${path}`) || shellsRoutes().some((route) => route.method === method && takes(route, path));
 }
 
 /** `path`, an address of the API's, `*` in it standing for any one part. Throws where no route has it. */

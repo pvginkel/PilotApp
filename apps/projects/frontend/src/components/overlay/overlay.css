@@ -6,7 +6,7 @@
      on its. */
   .sheet { --background: var(--side); --card: var(--side); }
 
-  /* What it lies over: a phone's view the centre, under the gold bar; off a phone a tab and the
+  /* What it lies over: a phone's view the centre; off a phone a tab and the
      session log's popover the stage. */
   .sheet {
     position: absolute;
@@ -81,7 +81,7 @@
   .sheet-foot .run-cancel { height: auto; padding-block: calc((var(--h) - 3px - 1.4em) / 2); line-height: 1.4; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 
   /* The strip under a document's head while it is Pilot's (pilot-strip.tsx; the mockup's
-     `.pilot-strip`): one line, gold as the gold bar is, *Stop and take over* at its end. */
+     `.pilot-strip`): one gold line, *Stop and take over* at its end. */
   .pilot-strip {
     flex: none;
     display: flex;

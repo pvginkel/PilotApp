@@ -1,7 +1,9 @@
 /**
- * The project list's drawer at the narrow width (F98.2): its toggle, the top bar's first part
- * (`top-bar.tsx`), the amber dot on its icon's corner while any project's tile has its badge tinted
- * (F98.7). A wide window has no drawer, and a phone has its home in its place (F98.6).
+ * The project list's drawer at the narrow width (F98.2): the button that slides it in, at the start of
+ * a project's head and alone in the same place on a screen with no head (D420), the amber dot on its
+ * icon's corner while any project's tile has its badge tinted (F98.7). The frame has it there
+ * (`desk-frame.tsx`), the one for all its screens. A wide window has no drawer, and a phone has its home
+ * in its place (F98.6).
  */
 
 import { Menu as MenuIcon } from 'lucide-react';
@@ -16,7 +18,7 @@ export function DrawerToggle({ drawer }: { drawer: Drawer }) {
   return <DrawerButton drawer={drawer} tinted={useListTinted()} />;
 }
 
-/** The toggle, `tinted` while a tile has its badge tinted. */
+/** The button, `tinted` while a tile has its badge tinted. */
 export function DrawerButton({ drawer, tinted }: { drawer: Drawer; tinted: boolean }) {
   return (
     <button

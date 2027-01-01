@@ -175,6 +175,7 @@ test.describe('A row’s ring', () => {
     projects,
     collection,
     shell,
+    around,
     dashboard,
     dashboardBounds,
   }) => {
@@ -212,9 +213,9 @@ test.describe('A row’s ring', () => {
       await overtake();
       expect((await cancelled).failure()?.errorText).toContain('ERR_ABORTED');
     };
-    await overtaken(() => shell.projectsTab.click());
+    await overtaken(() => around.projectsEntry.click());
     await expect(dashboard.screen).toBeHidden();
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
     expect(await stateOf(page)).toBe(state);
 

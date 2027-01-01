@@ -26,7 +26,7 @@ test.describe('The hard stop', () => {
     sessionLog,
     projectList,
     deploymentSse,
-    shell,
+    around,
     page,
   }) => {
     const me = await people.signIn();
@@ -51,7 +51,7 @@ test.describe('The hard stop', () => {
     await expect(projectList.badge(name)).toHaveCount(0);
     // Owed its nudge, it is not one to act on, for "N open above" either.
     await expect(timeline.item(work).root).toHaveAttribute('data-actionable', 'false');
-    await expect(shell.goldBadge('five_hour_halt')).toHaveAttribute('title', FIVE_HOUR_DOES);
+    await expect(around.goldBadge('five_hour_halt')).toHaveAttribute('title', FIVE_HOUR_DOES);
 
     await item.sessionLog.click();
     await expect(sessionLog.tail).toHaveText(`Stopped by Pilot at the usage limit · ${at}`);

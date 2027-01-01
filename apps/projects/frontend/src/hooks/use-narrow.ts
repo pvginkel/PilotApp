@@ -1,6 +1,6 @@
 /**
  * The narrow width (F98.2): a window from 744 px and below 1200 px on a screen that is no phone's
- * (pilot-ui's use-phone.ts), the wide layout but for the project list, a drawer opened from the top bar. A
+ * (pilot-ui's use-phone.ts), the wide layout but for the project list, a drawer opened from a project's head. A
  * phone, on its side too, is never at the narrow width.
  */
 
@@ -10,7 +10,7 @@ const NARROW = '(not ((max-width: 743px) or (max-device-width: 599px) or (max-de
 
 let query: MediaQueryList | undefined;
 /**
- * The query, made as the frame is first drawn and so after the phone's, which the UI's size goes by (lib/look.ts):
+ * The query, made as the frame is first drawn and so after the phone's, which the UI's size goes by (main.tsx):
  * the page tells of its queries in the order they were made, and a window that crosses both has the phone's size
  * before anything is drawn anew.
  */

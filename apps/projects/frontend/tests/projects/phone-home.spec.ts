@@ -1,11 +1,12 @@
 /**
  * The phone's home (F98.5, F98.6, F1.6, F2.8, F128.2). On a phone the bare address is the home, the
- * page the phone opens on at launch, under a head of its own. A row opens its project's Timeline over the
+ * page the phone opens on at launch, under Pilot's bar and over the navigation, both the shell's, which no
+ * other screen of a project's has. A row opens its project's Timeline over the
  * home, never the tab it was left on; Back from the Timeline shows the home, never the project before, so
  * that one project leads to another through it alone, and the head's arrow shows it from any tab. A
  * reload keeps where you were. A project's address reached cold lies over the home, the home's entry put
- * under it, and the profile page lies over it too. Finished and Archived open from their rows at the
- * list's foot, each a view of its own pushed over the home and its head, an entry that a reload keeps and
+ * under it, and the shell's profile page lies over it too. Finished and Archived open from their rows at the
+ * list's foot, each a view of its own pushed over the home and its bar, an entry that a reload keeps and
  * Back from a project opened there returns to, its arrow back, Esc and Back taking it off. Off a phone the
  * bare address still opens the project the browser remembers, and a window narrowed to a phone's width
  * puts the home under the project it shows. What the home draws, its find fields and the tint of a dropped
@@ -30,6 +31,7 @@ test.describe('The phone’s home', () => {
     projectHead,
     phoneTabs,
     shell,
+    around,
   }) => {
     const me = await people.signIn();
     const a = makeUnique('A');
@@ -37,9 +39,11 @@ test.describe('The phone’s home', () => {
     const b = makeUnique('B');
     const bId = await projects.makeWithSession({ name: b, members: [me.handle!] });
     await shell.open('/');
-    // The home's own head stands for the top bar, and has no arrow to the home.
+    // Pilot's bar over the home stands for the top bar, and has no arrow to the home.
     await expect(shell.home).toBeVisible();
-    await expect(shell.topBar).toHaveCount(0);
+    await expect(around.homeHead).toBeVisible();
+    await expect(around.tabs).toBeVisible();
+    await expect(around.topBar).toHaveCount(0);
     await expect(shell.homeButton).toHaveCount(0);
 
     await projectList.tabName(a).tap();
@@ -47,6 +51,8 @@ test.describe('The phone’s home', () => {
     await expect(projectHead.name).toHaveText(a);
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(shell.home).toHaveCount(0);
+    await expect(around.homeHead).toHaveCount(0);
+    await expect(around.tabs).toHaveCount(0);
     await phoneTabs.tab('chat').tap();
     await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
     await page.reload();
@@ -79,6 +85,7 @@ test.describe('The phone’s home', () => {
     projectHead,
     profile,
     shell,
+    around,
   }) => {
     const me = await people.signIn();
     const name = makeUnique('Cold');
@@ -98,8 +105,8 @@ test.describe('The phone’s home', () => {
     await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
 
-    await shell.user.tap();
-    await shell.profileItem.tap();
+    await around.user.tap();
+    await around.profileItem.tap();
     await expect(page).toHaveURL('/profile');
     await page.goBack();
     await expect(page).toHaveURL('/projects');
@@ -107,13 +114,14 @@ test.describe('The phone’s home', () => {
   });
 
   for (const [kind, name] of [['finished', 'Finished'], ['archived', 'Archived']] as const) {
-    test(`${name} opens from its row at the list’s foot as a view over the home and its head, a reload keeping it; its arrow, Esc and Back take it off, and its row opens the project over it, Back returning to it`, { tag: '@flow' }, async ({
+    test(`${name} opens from its row at the list’s foot as a view over the home and its bar, a reload keeping it; its arrow, Esc and Back take it off, and its row opens the project over it, Back returning to it`, { tag: '@flow' }, async ({
       page,
       people,
       projects,
       projectList,
       projectHead,
       shell,
+      around,
     }) => {
       const me = await people.signIn();
       const mine = makeUnique('Mine');
@@ -129,7 +137,7 @@ test.describe('The phone’s home', () => {
       await projectList.row(kind).root.tap();
       await expect(view.root).toBeVisible();
       await expect(page).toHaveURL('/projects');
-      await expect(shell.homeHead).toHaveCount(0);
+      await expect(around.homeHead).toHaveCount(0);
       expect((await view.root.boundingBox())!).toMatchObject({ x: 0, y: 0, width: PHONE.width });
       await expect(view.root.getByRole('heading')).toHaveText(name);
       await expect(projectList.tab(ended, view.root)).toBeVisible();
@@ -139,7 +147,7 @@ test.describe('The phone’s home', () => {
 
       await view.back.tap();
       await expect(view.root).toHaveCount(0);
-      await expect(shell.homeHead).toBeVisible();
+      await expect(around.homeHead).toBeVisible();
       await expect(projectList.tab(mine)).toBeVisible();
       await page.goForward();
       await expect(view.root).toBeVisible();

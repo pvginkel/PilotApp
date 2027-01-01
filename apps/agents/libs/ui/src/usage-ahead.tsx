@@ -14,7 +14,7 @@ import { Check } from 'lucide-react';
 import { BusyIcon, focusLost } from 'pilot-ui';
 import type { Ahead } from './usage';
 import type { AheadPress } from './use-usage-ahead';
-import { overruleWords, sharePercent } from './words';
+import { overruleLabel, sharePercent } from './words';
 
 interface UsageAheadProps extends AheadPress {
   ahead: Ahead;
@@ -29,7 +29,7 @@ export function UsageAhead({ ahead, onPress, held }: UsageAheadProps) {
         {ahead.offers.map(({ kind, target }) => (
           <AheadButton
             key={kind}
-            label={overruleWords(kind, target).label}
+            label={overruleLabel(kind, target)}
             given={ahead.given?.kind === kind}
             busy={held === kind}
             onPress={() => onPress(ahead, kind)}

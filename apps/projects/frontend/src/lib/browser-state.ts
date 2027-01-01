@@ -6,7 +6,6 @@
  */
 
 import { useSyncExternalStore } from 'react';
-import { SIZES, THEMES, type KeptSetting, type Theme } from 'pilot-ui';
 import { pathWithin } from '@/lib/project-paths';
 
 /** The project list's collapsible groups (F1.5, F1.7). */
@@ -114,9 +113,6 @@ export interface KeptViewTabs {
 }
 
 interface BrowserState {
-  theme: Theme;
-  /** The UI's size as the person picked it, its step from 0, or none: the default's (pilot-ui's size.ts). */
-  size: number | null;
   /** The project last on screen, which the bare address opens (F1.6). */
   project: string | null;
   /** Each group's chevron as the person last set it: open or not. */
@@ -134,13 +130,6 @@ interface BrowserState {
   lines: Record<string, KeptLine>;
   /** The dashboard's view tabs, written whole by the window that changed them, never merged with another's. */
   viewTabs: KeptViewTabs;
-  /**
-   * The gold bar's offer of this browser's notifications answered (F146.2): its Turn on or its Not
-   * now tapped, or the profile page's switch having turned them on.
-   */
-  notificationsOffered: boolean;
-  /** The handle of the person this browser's push subscription was written for, while it stands (F146). */
-  subscribedFor: string | null;
 }
 
 const STORAGE_KEY = 'pilot';
@@ -151,8 +140,6 @@ function load(): BrowserState {
     Record<Group, unknown>
   >;
   return {
-    theme: THEMES.find((theme) => theme === saved.theme) ?? 'system',
-    size: typeof saved.size === 'number' && Number.isInteger(saved.size) && saved.size >= 0 && saved.size < SIZES.length ? saved.size : null,
     project: typeof saved.project === 'string' ? saved.project : null,
     chevrons: { others: chevrons.others === true },
     panels: loadPanels(saved.panels),
@@ -162,8 +149,6 @@ function load(): BrowserState {
     lastChat: typeof saved.lastChat === 'string' ? saved.lastChat : null,
     lines: loadLines(saved.lines),
     viewTabs: loadViewTabs(saved.viewTabs),
-    notificationsOffered: saved.notificationsOffered === true,
-    subscribedFor: typeof saved.subscribedFor === 'string' ? saved.subscribedFor : null,
   };
 }
 
@@ -317,13 +302,6 @@ function subscribe(listener: () => void): () => void {
 export function useBrowserState(): BrowserState {
   return useSyncExternalStore(subscribe, browserState);
 }
-
-/** One thing of it as a setting that the library's parts go by, as the theme. */
-export const keptSetting = <Key extends keyof BrowserState>(key: Key): KeptSetting<BrowserState[Key]> => ({
-  read: () => state[key],
-  keep: (value) => rememberInBrowser({ [key]: value }),
-  onChange: subscribe,
-});
 
 const UNSENT_KEY = 'pilot.unsent';
 

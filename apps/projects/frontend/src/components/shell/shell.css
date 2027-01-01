@@ -1,232 +1,40 @@
-/* The frame every screen sits in: the top bar, the gold bar, the side column and the centre, the
-   drawer, the phone's home, the profile menu and the keys list (PilotAppSpecs
-   design/mockup/style.css, "Header", "Layout", "The gold bar" and "The phone"). */
+/* The frame every screen sits in: the side column and the centre, the drawer with its button, and the
+   phone's home (PilotAppSpecs design/mockup/style.css, "Layout" and "The phone"). What stands around it is
+   the shell's, Core's page. */
 
 /* How far the drawer has come in, 0 to 1: a number that transitions, so that the drawer and the
    page's darkening behind it move as one. */
 @property --drawer { syntax: "<number>"; inherits: true; initial-value: 0; }
 
 @layer components {
-  /* ---- The top bar ---------------------------------------------------------------------- */
+  /* ---- The phone's arrow to the home, a head's first part, where a view's arrow back stands ---- */
 
-  /* The header is the one block of colour: white on the primary. It lies over the drawer, so
-     the profile menu does too. */
-  .topbar {
-    position: relative;
-    z-index: 26;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    height: var(--topbar);
-    padding: 0 20px;
-    background: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-  }
-  /* Large text (bold, over 18.66px), for which the header's 3.4:1 passes. It never shrinks: the
-     badges give way first (top-bar.tsx). */
-  .brand { flex: none; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: var(--text-2xl); }
-  .logo { width: 32px; height: 32px; }
-  .topbar .spacer { flex: 1; }
-  /* The screens' tabs after the name (screen-nav.tsx; F160.1, D347): an icon each, white, 22 px,
-     in a tab 40 px wide that fills the bar's height, side by side; under the one showing a white
-     marker, 28 by 3 px with square ends, centred under the icon and 10 px off the bar's bottom, and
-     under a hovered one the faint one (the mockup's `.screens`). They never shrink: the badges give
-     way first (top-bar.tsx). */
-  .screens { display: flex; align-self: stretch; margin-left: -4px; }
-  .screens a { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 40px; color: #fff; }
-  .screens a::after { content: ''; position: absolute; left: 50%; bottom: 10px; width: 28px; height: 3px; transform: translateX(-50%); }
-  .screens a:hover { text-decoration: none; }
-  .screens a:hover::after { background: rgb(255 255 255 / 0.4); }
-  .screens a.active::after { background: #fff; }
-  .screen-ico { position: relative; display: grid; place-items: center; }
-  .screen-ico > .icon { width: 22px; height: 22px; }
-  /* Chat's dot on its icon's corner (F175.4): white, ringed in the bar's blue. */
-  .screens .unread { position: absolute; top: -1px; right: -3px; background: #fff; box-shadow: 0 0 0 2px hsl(var(--primary)); }
-  /* The gold bar off a phone: a badge per condition after Pilot's name, its full line its title,
-     or, where the condition has a button, its popover. The light theme's gold in both themes
-     (pilot-ui's palette.css), the top bar being the same blue in both. */
-  .gold-badges { display: flex; gap: 8px; }
-  .gold-badge {
-    --gold: 45 93% 62%;
-    --gold-foreground: 36 85% 15%;
-    --gold-edge: 42 85% 46%;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 28px;
-    padding: 0 11px 0 9px;
-    border: 1px solid hsl(var(--gold-edge));
-    border-radius: var(--radius);
-    background: hsl(var(--gold));
-    color: hsl(var(--gold-foreground));
-    font: inherit;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .gold-badge .icon { width: 14px; height: 14px; }
-  /* The week's halt's badge, which carries its overrule: a button, a chevron at its end. */
-  button.gold-badge { padding-right: 7px; cursor: pointer; }
-  button.gold-badge:hover, button.gold-badge[aria-expanded="true"] { background: hsl(45 93% 56%); }
-  .gold-badge .chev { margin-left: -2px; }
-  .gold-badge-wrap { display: flex; }
-  /* Where the top bar is too short for the tabs and every badge (top-bar.tsx), each its icon alone,
-     its words out of sight but for a screen reader. */
-  .gold-badges.icons .gold-badge { padding: 0 6px; }
-  .gold-badges.icons .words {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  /* Its popover: the condition's line, as a phone shows it, with its button, in the theme's gold;
-     its rule parts it from the page under it, which the dark theme's gold is close to. */
-  .popover.gold-pop {
-    top: calc(100% + 8px);
-    right: auto;
-    left: 0;
-    z-index: 30;
-    width: 380px;
-    border-color: hsl(var(--gold-edge));
-  }
-  .gold-pop > .popover-body { padding: 0; }
-  .gold-pop .gold-line { padding: 10px 14px; border-bottom: 0; }
-  .topbar :focus-visible, .home-head :focus-visible { outline-color: #fff; }
-  .gold-pop :focus-visible { outline-color: hsl(var(--gold-foreground)); }
-  .menu-pop :focus-visible { outline-color: hsl(var(--ring)); }
-  .avatar-btn { padding: 0; border: 0; border-radius: 999px; background: none; font: inherit; }
-  /* Before a person takes a palette slot, their avatar is the header's own. */
-  :is(.topbar, .home-head) .avatar:not([data-colour]) { background: rgb(0 0 0 / 0.25); color: #fff; }
-
-  /* ---- The home's head, on a phone (the mockup's .drawer-head): the top bar's block of colour,
-     a project head's height, Pilot's icon and name white on the primary, the usage ring, whose
-     popover spans the page under the head, and the avatar ------------------------------------ */
-
-  .home-head {
-    position: relative;
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: var(--head);
-    padding: 0 12px 0 16px;
-    background: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-  }
-  .home-head .logo { width: 28px; height: 28px; }
-  .home-head .grow { flex: 1; }
-
-  /* ---- The usage ring's place, the ring itself being Agents' (pilot-agents-ui's usage-ring.css):
-     10px before the avatar on the top bar and in the home's head alike ----------------------- */
-
-  .topbar .usage-wrap { margin-right: -6px; }
-
-  /* ---- The phone's arrow to the home, a head's first part, where a view's arrow back stands; on
-     a screen with no head, alone at the top-left, where a head's stands; and the drawer's toggle,
-     the top bar's first part at the narrow width ------------------------------------------- */
-
-  :is(.head-home, .head-drawer) { --h: 36px; position: relative; flex: none; align-self: center; margin: 0 -4px 0 0; }
+  .head-home { --h: 36px; position: relative; flex: none; align-self: center; margin: 0 -4px 0 0; }
   :is(.head-home, .head-drawer) .icon { width: 20px; height: 20px; }
-  /* Its icon on the bar's padding, in its white. */
-  .topbar .head-drawer, .topbar .head-drawer:hover:not(:disabled) { margin-left: -8px; color: inherit; }
-  /* The amber dot (F98.7): on the icon's corner, in the tint of a tile's badge (projects.css); on
-     the top bar ringed in its blue, as Chat's dot is. */
+  /* The amber dot (F98.7), on that arrow's corner and on the drawer's button's, in the tint of a tile's
+     badge (projects.css). */
   .list-dot { position: absolute; top: 7px; right: 5px; width: 8px; height: 8px; border-radius: 999px; background: hsl(var(--urgent-text)); }
-  .topbar .list-dot { box-shadow: 0 0 0 2px hsl(var(--primary)); }
-  .home-bar { flex: none; display: flex; align-items: center; height: var(--head); padding: 0 12px 0 8px; }
 
   /* ---- The phone's home (phone-home.tsx; the mockup's .home and .home-list): the project list as
-     a page under its head, on the page's colour; Archived a view of its own in its place ------- */
+     a page on the page's colour; Archived a view of its own in its place ----------------------- */
 
   .home { flex: 1; min-height: 0; display: flex; flex-direction: column; background: hsl(var(--background)); }
   .home-list { overflow-y: auto; padding-bottom: 16px; }
 
-  /* ---- The profile menu ----------------------------------------------------------------- */
-
-  .menu-pop .menu-name { padding: 7px 10px 4px; font-weight: 600; white-space: nowrap; }
-  .menu-pop .menu-field {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 4px 10px 8px;
-    color: hsl(var(--muted-foreground));
-  }
-  .menu-field select {
-    height: 28px;
-    padding: 0 6px;
-    border: 1px solid hsl(var(--input));
-    border-radius: var(--radius);
-    background: hsl(var(--background));
-    color: hsl(var(--foreground));
-    font: inherit;
-  }
-  /* The UI's size (PilotAppSpecs design/mockup style.css, "The UI's size"): a slider between a
-     small A and a large one, its one thumb at the page's step, its track filled in the primary up
-     to the thumb's middle (`--fill`, profile-menu.tsx). */
-  .size-steps { display: flex; align-items: center; color: hsl(var(--foreground)); }
-  .size-a { padding: 0 4px; line-height: 1; }
-  .size-a.small { font-size: 11px; }
-  .size-a.large { font-size: 17px; }
-  .size-range {
-    width: 112px;
-    height: 28px;
-    margin: 0 4px;
-    background: transparent;
-    cursor: pointer;
-    -webkit-appearance: none;
-    appearance: none;
-  }
-  .size-range::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 999px;
-    background: linear-gradient(to right, hsl(var(--primary)) var(--fill), hsl(var(--input)) var(--fill));
-  }
-  .size-range::-webkit-slider-thumb {
-    width: 16px;
-    height: 16px;
-    margin-top: -6px;
-    border: 2px solid hsl(var(--background));
-    border-radius: 999px;
-    background: hsl(var(--primary));
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
-    -webkit-appearance: none;
-    appearance: none;
-  }
-  .size-range::-moz-range-track { height: 4px; border-radius: 999px; background: hsl(var(--input)); }
-  .size-range::-moz-range-progress { height: 4px; border-radius: 999px; background: hsl(var(--primary)); }
-  .size-range::-moz-range-thumb { width: 12px; height: 12px; border: 2px solid hsl(var(--background)); border-radius: 999px; background: hsl(var(--primary)); box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); }
-  .size-range:focus-visible { outline: none; }
-  .size-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px hsl(var(--ring) / 0.45); }
-  .size-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px hsl(var(--ring) / 0.45); }
-  .menu-pop .menu-rule { margin: 2px -6px 6px; border: 0; border-top: 1px solid hsl(var(--border)); }
-  .menu-pop .menu-foot { padding: 4px 10px 2px; font-size: var(--text-xs); color: hsl(var(--muted-foreground)); }
-
-  /* ---- The screens (F160.2, F175): under the top bar the Projects screen, the frame's .app, Chat
-     (chat-screen.tsx) and the dashboard (dashboard-screen.tsx), in one box. The one out of sight
-     lies in that box out of the flow, its visibility off and inert, so that it keeps its size, its
-     scroll and what it draws; the handle step stands in their place (F137). Over them the offer's
-     line and the top bar, on a phone the gold bar, or at the handle step the home's head. On a
-     phone Chat lies in the frame's centre's place under the gold bar, the centre out of sight
-     under it --------------------------------------------------------------------------------- */
+  /* ---- The screens (F160.2, F175): the Projects screen, the frame's .app, Chat (chat-screen.tsx)
+     and the dashboard (dashboard-screen.tsx), in one box, the page's. The one out of sight lies in that
+     box out of the flow, its visibility off and inert, so that it keeps its size, its scroll and what it
+     draws; the handle step stands in their place (F137). On a phone Chat lies in the frame's centre's
+     place, the centre out of sight under it ---------------------------------------------------- */
 
   .screen-stack {
     position: relative;
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   }
-  .screen-stack > * { grid-area: 3 / 1 / 4 / 2; }
-  /* The offer of the browser's notifications (F146.2): a gold line of its own across the full width
-     of the page's top, over the top bar or the phone's conditions. */
-  .screen-stack > .notifications-offer { grid-area: 1 / 1 / 2 / 2; }
-  .screen-stack > :is(.topbar, .home-head, .gold-bar) { grid-area: 2 / 1 / 3 / 2; }
-  /* On a phone the loading bar at the top of what lies under the offer's line, the gold bar's. */
-  .screen-stack > .loading-bar { grid-area: 2 / 1 / 4 / 2; }
+  .screen-stack > * { grid-area: 1 / 1 / 2 / 2; }
   /* Placed in its grid area, which is its containing block. */
   .screen-stack > .away { position: absolute; inset: 0; }
   .screen-stack > .away, .screen-stack > .away * { visibility: hidden !important; }
@@ -236,18 +44,16 @@
 
   /* ---- The side column and the centre --------------------------------------------------- */
 
-  /* The side column beside the centre, at the lists' width (`--tabs`, use-list-width.ts); with a
-     drawer, the gold bar over the centre. */
+  /* The side column beside the centre, at the lists' width (`--tabs`, use-list-width.ts). */
   .app {
     position: relative;
     min-height: 0;
     display: grid;
-    grid-template-columns: var(--tabs) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template: minmax(0, 1fr) / var(--tabs) minmax(0, 1fr);
   }
 
-  /* The loading bar (loading-bar.tsx): at the top of what lies under the top bar, over the
-     drawer, on a phone at the page's top; a stretch of the primary running along its track. */
+  /* The loading bar (loading-bar.tsx): at the page's top, over the drawer and on a phone over Chat;
+     a stretch of the primary running along its track. */
   .loading-bar {
     position: absolute;
     top: 0;
@@ -273,7 +79,7 @@
 
   .tabs {
     position: relative;
-    grid-area: 2 / 1 / 3 / 2;
+    grid-area: 1 / 1 / 2 / 2;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -284,106 +90,31 @@
   .tabs-view { display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 16px; }
   /* The lists' divider (shared/list-divider.tsx) over the side column's rule, as Chat's over its
      list's, and over the column's drawn bar. */
-  .app > .drag-line { grid-area: 2 / 1 / 3 / 2; justify-self: end; z-index: 7; }
+  .app > .drag-line { grid-area: 1 / 1 / 2 / 2; justify-self: end; z-index: 7; }
 
   /* Not positioned on a wide window: the overlay in it lies over the side column too, placed on
      .app. With a drawer it is (below), and on a phone, and the overlay is placed on it. */
-  .centre { grid-area: 1 / 2 / 3 / 3; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-  /* A phone's: the centre alone, the gold bar over it in the screens' box (phone-frame.tsx). */
+  .centre { grid-area: 1 / 2 / 2 / 3; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  /* A phone's: the centre alone (phone-frame.tsx). */
   @media (max-width: 743px), (max-device-width: 599px), (max-device-height: 599px) {
     .app { grid-template-columns: minmax(0, 1fr); }
-    .centre { grid-area: 1 / 1 / 3 / 2; position: relative; }
+    .centre { grid-area: 1 / 1 / 2 / 2; position: relative; }
   }
-
-  /* ---- The gold bar on a phone, across the page's top: a line per condition that holds all
-     work, none while nothing does; off a phone the top bar's badges have them ----------------- */
-
-  .gold-bar { position: relative; min-width: 0; }
-  /* A condition's line on the bar: the badge's icon and words on one line, without the time, the
-     words cut where they do not fit, a chevron at its end; a button, which opens the condition's
-     flyout. */
-  .gold-strip {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 8px 14px 8px 18px;
-    border: 0;
-    border-bottom: 1px solid hsl(var(--gold-edge));
-    background: hsl(var(--gold));
-    color: hsl(var(--gold-foreground));
-    font: inherit;
-    font-size: var(--text-base);
-    font-weight: 600;
-    line-height: 1.45;
-    text-align: left;
-    cursor: pointer;
-  }
-  .gold-strip .words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* The ring inside the line, which runs to the page's edges. */
-  .gold-strip:focus-visible { outline-color: hsl(var(--gold-foreground)); outline-offset: -2px; }
-  /* Its flyout: the top bar's popover, placed in the bar and so under its last line, every line
-     in sight beside it, within the page's width. */
-  .gold-bar .popover-anchor { position: static; }
-  .gold-bar .popover.gold-pop { top: calc(100% + 6px); left: 8px; width: min(380px, calc(100% - 16px)); }
-  /* A condition's whole line, in the popover and the flyout, and the notifications' offer. */
-  .gold-line {
-    display: flex;
-    gap: 8px;
-    padding: 8px 14px 8px 18px;
-    border-bottom: 1px solid hsl(var(--gold-edge));
-    background: hsl(var(--gold));
-    color: hsl(var(--gold-foreground));
-    font-size: var(--text-base);
-    line-height: 1.45;
-  }
-  /* Centred on the first line. */
-  .gold-line .icon { margin-top: 0.225em; }
-  .gold-line p { margin: 0; }
-  .gold-line strong { font-weight: 600; }
-  .gold-body { min-width: 0; }
-  /* A condition's button on its line (the week's halt's overrule): a button's shape, ruled in the
-     line's text colour, on a lighter gold. */
-  .gold-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
-  .gold-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 26px;
-    padding: 0 10px;
-    border: 1px solid hsl(var(--gold-foreground));
-    border-right-width: 2px;
-    border-bottom-width: 2px;
-    border-radius: var(--radius);
-    background: hsl(0 0% 100% / 0.35);
-    color: hsl(var(--gold-foreground));
-    font: inherit;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  /* A button that asks keeps its hover's look while its question stands (pilot-ui's ask.tsx). */
-  .gold-btn:is(:hover, .asking):not(:disabled) { background: hsl(0 0% 100% / 0.6); }
-  .gold-btn:disabled { opacity: 0.45; cursor: default; }
-  :root[data-theme="dark"] .gold-btn { background: hsl(0 0% 100% / 0.06); }
-  :root[data-theme="dark"] .gold-btn:is(:hover, .asking):not(:disabled) { background: hsl(0 0% 100% / 0.14); }
-
-  /* ---- The keys list -------------------------------------------------------------------- */
-
-  dl.keys { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: var(--text-base); }
-  dl.keys dd { margin: 0; color: hsl(var(--muted-foreground)); }
 
   /* ---- The drawer, where the frame gives the app one (data-drawer), at the narrow width: the
      side column over the centre at the lists' width, on the project list's tint with no rule at
      its edge,
      and behind it a scrim that darkens the page as it comes in, its opacity the share of its way
      the drawer has come; under reduced motion it comes and goes at once. The centre's overlay
-     lies over the centre alone. ---------------------------------------------------------------- */
+     lies over the centre alone. Its button stands over the start of a project's head, which leaves it
+     the room (project-head.css), and in the same place on a screen with no head; the drawer slides
+     over it, and so does all that opens over the head ------------------------------------------ */
 
   .app[data-drawer] { grid-template-columns: minmax(0, 1fr); transition: --drawer 160ms ease-out; }
   .app[data-drawer="open"] { --drawer: 1; }
-  .app[data-drawer] .centre { grid-area: 2 / 1 / 3 / 2; position: relative; }
+  .app[data-drawer] .centre { grid-area: 1 / 1 / 2 / 2; position: relative; }
+  /* Its icon on the head's padding, and as high up as a phone's arrow stands. */
+  .head-drawer { --h: 36px; position: relative; z-index: 1; grid-area: 1 / 1 / 2 / 2; place-self: start; margin: 8px 0 0 16px; }
   /* Placed in the centre's grid area, which is its containing block. */
   .app[data-drawer] .tabs {
     position: absolute;
@@ -398,7 +129,7 @@
   }
   .drawer-scrim {
     position: absolute;
-    grid-area: 2 / 1 / 3 / 2;
+    grid-area: 1 / 1 / 2 / 2;
     inset: 0;
     z-index: 24;
     background: hsl(var(--scrim));

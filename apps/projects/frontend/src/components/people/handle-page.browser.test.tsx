@@ -1,33 +1,30 @@
 /**
  * The handle step's page (F137): what a handle is, and the field that takes one, started with the
- * name's first word and focused, its Choose beside it in one line, on a phone under the home's head;
- * empty for a token with no name. That it stands in the app's place, and what choosing a handle or a
+ * name's first word and focused, its Choose beside it in one line, on a phone in view; empty for a
+ * token with no name. That it stands in the app's place, and what choosing a handle or a
  * refused one brings, is tests/people/handle-step.spec.ts's.
  */
 
 import { expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { HandlePage } from '@/components/people/handle-page';
-import { HomeHeadFrame } from '@/components/shell/home-head';
 import { WindowFrame } from '@/components/shell/window-frame';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 
-/** The page in the screens' box, on a phone under the home's head. */
+/** The page in the screens' box. */
 async function step(prefill: string, { phone = false } = {}) {
   if (phone) await page.viewport(390, 800);
   const onChoose = vi.fn(() => Promise.resolve());
   const screen = await mount(
     <WindowFrame>
       <div className="screen-stack">
-        {phone && <HomeHeadFrame menu={null} />}
         <HandlePage prefill={prefill} choosing={false} onChoose={onChoose} />
       </div>
     </WindowFrame>,
   );
   return {
     root: screen.getByTestId('people.handle-step'),
-    head: screen.getByTestId('shell.home-head'),
     heading: screen.getByRole('heading'),
     field: screen.getByRole('textbox', { name: 'Handle', exact: true }),
     choose: screen.getByRole('button', { name: 'Choose', exact: true }),
@@ -52,12 +49,9 @@ test('The handle step has the text field’s look: one line, its button beside i
   expect(button.x).toBeGreaterThan(box.right);
 });
 
-test('The handle step stands on a phone under the home’s head, its button in view', async () => {
-  const { root, head, heading, choose } = await step('ada', { phone: true });
+test('The handle step has its button in view on a phone', async () => {
+  const { heading, choose } = await step('ada', { phone: true });
   await expect.element(heading).toHaveTextContent('Choose your handle');
-  expect(boxOf(head)).toMatchObject({ x: 0, y: 0, width: 390 });
-  await expect.element(head).toHaveTextContent('Pilot');
-  expect(boxOf(root).y).toBeGreaterThanOrEqual(boxOf(head).height);
   await expect.element(choose).toBeInViewport({ ratio: 1 });
 });
 

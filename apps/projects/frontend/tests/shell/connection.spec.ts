@@ -1,6 +1,6 @@
 /**
  * A dropped connection (F149, the UI pile's M12): while the browser's connection to Pilot's server
- * is down or slow, the whole page lies under the scrim, the top bar included, taking every click,
+ * is down or slow, the whole page lies under the scrim, taking every click,
  * with a badge in its middle: the loader before "Connecting…", or "Retrying…" once an attempt to
  * open the stream has failed. It lifts at once when the connection is back, and the stream's
  * return reads everything again. Down is the live stream gone for more than 3 s after it stood, or
@@ -74,14 +74,13 @@ for (const path of PATHS) {
       expect(tinted.at - dropped.at).toBeGreaterThanOrEqual(2_800);
       expect(tinted.at - dropped.at).toBeLessThan(4_500);
 
-      // Every press lands on the tint, the top bar's and the list's included.
-      for (const locator of [shell.user, projectList.tab(name)]) {
-        expect(await pressLandsOn(page, (await locator.boundingBox())!)).toBe('shell.connection');
-      }
-      const avatar = (await shell.user.boundingBox())!;
-      await page.mouse.click(avatar.x + avatar.width / 2, avatar.y + avatar.height / 2);
-      await expect(shell.profileMenu).toHaveCount(0);
+      // Every press lands on the tint, the list's included.
+      const plus = (await page.getByTestId('projects.new').boundingBox())!;
+      for (const box of [plus, (await projectList.tab(name).boundingBox())!]) expect(await pressLandsOn(page, box)).toBe('shell.connection');
+      const before = page.url();
+      await page.mouse.click(plus.x + plus.width / 2, plus.y + plus.height / 2);
       await toastHelper.expectNoToast();
+      expect(page.url()).toBe(before);
 
       // A project made while the stream is down: the browser does not hear of it.
       const later = makeUnique('Later');

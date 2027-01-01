@@ -3,8 +3,8 @@
  * off a phone Chat's list of chats at the left (`ChatList`, F178.1), the divider that sets its width
  * (`ListDivider`, F175.7), and the conversation's column. The column holds the chat its address
  * names, `#chat/<id>`, which a row of the list opens, its row selected (`ChatConversation`, F178.3,
- * F178.4), and at `#chat/new` a new chat's page. Off a phone `#chat/` alone, where Chat's tab in the
- * top bar enters, is the chat last open in this browser, else a new chat, the entry replaced by
+ * F178.4), and at `#chat/new` a new chat's page. Off a phone `#chat/` alone, where Chat's entry in the
+ * navigation leads, is the chat last open in this browser, else a new chat, the entry replaced by
  * that address (F175.2); on a phone it is Chat's list. The chat last open is the one this
  * screen last showed, a new chat's page among them, kept in the browser once Pilot is known to hold
  * it. An address naming a chat Pilot does not hold reads as `#chat/`, its entry replaced, with no
@@ -39,10 +39,10 @@
  * stands at a time, New chat's or that one, which closes too as another chat opens.
  *
  * On a phone `#chat/` is Chat's list, a page of the home across the screen, its head "Chat" with
- * New chat and KubeCoder's icon, and the home's tab line at its foot (F178.1, F175.5). Chat sits
- * over the home as a project's tabs over its Timeline (F175.6): Chat's tab on the home pushes the
- * list's entry over the home's, and Projects' tab on the list is Back to it (`home-tabs.tsx`). A
- * Chat address opened cold has the home's entry put under it; one typed into a page already open
+ * New chat and KubeCoder's icon, and the shell's navigation at its foot (F178.1, F175.5;
+ * `use-shell-parts.ts`). Chat sits over the home as a project's tabs over its Timeline (F175.6):
+ * Chat's entry there pushes the list's entry over the home's in the history, and Projects' on the list
+ * is Back to it (`use-entry-presses.ts`). A Chat address opened cold has the home's entry put under it; one typed into a page already open
  * has none, so that Back from it shows the page that was open. A chat, a new chat, the picker and
  * the Environments popup are each a view over the list, an entry of its own over the list's, which
  * Back takes off, taking the whole screen with no tabs; the list lies under them out of sight,
@@ -78,7 +78,6 @@ import { NewChat } from '@/components/chats/new-chat';
 import { EnvPicker, type Pick } from '@/components/environments/env-picker';
 import { EnvPopup } from '@/components/environments/env-popup';
 import { EnvWhere, PilotWhere } from '@/components/environments/env-where';
-import { HomeTabs } from '@/components/shell/home-tabs';
 import {
   OVER_LIST,
   useChatAddress,
@@ -90,6 +89,7 @@ import {
 } from '@/hooks/use-chat-screen';
 import { useFleet } from '@/hooks/use-fleet';
 import { useNewChat } from '@/hooks/use-new-chat';
+import { useShellParts } from '@/hooks/use-shell-parts';
 import { usePostEnvironmentsStartByEnvId } from '@/lib/api/generated/hooks';
 import { whereText, type Fleet } from '@/lib/fleet';
 import { chatHref } from '@/lib/screens';
@@ -110,6 +110,8 @@ export function ChatScreen({ shown }: { shown: boolean }) {
   useLastChat(place, views);
   const toList = usePhoneHistory(phone, shown, over, views);
   const chatHeld = useChatHeld(phone, toList);
+  // On a phone the list shows, no view over it.
+  useShellParts(phone && shown && !over && !modal && !popup);
 
   // A row's press: its chat, a new entry, on a phone its view over the list.
   const openChat = (chatId: string) => router.history.push(chatHref(router.history.location.href, chatId), phone ? OVER_LIST : {});
@@ -133,7 +135,6 @@ export function ChatScreen({ shown }: { shown: boolean }) {
           onOpen={openChat}
         />
       }
-      tabs={<HomeTabs shown="chat" />}
       picker={
         modal ? <EnvPicker form="modal" pilot folders onPick={pickInModal} onClose={pickers.close} opener={pickers.opener} testId="chats.new.picker" /> : null
       }

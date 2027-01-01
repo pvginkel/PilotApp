@@ -1,21 +1,19 @@
 /**
  * The amber dot on the way back to the list (F98.7), while a tile has its badge tinted: on a phone's
- * arrow to the home, at its icon's corner, and at the narrow width on the top bar's drawer toggle.
+ * arrow to the home, at its icon's corner, and at the narrow width on the button that slides the list in.
  * When a badge is tinted is src/hooks/use-projects.test.ts's; that the dot comes and goes live, on
- * each arrow and on the toggle, tests/shell/amber-dot.spec.ts's.
+ * each arrow and on the button, tests/shell/amber-dot.spec.ts's.
  */
 
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { DrawerButton } from '@/components/shell/drawer';
-import { HomeArrow } from '@/components/shell/home-head';
-import { TopBarFrame } from '@/components/shell/top-bar';
+import { HomeArrow } from '@/components/shell/home-button';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { cssColour } from 'pilot-ui/testing/colours';
 import { mount } from '@/testing/mount';
 
 const drawer = { open: false, toggle: () => undefined };
-const none = () => Promise.reject(new Error('An overrule was made'));
 
 for (const { what, name, dot, size, drawn } of [
   {
@@ -23,18 +21,14 @@ for (const { what, name, dot, size, drawn } of [
     name: 'All projects',
     dot: 'shell.home-button.dot',
     size: [390, 844],
-    drawn: (tinted: boolean) => (
-      <div className="home-bar">
-        <HomeArrow tinted={tinted} onHome={() => undefined} />
-      </div>
-    ),
+    drawn: (tinted: boolean) => <HomeArrow tinted={tinted} onHome={() => undefined} />,
   },
   {
-    what: 'the drawer’s toggle',
+    what: 'the button for the list',
     name: 'Projects',
     dot: 'shell.drawer-toggle.dot',
     size: [1000, 800],
-    drawn: (tinted: boolean) => <TopBarFrame toggle={<DrawerButton drawer={drawer} tinted={tinted} />} conditions={[]} onOverrule={none} />,
+    drawn: (tinted: boolean) => <DrawerButton drawer={drawer} tinted={tinted} />,
   },
 ] as const) {
   test(`The amber dot stands on ${what} while a tile’s badge is tinted, in that tint`, async () => {
@@ -52,11 +46,7 @@ for (const { what, name, dot, size, drawn } of [
 
 test('The amber dot stands on the corner of the arrow’s icon, inside the button', async () => {
   await page.viewport(390, 844);
-  const screen = await mount(
-    <div className="home-bar">
-      <HomeArrow tinted onHome={() => undefined} />
-    </div>,
-  );
+  const screen = await mount(<HomeArrow tinted onHome={() => undefined} />);
   const button = screen.getByRole('button', { name: 'All projects' });
   const [own, icon, mark] = [button, button.css('svg'), button.getByTestId('shell.home-button.dot')].map(boxOf);
   expect(mark.x).toBeGreaterThan(icon.x + icon.width / 2);

@@ -20,6 +20,7 @@ test.describe('Chat out of sight', () => {
     page,
     people,
     shell,
+    around,
     chatScreen,
     standaloneChats,
   }) => {
@@ -50,12 +51,12 @@ test.describe('Chat out of sight', () => {
     expect(scrolled).toBeGreaterThan(0);
     await chatScreen.root.evaluate((screen) => (screen.dataset.marked = 'yes'));
 
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(chatScreen.root).toBeHidden();
     await expect(chatScreen.root).toHaveAttribute('inert', '');
     await expect(shell.app).toBeVisible();
 
-    await shell.chatTab.click();
+    await around.chatEntry.click();
     await expect(page).toHaveURL(`/projects/chat/${ids[0]!}`);
     await expect(chatScreen.root).toBeVisible();
     await expect(chatScreen.root).toHaveAttribute('data-marked', 'yes');
@@ -68,9 +69,9 @@ test.describe('Chat out of sight', () => {
     await list.newChat.click();
     await chatScreen.modal.pilot.click();
     await chatScreen.chat.field.fill('Pack the stove.');
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(chatScreen.root).toBeHidden();
-    await shell.chatTab.click();
+    await around.chatEntry.click();
     await expect(page).toHaveURL('/projects/chat/new');
     await expect(chatScreen.linePilot).toBeVisible();
     await chatScreen.chat.expectWords('Pack the stove.');

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
+import { topPage } from '../framed-page';
 
-/** The usage ring (F196), in the top bar and on a phone in the home's head, and its popover. */
+/** The usage ring (F196), which the shell has in the top bar and on a phone in the bar over the home, and its popover. */
 export class UsagePage {
   /** The ring, the button that opens its popover, its accessible name the week's share. */
   readonly ring: Locator;
@@ -19,7 +20,8 @@ export class UsagePage {
   readonly extension: Locator;
   readonly runOut: Locator;
 
-  constructor(page: Page) {
+  constructor(appPage: Page) {
+    const page = topPage(appPage);
     this.ring = page.getByTestId('shell.usage');
     this.arc = page.getByTestId('shell.usage.arc');
     this.notch = page.getByTestId('shell.usage.notch');

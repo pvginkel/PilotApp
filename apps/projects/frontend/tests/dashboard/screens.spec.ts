@@ -1,6 +1,6 @@
 /**
- * The screens (F160.1 to F160.4, F175.1, D347): Projects, Chat and Dashboard, tabs in the top bar,
- * whose look is `src/components/shell/screen-nav-look.browser.test.tsx`'s; Projects and the
+ * The screens (F160.1 to F160.4, F175.1, D347): Projects, Chat and Dashboard, each with its entry in the
+ * shell's navigation, whose look is Core's; Projects and the
  * Dashboard here, Chat's own in `tests/chats/tab.spec.ts`. The screen out of sight hidden in the same box, out of the flow and inert, never rebuilt;
  * the dashboard drawn when an address first names it, its module read then; its address its own, the
  * project behind kept matched and read, and sign-in comes back to it; entering it a new entry of the
@@ -53,6 +53,7 @@ test.describe('The dashboard beside the Projects screen', () => {
     people,
     projects,
     shell,
+    around,
     timeline,
     dashboard,
     chatScreen,
@@ -69,7 +70,7 @@ test.describe('The dashboard beside the Projects screen', () => {
     await expect(dashboard.screen).toHaveCount(0);
     expect(moduleReads()).toBe(0);
 
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(page).toHaveURL('/projects/dashboard');
     expect(await historyLength(page)).toBe(entries + 1);
     await expect(dashboard.screen).toBeVisible();
@@ -81,7 +82,7 @@ test.describe('The dashboard beside the Projects screen', () => {
     expect(moduleReads()).toBe(1);
     await dashboard.screen.evaluate((screen) => (screen.dataset.marked = 'yes'));
 
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(page).toHaveURL(projectAddress(project));
     expect(await historyLength(page)).toBe(entries + 2);
     await expect(shell.app).toBeVisible();
@@ -92,41 +93,41 @@ test.describe('The dashboard beside the Projects screen', () => {
     expect(await box(dashboard.screen)).toEqual(await box(shell.app));
     expect(await timeline.scrollTop()).toBe(left);
 
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(dashboard.screen).toBeVisible();
     await expect(dashboard.screen).toHaveAttribute('data-marked', 'yes');
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(shell.app).toBeVisible();
     expect(await timeline.scrollTop()).toBe(left);
     expect(moduleReads()).toBe(1);
     expect(reads()).toEqual([]);
 
-    // At the narrow width the top bar has the drawer's toggle on Projects alone.
+    // At the narrow width Projects alone has the button for its list.
     await page.setViewportSize({ width: 1000, height: 800 });
     await expect(shell.drawerToggle).toBeVisible();
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(dashboard.screen).toBeVisible();
-    await expect(shell.drawerToggle).toHaveCount(0);
-    await shell.chatTab.click();
+    await expect(shell.drawerToggle).toBeHidden();
+    await around.chatEntry.click();
     await expect(chatScreen.root).toBeVisible();
-    await expect(shell.drawerToggle).toHaveCount(0);
-    await shell.projectsTab.click();
+    await expect(shell.drawerToggle).toBeHidden();
+    await around.projectsEntry.click();
     await expect(shell.drawerToggle).toBeVisible();
   });
 
-  test('Back from it shows the project as it was left, and Forward it again', { tag: '@flow' }, async ({ page, people, projects, shell, timeline, dashboard }) => {
+  test('Back from it shows the project as it was left, and Forward it again', { tag: '@flow' }, async ({ page, people, projects, shell, around, timeline, dashboard }) => {
     const me = await people.signIn();
     const project = await longProject(projects, me.handle!);
     await timeline.open(project);
     await timeline.root.evaluate((feed) => (feed.scrollTop = 120));
     const left = await timeline.scrollTop();
 
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(dashboard.screen).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(projectAddress(project));
     await expect(shell.app).toBeVisible();
-    await expect(shell.projectsTab).toHaveAttribute('aria-current', 'page');
+    await expect(around.projectsEntry).toHaveAttribute('aria-current', 'page');
     expect(await timeline.scrollTop()).toBe(left);
 
     await page.goForward();
@@ -140,6 +141,7 @@ test.describe('The dashboard beside the Projects screen', () => {
     people,
     projects,
     shell,
+    around,
     timeline,
     dashboard,
   }) => {
@@ -152,13 +154,13 @@ test.describe('The dashboard beside the Projects screen', () => {
     await read;
     await expect(dashboard.screen).toBeVisible();
     await expect(shell.app).toBeHidden();
-    await expect(shell.dashboardTab).toHaveAttribute('href', VIEW);
+    await expect(around.dashboardEntry).toHaveAttribute('href', VIEW);
     const reads = projectReads(page, project);
 
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(page).toHaveURL(projectAddress(project));
     await expect(timeline.items).not.toHaveCount(0);
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(page).toHaveURL(VIEW);
     await expect(dashboard.screen).toBeVisible();
     expect(reads()).toEqual([]);

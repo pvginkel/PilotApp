@@ -22,7 +22,7 @@ import { NotesButton } from '@/components/projects/plan-notes';
 import { FinishedChip, HeadEta, Unattended } from '@/components/projects/project-head';
 import { ProjectMenu } from '@/components/projects/project-menu';
 import { LinkedText } from '@/components/shared/linked-text';
-import { HomeButton } from '@/components/shell/home-head';
+import { HomeButton } from '@/components/shell/home-button';
 import { useAutopilotFlip } from '@/hooks/use-autopilot-flip';
 import type { ProjectHead as Project } from '@/hooks/use-projects';
 

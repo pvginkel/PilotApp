@@ -33,6 +33,7 @@ test.describe("Chat's addresses", () => {
     controller,
     chats,
     shell,
+    around,
     chatScreen,
     standaloneChats,
   }) => {
@@ -40,7 +41,7 @@ test.describe("Chat's addresses", () => {
     const { chat, session } = await standaloneChats.pilot(makeUnique('Which lake?'));
     await reply(controller, chats.store, session, 'The blue one.');
     await shell.open('/');
-    await expect(shell.chatTab).toBeVisible();
+    await expect(around.chatEntry).toBeVisible();
 
     // None open in this browser yet: a new chat, in the entry of the address typed.
     let entries = await historyLength(page);
@@ -52,7 +53,7 @@ test.describe("Chat's addresses", () => {
     // A chat opened is the chat last open: Chat's address opens it, in its own entry.
     await chatScreen.list.row(chat.id).click();
     await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     entries = await historyLength(page);
     await typeHash(page, '#chat/');
     await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
@@ -60,9 +61,9 @@ test.describe("Chat's addresses", () => {
     expect(await historyLength(page)).toBe(entries + 1);
 
     // Kept in the browser: after a reload, Chat's tab enters there.
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await page.reload();
-    await shell.chatTab.click();
+    await around.chatEntry.click();
     await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
 
@@ -70,9 +71,9 @@ test.describe("Chat's addresses", () => {
     await chatScreen.list.newChat.click();
     await chatScreen.modal.pilot.click();
     await expect(page).toHaveURL('/projects/chat/new');
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await page.reload();
-    await shell.chatTab.click();
+    await around.chatEntry.click();
     await expect(page).toHaveURL('/projects/chat/new');
     await expect(chatScreen.title).toHaveText('New chat');
   });
@@ -147,6 +148,7 @@ test.describe("Chat's addresses", () => {
     controller,
     chats,
     shell,
+    around,
     timeline,
     chatScreen,
     standaloneChats,
@@ -162,13 +164,13 @@ test.describe("Chat's addresses", () => {
     await expect(chatScreen.list.selected()).toHaveAttribute('data-chat-id', chat.id);
     await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
     await expect(shell.app).toBeHidden();
-    await expect(shell.chatTab).toHaveAttribute('aria-current', 'page');
+    await expect(around.chatEntry).toHaveAttribute('aria-current', 'page');
 
     await page.reload();
     await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
 
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(page).toHaveURL(projectAddress(project));
     await expect(timeline.root).toBeVisible();
     await page.goBack();

@@ -24,6 +24,7 @@ test.describe('On a phone', () => {
     people,
     projects,
     shell,
+    around,
     phoneTabs,
     dashboard,
   }) => {
@@ -34,7 +35,7 @@ test.describe('On a phone', () => {
     await shell.open(`${projectAddress(project)}#dash/t1/${STATE}`);
     await expect(page).toHaveURL(projectAddress(project));
     await expect(phoneTabs.root).toBeVisible();
-    await expect(shell.screens).toHaveCount(0);
+    await expect(around.entries).toHaveCount(0);
     await expect(dashboard.screen).toHaveCount(0);
 
     // Under the project only the home's entry, which it lies over.
@@ -53,13 +54,13 @@ test.describe('On a phone', () => {
 });
 
 test.describe('A window narrowed to a phone’s width', () => {
-  test('shows the app on Back into a dashboard’s entry, the project that was behind it there in its place', { tag: '@flow' }, async ({ page, people, projects, shell, timeline, phoneTabs, dashboard }) => {
+  test('shows the app on Back into a dashboard’s entry, the project that was behind it there in its place', { tag: '@flow' }, async ({ page, people, projects, shell, around, timeline, phoneTabs, dashboard }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Narrowed'), members: [me.handle!] });
     await timeline.open(project);
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(dashboard.screen).toBeVisible();
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(shell.app).toBeVisible();
     // Narrowed on the project, the phone's home is put in its entry's place, the project over it.
     await page.setViewportSize(PHONE);

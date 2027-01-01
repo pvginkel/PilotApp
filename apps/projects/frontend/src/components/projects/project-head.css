@@ -14,6 +14,8 @@
     background: hsl(var(--side));
   }
   .feed-head .head-row { display: contents; }
+  /* At the narrow width the project list's button stands over its start (shell.css, `.head-drawer`). */
+  .app[data-drawer] .feed-head { padding-left: 60px; }
   .feed-head h1 { min-width: var(--name-floor, 0px); margin: 0; overflow: hidden; font-size: var(--text-lg); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
   .feed-head .ticket, .feed-head .repo { font-size: var(--text-sm); color: hsl(var(--muted-foreground)); white-space: nowrap; }
   .feed-head .repo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

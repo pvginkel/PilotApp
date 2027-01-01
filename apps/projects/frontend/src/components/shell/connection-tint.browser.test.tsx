@@ -4,14 +4,13 @@
  */
 
 import { useState } from 'react';
-import { expect, test, vi } from 'vitest';
+import { Tent } from 'lucide-react';
+import { expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
+import { Dialog, Menu, MenuItem } from 'pilot-ui';
 import { Tint } from '@/components/shell/connection-tint';
-import { KeysList } from '@/components/shell/keys-list';
-import { AvatarMenu } from '@/components/shell/profile-menu';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
-import { person } from '@/testing/people';
 
 /** Beside the dialog and the menu alike, in the window's corner. */
 const BESIDE = { x: 4, y: 4 };
@@ -19,51 +18,67 @@ const BESIDE = { x: 4, y: 4 };
 /** The test id of what a press at the place lands on. */
 const landsOn = ({ x, y }: { x: number; y: number }) => document.elementFromPoint(x, y)?.closest('[data-testid]')?.getAttribute('data-testid');
 
-/** The keys list as the shell opens and closes it, a modal dialog, under the tint while the page is `down`. */
-function Keys({ down }: { down: boolean }) {
+/** A modal dialog, under the tint while the page is `down`. */
+function Asked({ down }: { down: boolean }) {
   const [open, setOpen] = useState(true);
   return (
     <>
-      {open && <KeysList onClose={() => setOpen(false)} />}
+      {open && (
+        <Dialog title="Break the camp?" onClose={() => setOpen(false)} testId="dialog">
+          <p>The tents are still wet.</p>
+        </Dialog>
+      )}
       {down && <Tint retrying />}
     </>
   );
 }
 
 test('it takes every press over an open dialog, in it and beside it, and the dialog stands as it stood', async () => {
-  const screen = await mount(<Keys down={false} />);
-  const keys = screen.getByTestId('shell.keys');
-  await expect.element(keys).toBeVisible();
-  const { left, top } = boxOf(keys);
+  const screen = await mount(<Asked down={false} />);
+  const dialog = screen.getByTestId('dialog');
+  await expect.element(dialog).toBeVisible();
+  const { left, top } = boxOf(dialog);
 
-  await screen.rerender(<Keys down />);
+  await screen.rerender(<Asked down />);
   const tint = screen.getByTestId('shell.connection');
   await expect.element(tint).toHaveTextContent('Retrying…');
   for (const position of [{ x: left + 4, y: top + 4 }, BESIDE]) {
     expect(landsOn(position)).toBe('shell.connection');
     await tint.click({ position });
   }
-  await expect.element(keys).toBeVisible();
+  await expect.element(dialog).toBeVisible();
 
-  await screen.rerender(<Keys down={false} />);
+  await screen.rerender(<Asked down={false} />);
   await expect.element(tint).not.toBeInTheDocument();
-  await expect.element(keys).toBeVisible();
+  await expect.element(dialog).toBeVisible();
   await userEvent.keyboard('{Escape}');
-  await expect.element(keys).not.toBeInTheDocument();
+  await expect.element(dialog).not.toBeInTheDocument();
 });
 
 test('it takes a press over an open menu, which stands as it stood', async () => {
   const menuUnder = (down: boolean) => (
     <>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <AvatarMenu self={person()} onProfile={vi.fn()} onSignOut={vi.fn()} />
+        <Menu
+          label="Camp"
+          testId="menu"
+          trigger={({ toggle }) => (
+            <button type="button" onClick={toggle} data-testid="opens">
+              Camp
+            </button>
+          )}
+        >
+          <MenuItem icon={Tent} onSelect={() => undefined} testId="menu.break">
+            Break it
+          </MenuItem>
+        </Menu>
       </div>
       {down && <Tint retrying />}
     </>
   );
   const screen = await mount(menuUnder(false));
-  await screen.getByTestId('app-shell.topbar.user').click();
-  const menu = screen.getByTestId('app-shell.topbar.user.dropdown');
+  await screen.getByTestId('opens').click();
+  const menu = screen.getByTestId('menu');
   await expect.element(menu).toBeVisible();
 
   await screen.rerender(menuUnder(true));

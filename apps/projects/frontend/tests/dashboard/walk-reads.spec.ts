@@ -58,6 +58,7 @@ test.describe('One walk', () => {
     projects,
     collection,
     shell,
+    around,
     dashboard,
     projectList,
     deploymentSse,
@@ -96,7 +97,7 @@ test.describe('One walk', () => {
     expect(stateIn(rows)).toContain('by=call');
 
     // A write through a generated mutation hook, the pause, with the Projects screen in view.
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(dashboard.screen).toBeHidden();
     const written = dashboard.dashboardReads();
     const paused = projectList.written(pause.id, 'paused');
@@ -107,7 +108,7 @@ test.describe('One walk', () => {
     expect(written().filter(isEngine)).toEqual([]);
 
     // A walk with a filter's pane open.
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await dashboard.chipWords(dashboard.chips.first()).click();
     await expect(dashboard.paneValues.first()).toBeVisible();
     await fetches.landed();

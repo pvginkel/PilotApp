@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { dragLine } from '../drag-line';
 import { waitTestEvent } from '../helpers';
+import { AroundPage } from './around-page';
 import { ChatPage } from './chat-page';
 
 /**
@@ -295,14 +296,14 @@ export class ChatScreenPage {
   }
 
   /**
-   * Opens Chat as a person does, by its tab from the app's bare address, which enters where `/projects/chat`
-   * does: off a phone the top bar's, a new chat's page in a browser that has opened none; on a phone
-   * the home's, Chat's list.
+   * Opens Chat as a person does, by its entry in the shell's navigation from the app's bare address, which enters
+   * where `/projects/chat` does: off a phone a new chat's page in a browser that has opened none; on a phone Chat's
+   * list.
    */
   async open(): Promise<void> {
     await this.page.goto('/');
-    if (this.page.viewportSize()!.width <= PHONE_WIDTH) await this.page.getByTestId('home.tabs').getByTestId('home.tabs.chat').click();
-    else await this.page.getByTestId('shell.screens.chat').click();
+    const { chatTab, chatEntry } = new AroundPage(this.page);
+    await (this.page.viewportSize()!.width <= PHONE_WIDTH ? chatTab : chatEntry).click();
     await this.root.waitFor();
   }
 }

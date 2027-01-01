@@ -11,7 +11,7 @@ import { expect, test } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import { SwitchWarning } from '@/components/projects/autopilot';
 import { PhoneHeadFrame } from '@/components/projects/phone-head';
-import { HomeArrow } from '@/components/shell/home-head';
+import { HomeArrow } from '@/components/shell/home-button';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { mount } from '@/testing/mount';
 import { ADA, InProject, PROJECT_ID } from '@/testing/on-timeline';

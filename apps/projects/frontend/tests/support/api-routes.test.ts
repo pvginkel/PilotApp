@@ -53,6 +53,8 @@ describe('The shell’s page', () => {
       ['GET', '/api/core/ui/conditions'],
       ['GET', '/api/projects/ui/usage'],
       ['PUT', '/api/projects/ui/people/self/join-calls'],
+      ['POST', '/api/projects/ui/quota-overrules/allowance'],
+      ['POST', '/api/projects/ui/quota-overrules/run_out'],
       ['POST', '/api/projects/ui/quota-overrules/7/take-back'],
     ] as const;
     for (const [method, path] of asked) expect([isRouted(method, path), isTheShells(method, path)], path).toEqual([true, true]);

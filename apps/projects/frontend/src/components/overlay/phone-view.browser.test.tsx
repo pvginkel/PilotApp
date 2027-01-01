@@ -11,7 +11,7 @@ import { commands, page } from 'vitest/browser';
 import { DocumentSheet } from '@/components/overlay/document-overlay';
 import { PhoneHeadFrame } from '@/components/projects/phone-head';
 import { PhoneTabs } from '@/components/projects/phone-project';
-import { HomeArrow } from '@/components/shell/home-head';
+import { HomeArrow } from '@/components/shell/home-button';
 import { PhoneBody } from '@/components/shell/phone-frame';
 import { WindowFrame } from '@/components/shell/window-frame';
 import { PhoneViewContext } from '@/hooks/use-phone-tab';
@@ -76,7 +76,7 @@ test('lies over the head and the tabs, drawn at once in its place, its arrow bac
   const screen = await mount(
     <WindowFrame>
       <div className="screen-stack">
-        <PhoneBody conditions={[]} onOverrule={() => Promise.reject(new Error('An overrule was made'))} away={false}>
+        <PhoneBody away={false}>
           <InProject>
             <Screen />
           </InProject>

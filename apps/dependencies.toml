@@ -12,7 +12,7 @@
 agents = []
 core = []
 mcp = ["core", "projects"]
-projects = ["agents", "core"]
+projects = ["core"]
 
 [exceptions]
 # pilot-agents-ui, for the usage ring, which stands in Core's page.

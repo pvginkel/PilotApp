@@ -71,7 +71,7 @@ const found = () => ({
   zoom: document.documentElement.style.getPropertyValue('--zoom'),
   theme: document.documentElement.dataset.theme,
   still: matchMedia('(prefers-reduced-motion: reduce)').matches,
-  remembered: { theme: browserState().theme, size: browserState().size, listWidth: browserState().listWidth },
+  remembered: { project: browserState().project, listWidth: browserState().listWidth },
   stored: localStorage.length,
   focused: document.hasFocus(),
   pointedAt: document.querySelector(':hover'),
@@ -84,7 +84,7 @@ const FRESH: ReturnType<typeof found> = {
   zoom: '1',
   theme: 'light',
   still: true,
-  remembered: { theme: 'system', size: null, listWidth: 300 },
+  remembered: { project: null, listWidth: 300 },
   stored: 0,
   focused: true,
   pointedAt: null,
@@ -93,7 +93,7 @@ const FRESH: ReturnType<typeof found> = {
 };
 
 function leavings() {
-  test('is a phone’s window at a size picked, a theme chosen over the dark one, its motion, a width kept, a stopped clock, a spy, and a button of the mouse held', async () => {
+  test('is a phone’s window at a size picked, the dark theme, its motion, a project and a width kept, a stopped clock, a spy, and a button of the mouse held', async () => {
     expect(found()).toEqual(FRESH);
     stopClock('2026-10-20T09:00:00Z');
     copies();
@@ -101,7 +101,7 @@ function leavings() {
     await page.viewport(390, 844);
     await commands.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
     pickSize(4);
-    rememberInBrowser({ theme: 'dark', listWidth: 400 });
+    rememberInBrowser({ project: 'camping', listWidth: 400 });
     const screen = await mount(<p>Words to select</p>);
     const { x, y } = boxOf(screen.getByText('Words to select'));
     await userEvent.pointer([{ coords: { x: x + 1, y: y + 4 }, keys: '[MouseLeft>]' }, { coords: { x: x + 60, y: y + 4 } }]);

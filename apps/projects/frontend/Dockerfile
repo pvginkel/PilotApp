@@ -16,7 +16,6 @@ WORKDIR /src/apps/projects/frontend
 
 # The libraries, which the install copies into node_modules
 COPY libs/react/pilot-ui /src/libs/react/pilot-ui
-COPY apps/agents/libs/ui /src/apps/agents/libs/ui
 COPY apps/core/libs/frame /src/apps/core/libs/frame
 
 # Copy package files for dependency caching

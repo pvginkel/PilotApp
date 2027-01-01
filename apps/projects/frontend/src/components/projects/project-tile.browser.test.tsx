@@ -15,7 +15,6 @@ import { DeskBody } from '@/components/shell/desk-frame';
 import { WindowFrame } from '@/components/shell/window-frame';
 import type { ProjectTab } from '@/hooks/use-projects';
 import { boxOf } from 'pilot-ui/testing/boxes';
-import { WholeHomeHead } from '@/testing/heads';
 import { mount } from '@/testing/mount';
 import { Column, projectTab, WholeProjectList } from '@/testing/project-list';
 
@@ -194,9 +193,7 @@ for (const { where, size, zoom, frame } of [
     size: [390, 844],
     zoom: PHONE_ZOOM,
     frame: (list: ReactNode) => (
-      <HomeFrame head={<WholeHomeHead />} tabs={null}>
-        {list}
-      </HomeFrame>
+      <HomeFrame>{list}</HomeFrame>
     ),
   },
 ] as const) {

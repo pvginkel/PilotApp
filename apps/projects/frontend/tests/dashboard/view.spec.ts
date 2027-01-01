@@ -68,7 +68,7 @@ test.describe('A view', () => {
     expect(reads()).toContain(state);
   });
 
-  test('keeps its card’s scroll through Projects and back, nothing read again', { tag: '@flow' }, async ({ page, people, projects, collection, shell, dashboard }) => {
+  test('keeps its card’s scroll through Projects and back, nothing read again', { tag: '@flow' }, async ({ page, people, projects, collection, shell, around, dashboard }) => {
     await setDesktopViewport(page, { width: 1280, height: 500 });
     const { chip } = await tally(people, projects, collection);
     await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
@@ -78,9 +78,9 @@ test.describe('A view', () => {
     expect(left).toBeGreaterThan(100);
     const reads = dashboard.rowsReads();
 
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(dashboard.screen).toBeHidden();
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(dashboard.screen).toBeVisible();
 
     expect(await dashboard.scrollTop()).toBe(left);

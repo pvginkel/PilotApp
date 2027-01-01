@@ -10,8 +10,8 @@ import { expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { ConversationHeadFrame, NewChatTitles } from '@/components/chats/chat-screen';
 import { boxOf } from 'pilot-ui/testing/boxes';
+import { cssColour } from 'pilot-ui/testing/colours';
 import { chatOf, WholeChatList } from '@/testing/chats';
-import { WholeHomeHead } from '@/testing/heads';
 import { mount } from '@/testing/mount';
 
 const PHONE = { width: 390, height: 844 };
@@ -87,26 +87,19 @@ test('its head scrolls away with the rows', async () => {
   await expect.element(find).not.toBeInViewport();
 });
 
-test('on a phone is a page of the home: its head in the home’s form standing while the rows scroll, the find field scrolling with them, the rows across the page on its background', async () => {
+test('on a phone is a page of the home: its head a block of colour standing while the rows scroll, the find field scrolling with them, the rows across the page on its background', async () => {
   await page.viewport(PHONE.width, PHONE.height);
-  const screen = await mount(
-    <div className="home">
-      <WholeHomeHead />
-    </div>,
-  );
-  const homeHead = screen.getByTestId('shell.home-head');
-  const { backgroundColor, color } = styleOf(homeHead.element());
-  const { height } = boxOf(homeHead);
+  const screen = await mount(<WholeChatList chats={many(14)}>{newChatHead(true)}</WholeChatList>);
 
-  // Its head: the home's block of colour, "Chat", New chat and KubeCoder's icon, white on it.
-  await screen.rerender(<WholeChatList chats={many(14)}>{newChatHead(true)}</WholeChatList>);
+  // Its head: the primary's block of colour, a project head's height, "Chat", New chat and KubeCoder's icon, white on it.
   const [head, list, find, newChat, icon] = ['.head', '', '.find', '.new', '.envs'].map((part) => screen.getByTestId(`chats.list${part}`));
   await expect.element(head).toHaveTextContent('Chat');
-  expect(styleOf(head.element()).backgroundColor).toBe(backgroundColor);
-  expect(boxOf(head).height).toBe(height);
+  expect(styleOf(head.element()).backgroundColor).toBe(cssColour('hsl(var(--primary))'));
+  expect(boxOf(head)).toMatchObject({ x: 0, y: 0, width: PHONE.width });
+  expect(boxOf(head).height).toBeCloseTo((52 * 32) / 30, 1);
   await expect.element(newChat).toHaveAttribute('title', 'New chat');
   await expect.element(icon).toHaveAttribute('title', 'Environments');
-  for (const part of [head.css('h1'), newChat, icon]) expect(styleOf(part.element()).color).toBe(color);
+  for (const part of [head.css('h1'), newChat, icon]) expect(styleOf(part.element()).color).toBe(cssColour('hsl(var(--primary-foreground))'));
   expect(boxOf(newChat).y).toBeLessThan(boxOf(find).y);
   expect(screen.getByTestId('chats.head').query()).toBeNull();
 
@@ -118,10 +111,10 @@ test('on a phone is a page of the home: its head in the home’s form standing w
   for (const part of [list, row]) expect(styleOf(part.element()).backgroundColor).toBe(behind);
   expect(boxOf(row).width).toBe(PHONE.width);
 
-  // The rows scroll under the head, the find field with them, over the tabs at the page's foot.
+  // The rows scroll under the head, the find field with them, to the page's foot.
   const at = boxOf(head);
   list.css('.cl-scroll').element().scrollBy({ top: 300 });
   await expect.element(find).not.toBeInViewport();
   expect(boxOf(head)).toEqual(at);
-  expect(boxOf(screen.getByTestId('home.tabs')).bottom).toBe(PHONE.height);
+  expect(boxOf(list).bottom).toBe(PHONE.height);
 });

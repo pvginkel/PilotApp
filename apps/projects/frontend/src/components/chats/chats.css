@@ -85,8 +85,8 @@
   .chats .cn { flex: none; display: flex; flex-direction: column; align-items: center; width: 90%; margin: auto; }
 
   /* On a phone the list a page of the home across the screen, on the page's background with no
-     divider, its head in the home's form, the top bar's block of colour (shell.css, `.home-head`),
-     "Chat" and the two buttons white on it, standing over the pane; the home's tabs at its foot. A
+     divider, its head in the form of Pilot's bar over the home, a project head's height and a block
+     of the primary, "Chat" and the two buttons white on it, standing over the pane. A
      view lies in its place, the list under it out of sight, keeping its scroll; the view's head
      a view's, the arrow back at its left; the picker across the column at its top. */
   @media (max-width: 743px), (max-device-width: 599px), (max-device-height: 599px) {
@@ -96,6 +96,9 @@
     .chats .cl-page.under, .chats .cl-page.under * { visibility: hidden !important; }
     .chats .cl { flex: 1; width: auto; border-right: 0; background: hsl(var(--background)); }
     .chats .cl-row:not([aria-current="page"], :hover) { --row-bg: hsl(var(--background)); }
+    .chats .cl-top { flex: none; display: flex; align-items: center; gap: 10px; height: var(--head); padding: 0 12px 0 16px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+    .chats .cl-top .grow { flex: 1; }
+    .chats .cl-top :focus-visible { outline-color: #fff; }
     .chats .cl-top h1 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; font-size: var(--text-2xl); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
     .chats .cl-top .btn-icon { flex: none; }
     .chats .cl-top .btn-icon, .chats .cl-top .btn-icon:hover:not(:disabled) { color: inherit; }

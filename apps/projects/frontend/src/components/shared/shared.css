@@ -17,6 +17,50 @@
   /* The link icon and Discuss, the pair (F187): two buttons side by side, touching. */
   .pair { display: inline-flex; flex: none; }
 
+  /* ---- A gold line with its button: Pilot's alert on a document (timeline.css, `.doc-alert`), and the
+     button alone on the strip of one that is Pilot's (overlay.css, `.pilot-strip`) ------------ */
+
+  .gold-line {
+    display: flex;
+    gap: 8px;
+    padding: 8px 14px 8px 18px;
+    border-bottom: 1px solid hsl(var(--gold-edge));
+    background: hsl(var(--gold));
+    color: hsl(var(--gold-foreground));
+    font-size: var(--text-base);
+    line-height: 1.45;
+  }
+  /* Centred on the first line. */
+  .gold-line .icon { margin-top: 0.225em; }
+  .gold-line p { margin: 0; }
+  .gold-line strong { font-weight: 600; }
+  .gold-body { min-width: 0; }
+  /* A button on it: a button's shape, ruled in the line's text colour, on a lighter gold. */
+  .gold-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .gold-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid hsl(var(--gold-foreground));
+    border-right-width: 2px;
+    border-bottom-width: 2px;
+    border-radius: var(--radius);
+    background: hsl(0 0% 100% / 0.35);
+    color: hsl(var(--gold-foreground));
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  /* A button that asks keeps its hover's look while its question stands (pilot-ui's ask.tsx). */
+  .gold-btn:is(:hover, .asking):not(:disabled) { background: hsl(0 0% 100% / 0.6); }
+  .gold-btn:disabled { opacity: 0.45; cursor: default; }
+  :root[data-theme="dark"] .gold-btn { background: hsl(0 0% 100% / 0.06); }
+  :root[data-theme="dark"] .gold-btn:is(:hover, .asking):not(:disabled) { background: hsl(0 0% 100% / 0.14); }
+
   /* ---- The find field (find-field.tsx; the mockup's shared/shared.css, `.find`): one line, the
      search icon inside its left edge ---------------------------------------------------------- */
 

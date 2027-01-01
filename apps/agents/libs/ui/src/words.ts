@@ -1,7 +1,6 @@
 /**
  * How the week's usage and an overrule of its halt read (STATUS-4): the ring's name and the plan's limits in its
- * popover (F196.2, F196.4), a share and the age of the figures, on the gold bar too, and the overrule's button
- * and toast, at the halt (F135.2) and ahead of it (F196.5).
+ * popover (F196.2, F196.4), a share and the age of the figures, and the overrule's button ahead of the halt (F196.5).
  */
 
 import { clockFormat, formatTime } from 'pilot-ui';
@@ -46,26 +45,17 @@ export function usageLimitName(limit: UsageLimit): string {
   }
 }
 
-interface OverruleWords {
-  /** The button's words. */
-  label: string;
-  /** What it does: the gold bar's button's title, and its toast once made. */
-  does: string;
-}
-
-/** An overrule of the week's halt, as its button and its toast say it: the allowance, its target a fraction, or run-out, to the wall. */
-export function overruleWords(kind: OverruleKind, target: number | null): OverruleWords {
+/** The button of an overrule of the week's halt: the allowance's, its target a fraction, or the one of a run-out, to the wall. */
+export function overruleLabel(kind: OverruleKind, target: number | null): string {
   switch (kind) {
-    case 'allowance': {
+    case 'allowance':
       // The API gives the allowance its target.
-      const to = sharePercent(target!);
-      return { label: `Go on to ${to}`, does: `Work items go on until ${to} of the week’s quota is used.` };
-    }
+      return `Go on to ${sharePercent(target!)}`;
     case 'run_out':
-      return { label: 'Run it out', does: 'Work items go on until the week’s quota runs out.' };
+      return 'Run it out';
     default: {
       const unknown: never = kind;
-      return { label: String(unknown), does: String(unknown) };
+      return String(unknown);
     }
   }
 }

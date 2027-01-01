@@ -2,15 +2,15 @@
  * Which of the screens shows (F160.1, F160.2, F175), from the address (`screens.ts`): Chat where its
  * hash names it, on a phone as off one; off a phone the dashboard where its hash names it; else
  * Projects. Once the app is open and it has shown, Chat or the dashboard is drawn for as long as the
- * page. Projects' tab goes to the path at hand without its hash, Chat's to the path at hand with
- * `#chat/`, which off a phone Chat takes to the chat last open (F175.2), and the Dashboard's to the
- * path at hand with the hash the dashboard was left on, `#dash` before it has shown. On a phone a
+ * page. A press on an entry of the navigation leads (`use-entry-presses.ts`) for Projects to the path
+ * at hand without its hash, for Chat to the path at hand with `#chat/`, which off a phone Chat takes to
+ * the chat last open (F175.2), and for the Dashboard to the path at hand with the hash the dashboard was
+ * left on, `#dash` before it has shown. On a phone a
  * dashboard address shows the app, its hash taken off in place, on Back into such an entry too
  * (F160.9).
  *
  * The screen out of sight shows nothing to what reads "this page shows" (F160.5): each screen says
- * under it whether it is in view (pilot-ui's `InView`), and outside them, the top bar and what the shell
- * opens over everything, are in view always.
+ * under it whether it is in view (pilot-ui's `InView`).
  */
 
 import { useEffect, useState } from 'react';
@@ -22,7 +22,7 @@ export interface Screens {
   shown: Screen;
   /** Whether each screen drawn beside the frame has shown in this page, and so stays drawn. */
   drawn: Record<Exclude<Screen, 'projects'>, boolean>;
-  /** Where each screen's tab goes. */
+  /** Where a press on each screen's entry leads. */
   href: Record<Screen, string>;
 }
 

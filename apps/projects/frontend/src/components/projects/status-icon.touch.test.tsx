@@ -40,9 +40,7 @@ const PLACES = {
   /** The project's row in the phone's home. */
   home: (list: React.ReactNode) => (
     <div className="flex h-window flex-col">
-      <HomeFrame head={null} tabs={null}>
-        {list}
-      </HomeFrame>
+      <HomeFrame>{list}</HomeFrame>
       <Place />
     </div>
   ),

@@ -5,14 +5,12 @@
  * timeline (F26.1, F26.2, F125), why the gate holds its start (F26.1), the usage limit's reset or
  * the next try a run that a limit cut off waits for (D381), why it stopped when no one
  * of the app's people stopped it (F71, F135.6), its session log's tail (F69.2), and a job's line withdrawn by an Undo (F14.1). What Pilot
- * does on an item that is Pilot's, on its line (F13.7) and on the strip over it opened (F28.9). How a condition that holds all work reads
- * on the gold bar (F125, F135.7). How the time a running
+ * does on an item that is Pilot's, on its line (F13.7) and on the strip over it opened (F28.9). How the time a running
  * work item still takes reads on its badge, at rest and as the alert (F156.7, F156.8), and in the
  * figures it opens (F156.13, F156.14).
  */
 
-import { Circle, CircleCheck, CircleDashed, Hourglass, OctagonPause, Pause, RefreshCw, ServerOff, Square, UserRound, type LucideIcon } from 'lucide-react';
-import { asOf, sharePercent } from 'pilot-agents-ui';
+import { Circle, CircleCheck, CircleDashed, Hourglass, Pause, Square, UserRound, type LucideIcon } from 'lucide-react';
 import type { components } from '@/lib/api/generated/types';
 import { phaseOf, waitingOn, type Activity } from '@/lib/chat/activity';
 import { summarizeTool, type Words } from '@/lib/chat/tools';
@@ -27,8 +25,6 @@ type HeldReason = components['schemas']['TimelineSchema.1fdd8ae.HeldReason'];
 type LimitWait = components['schemas']['TimelineSchema.1fdd8ae.LimitWait'];
 type CurrentLine = components['schemas']['TimelineSchema.1fdd8ae.CurrentLineSchema'];
 type LineStep = NonNullable<CurrentLine['step']>;
-type Condition = components['schemas']['ConditionsSchema.6c014b4.ConditionSchema'];
-type HaltSetting = components['schemas']['ConditionsSchema.6c014b4.HaltSetting'];
 type Doing = components['schemas']['TimelineSchema.1fdd8ae.Doing'];
 type Estimate = components['schemas']['TimelineSchema.1fdd8ae.EstimateSchema'];
 type StepFigures = components['schemas']['TimelineSchema.1fdd8ae.StepFiguresSchema'];
@@ -298,94 +294,6 @@ export function pilotsStripWords(doing: Doing, read: boolean): { before: string;
     default: {
       const unknown: never = doing;
       return { before: String(unknown), after: '' };
-    }
-  }
-}
-
-interface ConditionLine {
-  /** What holds, followed by the time it began. */
-  title: string;
-  /** What it holds. */
-  detail: string;
-  /** What holds in short, its badge's words, followed by the time it began. */
-  badge: string;
-  icon: LucideIcon;
-}
-
-/**
- * A halt's share of its window's quota, "92% of the week’s quota is used.", and the reading's age
- * while it is stale, "92% of the week’s quota is used, as of 14:20." (design 4 §6, The age; D102).
- */
-function halted(condition: Condition, quota: string, today: string): string {
-  // The API gives a halt its share, the time of its reading and whether it is stale.
-  const used = `${sharePercent(condition.share!)} of ${quota} is used`;
-  // A fresh reading is current to within the poll, whatever its taken_at.
-  if (!condition.stale) return `${used}.`;
-  return `${used}, ${asOf(condition.taken_at!, today)}.`;
-}
-
-const HALT_GOES_ON = 'chats and Pilot’s own jobs go on.';
-
-/**
- * What a halt does to the work items, by its window's halt setting (F135.6): every setting holds
- * their starts; the cooperative stop asks the running ones to stop at their next step, and under
- * the hard stop Pilot has stopped them.
- */
-function haltDoes(condition: Condition): string {
-  // The API gives a halt its setting.
-  const setting: HaltSetting = condition.setting!;
-  switch (setting) {
-    case 'no_new_work':
-      return `No work item starts until a reading puts it under the limit; ${HALT_GOES_ON}`;
-    case 'cooperative_stop':
-      return `The running work items are asked to stop at their next step, and none starts until a reading puts it under the limit; ${HALT_GOES_ON}`;
-    case 'hard_stop':
-      return `Pilot has stopped every running work item, and none starts until a reading puts it under the limit; ${HALT_GOES_ON}`;
-    default: {
-      const unknown: never = setting;
-      return String(unknown);
-    }
-  }
-}
-
-/**
- * A condition that holds all work, as its line and its badge on the gold bar say it (F125, F135.7, F144.4),
- * a time in it dated for an earlier day than the viewer's `today` (`useToday()`).
- */
-export function conditionLine(condition: Condition, today: string): ConditionLine {
-  const code = condition.code;
-  switch (code) {
-    case 'outage':
-      return {
-        title: 'The controller has been unreachable',
-        detail: 'Nothing starts until it answers.',
-        badge: 'Controller unreachable',
-        icon: ServerOff,
-      };
-    case 'store_update':
-      return {
-        title: 'Pilot is updating its store',
-        detail: 'No chat answers and no job of Pilot’s starts until it is done; work items go on.',
-        badge: 'Pilot is updating',
-        icon: RefreshCw,
-      };
-    case 'week_halt':
-      return {
-        title: 'Work items have been halted at the week’s usage limit',
-        detail: `${halted(condition, 'the week’s quota', today)} ${haltDoes(condition)}`,
-        badge: 'Halted at the week’s limit',
-        icon: OctagonPause,
-      };
-    case 'five_hour_halt':
-      return {
-        title: 'Work items have been halted at the five-hour usage limit',
-        detail: `${halted(condition, 'the five-hour window’s quota', today)} ${haltDoes(condition)}`,
-        badge: 'Halted at the five-hour limit',
-        icon: Hourglass,
-      };
-    default: {
-      const unknown: never = code;
-      return { title: String(unknown), detail: '', badge: String(unknown), icon: ServerOff };
     }
   }
 }

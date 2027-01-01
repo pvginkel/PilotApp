@@ -1,6 +1,6 @@
 /**
  * The phone's home under a finger (F98.5, F98.6, F1.8, F128.2): the project list as the side column has
- * it, under the home's head, its groups closed and no project marked as on screen; its find field, and a
+ * it, across the page, its groups closed and no project marked as on screen; its find field, and a
  * view's over it, each cleared by Esc, which leaves the home and the view open; and the tint of a dropped
  * connection over it all (F149). That the bare address is the home, what a row and a view of it open and
  * how Back, Esc and a reload leave them are tests/projects/phone-home.spec.ts's.
@@ -16,7 +16,6 @@ import { PhoneBody } from '@/components/shell/phone-frame';
 import { WindowFrame } from '@/components/shell/window-frame';
 import type { ProjectTab } from '@/hooks/use-projects';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
-import { WholeHomeHead } from '@/testing/heads';
 import { mount } from '@/testing/mount';
 import { projectTab, Tile, WholeProjectList } from '@/testing/project-list';
 import { tap } from 'pilot-ui/testing/touch';
@@ -39,9 +38,9 @@ function Home({ projects, archived, down = false }: HomeProps) {
   return (
     <WindowFrame>
       <div className="screen-stack">
-        <PhoneBody conditions={[]} onOverrule={() => Promise.reject(new Error('An overrule was made'))} away={false}>
+        <PhoneBody away={false}>
           {view === undefined ? (
-            <HomeFrame head={<WholeHomeHead />} tabs={null}>
+            <HomeFrame>
               <WholeProjectList projects={projects} onView={(homeView) => void navigate({ to: '/', state: { homeView } })} />
             </HomeFrame>
           ) : (
@@ -75,9 +74,9 @@ function tapOn(locator: Locator) {
 }
 
 describe('The phone’s home', () => {
-  test('has the list under its head, its groups closed and no row on screen, a row its name, its status icon, the running one pulsing, its step, its badge and its donut, and no ticket', async () => {
+  test('has the list across the page, its groups closed and no row on screen, a row its name, its status icon, the running one pulsing, its step, its badge and its donut, and no ticket', async () => {
     const going = { done: 0, total: 1, in_progress: ['Pitch the tent'] };
-    const { screen, home, list, names } = await homeOf({
+    const { home, list, names } = await homeOf({
       projects: [
         named('Camping', { ticket: 'PL-7', status: 'waiting_on_you', badge: { count: 1, urgent: false, folded: 0 }, progress: going }),
         named('Garden', { status: 'running', progress: going }),
@@ -85,7 +84,7 @@ describe('The phone’s home', () => {
       ],
     });
     await expect.element(home).toBeVisible();
-    expect(boxOf(list).y).toBeGreaterThanOrEqual(boxOf(screen.getByTestId('shell.home-head')).bottom);
+    expect(boxOf(list)).toMatchObject({ x: 0, y: 0, ...PHONE });
     const head = list.getByTestId('projects.head');
     expect(head.element().textContent).toBe('');
     await expect.element(head.getByTestId('projects.find')).toBeVisible();
@@ -152,7 +151,6 @@ describe('The phone’s home', () => {
     await expect.element(home).toBeVisible();
     await expect.element(screen.getByTestId('shell.connection.badge')).toBeVisible();
     expect(boxOf(screen.getByTestId('shell.connection'))).toMatchObject({ x: 0, y: 0, ...PHONE });
-    const { x, y } = boxOf(screen.getByTestId('shell.home-head'));
-    expect(document.elementFromPoint(x + 10, y + 10)?.closest('[data-testid]')?.getAttribute('data-testid')).toBe('shell.connection');
+    expect(document.elementFromPoint(10, 10)?.closest('[data-testid]')?.getAttribute('data-testid')).toBe('shell.connection');
   });
 });

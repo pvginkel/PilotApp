@@ -1,6 +1,6 @@
 /**
  * A dropped connection (F149): while the browser's connection to Pilot's server is down or slow,
- * the whole page lies under the scrim, the top bar, the gold bar and a dialog included, taking
+ * the whole page lies under the scrim, a dialog included, taking
  * every click, with a badge in its middle: Lucide's loader turning before "Connecting…", or
  * "Retrying…" once an attempt to open the stream has failed. Down is the live stream gone for
  * more than DOWN_AFTER after it stood or not up DOWN_AFTER after the launch, or the browser

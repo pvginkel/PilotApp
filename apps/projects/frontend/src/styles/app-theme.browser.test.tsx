@@ -1,8 +1,7 @@
 /**
  * The theme's lines (P-6): on Dark the dividers at 26 % and a field's edge, a token of its own, at 36 %,
- * on Light both at 91 %; the side panel's head draws the one and the composer's box the other. That a
- * theme follows the system is src/lib/look.browser.test.tsx's, and that one is picked
- * tests/shell/theme.spec.ts's. And the page has the Tailwind classes that pilot-ui's parts alone have.
+ * on Light both at 91 %; the side panel's head draws the one and the composer's box the other. That the
+ * page has the shell's theme is tests/shell/in-the-frame.spec.ts's. And the page has the Tailwind classes that pilot-ui's parts alone have.
  */
 
 import { expect, test } from 'vitest';

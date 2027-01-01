@@ -4,8 +4,8 @@
  * its top, scrolling away with the rows: the find field, "Find a chat", which the server matches over
  * every chat, Esc clearing it; off a phone New chat, which opens the picker's modal over the
  * conversation's column (F179.1), and KubeCoder's icon, which opens the Environments popup (F177.1).
- * On a phone those two stand in the page's head over the pane, in the home's form, the top bar's
- * block of colour, after "Chat", standing while the rows scroll. Under them a row per chat, by its
+ * On a phone those two stand in the page's head over the pane, a block of colour as Pilot's bar over the
+ * home is, after "Chat", standing while the rows scroll. Under them a row per chat, by its
  * last message, newest first, twenty, then the ghost button "<n> more", which shows the next twenty;
  * with find text its matches paged the same way, and "No chat matches “<text>”" where it has none.
  * Nothing stands in the rows' place while the list's first read is under way, and "The chats did not
@@ -44,6 +44,7 @@ import { FindField } from '@/components/shared/find-field';
 import { useChatRowDot } from '@/hooks/use-chat-acts';
 import { useChatList, type ChatList as Chats, type ListedChat } from '@/hooks/use-chat-list';
 import { useFleet } from '@/hooks/use-fleet';
+import { useListPlace } from '@/hooks/use-list-place';
 import type { Fleet } from '@/lib/fleet';
 import { escapeClears } from '@/lib/keys';
 import { chatHref } from '@/lib/screens';
@@ -103,6 +104,7 @@ export function ChatListFrame({
   pane,
   children,
 }: ChatListFrameProps) {
+  useListPlace(pane, phone);
   const buttons = (
     <>
       <button
@@ -137,7 +139,7 @@ export function ChatListFrame({
   return (
     <aside className="cl" aria-label="Chats" data-testid="chats.list">
       {phone && (
-        <div className="home-head cl-top" data-testid="chats.list.head">
+        <div className="cl-top" data-testid="chats.list.head">
           <h1>Chat</h1>
           <span className="grow" />
           {buttons}

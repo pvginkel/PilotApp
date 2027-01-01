@@ -1,8 +1,8 @@
-/** How the usage and an overrule of its halt read (words.ts), on the ring, in its popover and on the gold bar. */
+/** How the usage and an overrule of its halt read (words.ts), on the ring and in its popover. */
 
 import { expect, test } from 'vitest';
 import { usageLimit } from './testing/usage';
-import { asOf, overruleWords, sharePercent, usageLimitName, usageRingLabel } from './words';
+import { asOf, overruleLabel, sharePercent, usageLimitName, usageRingLabel } from './words';
 
 test.each([
   [0, '0%'],
@@ -40,7 +40,7 @@ test.each([
   expect(usageLimitName(usageLimit(limit))).toBe(name);
 });
 
-test('an overrule says on its button how far the work goes on, and what it does as it is made', () => {
-  expect(overruleWords('allowance', 0.95)).toEqual({ label: 'Go on to 95%', does: 'Work items go on until 95% of the week’s quota is used.' });
-  expect(overruleWords('run_out', null)).toEqual({ label: 'Run it out', does: 'Work items go on until the week’s quota runs out.' });
+test('an overrule says on its button how far the work goes on', () => {
+  expect(overruleLabel('allowance', 0.95)).toBe('Go on to 95%');
+  expect(overruleLabel('run_out', null)).toBe('Run it out');
 });

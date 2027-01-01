@@ -8,9 +8,8 @@ import type { Plugin } from 'vite'
 const GIT_REV = path.resolve(__dirname, 'git-rev')
 
 /**
- * Embeds the commit the page is built from as `import.meta.env.VITE_BUILD_COMMIT`, which the
- * profile menu shows at its foot: from `git-rev` where it exists, else the work tree's HEAD as
- * the dev server or the build starts.
+ * Embeds the commit the page is built from as `import.meta.env.VITE_BUILD_COMMIT`: from `git-rev` where
+ * it exists, else the work tree's HEAD as the dev server or the build starts.
  */
 export function buildCommit(): Plugin {
   return {

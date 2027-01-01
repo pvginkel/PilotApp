@@ -45,6 +45,7 @@ test.describe('The Projects screen behind the dashboard', () => {
     people,
     projects,
     shell,
+    around,
     timeline,
     projectHead,
     dashboard,
@@ -52,9 +53,9 @@ test.describe('The Projects screen behind the dashboard', () => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Behind'), members: [me.handle!] });
     await timeline.open(project);
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(dashboard.screen).toBeVisible();
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await projectHead.menuButton.click();
     await expect(projectHead.menu).toBeVisible();
 
@@ -65,9 +66,9 @@ test.describe('The Projects screen behind the dashboard', () => {
     await expect(projectHead.menu).toBeHidden();
     await expect(projectHead.menu).toHaveCount(1);
     await page.keyboard.press('?');
-    await expect(shell.keys).toBeVisible();
+    await expect(around.keys).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(shell.keys).toBeHidden();
+    await expect(around.keys).toBeHidden();
     await page.keyboard.press('Escape');
 
     await page.goForward();
@@ -81,7 +82,7 @@ test.describe('The Projects screen behind the dashboard', () => {
     people,
     projects,
     controller,
-    shell,
+    around,
     timeline,
     chat,
     chats,
@@ -99,7 +100,7 @@ test.describe('The Projects screen behind the dashboard', () => {
     await controller.finish(chats.store, session, 'success', 'The route.');
     await seen;
 
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(dashboard.screen).toBeVisible();
     await chats.send(project, 'And the tent?');
     await chats.working(session);
@@ -111,7 +112,7 @@ test.describe('The Projects screen behind the dashboard', () => {
 
     // Still at its end, it marks the reply seen as it shows.
     const marked = chat.acted('read');
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await marked;
     await expect(chat.tabDot).toHaveCount(0);
     expect((await chats.list(project)).unread).toBe(false);
@@ -122,6 +123,7 @@ test.describe('The Projects screen behind the dashboard', () => {
     people,
     projects,
     shell,
+    around,
     timeline,
     dashboard,
     deploymentSse,
@@ -133,14 +135,14 @@ test.describe('The Projects screen behind the dashboard', () => {
     await deploymentSse.ensureConnected();
     const count = await timeline.items.count();
 
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(dashboard.screen).toBeVisible();
     await projects.place(project, { kind: 'document', title: 'Bravo', text: `---\ntitle: Bravo\n---\n\n${WORDS}\n` });
     await expect(timeline.items).toHaveCount(count + 1);
     await expect(shell.app).toBeHidden();
 
     const reads = projectReads(page, project);
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(timeline.items.last()).toBeVisible();
     await expect(timeline.items).toHaveCount(count + 1);
     expect(reads()).toEqual([]);

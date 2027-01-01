@@ -85,6 +85,7 @@ test.describe('The dashboard kept current', () => {
     projects,
     collection,
     shell,
+    around,
     dashboard,
     deploymentSse,
   }) => {
@@ -93,7 +94,7 @@ test.describe('The dashboard kept current', () => {
     await shell.open(dashboardAddress(state));
     await deploymentSse.ensureConnected();
     await expect(dashboard.rows).toHaveCount(2);
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(dashboard.screen).toBeHidden();
     await more();
     const reads = dashboard.rowsReads();
@@ -103,7 +104,7 @@ test.describe('The dashboard kept current', () => {
 
     await read;
     expect(reads()).toHaveLength(1);
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(dashboard.rows).toHaveCount(4);
     expect(reads()).toHaveLength(1);
   });

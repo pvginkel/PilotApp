@@ -7,9 +7,9 @@
  *
  * `people` signs the spec in as a fresh person, `projects` puts projects on the record, `links` sets
  * what links in text, `linkReads` holds the reads of links, `controller` drives the worker's fake controller, `editors` puts
- * environments with a VS Code in its fleet and reads what arrives there, `outage` takes the page's stream down, `shell` is the frame every
- * screen sits in, as the app draws it, `around` what Core's page, the shell, has of the same parts around the app, `usage` the app's usage ring and
- * the ring's popover, `profile` the person's own page, which is the shell's, `projectList` the side column's
+ * environments with a VS Code in its fleet and reads what arrives there, `outage` takes the page's stream down, and the shell's, `shell` is the frame every
+ * screen of the app's sits in, `around` what Pilot's shell, Core's page, has around the app, `usage` the usage ring there and
+ * the ring's popover, `profile` the person's own page, which is the shell's too, `projectList` the side column's
  * list, `projectHead` a project's head, `timeline` its timeline, `overlay` a document opened, in its
  * tab or its view, or the session log over the timeline,
  * `sessionLog` a work item's session log in it, `debrief` a done work item's debrief there, `docTabs` the desktop's tab line under the head, `panel`
@@ -53,10 +53,11 @@ import { Device } from './device';
 import { Editors } from './editors';
 import { infrastructureFixtures } from './fixtures-infrastructure';
 import { makeUnique } from './helpers';
-import { framedBrowser, topPage } from './framed-page';
+import { framedBrowser } from './framed-page';
 import { createSession } from './helpers/auth-factory';
 import { LinkReads } from './link-reads';
 import { Links } from './links';
+import { AroundPage } from './page-objects/around-page';
 import { ChatPage } from './page-objects/chat-page';
 import { ConversationPage } from './page-objects/conversation-page';
 import { DashboardPage } from './page-objects/dashboard-page';
@@ -91,7 +92,7 @@ interface DomainFixtures {
   editors: Editors;
   outage: Outage;
   shell: ShellPage;
-  around: ShellPage;
+  around: AroundPage;
   usage: UsagePage;
   profile: ProfilePage;
   chatScreen: ChatScreenPage;
@@ -165,8 +166,8 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   editors: async ({ page, controller, _serviceManager }, use) => {
     await use(new Editors(page, controller, _serviceManager.app.fakeEditorUrl));
   },
-  outage: async ({ page, backendUrl }, use) => {
-    const outage = new Outage(page, backendUrl);
+  outage: async ({ page, backendUrl, frontendUrl }, use) => {
+    const outage = new Outage(page, backendUrl, frontendUrl);
     await use(outage);
     await outage.end();
   },
@@ -221,7 +222,7 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
     await use(new ShellPage(page));
   },
   around: async ({ page }, use) => {
-    await use(new ShellPage(topPage(page)));
+    await use(new AroundPage(page));
   },
   usage: async ({ page }, use) => {
     await use(new UsagePage(page));

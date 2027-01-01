@@ -1,6 +1,6 @@
 /**
- * The handle step (F137): at a first sign-in it stands under the top bar, on a phone under its
- * block of colour, in place of the app, which opens once the person has chosen their handle. It
+ * The handle step (F137): at a first sign-in it stands in place of the app, which opens once the
+ * person has chosen their handle. It
  * writes the handle that its page (handle-page.tsx) takes; a refused one's reason is Core's,
  * toasted by the query client.
  */

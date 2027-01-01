@@ -17,6 +17,7 @@ test.describe('The lists’ width', () => {
     projectList,
     chatScreen,
     shell,
+    around,
   }) => {
     await people.signIn();
     await chatScreen.open();
@@ -34,7 +35,7 @@ test.describe('The lists’ width', () => {
     expect((await chatScreen.conversation.boundingBox())!.x).toBe(360);
 
     // One width for both: the project list stands at it beside the centre, and its divider sets it.
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(shell.side).toBeVisible();
     expect((await shell.side.boundingBox())!.width).toBe(360);
     expect((await shell.centre.boundingBox())!.x).toBe(360);

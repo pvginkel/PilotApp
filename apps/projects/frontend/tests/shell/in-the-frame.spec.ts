@@ -1,7 +1,8 @@
 /**
  * The app in the shell's frame, where the two meet: a press on an entry of the shell's navigation, which leads where the
  * app says (src/hooks/use-entry-presses.test.ts has each way), the title of the browser's tab, a page of the app's that
- * somebody opens by itself, and the one press that writes at a time over both pages.
+ * somebody opens by itself, the theme and the size, which the app's page has of the shell, the keys that the app leaves to
+ * the shell, and the one press that writes at a time over both pages.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -14,10 +15,10 @@ import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import { UsagePage } from '../support/page-objects/usage-page';
 import { projectAddress } from '../support/projects';
 
+const PHONE = { width: 390, height: 844 };
+/** A confirmation that auto pilot would take, so that it asks as it turns on. */
+const CONFIRMATION = '```decision id=C1\ntype: confirmation\nproposal: Pack the tent\nbecause: auto-pilot-off\n```\n';
 const BY_PROJECT = 't=qw&by=project&m=cost.sum&col=none';
-
-/** An entry of the shell's navigation, a link to where the person was in it last. */
-const entry = (page: Page, name: 'Projects' | 'Chat' | 'Dashboard') => topPage(page).getByTestId('shell.entries').getByRole('link', { name });
 
 /** Marks what is drawn in `root`, which one drawn anew doesn't have. */
 const mark = (root: Locator) => root.evaluate((element) => void (element.dataset.marked = 'yes'));
@@ -26,7 +27,7 @@ test('a press on each entry of the shell’s navigation leads to its screen, one
   page,
   people,
   projects,
-  shell,
+  around,
   timeline,
   chatScreen,
   dashboard,
@@ -38,15 +39,15 @@ test('a press on each entry of the shell’s navigation leads to its screen, one
   await expect(page).toHaveTitle('Pilot - AI powered work orchestration');
   const entries = await historyLength(page);
 
-  await entry(page, 'Chat').click();
+  await around.chatEntry.click();
   await expect(chatScreen.title).toHaveText('New chat');
   await expect(page).toHaveURL('/projects/chat/new');
-  await expect(shell.projectsTab).toHaveAttribute('href', projectAddress(project));
-  await entry(page, 'Dashboard').click();
+  await expect(around.projectsEntry).toHaveAttribute('href', projectAddress(project));
+  await around.dashboardEntry.click();
   await expect(dashboard.screen).toBeVisible();
   await expect(page).toHaveURL('/projects/dashboard');
-  await expect(shell.projectsTab).toHaveAttribute('href', projectAddress(project));
-  await entry(page, 'Projects').click();
+  await expect(around.projectsEntry).toHaveAttribute('href', projectAddress(project));
+  await around.projectsEntry.click();
   await expect(page).toHaveURL(projectAddress(project));
   await expect(timeline.root).toBeVisible();
   await expect(timeline.root).toHaveAttribute('data-marked', 'yes');
@@ -64,6 +65,7 @@ test('after an old address behind a project’s, opened or typed, each entry’s
   page,
   people,
   projects,
+  around,
   timeline,
   chatScreen,
   dashboard,
@@ -72,19 +74,19 @@ test('after an old address behind a project’s, opened or typed, each entry’s
   const before = await projects.make({ name: makeUnique('Before'), members: [me.handle!] });
   const project = await projects.make({ name: makeUnique('Behind'), members: [me.handle!] });
   await timeline.open(before);
-  await expect(entry(page, 'Projects')).toHaveAttribute('href', projectAddress(before));
+  await expect(around.projectsEntry).toHaveAttribute('href', projectAddress(before));
 
   await page.goto(`${projectAddress(project)}#dash/t1/${BY_PROJECT}`);
   await expect(dashboard.byHeading).toHaveText('Project');
-  await expect(entry(page, 'Dashboard')).toHaveAttribute('href', dashboardAddress(BY_PROJECT));
-  await expect(entry(page, 'Chat')).toHaveAttribute('href', '/projects/chat');
-  await expect(entry(page, 'Projects')).toHaveAttribute('href', projectAddress(project));
+  await expect(around.dashboardEntry).toHaveAttribute('href', dashboardAddress(BY_PROJECT));
+  await expect(around.chatEntry).toHaveAttribute('href', '/projects/chat');
+  await expect(around.projectsEntry).toHaveAttribute('href', projectAddress(project));
 
   await timeline.open(before);
   await typeHash(page, '#chat/new');
   await expect(chatScreen.title).toHaveText('New chat');
-  await expect(entry(page, 'Chat')).toHaveAttribute('href', '/projects/chat/new');
-  await expect(entry(page, 'Projects')).toHaveAttribute('href', projectAddress(before));
+  await expect(around.chatEntry).toHaveAttribute('href', '/projects/chat/new');
+  await expect(around.projectsEntry).toHaveAttribute('href', projectAddress(before));
 });
 
 test('a page of the app’s that is opened by itself comes to the same address under the shell, with one load more', { tag: '@platform' }, async ({ page, people, projects, timeline, chatScreen }) => {
@@ -104,6 +106,100 @@ test('a page of the app’s that is opened by itself comes to the same address u
   await expect(page).toHaveURL('/projects/chat/new');
   await expect(chatScreen.title).toHaveText('New chat');
   expect(loads).toHaveLength(4);
+});
+
+/** From the next load on the app's page has in `data-first` how it stood at the first frame of the window's that it could be seen in. */
+const noteTheFirst = (page: Page) =>
+  page.addInitScript(() => {
+    if (window.parent !== window) return;
+    const look = () => {
+      const frame = document.querySelector<HTMLIFrameElement>('[data-testid="shell.frame.projects"]');
+      if (frame === null || getComputedStyle(frame).visibility === 'hidden') {
+        requestAnimationFrame(look);
+        return;
+      }
+      const { dataset, style } = frame.contentDocument!.documentElement;
+      dataset.first = `${dataset.theme} ${style.getPropertyValue('--zoom')}`;
+    };
+    requestAnimationFrame(look);
+  });
+
+/** `root` fills the shell's frame, with nothing to scroll. */
+async function fillsItsFrame(page: Page, root: Locator): Promise<void> {
+  const room = (await topPage(page).getByTestId('shell.frame.projects').boundingBox())!;
+  for (const side of ['x', 'y', 'width', 'height'] as const) await expect.poll(async () => (await root.boundingBox())![side]).toBeCloseTo(room[side], 0);
+  expect(
+    await page.evaluate(() => {
+      window.scrollTo(10_000, 10_000);
+      return [scrollX, scrollY];
+    }),
+  ).toEqual([0, 0]);
+}
+
+test('a theme and a size picked in the shell’s menu are the app’s at once, and after a reload from the first moment that it is seen, the app filling its frame, off a phone and on one', { tag: ['@persist'] }, async ({
+  page,
+  people,
+  shell,
+  around,
+}) => {
+  await people.signIn();
+  await shell.open();
+  const html = page.locator('html');
+  const root = page.getByTestId('app-shell.root');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(html).toHaveCSS('zoom', '1');
+
+  await around.user.click();
+  await around.theme.selectOption('dark');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(3, 7, 17)');
+  await around.size.focus();
+  await page.keyboard.press('End');
+  await expect(html).toHaveCSS('zoom', '1.1');
+  await fillsItsFrame(page, root);
+
+  await noteTheFirst(page);
+  await shell.open();
+  await expect(html).toHaveAttribute('data-first', 'dark 1.1');
+  await fillsItsFrame(page, root);
+  const side = (await shell.side.boundingBox())!;
+  expect(side.y + side.height).toBeCloseTo(page.viewportSize()!.height, 0);
+
+  await page.setViewportSize(PHONE);
+  await shell.open();
+  await expect(shell.home).toBeVisible();
+  await expect(around.tabs).toBeVisible();
+  await fillsItsFrame(page, root);
+});
+
+test('? in the app opens the shell’s list of keys, over a dialog of the app’s too, whose Esc closes the list first; in a text field it is a letter', { tag: '@flow' }, async ({
+  page,
+  people,
+  projects,
+  projectHead,
+  timeline,
+  chat,
+  around,
+}) => {
+  const me = await people.signIn();
+  const project = await projects.makeWithSession({ name: makeUnique('Keys'), members: [me.handle!] });
+  await projects.place(project, { kind: 'confirmation', title: 'Pack the tent?', text: CONFIRMATION });
+  await timeline.open(project);
+  await chat.field.click();
+  await page.keyboard.press('?');
+  await expect(chat.field).toHaveText('?');
+  await expect(around.keys).toHaveCount(0);
+
+  await projectHead.autopilot.click();
+  const dialog = page.getByTestId('project.autopilot-dialog');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('?');
+  await expect(around.keys).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(around.keys).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
 });
 
 test('one press that writes is under way at a time over the app and the shell: while one of a project’s waits, a press on the ring’s does nothing, and the other way round', { tag: '@wire' }, async ({

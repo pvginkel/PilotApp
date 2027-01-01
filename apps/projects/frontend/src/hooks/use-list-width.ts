@@ -7,24 +7,29 @@
  */
 
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { SIZES, useSize } from 'pilot-ui';
+import { cssPx, hasSize, SizeObserver } from 'pilot-ui';
 import { heldWidth } from '@/hooks/use-drag-line';
 import { useBrowserState } from '@/lib/browser-state';
-import { SIZE } from '@/lib/look';
 
 export const LIST_LEAST = 240;
 
+/** The page's root has its width in the page's pixels, so an observer of it hears of another window and of another size of the UI. */
 function subscribe(listener: () => void): () => void {
-  window.addEventListener('resize', listener);
-  return () => window.removeEventListener('resize', listener);
+  const sized = new SizeObserver(listener);
+  sized.observe(document.documentElement);
+  return () => sized.disconnect();
 }
 
-/** The widest the lists stand: half the window, in the page's pixels at the step it stands at, which a pick changes with no `resize`. */
-export function useListMost(): number {
-  const [step] = useSize(SIZE);
-  const room = useSyncExternalStore(subscribe, () => window.innerWidth);
-  return Math.floor(room / SIZES[step] / 2);
+let most = 0;
+
+/** Half the window, in the page's pixels; what it was last in a page that is hidden, whose window has no width. */
+function half(): number {
+  if (hasSize(document.documentElement)) most = Math.floor(cssPx(window.innerWidth) / 2);
+  return most;
 }
+
+/** The widest the lists stand. */
+export const useListMost = (): number => useSyncExternalStore(subscribe, half);
 
 /** Puts the lists' width on the page, as `--tabs`. */
 export function usePageListWidth(): void {

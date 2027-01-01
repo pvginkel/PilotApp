@@ -10,7 +10,7 @@ import { AutopilotSwitch } from '@/components/projects/autopilot';
 import { PhoneHeadFrame } from '@/components/projects/phone-head';
 import { ProjectHeadFrame } from '@/components/projects/project-head';
 import { StandingMenu } from '@/components/projects/project-menu';
-import { HomeArrow } from '@/components/shell/home-head';
+import { HomeArrow } from '@/components/shell/home-button';
 import { useFlipPress } from '@/hooks/use-autopilot-flip';
 import type { ProjectHead } from '@/hooks/use-projects';
 import { InProject } from '@/testing/on-timeline';

@@ -50,7 +50,7 @@ test.describe('A step with open notes', () => {
     projectHead,
     projectList,
     dashboard,
-    shell,
+    around,
   }) => {
     const me = await people.signIn();
     const [name, otherName] = [makeUnique('Kept'), makeUnique('Other')];
@@ -71,9 +71,9 @@ test.describe('A step with open notes', () => {
     await other.root.click();
     await page.keyboard.press('Escape');
 
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(dashboard.screen).toBeVisible();
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(projectHead.name).toHaveText(name);
     await projectHead.step.click();
     await expect(noted.notes).toBeVisible();

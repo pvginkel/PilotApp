@@ -29,7 +29,7 @@ import { NewPanel, NewPhonePanel, type NewPanelTab } from '@/components/panel/pa
 import { PanelDivider } from '@/components/panel/panel-divider';
 import { PhoneTabs } from '@/components/projects/phone-project';
 import { ProjectFrame } from '@/components/projects/project-frame';
-import { HomeButton } from '@/components/shell/home-head';
+import { HomeButton } from '@/components/shell/home-button';
 import { useNewProjectRunsOn, useStartProject } from '@/hooks/use-chats';
 import { composerField, discussIn } from '@/hooks/use-discuss';
 import { usePhoneTab } from '@/hooks/use-phone-tab';

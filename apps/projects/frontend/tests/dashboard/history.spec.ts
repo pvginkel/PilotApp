@@ -164,7 +164,7 @@ test.describe('A dashboard link', () => {
     timeline,
     chat,
     chats,
-    shell,
+    around,
     dashboard,
   }) => {
     const me = await people.signIn();
@@ -188,7 +188,7 @@ test.describe('A dashboard link', () => {
     expect(await historyLength(page)).toBe(entries + 1);
     expect(page.context().pages()).toHaveLength(1);
 
-    await shell.projectsTab.click();
+    await around.projectsEntry.click();
     await expect(page).toHaveURL(projectAddress(project));
     await expect(link).toBeVisible();
   });

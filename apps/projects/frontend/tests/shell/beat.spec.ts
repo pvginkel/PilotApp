@@ -57,7 +57,7 @@ async function idOf(response: Response): Promise<string> {
 }
 
 test.describe("A page's beat", () => {
-  test('beats at once when the project it shows changes', { tag: ['@core', '@wire'] }, async ({ page, people, projects, projectList, shell, timeline }) => {
+  test('beats at once when the project it shows changes', { tag: ['@core', '@wire'] }, async ({ page, people, projects, projectList, shell, around, timeline }) => {
     const me = await people.signIn();
     const here = await projects.make({ name: makeUnique('Here'), members: [me.handle!] });
     const thereName = makeUnique('There');
@@ -85,7 +85,7 @@ test.describe("A page's beat", () => {
 
     // Behind another screen it shows none.
     const behind = nextBeatOf(page, id, null);
-    await shell.chatTab.click();
+    await around.chatEntry.click();
     expect((await behind).status()).toBe(204);
   });
 

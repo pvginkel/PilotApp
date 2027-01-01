@@ -1,7 +1,7 @@
 /**
  * The amber dot on the way back to the list (F98.7): while any project's tile has its badge tinted
- * (F1.4), a dot on every arrow to the home on a phone, a project's head's, a new project's and the
- * profile page's, and at the narrow width on the top bar's drawer toggle. It comes with the first
+ * (F1.4), a dot on every arrow to the home on a phone, a project's head's and a new project's, and at the
+ * narrow width on the button that slides the list in. It comes with the first
  * tinted badge, in any project, and goes with the last, without a reload; a badge that is not tinted
  * brings none. Its place and its tint are src/components/shell/list-dot.browser.test.tsx's, and which
  * badge is tinted, a ring never, blue though its item is urgent, src/hooks/use-projects.test.ts's.
@@ -29,7 +29,7 @@ async function twoProjects(projects: Projects, member: string) {
 test.describe('The amber dot', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('comes to the head’s arrow to the home with the first tinted badge, in another project, live; stands on a new project’s arrow, the profile page’s and the drawer’s toggle while one is left; and goes with the last, live', { tag: '@live' }, async ({
+  test('comes to the head’s arrow to the home with the first tinted badge, in another project, live; stands on a new project’s arrow and on the button for the list while one is left; and goes with the last, live', { tag: '@live' }, async ({
     page,
     people,
     projects,
@@ -53,7 +53,7 @@ test.describe('The amber dot', () => {
       await expect(shell.homeButton).toBeVisible();
       await expect(dot).toBeVisible();
 
-      // At the narrow width the way back to the list is the drawer's toggle.
+      // At the narrow width the way back to the list is the button that slides it in.
       await page.setViewportSize({ width: 1000, height: 800 });
       const onToggle = shell.drawerToggle.getByTestId('shell.drawer-toggle.dot');
       await expect(onToggle).toBeVisible();

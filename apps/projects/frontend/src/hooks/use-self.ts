@@ -1,7 +1,6 @@
 /**
  * The signed-in person, whom Core has: GET /api/core/ui/people/self answers them as on the record
  * once their handle is chosen, and with the token's name until then. Reading it records the sign-in.
- * Their switch *Join projects started on my behalf* is this app's own (`use-profile-switches.ts`).
  *
  * A write of theirs at Core has the page read every query again, as one at its own backend has.
  */
@@ -43,15 +42,6 @@ export function useChooseHandle() {
   return useMutation({
     mutationFn: (handle: string) => answerOf(core.POST('/api/core/ui/people/self/handle', { body: { handle } })),
     onSuccess: () => void queryClient.invalidateQueries(READ_AFTER_A_WRITE),
-  });
-}
-
-/** Turns the person's alarms switch (F142.1), the turn pending until they are read again. */
-export function useTurnAlarms() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (alarms: boolean) => answerOf(core.PUT('/api/core/ui/people/self/alarms', { body: { alarms } })),
-    onSuccess: () => queryClient.invalidateQueries(READ_AFTER_A_WRITE),
   });
 }
 

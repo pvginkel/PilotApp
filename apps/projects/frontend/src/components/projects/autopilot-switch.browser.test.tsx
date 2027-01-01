@@ -7,14 +7,10 @@
  * tests/projects/autopilot.spec.ts's; a phone's switch is autopilot-row.touch.test.tsx's.
  */
 
-import { useState, type ReactNode } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { AutopilotSwitch } from '@/components/projects/autopilot';
-import { KeysList } from '@/components/shell/keys-list';
-import { useFlipPress } from '@/hooks/use-autopilot-flip';
+import type { useFlipPress } from '@/hooks/use-autopilot-flip';
 import type { ProjectHead } from '@/hooks/use-projects';
-import { useKeysListKey } from '@/lib/keys';
 import { textsOf } from 'pilot-ui/testing/boxes';
 import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
@@ -134,41 +130,4 @@ describe('Auto pilot turning on', () => {
     expect(dialog.query()).toBeNull();
     expect(onFlip).not.toHaveBeenCalled();
   });
-});
-
-/** The keys list over what is drawn, as the shell opens and closes it. */
-function Shell({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  useKeysListKey(() => setOpen(!open));
-  return (
-    <>
-      {children}
-      {open && <KeysList onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-function Switch({ project, onFlip }: { project: ProjectHead; onFlip: OnFlip }) {
-  return <AutopilotSwitch flip={useFlipPress(project, onFlip)} archived={false} warning={null} />;
-}
-
-test('The keys list opens over auto pilot’s dialog, and Esc closes it alone first', async () => {
-  const onFlip = flips();
-  const keys = page.getByTestId('shell.keys');
-  await mount(
-    <Shell>
-      <Switch project={projectHead({ autopilot_may_take: 1 })} onFlip={onFlip} />
-    </Shell>,
-  );
-  await autopilot.click();
-  await expect.element(dialog).toBeVisible();
-  await userEvent.keyboard('?');
-  await expect.element(keys).toBeVisible();
-  await userEvent.keyboard('{Escape}');
-  await expect.element(keys).not.toBeInTheDocument();
-  await expect.element(dialog).toBeVisible();
-  expect(onFlip).not.toHaveBeenCalled();
-  await userEvent.keyboard('{Escape}');
-  await expect.element(dialog).not.toBeInTheDocument();
-  expect(onFlip.mock.calls).toEqual([[{ kind: 'autopilot_on' }]]);
 });

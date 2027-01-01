@@ -15,7 +15,6 @@ import { ChatHistory, ChatTitleLines } from '@/components/chats/chat-conversatio
 import { ChatListFrame, ChatRows } from '@/components/chats/chat-list';
 import { ConversationHeadFrame } from '@/components/chats/chat-screen';
 import { ChatsFrame } from '@/components/chats/chats-frame';
-import { HomeTabLine } from '@/components/shell/home-tabs';
 import { CHATS_AT_END } from '@/hooks/use-chat-acts';
 import { useChatEnd, type ChatReads } from '@/hooks/use-chat-end';
 import type { ChatList, ListedChat } from '@/hooks/use-chat-list';
@@ -100,7 +99,7 @@ interface WholeChatListProps extends Partial<ChatList> {
   children?: ReactNode;
 }
 
-/** Chat's list whole, down the window in the screen's frame, on a phone over the home's tab line. */
+/** Chat's list whole, down the window in the screen's frame. */
 export function WholeChatList({
   chats,
   more = 0,
@@ -144,7 +143,7 @@ export function WholeChatList({
   return (
     <div className="flex h-window flex-col">
       <div className="screen-stack">
-        <ChatsFrame phone={phone} shown over={over} covered={false} list={list} tabs={<HomeTabLine shown="chat" dot={false} />} picker={picker} popup={popup}>
+        <ChatsFrame phone={phone} shown over={over} covered={false} list={list} picker={picker} popup={popup}>
           {children}
         </ChatsFrame>
       </div>

@@ -113,7 +113,7 @@ test.describe("An environment's editor", () => {
 });
 
 test.describe('An editor for someone not signed in', () => {
-  test('is the sign-in line, whose Open Pilot opens the home in the whole window, out of a frame', { tag: '@auth' }, async ({ _serviceManager, appLogs, backendUrl, frontendLogs, page, people, shell }) => {
+  test('is the sign-in line, whose Open Pilot opens the home in the whole window, out of a frame', { tag: '@auth' }, async ({ _serviceManager, appLogs, backendUrl, frontendLogs, page, people, around }) => {
     // Nothing answers as Keycloak, so this proxy has no key to check a sign-in by and refuses everyone.
     const { workerIndex } = test.info();
     const signIn = { issuerUrl: 'http://127.0.0.1:9/realms/example', siteUrl: 'http://127.0.0.1' };
@@ -139,7 +139,7 @@ test.describe('An editor for someone not signed in', () => {
       // The home goes on to the first project there is, one of the worker's earlier specs'.
       await expect(tab).toHaveURL((url) => url.origin === front.url && /^\/projects\/.+$/.test(url.pathname));
       await expect(editor).toHaveCount(0);
-      await expect(shell.topBar).toBeVisible();
+      await expect(around.topBar).toBeVisible();
     } finally {
       // The page off the frontend first: a read it has under way would fail in its console.
       await page.goto('about:blank');

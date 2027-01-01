@@ -10,32 +10,29 @@
  * section where nothing may be given (usage-popover.browser.test.tsx); where that is, is the backend's
  * suite's. A press asks for what its button shows, and is refused once that came or moved. At its halt the
  * one given takes hold in the halt's place, the gold bar silent. The readings are the fake controller's, on
- * the backend's fleet stream.
+ * the backend's fleet stream, and the page with the ring is the shell's, Core's.
  */
 
 import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
+import { topPage } from '../support/framed-page';
 import { makeUnique } from '../support/helpers';
 import { AuthFactory } from '../support/helpers/auth-factory';
-import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
 import { holdAnswers } from '../support/network';
-import { ShellPage } from '../support/page-objects/shell-page';
+import { AroundPage } from '../support/page-objects/around-page';
 import { UsagePage } from '../support/page-objects/usage-page';
 import { People } from '../support/people';
 import { projectAddress } from '../support/projects';
 
 const PHONE = { width: 390, height: 844 };
 
-/** A page beside the spec's, open at `path` with its stream up and the ring's popover open. */
-async function opened(page: Page, path: string): Promise<{ page: Page; shell: ShellPage; usage: UsagePage }> {
-  const shell = new ShellPage(page);
+/** A page open at `path` with the ring's popover open. */
+async function opened(page: Page, path: string): Promise<{ page: Page; around: AroundPage; usage: UsagePage }> {
   const usage = new UsagePage(page);
   await page.goto(path);
-  await expect(shell.user).toBeVisible();
-  await createDeploymentSseHelper(page).ensureConnected();
   await usage.ring.click();
   await expect(usage.popover).toBeVisible();
-  return { page, shell, usage };
+  return { page, around: new AroundPage(page), usage };
 }
 
 /** Another person, in a browser of their own. */
@@ -53,8 +50,9 @@ async function expectGiven(button: Locator, given: boolean): Promise<void> {
   await expect(button.locator('.lucide-check')).toHaveCount(given ? 1 : 0);
 }
 
-/** Records every badge of the gold bar and every line of a phone's the page draws from the call on; the returned call reads their conditions. */
-async function goldSeen(page: Page): Promise<() => Promise<string[]>> {
+/** Records every badge of the gold bar and every line of a phone's that the page's shell draws from the call on; the returned call reads their conditions. */
+async function goldSeen(appPage: Page): Promise<() => Promise<string[]>> {
+  const page = topPage(appPage);
   await page.evaluate(() => {
     const seen: string[] = [];
     (window as unknown as { goldSeen: string[] }).goldSeen = seen;
@@ -102,7 +100,7 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     await usage.runOut.click();
     await stands(null, 90);
 
-    for (const each of [page, other.page]) await expect(each.getByTestId('app-shell.toast.item')).toHaveCount(0);
+    for (const each of [page, other.page]) await expect(new AroundPage(each).toasts).toHaveCount(0);
     await other.close();
 
     // A press on its way, its answer held, still waits in the popover closed and opened again: by the
@@ -126,13 +124,11 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     controller,
     shell,
     usage,
-    deploymentSse,
   }) => {
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Ahead'), members: [me.handle!] });
     await controller.usage({ seven_day: 0.62, five_hour: 0.1 });
     await shell.open(projectAddress(project));
-    await deploymentSse.ensureConnected();
     const asked: unknown[] = [];
     page.on('request', (request) => {
       if (new URL(request.url()).pathname.startsWith('/api/projects/ui/quota-overrules')) asked.push(request.postDataJSON());
@@ -176,7 +172,7 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     people,
     controller,
     conditions,
-    shell,
+    around,
     usage,
     outage,
   }) => {
@@ -184,21 +180,22 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     await controller.usage({ seven_day: 0.62, five_hour: 0.1 });
     const other = await anotherPerson(browser, frontendUrl, backendUrl);
     // Read and left standing: a press on a toast is one outside the popover, which closes it.
-    const toast = (text: string) => page.getByTestId('app-shell.toast.item').getByText(text, { exact: true });
+    const toast = (text: string) => around.toasts.getByText(text, { exact: true });
     await opened(page, '/');
     await usage.extension.click();
     await expectGiven(usage.extension, true);
     await expect(other.usage.extension).toHaveAttribute('aria-pressed', 'true');
     const first = (await conditions.usage()).ahead!.given!.id;
 
-    // The page's stream goes down and stays down; the spec's presses go to the buttons under the
-    // connection's tint, as presses on their way when the stream went. The other person takes the
-    // extension back and gives it again: this page still draws the first one.
-    await outage.drop();
-    await expect(shell.connection).toBeVisible();
-    await other.usage.extension.click();
+    // The stream of every shell goes down and stays down; the spec's presses go to the buttons under
+    // the connection's tint, as presses on their way when the stream went. The other person takes the
+    // extension back and gives it again, which their page shows by itself: this page still draws the
+    // first one.
+    await outage.dropAround();
+    await expect(topPage(page).getByTestId('shell.connection')).toBeVisible();
+    await other.usage.extension.dispatchEvent('click');
     await expectGiven(other.usage.extension, false);
-    await other.usage.extension.click();
+    await other.usage.extension.dispatchEvent('click');
     await expectGiven(other.usage.extension, true);
     const second = (await conditions.usage()).ahead!.given!.id;
     expect(second).not.toBe(first);
@@ -233,7 +230,7 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     const phone = await context.newPage();
     await phone.setViewportSize(PHONE);
     const pocket = await opened(phone, '/');
-    await expect(pocket.shell.homeHead).toBeVisible();
+    await expect(pocket.around.homeHead).toBeVisible();
     await pocket.usage.extension.click();
     for (const each of [usage, pocket.usage]) await expectGiven(each.extension, true);
     const golds = [await goldSeen(page), await goldSeen(phone)];

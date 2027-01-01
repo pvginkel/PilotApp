@@ -4,10 +4,10 @@
  * start, its line saying which halt, the week's first, in its session log too; each halt that holds
  * shows on the gold bar, the week's first, its line giving the share, the reading's age and what
  * the halt does to running work by its window's setting (F135.6; the setting no backend of the suite
- * boots with, src/lib/utils/status-labels.test.ts's) — a badge in the top bar off a
+ * boots with, backend/tests/services/test_condition_words.py's) — a badge in the shell's top bar off a
  * phone, the week's a button opening its line in a popover, the five-hour's its line its title. A
- * reading under the limit lifts it, and the held start goes on. The halts after the outage, and each on
- * a phone, a line opening its whole line in a flyout, are src/components/shell/gold-bar-halts.browser.test.tsx's.
+ * reading under the limit lifts it, and the held start goes on. The halts after the outage are that test's
+ * too, and each on a phone, a line opening its whole line in a flyout, Core's gold-bar-phone.browser.test.tsx's.
  * The reading is the fake controller's, on the backend's fleet stream.
  */
 
@@ -60,7 +60,7 @@ test.describe('The usage halts', () => {
     controller,
     timeline,
     sessionLog,
-    shell,
+    around,
     usage,
     page,
   }) => {
@@ -75,37 +75,36 @@ test.describe('The usage halts', () => {
     await expect(item.environment).toHaveCount(0);
     await item.sessionLog.click();
     await expect(sessionLog.cue).toHaveText('Halted at the week’s limit');
-    // The ring's popover is Esc's after the session log's, though opened last: by the keyboard, since
-    // a press on the ring would close the session log, being outside it.
+    // The ring's popover, the shell's, is Esc's after the session log's, though opened last.
     await usage.ring.press('Enter');
     await expect(usage.popover).toBeVisible();
+    await sessionLog.close.focus();
     await page.keyboard.press('Escape');
     await expect(sessionLog.overlay).toHaveCount(0);
     await expect(usage.popover).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(usage.popover).toHaveCount(0);
 
-    await expect(shell.goldBadge('week_halt')).toHaveText(WEEK_BADGE);
-    await expect(shell.goldBadge('five_hour_halt')).toHaveCount(0);
-    await shell.goldBadge('week_halt').click();
-    await expect(shell.goldText(shell.goldPopover)).toHaveText(weekLine(92));
+    await expect(around.goldBadge('week_halt')).toHaveText(WEEK_BADGE);
+    await expect(around.goldBadge('five_hour_halt')).toHaveCount(0);
+    await around.goldBadge('week_halt').click();
+    await expect(around.goldText(around.goldPopover)).toHaveText(weekLine(92));
 
     // A reading at or over the limit keeps it; its share moves on the bar. The five-hour halt, which
     // begins at it, shows after it, and the held start still says the week's.
     await controller.usage({ seven_day: 0.95, five_hour: 0.75 });
-    await expect(shell.goldText(shell.goldPopover)).toHaveText(weekLine(95));
-    await expect(shell.goldBadge('five_hour_halt')).toHaveAttribute('title', fiveHourLine(75));
-    const badges = shell.goldBadges.getByTestId('shell.gold-badges.badge');
-    expect(await badges.evaluateAll((each) => each.map((badge) => badge.getAttribute('data-condition')))).toEqual(['week_halt', 'five_hour_halt']);
+    await expect(around.goldText(around.goldPopover)).toHaveText(weekLine(95));
+    await expect(around.goldBadge('five_hour_halt')).toHaveAttribute('title', fiveHourLine(75));
+    expect(await around.goldBadges.evaluateAll((each) => each.map((badge) => badge.getAttribute('data-condition')))).toEqual(['week_halt', 'five_hour_halt']);
     await expect(item.cue).toHaveText('Halted at the week’s limit');
 
     // A stale reading keeps its figures and the halt; its line gives the reading's age.
     await controller.usageStale();
-    await expect(shell.goldText(shell.goldPopover)).toHaveText(weekLine(95, AS_OF));
+    await expect(around.goldText(around.goldPopover)).toHaveText(weekLine(95, AS_OF));
     await expect(item.cue).toHaveText('Halted at the week’s limit');
 
     await controller.usage({ seven_day: 0.3, five_hour: 0.1 });
-    await expect(shell.goldBadge('week_halt')).toHaveCount(0);
+    await expect(around.goldBadge('week_halt')).toHaveCount(0);
     await expect(item.running).toBeVisible();
     await expect(item.environment).toBeVisible();
   });

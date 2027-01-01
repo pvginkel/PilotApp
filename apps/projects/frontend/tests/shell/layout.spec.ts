@@ -1,14 +1,14 @@
 /**
- * The frame every screen sits in, as the app draws it for its window (F98.2, F98.3, F111): at the
- * narrow width the side column a drawer, which switching projects or a press on its scrim closes, and
- * on a wide window the column beside the centre again. What the drawer and the bars look like, where
- * they stand and how the drawer moves are src/components/shell/desk-frame.browser.test.tsx's and
- * phone-frame.browser.test.tsx's, and which of the three frames a window has
- * src/hooks/use-narrow.browser.test.tsx's.
+ * The frame every screen sits in, as the app draws it for its window (F98.2, F98.3): at the
+ * narrow width the side column a drawer, which the button at the start of a project's head slides in, and
+ * switching projects or a press on its scrim closes, and on a wide window the column beside the centre
+ * again. A screen with no head has the button alone. What the drawer and its button look like, where they
+ * stand and how the drawer moves are src/components/shell/desk-frame.browser.test.tsx's, and which of the
+ * three frames a window has src/hooks/use-narrow.browser.test.tsx's.
  */
 
 import { test, expect } from '../support/fixtures';
-import { makeUnique } from '../support/helpers';
+import { expectConsoleError, makeUnique } from '../support/helpers';
 import { projectAddress } from '../support/projects';
 
 test.describe('The frame at the narrow width', () => {
@@ -41,5 +41,22 @@ test.describe('The frame at the narrow width', () => {
     await expect(shell.drawerToggle).toHaveCount(0);
     await expect(shell.scrim).toHaveCount(0);
     await expect(shell.side).toBeVisible();
+  });
+
+  test('a screen with no head has the button for the list alone, which slides it in over the screen', { tag: '@flow' }, async ({ page, people, projects, projectList, shell }) => {
+    const me = await people.signIn();
+    const name = makeUnique('Listed');
+    const id = await projects.make({ name, members: [me.handle!] });
+    // An address of no project, whose screen stays empty.
+    await expectConsoleError(page, /404/);
+    await shell.open(`/projects/${makeUnique('gone').toLowerCase()}`);
+    await expect(shell.centre.locator('header')).toHaveCount(0);
+
+    await shell.drawerToggle.click();
+    await expect(shell.side).toBeInViewport();
+    await projectList.tab(name).click();
+    await expect(page).toHaveURL(projectAddress(id));
+    await expect(shell.side).toBeHidden();
+    await expect(shell.drawerToggle).toBeVisible();
   });
 });

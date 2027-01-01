@@ -1,7 +1,8 @@
 /**
  * The page's connection to the server as a spec breaks it (F149), through the worker's backend:
  * `POST /api/projects/testing/sse/outage` fails every stream connect with a 503 until it ends, and
- * with `silent` keeps the open streams from sending anything, their heartbeat included. The fixture
+ * with `silent` keeps the open streams from sending anything, their heartbeat included. The stream of
+ * the shell around the page is the worker's Core's, and goes by itself (`dropAround()`). The fixture
  * ends an outage a spec left standing. Beside it, a record of how the page stood, on the page's
  * own clock.
  */
@@ -11,15 +12,27 @@ import { expectConsoleError } from './helpers';
 import { getTestEventBuffer } from './helpers/test-events';
 
 export class Outage {
+  /** The streams of the worker's Core are down. */
+  private around = false;
+
   constructor(
     private readonly page: Page,
     private readonly backendUrl: string,
+    private readonly frontendUrl: string,
   ) {}
 
   /** The stream drops and stays down, each attempt to open it again failing, until `end()`. */
   async drop(): Promise<void> {
     await this.refuse();
     await this.page.evaluate(() => window.__sseForceReconnect!());
+  }
+
+  /** The streams of every shell's page drop and stay down until `end()`, and the app's pages in them keep theirs. */
+  async dropAround(): Promise<void> {
+    await expectConsoleError(this.page, /503/);
+    const response = await this.page.request.post(this.atCore, { data: { silent: false } });
+    expect(response.status(), await response.text()).toBe(204);
+    this.around = true;
   }
 
   /** Each attempt to open a stream fails until `end()`, a stream that stands left standing: a page opened meanwhile has none. */
@@ -35,6 +48,14 @@ export class Outage {
   async end(): Promise<void> {
     const response = await this.page.request.delete(`${this.backendUrl}/api/projects/testing/sse/outage`);
     expect(response.status(), await response.text()).toBe(204);
+    if (!this.around) return;
+    const answer = await this.page.request.delete(this.atCore);
+    expect(answer.status(), await answer.text()).toBe(204);
+    this.around = false;
+  }
+
+  private get atCore(): string {
+    return new URL('/api/core/testing/sse/outage', this.frontendUrl).href;
   }
 
   private async start(silent: boolean): Promise<void> {

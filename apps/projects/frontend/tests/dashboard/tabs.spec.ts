@@ -311,6 +311,7 @@ test.describe('The view tabs', () => {
     projects,
     collection,
     shell,
+    around,
     dashboard,
   }) => {
     await setDesktopViewport(page, { width: 1280, height: 500 });
@@ -336,8 +337,7 @@ test.describe('The view tabs', () => {
     await expect(dashboard.rows).toHaveCount(2);
 
     await shell.open(projectAddress(first));
-    await expect(shell.dashboardTab).toHaveAttribute('href', '/projects/dashboard');
-    await shell.dashboardTab.click();
+    await around.dashboardEntry.click();
     await expect(lineTab(dashboard, 'Project')).toHaveAttribute('aria-selected', 'true');
     await expect(dashboard.rows).toHaveCount(2);
 
