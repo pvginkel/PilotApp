@@ -1,0 +1,1166 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "description": "The project manager that runs multi-step work across the KubeCoder fleet",
+    "title": "pilot API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/projects/ui/people/self/join-calls": {
+      "get": {
+        "description": "Returns:     200: The switch     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle     503: Core does not say who the caller is",
+        "operationId": "get__api_projects_ui_people_self_join-calls",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinCallsSwitchSchema.d1d9f70"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read where the signed-in person's switch *Join projects started on my behalf* stands (F134.2), which is this app's own: Core, which has the rest of the person, knows nothing of it.",
+        "tags": [],
+        "x-required-role": "editor"
+      },
+      "put": {
+        "description": "On makes them a member of every project a call starts from now on; off keeps them out of those, but for one whose call names them. A project a call started before the turn keeps its members.\n\nReturns:     200: The switch as turned     400: The switch is not true or false     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle     503: Core does not say who the caller is",
+        "operationId": "put__api_projects_ui_people_self_join-calls",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinCallsSwitchSchema.d1d9f70"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinCallsSwitchSchema.d1d9f70"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Turn the signed-in person's switch *Join projects started on my behalf* (F134.2).",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/projects/ui/people/self/push-subscriptions": {
+      "delete": {
+        "description": "Returns:     204: The person holds no subscription of the endpoint     400: The endpoint is missing, or no http(s) address     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle",
+        "operationId": "delete__api_projects_ui_people_self_push-subscriptions",
+        "parameters": [
+          {
+            "description": "The endpoint of the browser's subscription",
+            "in": "query",
+            "name": "endpoint",
+            "required": true,
+            "schema": {
+              "description": "The endpoint of the browser's subscription",
+              "examples": [
+                "https://push.example.com/send/c9e2…"
+              ],
+              "title": "Endpoint",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Turn the signed-in person's notifications off in a browser, or sign it out: their subscription of the endpoint deleted (F146.1, F146.3; DB 311). Another person's of it stays; one they do not hold is nothing to delete.",
+        "tags": [],
+        "x-required-role": "editor"
+      },
+      "post": {
+        "description": "Returns:     204: The browser's subscription is the person's     400: The subscription is not a browser's: an endpoint that is no         http(s) address, or keys that are not a P-256 key and a 16-octet         secret in base64url     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle",
+        "operationId": "post__api_projects_ui_people_self_push-subscriptions",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionSchema.efd40b8"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Turn the signed-in person's notifications on in a browser: its subscription, written for them (F146.1, F146.2; DB 311). An endpoint another person held is theirs from now on.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/projects/ui/quota-overrules": {
+      "post": {
+        "description": "The allowance's target is the latest reading's week share plus the allowance, at most the second limit; run-out's is the wall. The overrule holds until a reading reaches its target or shows the share lower than the one before, or a stale reading's week is a minute past its reset; meanwhile the week's halt holds no work item, and every person's connections hear the conditions once it is made.\n\nMade ahead, its target counts from the share its halt would come at, in place of the latest reading's. It waits, in the place of the one that waits, if one does, until the reading that would bring its halt, where it takes hold and the halt does not; until then it ends as one that holds does, or is taken back.\n\nReturns:     201: The overrule, as made     400: The kind is not an overrule's     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle, an overrule holds already,         the week's halt does not hold, or it offers the other kind; or,         made ahead, the week's halt holds, the quota is being run out, no         reading shows the week's share as it stands, the next halt is         another, or it takes run-out alone",
+        "operationId": "post__api_projects_ui_quota-overrules",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotaOverruleRequestSchema.72d99af"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaOverruleSchema.72d99af"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Overrule the week's usage halt, as the signed-in person, now or, with `ahead_of`, ahead of the next one, a pre-approval.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/projects/ui/quota-overrules/{overrule_id}/take-back": {
+      "post": {
+        "description": "Returns:     204: The overrule is taken back     401: No one is signed in     403: The caller lacks the editor role     404: No overrule has the id     409: The caller has not chosen a handle, or the overrule waits no         longer: it took hold, or it ended",
+        "operationId": "post__api_projects_ui_quota-overrules_{overrule_id}_take-back",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "overrule_id",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Take back an overrule made ahead of its halt, whoever made it, as the signed-in person, while it waits: it ends unused, and the next halt holds unless another is made.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/projects/ui/usage": {
+      "get": {
+        "description": "Returns:     200: The week's usage, its parts null or empty before the first reading     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "get__api_projects_ui_usage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSchema.221d78e"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read the week's usage of the subscription: its share, where the work next stops, the plan's limits, the week by product, and what may be made ahead of the next halt.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    },
+    "/api/projects/ui/web-push": {
+      "get": {
+        "description": "Returns:     200: The stage's public key, or none     401: No one is signed in     403: The caller lacks the editor role",
+        "operationId": "get__api_projects_ui_web-push",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebPushSetupSchema.efd40b8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError.6a07bef"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Read the stage's public key, which a browser subscribes with; none where the deployment sends no notifications.",
+        "tags": [],
+        "x-required-role": "editor"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiErrorResponseSchema.c2a0d71": {
+        "description": "The error envelope every error handler answers with.\n\nIt mirrors ``build_error_response()`` in ``app/utils/flask_error_handlers.py``;\nchange both together. Use it to document error responses in ``@api.validate``,\nfor example ``HTTP_502=ApiErrorResponseSchema`` on an endpoint that calls an\nexternal service. One handler differs: a ``pydantic.ValidationError`` raised\nin a handler answers 400 with ``details.errors``, a list of\n``{\"message\", \"field\"}``, instead of ``details.message``.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Machine-readable error code; every business-logic exception sets one",
+            "example": "AUTHORIZATION_FAILED",
+            "title": "Code"
+          },
+          "correlationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The request's correlation ID, when it has one",
+            "title": "Correlationid"
+          },
+          "details": {
+            "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71.ApiErrorDetailsSchema",
+            "description": "Error details"
+          },
+          "error": {
+            "description": "Error message",
+            "example": "Authorization failed",
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "details"
+        ],
+        "title": "ApiErrorResponseSchema",
+        "type": "object"
+      },
+      "ApiErrorResponseSchema.c2a0d71.ApiErrorDetailsSchema": {
+        "description": "The ``details`` object of the error envelope ``build_error_response`` builds.",
+        "properties": {
+          "message": {
+            "description": "Human-readable error description",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "ApiErrorDetailsSchema",
+        "type": "object"
+      },
+      "JoinCallsSwitchSchema.d1d9f70": {
+        "description": "Where a person's switch *Join projects started on my behalf* stands,\nor is turned to (F134.2).",
+        "properties": {
+          "join_calls": {
+            "description": "On, as it is until they turn it: the person is a member of every project a call starts, from its start; off: of none but one whose call names them",
+            "examples": [
+              false
+            ],
+            "title": "Join Calls",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "join_calls"
+        ],
+        "title": "JoinCallsSwitchSchema",
+        "type": "object"
+      },
+      "PushSubscriptionSchema.efd40b8": {
+        "description": "A browser's subscription, as its `PushSubscription.toJSON()` gives it;\nits `expirationTime` is not read.",
+        "properties": {
+          "endpoint": {
+            "description": "The push service's URL for the browser, unique to it",
+            "examples": [
+              "https://push.example.com/send/c9e2…"
+            ],
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushSubscriptionSchema.efd40b8.PushSubscriptionKeysSchema"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "PushSubscriptionSchema",
+        "type": "object"
+      },
+      "PushSubscriptionSchema.efd40b8.PushSubscriptionKeysSchema": {
+        "description": "A browser's keys, as its PushSubscription gives them.",
+        "properties": {
+          "auth": {
+            "description": "The browser's 16-octet authentication secret, in base64url",
+            "title": "Auth",
+            "type": "string"
+          },
+          "p256dh": {
+            "description": "The browser's P-256 public key, uncompressed, in base64url",
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushSubscriptionKeysSchema",
+        "type": "object"
+      },
+      "QuotaOverruleRequestSchema.72d99af": {
+        "description": "The overrule the signed-in person makes.",
+        "properties": {
+          "ahead_of": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Made ahead, a pre-approval: the halt it is for, by the week's share that halt would come at, the first limit or, while an allowance holds, its target. It must be the next halt; an allowance's target is this share plus the allowance, at most the second limit. Left out for the halt that holds now",
+            "examples": [
+              0.9
+            ],
+            "title": "Ahead Of"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/QuotaOverruleRequestSchema.72d99af.OverruleKind",
+            "description": "Which overrule: `allowance`, a new target, the week's share plus the allowance and at most the second limit, offered under the second limit; `run_out`, the target the wall, offered at or over it and under the wall, where none is offered. It must be the one the week's halt offers (`offer`), or, made ahead, one the next halt would take: run-out at any, the allowance under the second limit"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "QuotaOverruleRequestSchema",
+        "type": "object"
+      },
+      "QuotaOverruleRequestSchema.72d99af.OverruleKind": {
+        "description": "A kind of way a person lifts the week's usage halt (DB Usage; decision\n66): the allowance, a target under the second limit; run-out, at it, the\ntarget the wall.",
+        "enum": [
+          "allowance",
+          "run_out"
+        ],
+        "title": "OverruleKind",
+        "type": "string"
+      },
+      "QuotaOverruleSchema.72d99af": {
+        "description": "An overrule as it was made.",
+        "properties": {
+          "id": {
+            "description": "The overrule's id",
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/QuotaOverruleSchema.72d99af.OverruleKind",
+            "description": "Which overrule: `allowance` or `run_out`"
+          },
+          "made_at": {
+            "description": "When it was made",
+            "format": "date-time",
+            "title": "Made At",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The allowance's: the week's share at which it ends, a fraction; null for run-out, which ends at the wall",
+            "examples": [
+              0.96
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "target",
+          "made_at"
+        ],
+        "title": "QuotaOverruleSchema",
+        "type": "object"
+      },
+      "QuotaOverruleSchema.72d99af.OverruleKind": {
+        "description": "A kind of way a person lifts the week's usage halt (DB Usage; decision\n66): the allowance, a target under the second limit; run-out, at it, the\ntarget the wall.",
+        "enum": [
+          "allowance",
+          "run_out"
+        ],
+        "title": "OverruleKind",
+        "type": "string"
+      },
+      "UsageSchema.221d78e": {
+        "description": "The week's usage, as the latest reading that carries figures has it.",
+        "properties": {
+          "ahead": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageSchema.221d78e.UsageAheadSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What may be made ahead of the week's next halt; null while the week's halt holds, while the quota is being run out and while `share` is null"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the figures were taken, their age, while the reading is stale, KubeCoder unable to refresh it; null while it is fresh, current to within the poll, and before the first",
+            "title": "As Of"
+          },
+          "limits": {
+            "description": "The plan's limits, in the usage endpoint's order, each it lists with a share, off the answer that came with the figures; the week's alone, with the reading's share, where no answer came or it lists none. Empty while no reading shows the week",
+            "items": {
+              "$ref": "#/components/schemas/UsageSchema.221d78e.UsageLimitSchema"
+            },
+            "title": "Limits",
+            "type": "array"
+          },
+          "products": {
+            "description": "The week's usage by product, in the endpoint's order, off the same answer; empty where it lists no limit or no product",
+            "items": {
+              "$ref": "#/components/schemas/UsageSchema.221d78e.UsageProductSchema"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The week's used share of the subscription's quota, a fraction, unclamped; null before the first reading, where the latest leaves the week out, and once a stale one's week counts as reset, a minute past its reset",
+            "examples": [
+              0.42
+            ],
+            "title": "Share"
+          },
+          "stops_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The week's share the work next stops at, a fraction: the first limit; the target of the allowance that holds; or that of the allowance made ahead of its halt, from then on. Null for nowhere, once running the quota out is given, at a halt or ahead of it",
+            "examples": [
+              0.9
+            ],
+            "title": "Stops At"
+          }
+        },
+        "required": [
+          "share",
+          "stops_at",
+          "as_of",
+          "limits",
+          "products",
+          "ahead"
+        ],
+        "title": "UsageSchema",
+        "type": "object"
+      },
+      "UsageSchema.221d78e.OverruleKind": {
+        "description": "A kind of way a person lifts the week's usage halt (DB Usage; decision\n66): the allowance, a target under the second limit; run-out, at it, the\ntarget the wall.",
+        "enum": [
+          "allowance",
+          "run_out"
+        ],
+        "title": "OverruleKind",
+        "type": "string"
+      },
+      "UsageSchema.221d78e.UsageAheadSchema": {
+        "description": "What may be made ahead of the week's next halt, a pre-approval.",
+        "properties": {
+          "ahead_of": {
+            "description": "The halt it is for, by the week's share that halt would come at: the first limit or, while an allowance holds, its target. The make takes it as its `ahead_of`",
+            "examples": [
+              0.9
+            ],
+            "title": "Ahead Of",
+            "type": "number"
+          },
+          "given": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageSchema.221d78e.UsageGivenSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one made ahead that waits; null while none does"
+          },
+          "offers": {
+            "description": "The allowance, where that halt is under the second limit, then run-out",
+            "items": {
+              "$ref": "#/components/schemas/UsageSchema.221d78e.UsageOfferSchema"
+            },
+            "title": "Offers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ahead_of",
+          "offers",
+          "given"
+        ],
+        "title": "UsageAheadSchema",
+        "type": "object"
+      },
+      "UsageSchema.221d78e.UsageGivenSchema": {
+        "description": "The overrule made ahead that waits for the week's next halt.",
+        "properties": {
+          "id": {
+            "description": "Its id, by which it is taken back",
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/UsageSchema.221d78e.OverruleKind",
+            "description": "Which overrule: `allowance` or `run_out`"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "UsageGivenSchema",
+        "type": "object"
+      },
+      "UsageSchema.221d78e.UsageLimitKind": {
+        "description": "The plan's limits the app has words for, and `other`, any other the usage\nendpoint lists.",
+        "enum": [
+          "week",
+          "week_model",
+          "five_hour",
+          "other"
+        ],
+        "title": "UsageLimitKind",
+        "type": "string"
+      },
+      "UsageSchema.221d78e.UsageLimitSchema": {
+        "description": "One of the plan's limits, as the usage endpoint lists it.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/UsageSchema.221d78e.UsageLimitKind",
+            "description": "Which limit: `week`, the week's over all models; `week_model`, the week's of one model; `five_hour`, the five-hour window's; `other`, one Pilot has no words for"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model it is the limit of, by the endpoint's name for it; null where it is no one model's, as `week` and `five_hour` are",
+            "examples": [
+              "Heron"
+            ],
+            "title": "Model"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The endpoint's own name for an `other` one, null where it gives none; null for the rest",
+            "examples": [
+              "monthly_all"
+            ],
+            "title": "Name"
+          },
+          "resets_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it resets; null where the endpoint does not say",
+            "title": "Resets At"
+          },
+          "share": {
+            "description": "Its used share, a fraction, unclamped",
+            "examples": [
+              0.42
+            ],
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "model",
+          "share",
+          "resets_at"
+        ],
+        "title": "UsageLimitSchema",
+        "type": "object"
+      },
+      "UsageSchema.221d78e.UsageOfferSchema": {
+        "description": "An overrule that may be made ahead of the week's next halt.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/UsageSchema.221d78e.OverruleKind",
+            "description": "Which overrule: `allowance` or `run_out`"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The allowance's: the week's share the work would go on to, a fraction; null for run-out, which goes on to the wall",
+            "examples": [
+              0.95
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "title": "UsageOfferSchema",
+        "type": "object"
+      },
+      "UsageSchema.221d78e.UsageProductSchema": {
+        "description": "What one product used of the week.",
+        "properties": {
+          "name": {
+            "description": "The product, by the endpoint's name for it",
+            "examples": [
+              "Workbench"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "share": {
+            "description": "Its share of the week's usage, a fraction",
+            "examples": [
+              0.7
+            ],
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "share"
+        ],
+        "title": "UsageProductSchema",
+        "type": "object"
+      },
+      "ValidationError.6a07bef": {
+        "description": "Model of a validation error response.",
+        "items": {
+          "$ref": "#/components/schemas/ValidationError.6a07bef.ValidationErrorElement"
+        },
+        "title": "ValidationError",
+        "type": "array"
+      },
+      "ValidationError.6a07bef.ValidationErrorElement": {
+        "description": "Model of a validation error response element.",
+        "properties": {
+          "ctx": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error context"
+          },
+          "loc": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing field name",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Error message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationErrorElement",
+        "type": "object"
+      },
+      "WebPushSetupSchema.efd40b8": {
+        "description": "What a browser needs to turn its notifications on.",
+        "properties": {
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stage's VAPID public key, base64url, the applicationServerKey a browser subscribes with; null where the deployment sends no notifications",
+            "title": "Public Key"
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "title": "WebPushSetupSchema",
+        "type": "object"
+      }
+    }
+  }
+}

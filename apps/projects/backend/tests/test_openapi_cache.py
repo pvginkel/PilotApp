@@ -7,6 +7,10 @@ API client from, through the link frontend/openapi-cache, and external.json,
 token alone opens. An API change that is committed without refreshing the cache leaves
 them, and the client, describing the old API, and nothing else fails. This test does.
 
+Core's page calls this API for a few things, and has the part of openapi.json that
+describes those calls. It is held to the committed file here, where a change of the
+API is red, and by its types the page is then held to it.
+
 The documents come from an app built in a process of its own, from the
 environment and ``.env`` alone: the suite's fixtures (``test_settings``,
 ``test_app_settings``) don't reach it. So a setting the app cannot start
@@ -26,6 +30,8 @@ import pytest
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 _CACHE_DIR = _BACKEND_DIR / "openapi-cache"
+_APPS_DIR = _BACKEND_DIR.parents[1]
+_PART = _APPS_DIR / "core" / "frontend" / "src" / "exceptions" / "projects-api.json"
 
 _DOCUMENTS = {
     "openapi.json": "/api/projects/docs/openapi.json",
@@ -100,5 +106,30 @@ def test_the_openapi_cache_matches_the_backend(documents: Path, name: str) -> No
             f"{_DOCUMENTS[name]}. Run scripts/regenerate-openapi.py --frontend from the "
             "repository root, and commit the cache.\n"
             + "\n".join(_differences(cached, current)),
+            pytrace=False,
+        )
+
+
+def test_what_cores_page_has_of_the_api_is_as_in_the_committed_file() -> None:
+    whole = json.loads((_CACHE_DIR / "openapi.json").read_text(encoding="utf-8"))
+    part = json.loads(_PART.read_text(encoding="utf-8"))
+
+    stale = [
+        f"  {method.upper()} {path}"
+        for path, methods in part["paths"].items()
+        for method, call in methods.items()
+        if call != whole["paths"].get(path, {}).get(method)
+    ] + [
+        f"  the schema {name}"
+        for name, schema in part["components"]["schemas"].items()
+        if schema != whole["components"]["schemas"].get(name)
+    ]
+    if stale:
+        pytest.fail(
+            f"apps/{_PART.relative_to(_APPS_DIR)} is not as in "
+            "apps/projects/backend/openapi-cache/openapi.json. Run "
+            "scripts/regenerate-openapi.py --frontend from the repository root, commit "
+            "both, and see what Core's page makes of it: kc project lint --project "
+            "core:frontend.\n" + "\n".join(stale),
             pytrace=False,
         )

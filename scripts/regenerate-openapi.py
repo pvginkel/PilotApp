@@ -3,7 +3,8 @@
 
 Picks a free port, starts the app's backend, waits for each of its OpenAPI
 documents, stops the backend and writes them to the backend's `openapi-cache/`,
-and to each app that has a copy of one (`COPIES`), since its page calls that API too.
+and to each app that has a copy of one (`COPIES`) or a part of it (`PARTS`), since its
+page calls that API too.
 With `--frontend` it then runs `pnpm generate:api:build` in the app's frontend,
 which generates the client from the cache.
 
@@ -24,7 +25,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -33,6 +36,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 APPS_DIR = ROOT / "apps"
@@ -54,6 +58,14 @@ apps/ and by the file in `openapi-cache/` that each is written to."""
 COPIES = {"core": {"ui.json": ["projects/frontend/openapi-core/ui.json"]}}
 """The copies of a document that other apps have, by the same two keys, each by its path
 in apps/: the page of today's app signs in by the API of Core's own screen."""
+
+PARTS = {
+    "projects": {"openapi.json": ["core/frontend/src/exceptions/projects-api.json"]}
+}
+"""The parts of a document that other apps have, by the same two keys, each by its path
+in apps/: Core's page calls today's app for a few things. A part names its calls itself,
+and each is written anew with the schemas that it needs. To have one more, add its address
+and its method there by hand, `"/api/...": {"get": {}}`, and run this script."""
 
 READY_TIMEOUT_S = 120
 
@@ -133,6 +145,39 @@ def start_backend(backend_dir: Path, port: int, log_path: Path) -> subprocess.Po
         raise
 
 
+def part_of(document: bytes, part_file: Path) -> bytes:
+    """The document with the calls alone that the file has now, as they are described in
+    the document, and with the schemas that they need."""
+    whole = json.loads(document)
+    paths: dict[str, Any] = {}
+    for path, methods in json.loads(part_file.read_text())["paths"].items():
+        for method in methods:
+            call = whole["paths"].get(path, {}).get(method)
+            if call is None:
+                raise RuntimeError(
+                    f"{method.upper()} {path} is in {part_file.relative_to(ROOT)}, and in "
+                    "the backend's API no longer"
+                )
+            paths.setdefault(path, {})[method] = call
+    schemas = whole["components"]["schemas"]
+    needed: set[str] = set()
+    to_read: list[Any] = [paths]
+    while to_read:
+        named = re.findall(r'"#/components/schemas/([^"]+)"', json.dumps(to_read.pop()))
+        to_read += [schemas[name] for name in set(named) - needed]
+        needed |= set(named)
+    return json.dumps(
+        {
+            "openapi": whole["openapi"],
+            "info": whole["info"],
+            "paths": paths,
+            "components": {
+                "schemas": {name: each for name, each in schemas.items() if name in needed}
+            },
+        }
+    ).encode()
+
+
 def write_cache(document: bytes, cache_file: Path) -> None:
     """Write the document as the frontends' own fetch (`scripts/fetch-openapi.js`)
     writes it, by JSON.stringify, so that neither rewrites the other's file."""
@@ -179,11 +224,15 @@ def main() -> int:
         }
     finally:
         stop_backend(dev_proc)
+    written: list[tuple[Path, bytes]] = []
     for name, document in documents.items():
         copies = COPIES.get(args.app, {}).get(name, [])
-        for file in [cache_dir / name, *(APPS_DIR / copy for copy in copies)]:
-            write_cache(document, file)
-            print(f"Wrote {file.relative_to(ROOT)}", flush=True)
+        parts = [APPS_DIR / part for part in PARTS.get(args.app, {}).get(name, [])]
+        written += [(file, document) for file in [cache_dir / name, *(APPS_DIR / copy for copy in copies)]]
+        written += [(part, part_of(document, part)) for part in parts]
+    for file, document in written:
+        write_cache(document, file)
+        print(f"Wrote {file.relative_to(ROOT)}", flush=True)
 
     if args.frontend:
         print("pnpm generate:api:build", flush=True)

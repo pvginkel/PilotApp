@@ -2,6 +2,7 @@
 two apps of the test's own, whose backends are a file server on the documents each
 would answer."""
 
+import json
 import re
 import runpy
 import shlex
@@ -27,6 +28,27 @@ its cache that each is written to."""
 COPY = "apps/projects/frontend/openapi-core/ui.json"
 """Where today's app has its copy of Core's `ui.json`."""
 
+PART = "apps/core/frontend/src/exceptions/projects-api.json"
+"""Where Core's page has its part of today's app's `openapi.json`."""
+
+_SHIP = {"$ref": "#/components/schemas/Ship"}
+
+API = {
+    "openapi": "3.1.0",
+    "paths": {
+        "/api/ships": {"get": {"answer": _SHIP}, "post": {"body": _SHIP}},
+        "/api/crew": {"get": {"answer": {"$ref": "#/components/schemas/Crew"}}},
+    },
+    "components": {
+        "schemas": {
+            "Crew": {"names": "text"},
+            "Mast": {"sails": "number"},
+            "Ship": {"masts": {"$ref": "#/components/schemas/Mast"}},
+        }
+    },
+}
+"""The calls that each document describes."""
+
 BACKEND = f'cd served && exec {shlex.quote(sys.executable)} -m http.server "$PORT"'
 
 
@@ -41,10 +63,18 @@ def tree(tmp_path: Path) -> Path:
             served = root / "apps" / app / "backend" / "served" / folder
             served.mkdir(parents=True)
             (served / "openapi.json").write_text(
-                f'{{"info":{{"title":"{folder} – é"}},"least":1.0,"step":1e-9}}'
+                f'{{"info":{{"title":"{folder} – é"}},"least":1.0,"step":1e-9,'
+                f"{json.dumps(API)[1:]}"
             )
         (root / "apps" / app / "frontend").mkdir()
+    _have_part(root, {"/api/ships": {"get": {}}})
     return root
+
+
+def _have_part(tree: Path, paths: dict[str, dict[str, object]]) -> None:
+    part = tree / PART
+    part.parent.mkdir(parents=True, exist_ok=True)
+    part.write_text(json.dumps({"paths": paths}))
 
 
 @pytest.fixture
@@ -87,8 +117,8 @@ def _written(app: str) -> dict[str, str]:
     "title": "{folder} – é"
   }},
   "least": 1,
-  "step": 1e-9
-}}"""
+  "step": 1e-9,
+{json.dumps(API, indent=2)[2:]}"""
         for name, folder in DOCUMENTS[app].items()
     }
 
@@ -139,6 +169,37 @@ def test_with_the_frontend_todays_app_has_its_client_made_from_the_cache(
     assert pnpm.calls() == ["generate:api:build"]
     frontend = tree / "apps" / "projects" / "frontend"
     assert (frontend / "generated").read_text().strip() == str(frontend)
+
+
+def test_cores_page_has_the_calls_that_its_part_names_as_they_are_now(
+    tree: Path, uv: Command, pnpm: Command
+) -> None:
+    ended = _regenerate(tree)
+
+    assert ended.returncode == 0, ended.stderr
+    schemas = API["components"]["schemas"]
+    assert json.loads((tree / PART).read_text()) == {
+        "openapi": "3.1.0",
+        "info": {"title": "api/projects/docs – é"},
+        "paths": {"/api/ships": {"get": API["paths"]["/api/ships"]["get"]}},
+        "components": {"schemas": {name: schemas[name] for name in ("Mast", "Ship")}},
+    }
+
+
+def test_a_call_of_cores_page_that_the_api_has_no_longer_is_named_and_nothing_written(
+    tree: Path, uv: Command, pnpm: Command
+) -> None:
+    _have_part(tree, {"/api/ships": {"get": {}, "delete": {}}})
+    before = (tree / PART).read_text()
+
+    ended = _regenerate(tree)
+
+    assert ended.returncode != 0
+    assert f"DELETE /api/ships is in {PART}, and in the backend's API no longer" in (
+        ended.stderr
+    )
+    assert _caches(tree) == {}
+    assert (tree / PART).read_text() == before
 
 
 def test_a_document_that_does_not_come_leaves_the_others_as_they_were(
