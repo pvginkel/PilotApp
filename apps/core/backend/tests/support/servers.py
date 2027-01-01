@@ -6,11 +6,12 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from traceback import walk_tb
 from typing import Any
 
 import httpx
 from waitress.wasyncore import dispatcher
-from werkzeug.serving import make_server
+from werkzeug.serving import WSGIRequestHandler, make_server
 
 from app.utils.production_server import make_production_server
 
@@ -43,10 +44,25 @@ def on_the_stages_server(app: Any) -> Iterator[str]:
         server.task_dispatcher.shutdown()
 
 
+class _FlasksHandler(WSGIRequestHandler):
+    """Behind its answer it reads what is left on the line, with a selector that it leaves
+    open where the line is reset meanwhile. This closes it, so that a test can hold an
+    open selector against the app."""
+
+    def connection_dropped(self, error: BaseException, environ: Any = None) -> None:
+        for frame, _ in walk_tb(error.__traceback__):
+            if frame.f_globals["__name__"] == WSGIRequestHandler.__module__:
+                selector = frame.f_locals.get("selector")
+                if selector is not None:
+                    selector.close()
+
+
 @contextmanager
 def on_flasks_own_server(app: Any) -> Iterator[str]:
     """Gives the address."""
-    server = make_server("127.0.0.1", 0, app, threaded=True)
+    server = make_server(
+        "127.0.0.1", 0, app, threaded=True, request_handler=_FlasksHandler
+    )
     thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
     thread.start()
     try:
