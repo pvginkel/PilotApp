@@ -5,6 +5,7 @@
  */
 
 import type { Page } from '@playwright/test';
+import { stopClock } from '../support/clock';
 import { expect, test } from '../support/fixtures';
 import { expectConsoleError } from '../support/helpers';
 
@@ -14,8 +15,7 @@ const PHONE = { width: 390, height: 844 };
 async function opened(page: Page, shell: { open: (path: string) => Promise<void> }, path: string): Promise<void> {
   await page.clock.install();
   await shell.open(path);
-  // So far ahead that the page isn't past it by the time that it hears of it.
-  await page.clock.pauseAt((await page.evaluate(() => new Date().getTime())) + 1000);
+  await stopClock(page);
 }
 
 test('says so in its place under the bar, and opens by itself at the address of the moment that it answers', { tag: ['@core', '@flow'] }, async ({ page, people, shell, apps }) => {

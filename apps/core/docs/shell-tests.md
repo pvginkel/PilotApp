@@ -103,9 +103,9 @@ worker's, with settings of its own, as `STAGE`.
 - **The page reads the dots and the gold bar twice as it opens.** A spec that counts the page's calls, or has
   the sign-in run out under it, waits for `hasReadWhatStands()` first.
 - **A headless browser never hides a page or puts it to sleep.** A spec stops the page's clock, moves its date
-  and gives the browser's word itself. The moment at which it stops the clock has to lie well ahead of the
-  page's own, as by a second, since Playwright refuses one that the page is past by then. The worker that the
-  tabs share has a clock of its own, which is waited for.
+  and gives the browser's word itself. It stops the clock by `stopClock` (`tests/support/clock.ts`), which holds
+  the date first: Playwright refuses to stop a clock at a date that the page is past by the time it hears of it.
+  The worker that the tabs share has a clock of its own, which is waited for.
 - **The stream is always open**, so `waitForLoadState('networkidle')` never comes.
 - **A reload that is held back says why**, in the ui state `shell.reload`, whose `metadata` is `{ of, held }`:
   `of` the page or the app's name, `held` `words`, `saving` or `focus`.

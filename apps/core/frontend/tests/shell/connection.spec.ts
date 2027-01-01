@@ -10,6 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
+import { stopClock } from '../support/clock';
 import { expect, test } from '../support/fixtures';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { HAS_SHARED_WORKER, NEEDS_SHARED_WORKER, withoutSharedWorker } from '../support/shared-worker';
@@ -121,7 +122,7 @@ test('offline the page is tinted at once, and online again it opens a stream tha
   await expect(apps.harbour.stream).toHaveText(STANDS);
   await expectConsoleError(page, /ERR_INTERNET_DISCONNECTED/);
   // From here on no wait of the page's is over but by the test.
-  await page.clock.pauseAt((await page.evaluate(() => new Date().getTime())) + 100);
+  await stopClock(page);
   await outage.drop();
   await expect(apps.harbour.stream).toHaveText(BROKEN);
   await outage.end();
