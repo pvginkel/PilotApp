@@ -12,14 +12,30 @@ drives are [`sessions.md`](sessions.md), the threads it all runs on [`jobs.md`](
 a person sees of the fleet and does to it, the environment picker and the Environments popup,
 [`environments.md`](environments.md).
 
+All of it but the store, the calls on sessions, and the transport and the outage, which both use, is
+Agents' side of the app, `backend/app/agents/`. The rest reaches it by [its calls](agents.md#the-calls)
+alone, and which environments are needed it knows from [the leases](leases.md). A module named here with
+no folder is there.
+
 ## The client
 
-`ControllerClient` (`backend/app/services/controller_client.py`; the shapes it reads and the problems it raises in
-`controller_shapes.py`, its streams in `controller_stream.py`) is the container's
-`controller_client` singleton, built at the server's start when `CONTROLLER_URL` is set
-(`start_controller_client`), whether Pilot has a store or not ([the store](#the-store)). Every call
-carries `Authorization: Bearer <CONTROLLER_TOKEN>` and verifies the controller's certificate
-against `CONTROLLER_CA_FILE` when that is set, and against requests' own trust otherwise.
+The client is two classes on one transport, each the container's singleton:
+
+- **`ControllerEnvironments`** (`controller_environments.py`, the container's `controller_environments`),
+  Agents', has the calls on environments and on the files in them, the fleet's stream, and the one read of
+  sessions that a stop goes by. Its shapes are in `controller_shapes.py`, the stream's frames in
+  `controller_fleet_stream.py`.
+- **`ControllerSessions`** (`backend/app/services/controller_sessions.py`, `controller_sessions`) has the calls
+  on sessions, which are the rest of the app's until Agents has them, with `controller_session_shapes.py`.
+- **`ControllerTransport`** (`backend/app/services/controller_transport.py`, `controller_transport`)
+  is what both go by, built at the server's start when `CONTROLLER_URL` is set
+  (`start_controller_transport`), whether Pilot has a store or not ([the store](#the-store)). Every
+  call carries `Authorization: Bearer <CONTROLLER_TOKEN>` and verifies the controller's certificate
+  against `CONTROLLER_CA_FILE` when that is set, and against requests' own trust otherwise. The
+  problems it raises are in `controller_problems.py` and its streams in `controller_stream.py`,
+  beside it.
+
+The calls of `ControllerEnvironments`:
 
 | Call | The controller's route |
 |---|---|
@@ -43,17 +59,22 @@ against `CONTROLLER_CA_FILE` when that is set, and against requests' own trust o
 | `delete_file(env_id, path)` | `DELETE /environments/<id>/file?path=<path>`, `204`; nothing at the path, or no such environment, answered `404`, is deleted |
 | `list_folder_files(env_id, path)` | `GET /environments/<id>/files?path=…&offset=…&limit=1000`, page by page and folder by folder: every file under the folder, its subfolders' included, in path order, each named through the folder as given, so a link under it is followed as a read follows it |
 | `check_folder(env_id, path)` | `GET /environments/<id>/files?path=…&offset=0&limit=1`: whether a folder is at the path, its listing's first entry read and dropped; `404 not-found` where nothing is there or the environment is not, `409 not-a-directory` where the path is no folder; an environment chat's start asks it of the chat's folder before each create ([`sessions.md`](sessions.md#the-session-start)) |
+| `list_sessions(env_id)` | `GET /environments/<id>/sessions`: what is working there, read just before a stop |
+| `list_launch_folders(env_id)` | `GET /environments/<id>/sessions/cwds`: a `LaunchFolders(cwds, configured_cwd)`, the folders a session there may launch in, in KubeCoder's order and its display form, relative to `/work` under it, and where a session given no folder launches; the controller reads it itself in every status, with no call to the worker, `404 not-found` for an environment it does not have |
+| `open_fleet_stream()` | `GET /stream` |
+
+Those of `ControllerSessions`, and the transport's `probe()`:
+
+| Call | The controller's route |
+|---|---|
 | `create_headless_session(env_id, HeadlessCreateRequest)` | `POST /environments/<id>/sessions/headless`; a field left None is not sent, its box among them (below) |
 | `send_message(env_id, name, message)` | `POST /environments/<id>/sessions/headless/<name>/messages`, `202`: the session is busy with the turn |
 | `interrupt(env_id, name)` | `POST /environments/<id>/sessions/headless/<name>/interrupt` |
 | `end_session(env_id, name)` | `DELETE /environments/<id>/sessions/<name>`; ending one already gone does nothing |
 | `get_session(env_id, name)` | `GET /environments/<id>/sessions/<name>`: the status snapshot, its `status`, `turn` and `session_id`, and `title`, the worker's display title, never empty, which a chat on no project takes ([`standalone-chats.md`](standalone-chats.md#the-title)) |
 | `get_session_holding(env_id, name, conversation_id)` | `get_session`, answered only while the name holds a headless session of the conversation `conversation_id`, any headless one for None; one holding another conversation or none, or an interactive session, raises `ControllerProblem` `not-found`, as a session gone does: KubeCoder gives a name its session's end or its environment's restart freed to the next create, and a send names no conversation |
-| `list_sessions(env_id)` | `GET /environments/<id>/sessions` |
-| `list_launch_folders(env_id)` | `GET /environments/<id>/sessions/cwds`: a `LaunchFolders(cwds, configured_cwd)`, the folders a session there may launch in, in KubeCoder's order and its display form, relative to `/work` under it, and where a session given no folder launches; the controller reads it itself in every status, with no call to the worker, `404 not-found` for an environment it does not have |
 | `read_log(env_id, name, head=None, tail=None)` | `GET /environments/<id>/sessions/headless/<name>/log`: the condensed log's lines |
 | `open_response_stream(env_id, name, offset, wait_ms=None)` | `GET /environments/<id>/sessions/headless/<name>/response?format=raw&offset=<n>` |
-| `open_fleet_stream()` | `GET /stream` |
 | `probe()` | `GET /readyz`, `200`: the gate's probe (below), with a 2 s timeout |
 
 **The box.** A headless create is boxed when it sets `sandbox` true, `sandbox_read_only_cwd`, or a
@@ -155,7 +176,7 @@ iteration ends without raising.
   REST calls, `get_environment`, the starts and stops and `list_sessions` among them, keep their
   strict models. The other channels' frames are not Pilot's and are skipped unread.
 
-**Readiness.** The client registers the `controller` check, not critical, on the controller's own
+**Readiness.** The transport registers the `controller` check, not critical, on the controller's own
 `/readyz`, with a 2 s timeout. That route asks for no bearer, so the check shows that the
 controller answers, not that the credential works; the fleet stream's connect shows that. The check
 turns no outage on.
@@ -192,132 +213,136 @@ told after its commit.
 
 ## The fleet stream
 
-`FleetConsumer` (`backend/app/services/fleet_consumer.py`) is the job `fleet`, its one loop started
-by its reconcile at STARTUP. On every connect it opens `/stream`, then lists the environments,
-applies the list, and then the frames in order: the state channel opens with no snapshot, and a list
-applied after a `gone` frame would bring the departed environment back. A drop raises, and the
-supervisor connects again with backoff, from 1 s doubling to 30 s. A failure to open or a drop
-turns the outage on and holds it on; a connect's list applied turns it off.
+`FleetConsumer` (`fleet_consumer.py`) is the job `fleet`, its one loop started by its reconcile at
+STARTUP. On every connect it opens `/stream`, then lists the environments, applies the list, and
+then the frames in order: the state channel opens with no snapshot, and a list applied after a
+`gone` frame would bring the departed environment back. A drop raises, and the supervisor connects
+again with backoff, from 1 s doubling to 30 s. A failure to open or a drop turns the outage on and
+holds it on; a connect's list applied turns it off.
 
 It hands each `usage` frame, the connect's first among them, to `UsageService.receive`
-([`usage.md`](usage.md)). It keeps the Environment rows Pilot has current, and creates none. A
-report sets `name` (the environment id while the controller has none), `repo` (the environment's own
-repository, never one of the extras it declares), `last_state` (the controller's `status`),
-`last_seen_at` (when Pilot applied it) and `exempt`. A `gone` frame sets `last_state` `gone` alone,
-as does a connect's list for a row it neither describes nor names as unprojectable. In memory it
-keeps each environment's latest state and session set, `environment(env_id)` and `sessions(env_id)`,
-each None while the stream is down and for an environment it has not reported; a value Pilot does
-not know in a closed set the stream parses, an environment's status, a session's state or mode, a
-usage window's code, is logged and never fails the stream, its connect or the outage: such an
-environment's row takes the controller's word as its `last_state` and is not marked gone, so no
-start takes it (below), and `environment(env_id)` gives none for it (`Environment <id> is in a
-status Pilot does not know: <status>`); such a session stays in its set as reported, the watchdog
-reading only its name and `working` (`Session <name> of environment <id> is in a state or a mode
-Pilot does not know: <state>, <mode>`); such a window is left out of the reading
-([`usage.md`](usage.md)); the relays' watchdog reads them ([`sessions.md`](sessions.md)). It writes
-no Session, and nothing of the claim (below). A listener, `subscribe(listener)`, hears each list,
-its environments in a status Pilot knows, and each environment's frame, the environment or None
-where it left or is in a status Pilot does not know, once applied, in the loop's thread: the fleet
-view the browser reads is one ([`environments.md`](environments.md)), and `EnvironmentStops`, which
-hands a Session between its turns whose environment stopped or went to its use, another
-([`sessions.md`](sessions.md#an-environment-restarted-or-stopped-under-the-turn)).
+([`usage.md`](usage.md)), and each list, once its rows have it, to `EnvironmentCopies.listed`
+([`agents.md`](agents.md#the-copy-of-an-environment)). **It keeps a row of every environment of the
+fleet**, `agents.environments` ([`record.md`](record.md)), and makes it at the first report of one,
+whether Pilot ever touched the environment or not. A report sets `name` (the environment id while the
+controller has none), `repo` (the environment's own repository, never one of the extras it declares),
+`last_state` (the controller's `status`), `last_seen_at` (when Pilot applied it) and `exempt`. A
+`gone` frame sets `last_state` `gone` alone, as does a connect's list for a row it neither describes
+nor names as unprojectable. Where the name, the repository or the state changed, [an
+event](agents.md#its-events) tells of it. It writes nothing of the claim (below).
+
+In memory it keeps each environment's latest state and session set, `environment(env_id)` and
+`sessions(env_id)`, each None while the stream is down and for an environment it has not reported.
+Of these the relays' watchdog reads an environment's status, its pod's restart count and its
+sessions' names and `working`, by `Agents.last_said` ([`sessions.md`](sessions.md)).
+
+**A value Pilot does not know** in a closed set the stream parses is logged and never fails the
+stream, its connect or the outage:
+
+- an environment's status: its row takes the controller's word as its `last_state` and is not marked
+  gone, so no start takes it (below), and `environment(env_id)` gives none for it (`Environment <id>
+  is in a status Pilot does not know: <status>`);
+- a session's state or mode: it stays in its set as reported (`Session <name> of environment <id> is
+  in a state or a mode Pilot does not know: <state>, <mode>`);
+- a usage window's code: it is left out of the reading ([`usage.md`](usage.md)).
+
+A listener, `subscribe(listener)`, hears each list, its environments in a status Pilot knows, and
+each environment's frame, the environment or None where it left or is in a status Pilot does not
+know, once applied, in the loop's thread. The fleet view the browser reads is one
+([`environments.md`](environments.md)).
 
 The gauge `pilot_fleet_stream_connected` is 1 while the stream is open, and each connect logs
 `Fleet stream connected; <n> environments listed`.
 
 ## Environments on demand
 
-Pilot's environments are worked by five modules in `backend/app/services/`: the core,
-`EnvironmentService` (`environment_service.py`), which every use shares, the managed create, the
-claim, the start, the settle, the reset and the restart, and the claim's deadline; the pool,
-`EnvironmentPool` (`environment_pool.py`), and the store, `EnvironmentStore`
-(`environment_store.py`), each a use of Pilot's own ([below](#pilots-own-environments));
-`environment_free.py`, which of the pool's are free, the order a start takes them in, and which
-environment a start that waits will take ([below](#kept-up-for-a-held-start)); and the room made at
-the node's cap, `EnvironmentRoom` (`environment_room.py`, [below](#room-made-at-the-nodes-cap)).
-The upkeep sweep stops them ([below](#the-upkeep-sweep)). The start for a person
-([below](#the-start-for-a-person)) is the core's too, for a use of its own.
+Agents' side works the environments in these modules:
+
+- the core, `EnvironmentService` (`environment_service.py`), which every use shares: the managed
+  create, the claim, the start, the settle, the reset and the restart, and the claim's deadline;
+- the pool, `EnvironmentPool` (`environment_pool.py`, [below](#the-pool));
+- a start under a lease, `LeaseStarts` (`lease_starts.py`, [`leases.md`](leases.md#a-start)), and what
+  an app does with an environment that it runs itself, `LeaseActs` (`lease_acts.py`,
+  [`leases.md`](leases.md#an-environment-that-an-app-runs-itself)), which the store's update goes by;
+- the start for a person, `PersonStart` ([below](#the-start-for-a-person)), for a use of its own;
+- the room made at the node's cap, `EnvironmentRoom` (`environment_room.py`,
+  [below](#room-made-at-the-nodes-cap)), and the upkeep sweep that stops them
+  ([below](#the-upkeep-sweep));
+- `lease_rules.py`, by which all of them read the leases: which environments are free, the order in
+  which they are given, and which may be stopped ([`leases.md`](leases.md#what-a-strength-allows)).
 
 **A use of the core.** The core's create, start, reset and settle decide nothing of their own: each
 takes the use its caller brings, a `StartUse`, which records a bring-up the call scheduled
 (`scheduled(env_id)`, on a start's or a reset's `202` alone, before the wait), records the
 environment the wait found whatever its status (`settled(env_id, environment)`, before any failure
 is raised), keeps environments from the room made at the node's cap (`keeps(db, environment,
-read_at)`, beyond what every room passes over), names the Session a create makes an environment for,
+read_at)`, beyond what every room passes over), names the lease a create makes an environment for,
 its take having found none (`creating_for`, none for any other bring-up), and words the failure:
 `refused` and `reset_refused` at the node's cap once room has been tried, `stop_failed` for a
 reset's stop that came to rest otherwise, and `failed` for a bring-up that came to rest `error`,
 `stopped` or `deleting`, each returning the exception the core raises. A wait that ran out
 (`ExternalServiceException`), any other refusal (`ControllerProblem`), a create's refusal and
 `ControllerUnreachable` are the controller's failure whatever the use. `ClaimedStart` is the use of
-Pilot's own work, a work item's start, the pool's create and the store's update, each constructing
-its own: its `scheduled` takes the claim (`take_claim`), its `settled` checks it against the pod the
-wait found (`check_claim`), its room keeps nothing beyond every room's, and its failure is
-`EnvironmentStartFailed`, in the words below. The restart takes no use: it is the store's update's
-alone, and checks the claim itself.
+Pilot's own work, a start under a lease, the pool's create and the acts of an app on an environment
+that it runs itself, the store's update's, each constructing its own: its `scheduled` takes the claim
+(`take_claim`), its `settled` checks it against the pod the wait found (`check_claim`), its room keeps
+nothing beyond every room's, and its failure is `EnvironmentStartFailed`, in the words below. The
+restart takes no use: it is the store's update's alone, and checks the claim itself.
 
 Pilot stops what it started, under its claim, at the claim's stop; outside its claim it stops the
 store at its update, whose reset stops it first ([`store-update.md`](store-update.md)), an idle
 environment nobody holds (the idle stop), and one to make room at the node's cap. The claim is
-`server_started_at`, set when Pilot's own start, create or reset scheduled the bring-up, and
-`started_pod_at`, the `pod.startedAt` that bring-up settled on. On an environment Pilot did not
+`server_started_at`, set when Pilot's own start, create or reset scheduled the bring-up, and already
+as one of the pool's is given to a lease that it is then reset for, and `started_pod_at`, the
+`pod.startedAt` that bring-up settled on, none until then. On an environment Pilot did not
 create, the claim holds only the pod its start brought up, and the claim's stop stops one only while
 it still runs that pod; on one of Pilot's own every pod is Pilot's, and the claim holds whatever pod
 runs there. The claim ends with its deadline: `end_claim` clears `server_started_at`,
 `started_pod_at` and `stop_due_at` together.
 
-- `ensure_environment(db, env_id)` makes the Environment row from the controller's own report on
-  Pilot's first touch of the environment, in the caller's transaction. A row a report has reached
-  is left as it is, and the controller is not asked. A row no report has reached, with no
-  `last_seen_at`, takes the report as a missing one would (D260): a transcript's publication or a
-  conversation's opening wrote it, named by its id and not exempt
-  ([`collection.md`](collection.md#a-publication), [`conversations.md`](conversations.md)).
-  `start` makes its row through it, the sync's gate, a brain session's start and the
-  store's update the store's ([`sync.md`](sync.md), [`chats.md`](chats.md)), and the MCP surface `pilot-store`'s copy of
-  outside material its source's ([`mcp.md`](mcp.md)). `ensure_reported(db, env_id)`, which a placement by
-  name calls, asks the controller whether Pilot has the row or not, and writes the report the same
-  way, into a missing row or one no report has reached; it locks no row a report has reached. The
-  controller's `404` raises `ControllerProblem` `not-found`.
+- `ensure_environment(db, env_id)` makes the environment's row from the controller's own report where
+  Agents has none of it yet. The controller's `404` raises `ControllerProblem` `not-found`. Which
+  environments the rest of the app has a copy of, and when it asks for one, is
+  [`agents.md`](agents.md#the-copy-of-an-environment)'s.
 - `CallerEnvironmentService.name(env_id)` (`backend/app/services/caller_environment_service.py`)
   names the environment a call to `pilot-projects` came from, for its draft's brief
-  ([`projects.md`](projects.md)): its Environment row's name, else the name the controller reports,
-  else the id itself, for an environment neither knows, one the controller reports without a name,
-  and any while no controller is configured or the controller does not answer. It writes no row, and
-  no call is refused for where it came from. A conversation's opening writes one
-  ([`conversations.md`](conversations.md)): `reported(env_id)` asks the controller, before any lock,
-  for an environment Pilot has no row of, and `row(env_id, report)` writes the row from the report,
-  else named by its id, and leaves one that exists as it is; the fleet stream keeps it current. A
-  placement by name writes its environment's row from the controller's report alone, and refuses
-  one the controller does not have ([`sessions.md`](sessions.md)).
-- `create(repo, name, use) -> ControllerEnvironment` creates an environment of Pilot's own from `repo`,
-  `owner/Name`, named `name` exactly or with no name, a managed one of Pilot's client, without
-  `wait`: its answer, `provisioning`, carries its env id before its bring-up ends in a running pod.
-  A `409 name-conflict`, the fleet holding the name, is raised as it came; the pool's create
-  labels a name the fleet holds (below). `record_created(db, created, repo, use)` writes its row,
-  Pilot's own of that use, its claim taken from the create's `202`, its pod unknown until its
-  bring-up settles (`Created environment <id> from <repo>, <use>`). A create whose answer was lost
-  before its row costs an environment no rule deletes, listed under Pilot's client at the
-  controller.
+  ([`projects.md`](projects.md)): by its copy, else as the controller reports it, else the id itself,
+  for an environment neither knows, one the controller reports without a name, and any while no
+  controller is configured or none answers. It writes no row, and no call is refused for where it came
+  from. A conversation's opening writes one ([`conversations.md`](conversations.md)): `reported(env_id)`
+  asks Agents, before any lock, for an environment there is no copy of, and `row(env_id, answer)` makes
+  the copy by the answer, else named by its id, and leaves one that exists as it is. A placement by name
+  asks for its environment in any case, and refuses one the controller does not have
+  ([`sessions.md`](sessions.md)).
+- `create(repo, name, use) -> ControllerEnvironment` creates an environment of Pilot's own from
+  `repo`, `owner/Name`, named `name` exactly or with no name, a managed one of Pilot's client,
+  without `wait`: its answer, `provisioning`, carries its env id before its bring-up ends in a
+  running pod. A `409 name-conflict`, the fleet holding the name, is raised as it came; the pool's
+  create labels a name the fleet holds (below). `record_created(db, created, repo, pooled=…)` writes
+  its row, Pilot's own, the pool's where `pooled`, its claim taken from the create's `202`, its pod
+  unknown until its bring-up settles. The fleet's stream can have told of it first, and what it said
+  is newer and stays. A create whose answer was lost before its row costs an environment no rule
+  deletes, listed under Pilot's client at the controller.
 - `start(env_id, use) -> ControllerEnvironment` brings the environment up and waits until it
   settles; what follows is `ClaimedStart`'s. The `start` goes without `wait`, since only then does
   its answer say whether this call scheduled the bring-up: on `202` it commits `server_started_at`,
   `started_pod_at` none until it settles (`Started environment <id>`); on `200` it sets nothing
-  (`Environment <id> was running already`). Then `settle(env_id, use)`, the single `GET` with `wait=settled`, held up to an hour, whose
-  pod settles the claim: a claim with no pod yet takes the settled one, the `202`'s, or that of a
-  bring-up cut between its `202` and its settle and run again; one with no pod yet ends where the
-  environment came to rest (`running`, `error`, `stopped`, `deleting`) with no pod of known start;
-  a claim on another pod ends on an environment Pilot did not create, and takes the pod it reads on
-  one of Pilot's own. A wait run out before a pod leaves the claim without one. Then it arms the
-  shutdown timer (below). A `running` environment is returned; `409 admission-blocked` once the
-  room made at the node's cap has not sufficed, or one that settled `error`, `stopped` or
-  `deleting`, raises `EnvironmentStartFailed`; one still settling when the wait ran out raises
-  `ExternalServiceException`; a call the controller does not answer raises
-  `ControllerUnreachable`. Each of its writes is a transaction of its own. It is safe to repeat: a
-  start resumed from its rows calls it as it is. A brain session's start calls it on the store,
-  which the claim's stop never stops, so the store is started on demand.
+  (`Environment <id> was running already`). Then `settle(env_id, use)`, the single `GET` with
+  `wait=settled`, held up to an hour, whose pod settles the claim: a claim with no pod yet takes the
+  settled one, the `202`'s, or that of a bring-up cut between its `202` and its settle and run
+  again; one with no pod yet ends where the environment came to rest (`running`, `error`, `stopped`,
+  `deleting`) with no pod of known start; a claim on another pod ends on an environment Pilot did
+  not create, and takes the pod it reads on one of Pilot's own. A wait run out before a pod leaves
+  the claim without one. Then it arms the shutdown timer (below), unless a lease keeps the
+  environment running. A `running` environment is returned; `409 admission-blocked` once the room
+  made at the node's cap has not sufficed, or one that settled `error`, `stopped` or `deleting`,
+  raises `EnvironmentStartFailed`; one still settling when the wait ran out raises
+  `ExternalServiceException`; a call the controller does not answer raises `ControllerUnreachable`.
+  Each of its writes is a transaction of its own. It is safe to repeat. A brain session's start has
+  it called on the store, which its own lease keeps running, so the store is started on demand.
 - `reset(env_id, use)` brings an environment up in a tree made anew: one of the pool's for a start on a
   new conversation, and the store at its update ([`store-update.md`](store-update.md)). The one
-  environment Pilot did not create that it resets is the store `STORE_ENVIRONMENT_ID` names while
+  environment Pilot did not create that this resets is the store `STORE_ENVIRONMENT_ID` names while
   the record names none. The controller resets a `stopped` environment only, and its stop takes no
   `wait`: the stop goes first, whatever the row says, answered `200` when it is stopped already,
   and a `202`'s settle is awaited; one settled other than `stopped` raises
@@ -337,28 +362,29 @@ runs there. The claim ends with its deadline: `end_claim` clears `server_started
   (`Restarted environment <id>`). It asks for no room at the node's cap: KubeCoder admits the
   restart of an environment exempt from the cap, as the store is.
 
-**The shutdown timer.** `stop_due_at` is the deadline at which the claim's stop stops an environment
-Pilot started.
+Only Agents' side writes the claim.
 
-- `arm_shutdown_timer(db, env_id)` sets it to now plus `ENVIRONMENT_STOP_AFTER_SECONDS`, renewing
-  one already set, when the environment is the claim's stop's (`claim_stoppable`):
-  `server_started_at` set, neither the store nor the one a create replaced, and no Session `running`
-  or `starting` there. KubeCoder's exemption from the node's cap is not read: Pilot stops what it
-  started whatever that flag says. It reads the Sessions under the Environment row's lock, so of two
-  Sessions whose turns end at once, the later call arms it. It runs after a bring-up's wait has
-  answered, whatever the environment settled to, and after a turn's end commits
-  ([`sessions.md`](sessions.md)).
-- `arm_unarmed(db, env_id)` arms it the same way where it has no deadline, and leaves one it has
-  standing: when a session start fails, when a Session there is stopped, and when a pause or a usage
-  halt comes to hold a start there ([below](#kept-up-for-a-held-start)).
-- `clear_shutdown_timer(db, env_id)` clears it, under the same lock, in the transaction that makes
-  a Session there `running` or `starting`.
+### The shutdown timer
 
-Only the core writes the claim.
+`stop_due_at` is the deadline at which the claim's stop stops an environment Pilot started, its claim
+on it: `ENVIRONMENT_STOP_AFTER_SECONDS` after the moment it was armed. One that a lease keeps running
+has none. It is set:
+
+- **as the last lease goes that keeps the environment running**, or comes to be weaker, in the
+  transaction that takes the list ([`leases.md`](leases.md#the-list)): at a turn's end, a stop, a failed
+  start, and where a pause or a usage halt comes to hold a start there. So an environment in which a
+  start waited, and was then paused, stopped or withdrawn, has its whole time from that moment;
+- **where a list changes a lease on one that has no deadline**, and nothing keeps it running;
+- **at a bring-up's settle**, whatever the environment settled to, while no lease keeps it running;
+- **by the upkeep sweep**, where it has none (below).
+
+It is cleared as a lease comes that keeps the environment running. KubeCoder's exemption from the node's
+cap is not read: Pilot stops what it started whatever that flag says. The rest of the app neither sets
+nor clears it.
 
 ## The start for a person
 
-`PersonStart` (`backend/app/services/environment_person_start.py`), the container's
+`PersonStart` (`environment_person_start.py`), the container's
 `environment_person_start`, starts any environment of the fleet for a person, the operator's and the
 managed ones alike: a new chat's pick of a folder on the environment picker and the Environments
 popup's Start and Retry ([`environments.md`](environments.md), [`chat-screen.md`](chat-screen.md#a-new-chat)),
@@ -367,8 +393,9 @@ pick began among them, a failure the controller did not answer holding the run a
 outage rather than failing it ([`standalone-chats.md`](standalone-chats.md#chats-use)). It is the
 core's start for a use of its own, `ForPerson`,
 and it takes no claim: it sets none of `server_started_at`, `started_pod_at` and `stop_due_at`, so
-the claim's stop never stops what it started, and it takes no slot of the gate's
-([`sessions.md`](sessions.md)).
+the claim's stop never stops what it started. It takes no lease, and no slot of the gate's
+([`sessions.md`](sessions.md)). The rest of the app asks for one by `start_for_person` and
+`bring_up_for_person` ([`agents.md`](agents.md#the-calls)).
 
 - **One start per environment** is under way in the process at a time, the process's memory: an
   ask meanwhile joins it, and every asker learns the same end. The start runs on a daemon thread of
@@ -381,16 +408,15 @@ the claim's stop never stops what it started, and it takes no slot of the gate's
   already: its start for a person waits on it`).
 - **Each ask counts as use**, a join's included: it stamps the Environment row's
   `started_for_person_at` with its moment ([`record.md`](record.md)), whether the environment was
-  stopped or found running, in a session of its own committed before the start goes on, the row made
-  on Pilot's first touch (`ensure_environment`). The idle stop and the room made at the node's cap
-  count it (below). While the outage holds, an ask that would start anew fails at once, before any
-  stamp; a start under way is joined even then.
+  stopped or found running, in a session of its own committed before the start goes on. The idle
+  stop and the room made at the node's cap count it (below). While the outage holds, an ask that
+  would start anew fails at once, before any stamp; a start under way is joined even then.
 - **KubeCoder accepts the start** at the core's `202`, or as the first read finds the environment
   coming up; one found running, a `200`, ends at once with the environment running. The end is the
   settled wait's: an environment that comes up is waited on until its setup has finished.
 - **Its room** at the node's cap is every room's, and also passes over an environment a person is
-  in now (`in_use_now`) and one a Session of Pilot's holds, `running`, `starting` or `held` there
-  (`holding_there`), in both of the room's branches.
+  in now (`in_use_now`) and one that a lease keeps from others (`kept_from_others`), as work that runs
+  there and a held start have it, in both of the room's branches.
 - **A failure** (`PersonStartFailed`: `reason`, `status`, where the environment came to rest, and
   `problem`, the controller's refusal) is worded as the controller's: one that settles in error, the
   title of its newest error issue, the last of the list's errors; a refusal, at the node's cap once
@@ -404,21 +430,21 @@ the claim's stop never stops what it started, and it takes no slot of the gate's
 `start(env_id)` returns the `StartUnderWay`, whose `accepted(timeout)` waits for KubeCoder's
 acceptance and `ended(timeout)` for the end, the environment `running`, each raising the failure; a
 start that failed at the ask, while the outage holds or for an environment the controller does not
-have, has ended already. `ask(env_id)`, the route's ([`environments.md`](environments.md#the-routes)),
-waits for the acceptance up to `ACCEPTANCE_WAIT_SECONDS`, 10 s, and answers the start as it stands,
-`running`, `failed`, `accepted` or `waiting`. Every start's end is told to every person's
-connections as `environment_start_ended`, before its askers learn it, since the popup's Start
-waits on it longer than a request is held; a folder's pick waits on nothing of it.
+have, has ended already. `ask(env_id)`, the route's
+([`environments.md`](environments.md#the-routes)), waits for the acceptance up to
+`ACCEPTANCE_WAIT_SECONDS`, 10 s, and answers the start as it stands, `running`, `failed`, `accepted`
+or `waiting`. Every start's end is handed to whom `PersonStart` was given for it, before its askers
+learn it: every person's connections are told `environment_start_ended` (`EnvironmentPages`), since
+the popup's Start waits on it longer than a request is held; a folder's pick waits on nothing of it.
 
 ## The upkeep sweep
 
-`EnvironmentUpkeep` (`backend/app/services/environment_upkeep.py`), the container's
-`environment_upkeep`, is one timer, `environment-upkeep`, over the environments Pilot may stop, a
-rule per kind:
+`EnvironmentUpkeep` (`environment_upkeep.py`), the container's `environment_upkeep`, is one timer,
+`environment-upkeep`, over the environments Pilot may stop, a rule per kind:
 
 | Kind | Rule |
 |---|---|
-| the store | never stopped; restarted when its images drift, `store-refresh`, every hour ([`store-update.md`](store-update.md#the-stores-refresh)) |
+| kept running by a lease, as the store is | never stopped ([`leases.md`](leases.md#what-a-strength-allows)) |
 | under Pilot's claim: the pool's, and one a placement by name started ([`sessions.md`](sessions.md)), exempt or not | the claim's stop, `claim-stop`, every round |
 | any other managed by another client, or exempt | never touched |
 | any other running one Pilot does not hold | the idle stop, `idle-stop`, every 5 minutes, while `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` is set |
@@ -426,7 +452,7 @@ rule per kind:
 A rule registers itself on the sweep when it is built, before STARTUP,
 `register_rule(name, run, every=None)`: run at the sweep's first round, then once `every` has
 passed, on a clock that only moves forward, or at every round without it. A round runs the rules
-that are due in their registration order, `claim-stop`, `idle-stop`, `store-refresh`, each on the
+that are due in their registration order, `claim-stop`, then `idle-stop`, each on the
 timer's database session, committed after it. A rule that raises is rolled back, logged (`Upkeep
 rule <name> raised`) and counted, and the rules after it still run: a claim's stop the controller
 refuses raises at every round until the environment is gone, and would otherwise starve every rule
@@ -434,121 +460,105 @@ after it. `pilot_environment_upkeep_rule_runs_total{rule, outcome}` counts each 
 or `error`.
 
 **The claim's stop**, `ClaimStop` (`environment_claim_stop.py`), goes over the overdue rows in order
-of their deadlines. One a held start will take ([below](#kept-up-for-a-held-start)) is left, still
-overdue, for the first round nothing waits for it, read before any lock, since a start's take passes
-over a locked row. Any other is taken `FOR UPDATE SKIP LOCKED`, so a row another transaction
-holds is skipped, and checked again: still overdue, the claim's stop's (`claim_stoppable`), and
-awaited by no held start. On an environment Pilot did not create, a claim with no pod yet is kept
-while a Session `held` there waits to go on, whatever holds it, since nothing tells whose bring-up
-runs there, and otherwise ends with no stop and no call (`Environment <id> has no pod of Pilot's
-start: its claim, due <iso>, ends with no stop`). Of any other it reads the environment afresh, with
-no wait: a `404` clears the deadline (`Environment <id> is gone: its shutdown, due <iso>, is
-cleared`); on one Pilot did not create, a pod gone, another's or with no `startedAt` is left running
-(`Environment <id> no longer runs the pod Pilot's start brought up: its claim, due <iso>, ends with
-no stop`); one someone is in now is left overdue, its claim kept, for a later round (`in_use_now`:
-its last use reads within 60 s of the read, a window, an SSH session or a Claude turn there making
-it the read's own instant, the margin taking in the second's truncation and the two clocks' skew);
-any other is stopped, one of Pilot's own whatever pod runs there (`Stopped environment <id>, due
-<iso>`; a `404` on the stop, `Environment <id> is gone: …`). Each of these but the wait ends the
-claim, one commit per row. A refused stop, or a read that fails but for a `404`, raises, and the
-rows after it wait for the next round. Then it arms every environment Pilot started that has no
-deadline and where no Session is `running` or `starting`, as `arm_shutdown_timer` arms one, so an
-arm a restart lost is made within a round (`Armed the shutdown of environment <id>, due <iso>`). The
-rule reads the Sessions as committed.
+of their deadlines. One that a lease waits for
+([`leases.md`](leases.md#kept-up-for-a-lease-that-waits)) is left, still overdue, for the first
+round nothing waits for it, read before any lock, since a start's take passes over a locked row. Any
+other is taken `FOR UPDATE SKIP LOCKED`, so a row another transaction holds is skipped, and checked
+again: still overdue, under Pilot's claim with no lease that keeps it running (`claim_stoppable`),
+and with none that waits for it. On an environment Pilot did not create, a claim with no pod yet is
+kept while a start is held there by a pause or a halt (`kept_idle`), since nothing tells whose
+bring-up runs there, and otherwise ends with no stop and no call (`Environment <id> has no pod of
+Pilot's start: its claim, due <iso>, ends with no stop`). Of any other it reads the environment
+afresh, with no wait: a `404` clears the deadline (`Environment <id> is gone: its shutdown, due
+<iso>, is cleared`); on one Pilot did not create, a pod gone, another's or with no `startedAt` is
+left running (`Environment <id> no longer runs the pod Pilot's start brought up: its claim, due
+<iso>, ends with no stop`); one someone is in now is left overdue, its claim kept, for a later round
+(`in_use_now`: its last use reads within 60 s of the read, a window, an SSH session or a Claude turn
+there making it the read's own instant, the margin taking in the second's truncation and the two
+clocks' skew); any other is stopped, one of Pilot's own whatever pod runs there (`Stopped
+environment <id>, due <iso>`; a `404` on the stop, `Environment <id> is gone: …`). Each of these but
+the wait ends the claim, one commit per row. A refused stop, or a read that fails but for a `404`,
+raises, and the rows after it wait for the next round. Then it arms every environment Pilot started
+that has no deadline and that no lease keeps running, as one is that no lease ever had (`Armed the
+shutdown of environment <id>, due <iso>`).
 
 **The idle stop**, `IdleStop` (`environment_idle_stop.py`), is registered only while
 `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` is set; unset, the backend's start logs `The idle stop is off:
 ENVIRONMENT_IDLE_STOP_AFTER_SECONDS is unset`. Every 5 minutes it reads the fleet's list, whose last
 use is as of the read. An environment's **last use** is the later of KubeCoder's last use and
 Pilot's latest start of it for a person ([above](#the-start-for-a-person)), of the two that are
-known (`last_use`), none with neither. Of each environment `running` there, not exempt, neither the
-store nor the one a create replaced, whose last use is known and at least the threshold old, and
-whose pod's start, where the list gives one, is the threshold old too, it stops the one in its
-reach: Pilot does not hold it (`pilot_holds`: no claim of Pilot's there, and no Session `running`,
-`starting` or `held` there, read under its row's lock where Pilot has a row, a row another
-transaction holds counting as held), and no other client manages it, its `managedBy` null or its row
-one of Pilot's own. One of Pilot's own that another client starts again once the claim's stop has
-stopped it takes no claim, so the shutdown timer is never armed on it: it is in the idle stop's
-reach, and stopped once it has stood unused for the threshold (D322). It leaves an exempt one
-running, Pilot's own among them: the flag goes unread only on an environment Pilot started itself
-(D363). KubeCoder records no use at a start, so the pod's start counts with its last use (D323): an
-environment last used days ago that someone starts outside Pilot, from KubeCoder's UI, `kc`, the
-fleet tools or a KubeCoder timer's run, stands the threshold from its start before the idle stop
-reaches it, where it would otherwise be stopped at the next round, before anyone is in it. A new pod
-delays the stop the same way; a container's restart in the same pod moves nothing. The room made at
-the node's cap orders by the same last use, the pod's start left out. The start for a person is read
-once for the round, and again just before the stop, from the row `pilot_holds` has locked, or afresh
-where Pilot had no row, so that only a committed start made meanwhile keeps the environment. Just
+known (`last_use`), none with neither. Of each environment `running` there, not exempt, whose last
+use is known and at least the threshold old, and whose pod's start, where the list gives one, is the
+threshold old too, it stops the one in its reach: Pilot does not hold it (`pilot_holds`: no claim of
+Pilot's there, and no lease that keeps it from others, `kept_running` or `kept_idle`, read under its
+row's lock, a row another transaction holds counting as held), and no other client manages it, its
+`managedBy` null or its row one of Pilot's own. One of Pilot's own that another client starts again
+once the claim's stop has stopped it takes no claim, so the shutdown timer is never armed on it: it
+is in the idle stop's reach, and stopped once it has stood unused for the threshold (D322). It
+leaves an exempt one running, Pilot's own among them: the flag goes unread only on an environment
+Pilot started itself (D363). KubeCoder records no use at a start, so the pod's start counts with its
+last use (D323): an environment last used days ago that someone starts outside Pilot, from
+KubeCoder's UI, `kc`, the fleet tools or a KubeCoder timer's run, stands the threshold from its
+start before the idle stop reaches it, where it would otherwise be stopped at the next round, before
+anyone is in it. A new pod delays the stop the same way; a container's restart in the same pod moves
+nothing. The room made at the node's cap orders by the same last use, the pod's start left out. The
+start for a person is read once for the round, and again just before the stop, from the row
+`pilot_holds` has locked, so that a committed start made meanwhile keeps the environment. Just
 before the stop it reads the environment's sessions: one `working` leaves it running (`Environment
 <id> idle since <iso> is left running: <names> working`), and so does a read the controller refuses.
 Each stop is logged (`Stopped idle environment <id>, last used <iso>`; a `404`, `Environment <id> is
 gone before its idle stop`), counted in `pilot_environment_idle_stops_total`, and recorded nowhere.
 A refused stop but a `404`, or a controller that does not answer, ends the round, and the next reads
-the list afresh. An environment Pilot has no row of holds no Session of Pilot's, and is stopped with
-no lock.
+the list afresh. An environment that no report has reached yet has no row, and so no lease, and is
+stopped with no lock.
 
 ## Pilot's own environments
 
-An environment is Pilot's own while its row has a use, `use_code`, `pool` or `store`, which the
-server's create sets with `server_created_at` and `repo`, the repository it was made from, and
-which never changes ([`record.md`](record.md)). Every other report of the controller's, the fleet
-stream's or a first touch's, writes the environment's `repo` as it gives it, Pilot's own's
-included, so an environment Pilot did not create holds its repository too, from its first report
-on, and keeps it once gone. Pilot knows its own from its rows; the create also
-makes it a managed environment of Pilot's client at the controller, its `managedBy`, by which the
-controller's list filters. Each use is a module of its own, the core's create, start, reset and
-claim beneath both.
+An environment is Pilot's own once the server created it: its row has `server_created_at` and `repo`, the
+repository it was made from, and `pooled` says whether it was created for the pool. Both are set at the
+create, and `pooled` never changes ([`record.md`](record.md)). Every other report of the controller's
+writes the environment's `repo` as it gives it, Pilot's own's included, so an environment Pilot did not
+create holds its repository too, and keeps it once gone. Pilot knows its own from its rows; the create
+also makes it a managed environment of Pilot's client at the controller, its `managedBy`, by which the
+controller's list filters. Beside the pool's there is the store, which Agents' side creates and resets
+as the rest of the app asks it to, and doesn't tell from any other environment of Pilot's own.
 
 ### The pool
 
 `EnvironmentPool` (`environment_pool.py`), the container's `environment_pool`: the work
-environments the server creates from a repository for its work items, of use `pool`, placed by
+environments the server creates from a repository for its work items, `pooled`, placed by
 that repository ([`sessions.md`](sessions.md)). Pilot takes, renames and deletes only the pool's:
-never an operator's environment of the same repository, nor the store, whose use keeps it out of
-every rule below. An environment a work item was placed in by name, the pool's or not, its start
-starts where it is stopped and leaves as it stands, and while that work is under way no start
-takes it and the delete timer leaves it ([`sessions.md`](sessions.md)).
+never an operator's environment of the same repository, nor the store.
 
-**Free.** One of the pool's is free while it is neither `deleting` nor `gone`, no Session there is
-`running`, `starting` or `held`, nor an open work item's `stopped` or `failed`, nor `idle` an open
-work item owed its nudge, whose run goes on there ([`usage.md`](usage.md)), and no document a work
-item's run registered there is still open: the run's conversation goes on there once each is closed
-([`round-trip.md`](round-trip.md)), and the last close's continuation names the environment from its
-placement on, so it is never free between the two. A work item that shows Resume keeps its
-environment for as long as it does, with no expiry: nothing takes, resets or deletes it, its
-project's Archive included, since Bring back offers the Resume again (D042). A done work item's
-Session holds it no more, whatever its state: one closed for good ([`work.md`](work.md)), and one
-Finish closed, so that a finished project's stopped work items free theirs. The claim's stop still
-stops it, but for one a held start will take ([below](#kept-up-for-a-held-start)), and it holds no
-slot of the gate's ([`sessions.md`](sessions.md)). Freedom is derived wherever it is read
-(`environment_free.py`), the Environments popup's warnings reading the same rule
-([`environments.md`](environments.md)); no column holds it.
+**Free.** One of the pool's is free while no lease is on it, and it is neither `deleting` nor `gone`
+(`is_free`, `lease_rules.py`). Freedom is derived wherever it is read, under the row's lock where
+something is done by it, and no column holds it. What has a lease, and for how long, is in
+[`leases.md`](leases.md#what-has-a-lease): a work item that shows Resume keeps its environment for as
+long as it does, with no expiry, its project's Archive included, since Bring back offers the Resume
+again (D042), and so does a run with a document still open. A done work item holds it no more,
+whatever its Session's state: one closed for good ([`work.md`](work.md)), and one Finish closed, so
+that a finished project's stopped work items free theirs.
 
-- `take(db, repo)`, in the start's transaction, which commits before any controller call: of the
-  free environments of the repository that are `stopped`, `stopping`, or `running` under Pilot's
-  claim, the first in the take's order (`take_order`), one that runs before any other, so that the
-  start reuses its place on the node, then the most recently freed; its row locked `FOR UPDATE SKIP
-  LOCKED` and its freedom read again once locked, so of two starts the later sees the earlier's
-  Session there; its claim and its `delete_due_at` cleared, so that its rows say its bring-up is
-  still to make. One in `error`, `provisioning` or `starting`, or running outside Pilot's claim, is
-  passed over; with none left, the start creates one. `retake(db, env_id)` takes back the same way
-  the environment a start on a new conversation has already, its reset to make: a fresh-start
-  Resume's, that of a start a pause or a usage halt held, and that of one whose headless session is
-  gone. It leaves one `deleting` or `gone`, which the start lets go.
-- `create(repo, slug, session_id)` creates one for that Session's start through the core's create,
-  named `slug`, or on a `409 name-conflict` the first of `slug-2`, `slug-3`, … the fleet does not
-  hold, each refused create making its own room at the node's cap (below); `record_created(db,
-  created, repo)` writes its row, of use `pool` (`Created environment <id> from <repo>, pool`).
-  `stop_untaken(env_id)` stops one created for a start that moved on, its claim ended, while it is
-  still free under its row's lock (`Stopped environment <id>, which no Session took`). One a waiting
-  work item will take once it runs is left up, its claim standing for the shutdown timer
-  (`Environment <id> is left up for a waiting start`).
-- `name(env_id, slug)` renames a taken one after the taking project as the create names one, after
-  the take's commit, and sets the row's name from the answer. The name is the operator's reading
-  aid: nothing of Pilot's reads it, and the env chip shows the row as it stands, so that a finished
-  item's chip names the project now using that environment, or its id while it is free.
-- `reclaim(db, env_id)` claims one of the pool's that has no claim, for a start that stops, fails or
-  comes to be held by a pause or a usage halt before its reset, so that the claim's stop stops it.
+- `take(db, repo, lease_id)` gives a lease a free environment of the repository, in a transaction that
+  commits before any controller call: of those that are `stopped`, `stopping`, or `running` under
+  Pilot's claim, the first in the order in which they are given (`take_order`), one that runs before any
+  other, so that the start reuses its place on the node, then the most recently freed. Its row is locked
+  `FOR UPDATE SKIP LOCKED` and its freedom read again once locked, so of two starts the later sees the
+  earlier's lease there. It is claimed for the reset that is still to make, and its deadlines are
+  cleared. One in `error`, `provisioning` or `starting`, or running outside Pilot's claim, is passed
+  over; with none left, one is created.
+- `create(repo, slug, lease_id)` creates one for that lease through the core's create, named `slug`, or
+  on a `409 name-conflict` the first of `slug-2`, `slug-3`, … the fleet does not hold, each refused
+  create making its own room at the node's cap (below); `record_created(db, created, repo)` writes its
+  row (`Created environment <id> from <repo>, pool`), and in the same transaction the lease has it.
+  `stop_untaken(env_id)` stops one created for a start that moved on, its claim ended, while it is still
+  free under its row's lock (`Stopped environment <id>, which no Session took`). One that a lease waits
+  for is left up, its claim standing for the shutdown timer (`Environment <id> is left up for a waiting
+  start`).
+- `name(env_id, slug)` renames one that is to be reset after the taking project, as the create names
+  one, once the giving has committed, and sets the row's name from the answer. The name is the operator's
+  reading aid: nothing of Pilot's reads it, and the env chip shows the environment as it stands, so that a
+  finished item's chip names the project now using that environment, or its id while it is free.
 
 **The delete timer.** The timer `environment-delete` (`run_delete_timer`) takes each row `FOR
 UPDATE SKIP LOCKED`, a transaction each:
@@ -562,102 +572,65 @@ UPDATE SKIP LOCKED`, a transaction each:
   neither (`Environment <id> is free: its name cleared, its delete due <iso>`); a rename answered
   `404` marks the row `gone`.
 
-An environment is freed by this tick's reading alone: a Session that lets one go calls nothing.
+An environment is freed by this tick's reading alone: whoever lets one go calls nothing.
 
 ### The store
 
-`EnvironmentStore` (`environment_store.py`), the container's `environment_store`, says which
-environment the store is: the one the record names, the Environment of use `store` that is not
-`gone` (`recorded_store`; at most one, `ix_environments_store`), else the environment
-`STORE_ENVIRONMENT_ID` names, the hand-made store a stage ran before Pilot created its own; with
-neither, Pilot has no store. Every reader asks at its use and keeps nothing: a brain session's
-start ([`sessions.md`](sessions.md)), a job's or a chat's placing and a work item's grants, the
-sync's gate ([`sync.md`](sync.md)), the store's update and its refresh
-([`store-update.md`](store-update.md)). With no store, a brain session's start and the store's
-update's reset and restart refuse with "Pilot has no store environment", and so does a place that
+The store is the rest of the app's: which environment it is, its update and its refresh. Agents' side has
+no word for it. `EnvironmentStore` (`backend/app/services/environment_store.py`), the container's
+`environment_store`, says which environment the store is: **the one that the latest store's update of act
+`create` made, unless that is gone** (`recorded_store`), else the environment `STORE_ENVIRONMENT_ID`
+names, the hand-made store of a stage whose record names none; with neither, Pilot has no store. An
+update that has made no environment yet names no store, and leaves the one before it the store. Every
+reader asks at its use and keeps nothing: a brain session's start ([`sessions.md`](sessions.md)), a job's
+or a chat's placing and a work item's grants, the sync's gate ([`sync.md`](sync.md)), the store's update
+and its refresh ([`store-update.md`](store-update.md)). With no store, a brain session's start and the
+store's update's reset and restart refuse with "Pilot has no store environment", and so does a place that
 needs the store, a job's or a chat's.
 
 The store the record names is the environment `pilot-store`, created from `pvginkel/PilotProjects`
-by the store's update where the record names none, its row recorded of use `store` from the create's
-`202` ([`store-update.md`](store-update.md#the-switch)). The store it replaced, the one the setting
-names, is then never started, reset or stopped by the server again: `is_a_store` names both, no work
-item is placed by name in either ("it is the store's environment, where no work item runs"), the
-claim's stop neither arms nor stops either whatever its claim, and neither the idle stop nor the
-room made at the node's cap stops either. What keeps them off is that it is the store, never
-KubeCoder's exemption. The pool's rules key on the use `pool`, so the store is never taken, renamed,
-freed or deleted.
-
-## Kept up for a held start
-
-An environment a start of Pilot's that waits will take is stopped neither by the claim's stop nor to
-make room at the node's cap, so that the start reuses its place on the node (`awaited`,
-`environment_free.py`). It is:
-
-- the one a Session `held` is in, whatever its use;
-- for each work item placed by repository with no environment yet, one free environment of that
-  repository: the first in the take's order ([above](#the-pool)), as many as there are such work
-  items, whatever their projects. The work item is `held`, or `starting` from the gate's release to
-  its take. An environment `provisioning` or `starting` under Pilot's claim counts as the running one
-  it becomes.
-
-**What holds the start decides**, read as the kind of its Session's open Hold
-([`sessions.md`](sessions.md#the-holds)). A start that its project's pause or a usage halt holds keeps
-nothing up (`KEEPS_NOTHING_UP`, `holds.py`): either can last for days, and a full node needs the place
-for work that can run (D362). Under any other reason, a slot, the outage, a store's update, the
-project's queue or the other run on its conversation, the environment stays up.
-
-- **A pause or a halt comes to hold it**: its environment goes under the shutdown timer, armed where
-  it has no deadline, one whose reset was still to make claimed first.
-- **It no longer does**, the start going on or waiting for another reason: a start on a new
-  conversation with no headless session yet takes its environment back, its claim cleared, so that the
-  reset is made again, whether it was made before or not; one `deleting` or `gone` it lets go. A
-  start that continues a conversation, one placed by name and one in the store keep theirs as it
-  stands, started again where it was stopped.
-
-The environment's deadline stands while a start waits, and can pass meanwhile: the stop is then due
-at the first round nothing waits for it, as once the held start is stopped or withdrawn. A start
-that is creating an environment, its take having found none, has no free one kept for it, from its
-own create's room or another's: the room knows it for the length of the create, in the process's
-memory, so another process's room keeps one for it.
-
-The idle stop, and the room a person's start makes, pass over an environment with a Session `held`
-there whatever holds it, a pause or a halt included.
+by the store's update where the record names none ([`store-update.md`](store-update.md#the-switch)). The
+store it replaced, the one the setting names, is then never started, reset or stopped by the server
+again. No work item is placed by name in either, `is_a_store` naming both ("it is the store's environment,
+where no work item runs"). What keeps both up is [their lease](leases.md#what-has-a-lease), which is never
+released, the setting's there from the app's first list on, and not KubeCoder's exemption: neither the claim's stop, the idle stop nor
+the room made at the node's cap stops them. Neither is the pool's, so they are never taken, renamed, freed
+or deleted.
 
 ## Room made at the node's cap
 
-`EnvironmentRoom.admitted(bring_up, use)` (`backend/app/services/environment_room.py`, the
-container's `environment_room`) wraps the core's controller call in its create, its start and its
-reset, so that every caller has it: a work item's start, the pool's create, the store's create at its
-update, and the start for a person. On KubeCoder's
-`409 admission-blocked` it stops one environment, waits until that one reads `stopped`, its pod gone
-and its slot with it (a settled `GET` where the stop answered `stopping`), and makes the call once
-more. Nothing to stop (`Nothing to stop to make room at the node's cap`), a stop that came to rest
-otherwise (a warning, `… the refused bring-up is not made again`), or a second refusal leaves the
-refusal as it came, which a start or a reset raises in its use's words: `EnvironmentStartFailed`
-for Pilot's own, a work item's failed start ([`sessions.md`](sessions.md)), and the refusal's title
-for a person's ([above](#the-start-for-a-person)); a create raises the raw `ControllerProblem`, the
-store's update's error. The hook sits at the controller call, so a retry redoes neither a start's claim nor a reset's
-stop. The restart asks for none: the store it restarts is exempt.
+`EnvironmentRoom.admitted(bring_up, use)` (`environment_room.py`, the container's
+`environment_room`) wraps the core's controller call in its create, its start and its reset, so that
+every caller has it: a work item's start, the pool's create, the store's create at its update, and
+the start for a person. On KubeCoder's `409 admission-blocked` it stops one environment, waits until
+that one reads `stopped`, its pod gone and its slot with it (a settled `GET` where the stop answered
+`stopping`), and makes the call once more. Nothing to stop (`Nothing to stop to make room at the
+node's cap`), a stop that came to rest otherwise (a warning, `… the refused bring-up is not made
+again`), or a second refusal leaves the refusal as it came, which a start or a reset raises in its
+use's words: `EnvironmentStartFailed` for Pilot's own, a work item's failed start
+([`sessions.md`](sessions.md)), and the refusal's title for a person's
+([above](#the-start-for-a-person)); a create raises the raw `ControllerProblem`, the store's
+update's error. The hook sits at the controller call, so a retry redoes neither a start's claim nor
+a reset's stop. The restart asks for none: the store it restarts is exempt.
 
-The one stopped is, first, one of the pool's idle under the claim: of use `pool` with a deadline,
-the one due soonest, its row locked `FOR UPDATE SKIP LOCKED`, the claim's stop's
-(`claim_stoppable`), one no held start will take ([above](#kept-up-for-a-held-start)), not exempt,
-since the stop of an exempt one frees no place, read afresh `running` and nobody in it now; its
-claim ends with the stop. Else it is one of the operator's that KubeCoder's timer pick would find
-available, read off the fleet's list: managed by no client, `running`, its `mode` `normal`, no setup
-running, not exempt, neither the store nor the one a create replaced, then no timer's run on it
-(`timer_run_environments`), and not held by Pilot (`pilot_holds`); the one used longest ago first,
-by its last use as the idle stop counts it, the later of KubeCoder's last use and Pilot's latest
-start of it for a person, one with neither known before any, then by id. A window or an SSH session
-there makes KubeCoder's last use read now, which puts it last. In either branch the bring-up's use
-passes over those it keeps (`StartUse.keeps`), as the pool's fresh read or the fleet's list gives
-them: Pilot's own work keeps none beyond these, and a start for a person keeps one a person is in
-now and one a Session of Pilot's holds. Where KubeCoder's own pick differs, by its order by name and
-by reading the exemption only of a stopped one, these conditions and this order govern. Of either,
-its sessions are read just before its stop: one `working` passes it over (`Environment <id> is
-passed over: <names> working`), as does a read or a stop the controller refuses; a refused list or
-timers read ends the pick with nothing stopped. A call the controller does not answer raises
-`ControllerUnreachable`, which holds a work item's start.
+The one stopped is, first, one of the pool's idle under the claim: one with a deadline, the one due
+soonest, its row locked `FOR UPDATE SKIP LOCKED`, the claim's stop's (`claim_stoppable`), one that
+no lease waits for ([`leases.md`](leases.md#kept-up-for-a-lease-that-waits)), not exempt, since the
+stop of an exempt one frees no place, read afresh `running` and nobody in it now; its claim ends
+with the stop. Else it is one of the operator's that KubeCoder's timer pick would find available,
+read off the fleet's list: managed by no client, `running`, its `mode` `normal`, no setup running,
+not exempt, then no timer's run on it (`timer_run_environments`), and not held by Pilot
+(`pilot_holds`); the one used longest ago first, by its last use as the idle stop counts it, the
+later of KubeCoder's last use and Pilot's latest start of it for a person, one with neither known
+before any, then by id. A window or an SSH session there makes KubeCoder's last use read now, which
+puts it last. In either branch the bring-up's use passes over those it keeps (`StartUse.keeps`), as
+the pool's fresh read or the fleet's list gives them: Pilot's own work keeps none beyond these, and
+a start for a person keeps one a person is in now and one that a lease keeps from others. Where
+KubeCoder's own pick differs, by its order by name and by reading the exemption only of a stopped
+one, these conditions and this order govern. Of either, its sessions are read just before its stop:
+one `working` passes it over (`Environment <id> is passed over: <names> working`), as does a read or
+a stop the controller refuses; a refused list or timers read ends the pick with nothing stopped. A
+call the controller does not answer raises `ControllerUnreachable`, which holds a work item's start.
 
 The picks take turns across processes, an advisory lock (`advisory_turn`, key `649`, `0`) held for a
 pick and its stop alone, so that bring-ups refused at once each stop a different one; the wait for
@@ -666,7 +639,7 @@ cap, last used <iso>`, its last use as counted above, `never` for none), and rec
 
 ## Where each repository sits
 
-`RepositoryIndexService.index(text=None)` (`backend/app/services/repository_index_service.py`, the
+`RepositoryIndexService.index(text=None)` (`repository_index_service.py`, the
 container's `repository_index_service`) answers where each repository of the fleet sits, so that
 Pilot knows where to place work on a repository and where to read it. It keeps nothing: each call
 is one `list_environments()`, every environment whatever its status, so a stopped one is in it, a
@@ -711,7 +684,7 @@ a test that reads the index overrides the container's `repository_index_service`
 | `CONTROLLER_URL` | empty | the controller's base URL; empty runs the app with no controller, and a backend with `FLASK_ENV=production`, as both deployed stages run, refuses to start so |
 | `CONTROLLER_TOKEN` | empty | Pilot's named client credential, a secret; with `FLASK_ENV=production` the backend refuses to start without it |
 | `CONTROLLER_CA_FILE` | empty | a PEM file of the CAs that verify the controller's certificate; empty leaves it to requests' own trust, and a path that is no file fails the app's start |
-| `ENVIRONMENT_STOP_AFTER_SECONDS` | 1800 | how long an environment Pilot started stands with no Session running or starting there before the claim's stop stops it, unless a held start will take it; above 0 |
+| `ENVIRONMENT_STOP_AFTER_SECONDS` | 1800 | how long an environment Pilot started stands with no lease that keeps it running before the claim's stop stops it, unless a lease waits for it; above 0 |
 | `ENVIRONMENT_DELETE_AFTER_SECONDS` | 604800 | how long an environment of the pool stands free before the delete timer deletes it, 7 days; above 0 |
 | `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` | unset | how long a running environment Pilot does not hold stands unused, by its last use, KubeCoder's or Pilot's start of it for a person, and its pod's start, before the idle stop stops it; above 0; unset, the idle stop is off |
 
@@ -794,9 +767,10 @@ roots, none unboxed, and its `create_body` the create's fields as sent.
 - **Under pytest**, the fixture `fake_controller` serves it on a free port of 127.0.0.1
   (`ServedFakeController`, `backend/tests/support/fake_controller.py`; over HTTPS with
   `tls=invent_ca(dir)`, from `backend/tests/support/tls.py`), and `controller_client` (or
-  `committed_controller_client`, for `committed_app`) makes the real client on it the container's.
-  `client_of(container, fake)` does the same for any served fake, a subclass that hooks a route
-  included.
+  `committed_controller_client`, for `committed_app`) makes the real client on it the container's. What
+  it gives is the client's two halves and their transport in one, `.environments`, `.sessions` and
+  `.transport`. `client_of(container, fake)` does the same for any served fake, a subclass that hooks a
+  route included, and `client_in(container)` gives the one that a container has.
 - **For Playwright**, it is mounted at `/api/projects/testing/controller/<path>`
   (`backend/app/api/testing_controller.py`), which answers `400` `ROUTE_NOT_AVAILABLE` unless the
   server runs with `FLASK_ENV=testing` on a `STAGE` other than `prd`: a backend whose

@@ -245,12 +245,10 @@ differ: segments 1", or "labels that differ from what Pilot held: …" where no 
 another version or stamp what the labels improve is no replay's difference. A whole call of a file
 that changed, or read under another version, logs nothing.
 
-**What Pilot first meets.** An Environment the call names that Pilot has no row for is written as
-the fleet stream reports it, its name, exemption and state with it. One the stream has not given,
-and any while the stream is down, is written named by its id, not exempt and with no
-`last_seen_at`: a row no report of the controller's has reached, which the stream's next report and
-Pilot's first touch of the environment both make the controller's (D260,
-[`controller.md`](controller.md#environments-on-demand)); a Repository by its checkout's name, every
+**What Pilot first meets.** An Environment the call names that Pilot has no copy of is written named by
+its id, and brought to how Agents has it once the call has committed, where Agents has it. One that
+Agents has none of goes by its id until a list of the fleet has the environment, and is `gone` once one
+doesn't (D260, [`agents.md`](agents.md#the-copy-of-an-environment)); a Repository by its checkout's name, every
 one the call names, the transcript's and its commits' and edits', met in one write; a Component
 Version with its release time, which a later call
 that gives one sets and one that gives none leaves; a reference code with the code as its name, a

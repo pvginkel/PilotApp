@@ -9,8 +9,9 @@ work. The server then stops the store's running jobs, chats and conversations, a
 waits for its sidecar's manifest, retries the jobs it stopped and lifts the hold. A PilotProjects
 change reaches a store this way ([`deployment.md`](../../../docs/deployment.md)). This page is the update as
 built: the command, the hold, the sequence, the switch, the store's refresh, the retry and the
-testing route. The gate it holds starts at is [`sessions.md`](sessions.md)'s, the store and the
-core's reset, create and restart [`controller.md`](controller.md)'s, and the manifest
+testing route. The gate it holds starts at is [`sessions.md`](sessions.md)'s, the store
+[`controller.md`](controller.md#the-store)'s, the calls by which it creates, resets, restarts and closes the
+store's environment [`leases.md`](leases.md#an-environment-that-an-app-runs-itself)'s, and the manifest
 [`sync.md`](sync.md)'s.
 
 | Piece | Does |
@@ -18,7 +19,7 @@ core's reset, create and restart [`controller.md`](controller.md)'s, and the man
 | `update-store` (`backend/app/store_update_cli.py`) | the command, run as D135 says ([`slice-test-plan.md`](../../../docs/slice-test-plan.md#the-operator-gate)): makes an update or asks its lift, and prints each phase |
 | `StoreUpdateService` (`store_update_service.py`) | makes an update and asks its lift, writing the row and nothing else; makes the server's restart; `unlifted(db)`, the hold |
 | `StoreUpdater` (`store_updater.py`) | the job and the timer `store-update`, which run the update's sequence from its row |
-| `StoreRefresh` (`environment_store_refresh.py`) | the upkeep sweep's rule `store-refresh`, which makes a restart when the store's images drift |
+| `StoreRefresh` (`environment_store_refresh.py`) | the timer `store-refresh`, which makes a restart when the store's images drift |
 
 The three services are in `backend/app/services/`. The record is the table `store_updates`
 ([`record.md`](record.md)).
@@ -127,7 +128,7 @@ within a tick.
 The job `store-update` runs the unlifted update's sequence on one loop, from the row's columns.
 Its acts, the stop, the wait for the turns it ends and the restart's read of the store's work,
 select a Session by where it runs (`EnvironmentStore.in_store`): in the store, an Environment that
-is or was the store, the one the setting names or any of use `store`, gone or not; or, holding no
+is or was the store, the one the setting names or any that a `create` ever made, gone or not; or, holding no
 Environment yet, while its use's start takes the store (`SessionUse.takes_store`,
 [`sessions.md`](sessions.md#a-sessions-use)), a job's, a Chat's, a Conversation's and a chat with
 Pilot's run. A work item runs in an environment of its own, never the store, and none of them takes
@@ -152,22 +153,28 @@ while the column is unwritten and no lift is asked:
    ([`standalone-chats.md`](standalone-chats.md#the-close)). The log says `The store's update <id>:
    stopped <n> sessions`.
 2. **`acted_at`**, once the update's act has returned the store running, the act the row's
-   `act_code`:
+   `act_code`. Each act names its environment on the update's row, `environment_id`:
    - **`reset`**: the store as it stands then ([`controller.md`](controller.md#the-store)), its
-     Environment row made first where Pilot has none, is stopped, reset and brought up by
-     `EnvironmentService.reset`. The reset clones PilotProjects' `main` again and empties the
+     copy made first where Pilot has none, is stopped, reset and brought up by
+     `Agents.reset_for_holder`. The reset clones PilotProjects' `main` again and empties the
      sidecar's data, its shadow with it (`The store's update <id>: reset the store <env id>`).
    - **`create`**: the switch ([below](#the-switch)).
    - **`restart`**: first, under the row's lock, the store's work is read again: a Session in the
      store `running` or `starting`, a start begun just before the update being
      `starting` and not `held`, lifts the update there with no act (`lifted with no restart, the
-     store's work under way`). Else the store as it stands then, its row made first where Pilot has
-     none, is restarted onto a new pod by `EnvironmentService.restart`, which awaits the new pod's
+     store's work under way`). Else the store as it stands then, its copy made first where Pilot has
+     none, is restarted onto a new pod by `Agents.restart_for_holder`, which awaits the new pod's
      settle. It stops no Session: the restart ends the store's controller sessions, and an open
      chat's or conversation's next message re-creates its own (`RelayService.send`). At the
      commit that writes `acted_at` the sidecar is asked for a reconcile, the `manifest` event
      ([`sync.md`](sync.md)), since the new pod's sidecar keeps its shadow and may have posted its
      first manifest before that commit (`The store's update <id>: restarted the store <env id>`).
+
+   **The store is closed for starts as the act begins**, and the one that a `create` replaces before its
+   stop, in the words "Pilot is updating its store": Agents then refuses to bring it up under a lease, but
+   for what the update asks for itself ([`leases.md`](leases.md#an-environment-that-an-app-runs-itself)). The
+   gate holds every start there from the make's commit on, so only one that read the gate just before that
+   meets a closed store. It goes back to `held`, for the update, and goes on behind the lift.
 
    The step takes a turn across processes, an advisory lock (`advisory_turn`, key `279`, `0`). A
    second process ([`jobs.md`](jobs.md#shutdown-and-two-processes)) waits for the first's act and
@@ -200,6 +207,12 @@ while the column is unwritten and no lift is asked:
    to a person's Retry `FOR UPDATE`, in id order, before any Session's: a pre-ruling pass so left is
    at its end, and the debrief's notice of the run it followed is placed in that transaction
    ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)); a pass the lift retried places it at the retry's end.
+   Before that transaction the store is opened for starts, and every other environment that an update ever
+   had for it, since its commit releases the starts that waited. So the update stays unlifted until Agents has
+   answered, and where the answer doesn't come the lift is made again, by this process or the next. A loop that
+   finds no update unlifted opens the store once more, as another process can have lifted the update while this
+   one closed it.
+
    Once `lifted_at` commits (`lifted`), the held starts are released, the nudges sent and the
    conditions told. Under the hold, a retry is held as any job's start is.
 
@@ -228,31 +241,38 @@ orange triangle, its session log adding "Retried as a new job · <time>" ([`work
 An update made while the record names no store is a `create`, and its act makes the store Pilot's
 own ([`controller.md`](controller.md#the-store)):
 
-1. The store it replaces, the one `STORE_ENVIRONMENT_ID` names, is stopped (`Stopped <id>, the
-   store a create replaces`; a `404`, `The store <id> a create replaces is gone already`), and
-   Pilot's claim there ended. The update then waits for the turns that stop ends, as their relays
+1. The store it replaces, the one `STORE_ENVIRONMENT_ID` names, is closed for starts and stopped for good
+   (`Stopped <id>, the store a create replaces`; a `404`, `The store <id> a create replaces is gone
+   already`), Pilot's claim there ended. The update then waits for the turns that stop ends, as their relays
    end them, so that no Session moves with a turn in flight its relay could end no more. With no
    setting, it replaces none, and nothing is stopped or moved.
-2. `pilot-store` is created from `pvginkel/PilotProjects` through the core's create, which makes
-   room at the node's cap where KubeCoder refuses it ([`controller.md`](controller.md#room-made-at-the-nodes-cap)):
-   KubeCoder counts a create before it reads the new store's exemption. A name the fleet holds,
-   `409 name-conflict`, is the row's `error`, as any refusal is.
-3. The transaction that takes the create's `202` holds the store's turn alone (`store_turn`, an
+2. `pilot-store` is created from `pvginkel/PilotProjects` under a lease of its own, which this app has for
+   it from the update's making on ([`leases.md`](leases.md#what-has-a-lease)) and which Agents has before
+   anything is created (`LeaseSender.have_lease_for_a_store`, `Agents.create_for_holder`). From that commit of
+   Agents' on the environment is the lease's. The create makes room at the node's cap where KubeCoder refuses
+   it ([`controller.md`](controller.md#room-made-at-the-nodes-cap)): KubeCoder counts a create before it reads
+   the new store's exemption. A name the fleet holds, `409 name-conflict`, is the row's `error`, as any refusal
+   is.
+3. Agents moves the leases on the replaced store to the new one, and then one transaction of this app's makes
+   the new one the store (`_take_place`). It holds the store's turn alone (`store_turn`, an
    advisory lock, key `645`, `0`), which every sync call holds shared from before it reads the store
    to its commit, so that a call from the replaced store either commits before the switch or reads
-   the new store and is refused ([`sync.md`](sync.md)). In it the new store is recorded, its row of
-   use `store` with its claim from the `202` and `exempt` false until a fleet report says
-   otherwise; what of each use's own names the replaced store follows it, before its Sessions move
-   (`SessionUse.follow_store`): every chat on no project bound to the replaced store is bound to
-   the new one, in its own folder, its chat's row locked before any Session's and told `bound`;
-   every Session of the replaced store is moved to it, the `controller_session` of each not `ended`
-   cleared; and the Save Errors the replaced store holds are deleted. Each use is told of its own
+   the new store and is refused ([`sync.md`](sync.md)). In it the new store's copy is made and the
+   environment named on the update, by which it is the store; what of each use's own names the replaced
+   store follows it, before its Sessions move (`SessionUse.follow_store`): every chat on no project bound to
+   the replaced store is bound to the new one, in its own folder, its chat's row locked before any Session's
+   and told `bound`; every Session of the replaced store is moved to it, the `controller_session` of each not
+   `ended` cleared; and the Save Errors the replaced store holds are deleted. Each use is told of its own
    moved Sessions together, in their creation order (`SessionUse.switched`), so each project with a
    Session moved is told it changed once, and a job's timeline is rendered once per project (`The
    store's update: recorded the store <id>, moved <n> sessions from <id>`).
-4. The new store's bring-up is awaited (`settle`; `The store's update <id>: created the store <id>,
-   in place of <id>`, or `none`). A create resumed after its `202` finds the record naming the store,
-   and only awaits it: it creates and stops nothing more.
+4. The new store's bring-up is awaited (`Agents.wait_until_up`; `The store's update <id>: created the store
+   <id>, in place of <id>`, or `none`).
+
+**A create that was cut goes on from where it was.** Between the two transactions it asks Agents for the store
+of the lease again, which is the one that is there. Behind the second the record names the store, and it only
+awaits that one. One that KubeCoder had answered and Agents had not saved yet is lost: its name is taken, so the
+next attempt fails on that, and deleting it is the operator's.
 
 A moved chat's or conversation's next message re-creates its controller session in the new store,
 resuming its conversation, its `session-gone` record's reason "its store was replaced, and it moved
@@ -261,17 +281,18 @@ stopped by the server again, and deleting it is the operator's.
 
 ## The store's refresh
 
-`StoreRefresh` is the upkeep sweep's rule `store-refresh`
-([`controller.md`](controller.md#the-upkeep-sweep)), every hour, its first read at the sweep's first
-round. It reads the image drift of the store as it stands, the setting's while the record names
-none, and does nothing with no store. When an image of its pod is `stale` (`unchecked` alone never
-restarts it), it makes an update of act `restart` (`StoreUpdateService.make_restart`), only while no
-update is unlifted and the store's work is not under way: no job's, Chat's, Conversation's or chat
-run's Session in the store `running` or `starting`. It hands it to `StoreUpdater.made`, which at its commit tells the
-conditions and starts the loop (`The store <id>'s images drifted (<names>): made the store's update
-<n>, a restart`). Not made, it logs `…: its restart waits for it at rest`; once a refresh has been
-owed for more than a day, stale at every read since as this process read it, each read warns `The
-store <id>'s refresh is owed since <iso>: it has not been at rest at any read since`.
+`StoreRefresh` is the timer `store-refresh` ([`jobs.md`](jobs.md)), which reads at its first tick
+and then once every hour, a read that raised counting as one. It asks Agents which images are out of
+date of the store as it stands (`stale_images`), the setting's while the record names none, and does
+nothing with no store. When an image of its pod is `stale` (`unchecked` alone never restarts it), it
+makes an update of act `restart` (`StoreUpdateService.make_restart`), only while no update is
+unlifted and the store's work is not under way: no job's, Chat's, Conversation's or chat run's
+Session in the store `running` or `starting`. It hands it to `StoreUpdater.made`, which at its
+commit tells the conditions and starts the loop (`The store <id>'s images drifted (<names>): made
+the store's update <n>, a restart`). Not made, it logs `…: its restart waits for it at rest`; once a
+refresh has been owed for more than a day, stale at every read since as this process read it, each
+read warns `The store <id>'s refresh is owed since <iso>: it has not been at rest at any read
+since`.
 
 The restart's hold is any update's: the gold bar's "Pilot is updating" and a chat's message refused
 until the lift. Its lift retries nothing, since it stopped no job. A restart that fails is retried
@@ -308,5 +329,8 @@ unit suite's: the condition before the week's halt in
 `usage-ring.browser.test.tsx` beside it, and a held job's button and its log's cue, and a stopped
 job's and its log's tail, in `src/lib/utils/status-labels.test.ts`. The backend's are
 `tests/services/store_updater/`, its `test_store_updater_lift.py` the retry of each stopped job at
-the lift, `test_store_update_service.py`, `test_environment_store_refresh.py`, `tests/test_cli.py`
-`TestUpdateStore` and `tests/api/testing_record/test_testing_record_scenarios.py` `TestCreateStoreUpdate`.
+the lift, `test_store_updater_cut.py` an app that ends on the way and
+`test_store_updater_at_agents.py` the calls to Agents that get no answer,
+`test_store_update_service.py`, `test_environment_store_refresh.py`, `tests/test_cli.py`
+`TestUpdateStore` and `tests/api/testing_record/test_testing_record_scenarios.py`
+`TestCreateStoreUpdate`.

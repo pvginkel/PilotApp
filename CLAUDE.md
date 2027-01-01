@@ -76,7 +76,9 @@ The databases stay as they are. This section goes once no environment has the ol
   path from the root. In a file under `apps/projects/`, `docs/ui.md` counts from here too, and a doc of
   the root is named as the root's: "the root's `docs/suites.md`".
 - **`apps/agents/`** — Agents, of which there is its React library alone, `pilot-agents-ui` in `libs/ui/`,
-  the usage ring that today's frontend takes by path; and its docs, in `docs/`.
+  the usage ring that today's frontend takes by path; and its docs, in `docs/`. Its backend is built inside
+  today's app first, as `apps/projects/backend/app/agents/`, which [nothing else there imports but by its
+  calls](apps/projects/docs/change-rules.md#agents-side-and-the-rest-import-nothing-of-each-other).
 - **`backend/`** — the Flask API (Python, uv), on PostgreSQL; `pilot_mcp/`, Pilot's MCP server,
   the image's second entry point (`python -m pilot_mcp`); and `packages/pilot-collection/`, the
   publication's, the inventory's and the reading's shapes, a package that the backend and the
@@ -249,7 +251,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 
 - [`docs/change-discipline.md`](docs/change-discipline.md): the rules every change obeys, which
   layer a test belongs in and what an app may take from another among them.
-- [`apps/projects/docs/change-rules.md`](apps/projects/docs/change-rules.md): the app's own rules for a change beside those: its server's jobs, its projection, engine and ids, its API's addresses, its surfaces, and the dashboard kept apart.
+- [`apps/projects/docs/change-rules.md`](apps/projects/docs/change-rules.md): the app's own rules for a change beside those: its server's jobs, its projection, engine and ids, its API's addresses, its surfaces, and the dashboard and Agents' side kept apart.
 - [`apps/projects/docs/unit-tests.md`](apps/projects/docs/unit-tests.md): the frontend's unit suite and how a test is written for it.
 - [`docs/suites.md`](docs/suites.md): the gate and the suites: what a phase's gate runs, how a test is named, a run by hand, the lock, flaky tests.
 - [`docs/slice-delivery.md`](docs/slice-delivery.md): how a slice is pushed, its build and its rollout on `pilot-dev`.
@@ -295,6 +297,8 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`apps/projects/docs/codeproxy.md`](apps/projects/docs/codeproxy.md): the editors' proxy, each environment's VS Code under Pilot's origin.
 - [`apps/projects/docs/jobs.md`](apps/projects/docs/jobs.md): the supervisor of the server's long-lived jobs.
 - [`apps/projects/docs/controller.md`](apps/projects/docs/controller.md): the KubeCoder controller's client and its fake.
+- [`apps/projects/docs/agents.md`](apps/projects/docs/agents.md): Agents' side of the app: its calls, its events and the app's copy of an environment.
+- [`apps/projects/docs/leases.md`](apps/projects/docs/leases.md): the leases, which keep an environment for what needs it, and a start by its lease.
 - [`apps/projects/docs/environments.md`](apps/projects/docs/environments.md): the environment picker and the Environments popup.
 - [`apps/projects/docs/sessions.md`](apps/projects/docs/sessions.md): the sessions Pilot runs and the gate they pass.
 - [`apps/projects/docs/work.md`](apps/projects/docs/work.md): the work items and Pilot's own work.

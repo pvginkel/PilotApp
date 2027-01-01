@@ -98,7 +98,7 @@ which say what every viewer sees alike.
   whether the project is unattended now ([below](#an-unattended-project)), the switches the head
   and its menu show. `finished_with` is `{autopilot, unattended}`, the two as they stood at the
   project's latest finish, null unless it is finished: its Finish turns auto pilot off and a
-  person's the unattended flag, so a finished project's own two read off (P-542). It is derived
+  person's the unattended flag, so a finished project's own two read off. It is derived
   from the transitions, nothing stored: auto pilot was on if an `autopilot_off` follows the latest
   `finished`, and the project was unattended if it still is or an `unattended_off` follows it, a
   later take-over from the menu's included. An archived project reads as it was left. An unknown
@@ -143,7 +143,7 @@ the draft's creation, so that the draft is born with auto pilot on, or unattende
 ([below](#an-unattended-project)). The words are the call's brief, sent as the service user's
 message, the first Turn of the draft's definition chat under the brief by a call
 ([`chats.md`](chats.md)). The request's `X-Pilot-Environment`, the id of the environment the call
-came from, is named for the brief by Pilot's own Environment row, else by the controller's report,
+came from, is named for the brief by Pilot's own copy of it, else by the controller's report,
 else by the id itself, and no row is written for it ([`controller.md`](controller.md)). A `for` that
 is no person's handle, the service user's own among them, is a `404`, "Person <handle> was not
 found", and nothing is started. A call with `unattended` whose draft would have no member, no `for`
@@ -343,10 +343,10 @@ test sign-in, which is Core's ([`sign-in.md`](sign-in.md#testing-it)).
   taken Core's Users as a whole ([`core.md`](core.md)). Who is made at [Core's testing
   routes](../../core/docs/people.md#the-dev-seed-and-the-testing-routes) and never calls here comes by
   Core's event alone, so whoever makes them waits on this before naming them.
-- `POST /api/projects/testing/environments` `{id, name, store?}` puts an environment on the record (`409` for a
-  taken id); with `"store": true` it is the store the record names, Pilot's own of use `store`
-  created from PilotProjects' repository and exempt, as the store's update records the store it
-  creates (`409` where the record names a store already).
+- `POST /api/projects/testing/environments` `{id, name, store?}` puts an environment on the record, at
+  Agents and in the app's copy (`409` for a taken id); with `"store": true` it is the store the record
+  names, Pilot's own, created from PilotProjects' repository and exempt, with a store's update of act
+  `create` that made it, lifted (`409` where the record names a store already).
 - `POST /api/projects/testing/projects` makes a project in the standing given and answers `201` `{id,
   folder}`, `folder` its folder in the store's tree, `draft-<number>` for a draft, else its slug:
   `name`, `state` (`draft`, `open` or `finished`, `open` by default), `archived`, `autopilot`,

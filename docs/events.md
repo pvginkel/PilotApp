@@ -3,7 +3,9 @@
 How an app tells the others of a change of its data, and how an app that keeps a copy of that data
 follows it. No app reads another's database. Core gives out events, on [its
 Users](../apps/core/docs/people.md), and [today's app follows
-it](../apps/projects/docs/core.md#the-copy-of-cores-users). What an app tells the open pages at once goes by
+it](../apps/projects/docs/core.md#the-copy-of-cores-users). Agents, which is built inside today's app first,
+gives them out on the environments, and [the rest of that app follows
+it](../apps/projects/docs/agents.md#its-events). What an app tells the open pages at once goes by
 [Core's channels](../apps/core/docs/channels.md), where one can be missed.
 
 It is all in `pilot-platform`, the Python library in `libs/python/pilot-platform`, imported as
@@ -27,7 +29,9 @@ it, so there is nothing to send that could fail.
 - **An event tells how the thing is after the change, whole**, and not what was different before.
   `kind` is a word of the app's for the sort of change, and `data` a dict that JSON can hold.
 - **The table is `app_events`**, the same in every app: `id`, a number that rises, `kind`, `data` and
-  `saved_at`. The app's own migration makes it.
+  `saved_at`. The app's own migration makes it. It stands in the schema that the app names,
+  `Events(db.metadata, schema="agents")`, and else in that of the `MetaData`. A database has one such table,
+  in whichever schema, since the locks below don't tell one from another.
 - **Nobody writes into the table in another way.** `save()` takes a lock before the transaction's first
   number, and an event without it can be passed over (below).
 - **An app saves it last, right before the commit.** A transaction that goes on working behind a saved
@@ -57,28 +61,42 @@ its external API gives back `answer(after)`, with the number of the last event t
 - **It has no end but the app's own.** `end()`, called as the app begins to stop, ends every open
   stream at once, so that none holds up the end of its pod.
 
+**Asked without a number, it gives everything as it stands first** (D477), where the app says what there is:
+`EventStream(engine, EVENTS, everything=…)`, a function that gets a session and gives each thing as the event
+that would tell of it. These come as events too, each marked: it has `as_it_stands` in the place of `id`, with
+the number of the event up to which it is current. An `id` alone, with that same number, ends them, and every
+event behind it follows in the same stream. So nobody has a number to go on from before they were given
+everything, and nothing falls in between. All of it is read before the first line goes out. An app that gives no
+`everything` takes no request without a number.
+
+**A part of the app itself reads the stream with no address**, by `opened(after)`: the same lines on its own
+thread, without HTTP.
+
 An open stream holds one of the server's threads, and a connection to the database only while it looks.
 
 ## Following an app
 
 The app that follows makes `FOLLOWED_APPS = FollowedApps(db.metadata)` beside its models, the table
 `followed_apps` with a row for each app that it follows: its name and the last event handled. A
-`Follower` has the address of the stream and what to do about an event of each kind, and `run()`
-follows on a thread that the app gives it, until `close()`.
+`Follower` has the address of the stream, or the `EventStream` itself where the two are one app, and what to do
+about an event of each kind, and `run()` follows on a thread that the app gives it, until `close()`.
 
 - **An event is acted on once.** What the app does about it and its number are saved in one
   transaction, under a lock on the number's row. That holds where the process dies halfway, and where
   two processes of the app follow at the same time for a while.
 - **It begins with the whole** (D472). With no number yet it asks the other app for all that there is,
-  which says up to which event it is current, and saves both in one transaction. The other app reads
-  that number first, `up_to(session)`, and then the whole. A number that is refused as never given out
-  is forgotten, and the app begins so again.
+  which says up to which event it is current, and saves both in one transaction. It asks in one of two ways:
+  by a call of the other app's, its `ask_for_all`, or, without one, by the stream, which gives everything as it
+  stands. In a call the other app reads the number first, `up_to(session)`, and then the whole. A number that
+  is refused as never given out is forgotten, and the app begins so again.
+- **What it hands on goes by that way.** With an `ask_for_all` the app's functions get the data of an event. By
+  the stream they get the event, with its number and whether it was marked, `as_it_stands`.
 - **An event of a kind that it doesn't know is passed over**, since the other app may be the newer one.
 - **An event that it can't handle is tried again until it works**, and nothing behind it is handled
   meanwhile. So is a whole that it can't take, of which nothing is saved.
 - **It starts without the other app, and goes on trying**, after a second at first and at most half a
-  minute. Neither the app's start nor its readiness waits for it. A stream that has said nothing for 45
-  seconds is taken for lost.
+  minute. Neither the app's start nor its readiness waits for it. A stream at an address that has said
+  nothing for 45 seconds is taken for lost.
 
 **What goes wrong is one of two [problems](health.md)** in the app's health, by the name of the app that
 is followed, as `core`:

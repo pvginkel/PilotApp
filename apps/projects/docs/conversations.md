@@ -28,7 +28,7 @@ work it asks for by repository, never in the caller's environment.
 | `ChatCloseService` (`chat_close_service.py`) | the close, a chat's and a conversation's ([`chats.md`](chats.md#the-close)) |
 | `ConversationUse` (`conversation_use.py`) | a conversation's Session's use, what the shared steps ask of it ([`sessions.md`](sessions.md#a-sessions-use)): its project's box and row, its project and `chat.md` told what moved, a failed send among them, its close and the follow-up turn |
 | `BriefService` (`brief_service.py`) | the brief, `BriefService.conversation` |
-| `CallerEnvironmentService` (`caller_environment_service.py`) | the caller's Environment row ([`controller.md`](controller.md)) |
+| `CallerEnvironmentService` (`caller_environment_service.py`) | the caller's environment, by its copy ([`controller.md`](controller.md#environments-on-demand)) |
 
 All are in `backend/app/services/`.
 
@@ -88,12 +88,12 @@ server's](../../mcp/docs/server.md#the-wait-for-a-reply).
 
 `ConversationService.open` refuses a draft, whose definition chat alone writes its `project.md`,
 and an archived project; a finished project takes one, which reads only, as its chat does. It asks
-the controller for the caller's environment before it takes any lock
+Agents for the caller's environment before it takes any lock
 (`CallerEnvironmentService.reported`), then, under the project's row locked as a change of its
-standing locks it ([`projects.md`](projects.md)), writes the Environment's row where Pilot has none
-(`row`): from the controller's report, else named by its id, so that no opening is refused for
-where it came from (D235); the fleet stream keeps the row current as it does every row
-([`controller.md`](controller.md)). Then it writes a Session of kind `conversation`, in no
+standing locks it ([`projects.md`](projects.md)), makes the copy of the environment where Pilot has none
+(`row`): by the answer, else named by its id, so that no opening is refused for
+where it came from (D235); Agents' events keep it current as they do every copy
+([`agents.md`](agents.md#the-copy-of-an-environment)). Then it writes a Session of kind `conversation`, in no
 environment until its start takes the store, its `cwd` the store repo's root and its model and
 effort `BRAIN_MODEL` and `BRAIN_REASONING_EFFORT`, as a chat's ([`chats.md`](chats.md)); the
 Conversation; and Turn 1, the brief (below) followed by the words, its author the service user,

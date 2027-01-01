@@ -6,8 +6,8 @@ each document once the run ends and puts it on the project's timeline, its job a
 pre-rules what it can ([`work.md`](work.md)), a person answers and closes the rest, Pilot writes it
 back to its file, answers and all, and once none of the run's documents is open it continues the
 conversation as a new work item with a message naming the files. The environment may be stopped
-throughout: the controller's file routes read and write its share, never its pod
-([`controller.md`](controller.md)).
+throughout: [Agents' calls on files](agents.md#the-calls) go by the controller's file routes, which read
+and write its share, never its pod ([`controller.md`](controller.md)).
 
 | Service | Does |
 |---|---|
@@ -423,11 +423,11 @@ one stays as it was closed.
 
 ## The environment
 
-An environment of the pool stays bound while a document a work item's run registered there is
-open, so that no other start takes, resets or deletes it before the continuation is placed, and the
-continuation's Session names it from then ([`controller.md`](controller.md)). The claim's stop
-may still stop it: neither the read nor the write-back needs it running. Once none of the run's
-documents is open, the continuation's Session holds it as any Session holds its environment.
+An environment stays bound while a document a work item's run registered there is open: the run's
+[lease](leases.md#what-has-a-lease) is on it, so that no other start takes it, and nothing resets or
+deletes it, before the continuation is placed. From the transaction of the last close on, the
+continuation's lease is there in its place, with no moment between the two. The claim's stop may still
+stop it meanwhile: neither the read nor the write-back needs it running.
 
 ## Lock orders
 
@@ -457,31 +457,31 @@ documents is open, the continuation's Session holds it as any Session holds its 
 
 ## Testing it
 
-The backend's tests are `backend/tests/services/turn_end_read_service/` (the reads, their
-refusals, the waits, the outage, startup, Finish racing a read, the lock order),
-`write_back_service/` (each close, a stopped environment, the order, the refusals, the waits,
-the retries, Undo, the outage, startup, Undo racing a write, the lock order),
-`test_refusal_waits.py`, `session_start/` (`TestContinueRun`, `TestRunContinuation`,
-`TestClarify`), `test_clarification_service.py` and `relay/test_relay_service_pass_end.py`
-(`TestClarificationRun`), `environment_service/` (the binding) and
-`test_project_event_service.py` (a second connection hears the release); and
-`backend/tests/engine/record/` (`TestRecordServiceRelease`,
-`TestRecordServiceRetryWriteBacks`, `TestResumeMessage`, `TestRecordServiceReleaseLocks`,
-`TestRecordServiceWriteBackOwed`, `TestRecordServiceCancel`) and `documents/`. What is
-Pilot's is pinned in `backend/tests/services/working_on/` (the hold, its hand-back and its
-end, `TestWhatWaits`, `TestFlying`, `TestHoldingWork`, `TestACancel`), on records built by `Camp`
-(`backend/tests/support/working_on.py`); when an ask became the person's in `test_handing.py`, at
-each move's own test (`TestHandedAt` in `session_start/test_session_start_service_timeline.py`, and in
-`relay/`, `item_service/`, `job/`,
+The backend's tests are `backend/tests/services/turn_end_read_service/` (the reads, their refusals,
+the waits, the outage, startup, Finish racing a read, the lock order), `write_back_service/` (each
+close, a stopped environment, the order, the refusals, the waits, the retries, Undo, the outage,
+startup, Undo racing a write, the lock order), `test_refusal_waits.py`, `session_start/`
+(`TestContinueRun`, `TestRunContinuation`, `TestClarify`), `test_clarification_service.py` and
+`relay/test_relay_service_pass_end.py` (`TestClarificationRun`), `test_lease_registrations.py` and
+`session_start/test_session_start_tree_kept.py` (the binding) and `test_project_event_service.py` (a
+second connection hears the release); and `backend/tests/engine/record/`
+(`TestRecordServiceRelease`, `TestRecordServiceRetryWriteBacks`, `TestResumeMessage`,
+`TestRecordServiceReleaseLocks`, `TestRecordServiceWriteBackOwed`, `TestRecordServiceCancel`) and
+`documents/`. What is Pilot's is pinned in `backend/tests/services/working_on/` (the hold, its
+hand-back and its end, `TestWhatWaits`, `TestFlying`, `TestHoldingWork`, `TestACancel`), on records
+built by `Camp` (`backend/tests/support/working_on.py`); when an ask became the person's in
+`test_handing.py`, at each move's own test (`TestHandedAt` in
+`session_start/test_session_start_service_timeline.py`, and in `relay/`, `item_service/`, `job/`,
 `pilot_store/`, `project/` and `store_updater/`) and in
-`backend/tests/migrations/test_0037_a_blocks_handed_at_and_a_sessions_end.py`; the timeline's fields in `TestPilotsWork`
-(`timeline/test_timeline_reads.py`); the take-over in `TestTakeOver` (`session_start/test_session_start_stops_update.py`),
-`TestItemServiceTakeOver` (`item_service/test_item_service_take_over.py`) and `TestTakeOver` (`tests/api/items/test_items_live.py`);
-the refusals while Pilot works in `TestItemServiceWhilePilotWorks` and `TestWhilePilotWorks`; and
-the Cancel in `TestItemServiceCancel`, `TestCancel` and `environment_service/`. Both
-services take their waits as
-`refusal_wait_seconds` and `refusal_retry_seconds`, which the tests set small, a continuation's
-through the container's `write_back_service` (`_write_backs_waiting`), and `RoundsHandle`
+`backend/tests/migrations/test_0037_a_blocks_handed_at_and_a_sessions_end.py`; the timeline's fields
+in `TestPilotsWork` (`timeline/test_timeline_reads.py`); the take-over in `TestTakeOver`
+(`session_start/test_session_start_stops_update.py`), `TestItemServiceTakeOver`
+(`item_service/test_item_service_take_over.py`) and `TestTakeOver`
+(`tests/api/items/test_items_live.py`); the refusals while Pilot works in
+`TestItemServiceWhilePilotWorks` and `TestWhilePilotWorks`; and the Cancel in
+`TestItemServiceCancel` and `TestCancel`. Both services take their waits as `refusal_wait_seconds`
+and `refusal_retry_seconds`, which the tests set small, a continuation's through the container's
+`write_back_service` (`_write_backs_waiting`), and `RoundsHandle`
 (`backend/tests/support/supervisor.py`) runs the test's own step between two rounds.
 
 `frontend/tests/work/registered.spec.ts` plays the round trip against the fake controller: a spec

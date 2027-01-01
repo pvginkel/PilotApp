@@ -10,11 +10,12 @@ topic docs, an app's in its own `docs/`, `apps/core/docs/` for Core, `apps/mcp/d
 MCP server and `apps/projects/docs/` for today's app, and those on the whole repository beside this
 one.
 
-**These rules are every app's. An app has rules of its own beside them, on a page of its own, and they
-bind as these do.** Today's app's are in [`change-rules.md`](../apps/projects/docs/change-rules.md):
-the jobs its server has, its projection, its engine and its ids, where a route of its API stands, its
-surfaces and who is written against them, and that the dashboard's code and the main app's import
-nothing of each other. Whoever plans, writes or reviews a change under `apps/projects/` reads that
+**These rules are every app's. An app has rules of its own beside them, on a page of its own, and
+they bind as these do.** Today's app's are in
+[`change-rules.md`](../apps/projects/docs/change-rules.md): the jobs its server has, its projection,
+its engine and its ids, where a route of its API stands, its surfaces and who is written against
+them, and that the dashboard's code and the main app's import nothing of each other, nor Agents'
+side of it and the rest. Whoever plans, writes or reviews a change under `apps/projects/` reads that
 page with this one.
 
 ## The design record is binding
@@ -121,8 +122,12 @@ page with code that knows of another app, takes `pilot-agents-ui`, Agents' React
 refuses that library anywhere else in Core, and any other app's library in that folder. Core still
 counts as an app that depends on no other, so Agents may come to depend on it.
 
-Within today's app the dashboard and the rest are kept apart too, by [a rule of its
-own](../apps/projects/docs/change-rules.md#the-dashboard-and-the-main-app-import-nothing-of-each-other).
+Within today's app two parts that are to become apps are kept apart from the rest too, each by a
+rule of its own: [the
+dashboard](../apps/projects/docs/change-rules.md#the-dashboard-and-the-main-app-import-nothing-of-each-other)
+and [Agents'
+side](../apps/projects/docs/change-rules.md#agents-side-and-the-rest-import-nothing-of-each-other),
+with its tables in a schema of their own.
 
 ## The template is generated code
 

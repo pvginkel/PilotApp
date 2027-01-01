@@ -556,6 +556,16 @@ purpose drains it from the cap the `statement_cap` fixture hands it. A Playwrigh
 same way on any statement of its worker's backend, which runs the cap under `STATEMENT_CAP`, the
 `statementCap` fixture taking what it kept from `POST /api/projects/testing/statement-cap/take`.
 
+**A test of today's app fails, too, where the app crosses [the line between Agents' side and the
+rest](../apps/projects/docs/change-rules.md#agents-side-and-the-rest-import-nothing-of-each-other)**: where it
+sends a statement with tables of both, or has touched both in one transaction
+(`apps/projects/backend/app/utils/line_guard.py`). A backend test errors so at its teardown. On `session` the
+guard looks at each statement alone, and on `committed_app` at the transactions as well, and a test's own
+statements and a revision's are let be. In a Playwright backend, which runs it under `LINE_GUARD`, all of it is
+the app's, and the `lineGuard` fixture takes what it kept from `POST
+/api/projects/testing/line-guard/take`. The error names the function: the one that sends the statement, or the
+last that has a hand in both of the transaction's.
+
 **A test fails, too, on a request to an address that no route has**, since such a request answers `404`
 as a thing that is gone does, and a test that expects a `404`, or looks at no answer, would go on
 passing on an address that moved. A backend test errors at its teardown for one that the app took,

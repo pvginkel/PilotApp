@@ -5,6 +5,9 @@ tree of Markdown and JSON files is rendered from it ([`projection.md`](projectio
 engine keeps the two in step ([`engine.md`](engine.md)). This page is the schema as built: the
 models in `backend/app/models/` and the Alembic revisions in `backend/alembic/versions/`.
 
+[Agents' side of the app](agents.md) has tables of its own beside the record, [in a schema of their
+own](#agents-tables). No key leads from a table of one to one of the other, and no query goes across.
+
 ## The tables
 
 **People and projects**
@@ -22,9 +25,9 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
   ([`projects.md`](projects.md)); it is on for Pilot's row and a service user's too, and read for a
   person alone. `alarm_seen_at`, none until an alarm push moves it, says when a person was last alerted
   of the conditions that alarm, and only moves forward ([`notifications.md`](notifications.md)).
-- `followed_apps`: how far this app has come in the events of another app, which is `core`: the number
-  of the last event handled, `last_event`. No row until the copy of Core's Users is begun
-  ([the root's page](../../../docs/events.md#following-an-app)).
+- `followed_apps`: how far this app has come in the events of each app that it follows, `core` and
+  `agents`: the number of the last event handled, `last_event`. No row of one until what it tells is
+  taken as a whole ([the root's page](../../../docs/events.md#following-an-app)).
 - `projects`: `number` (an identity, which names a draft's folder), `slug` (none while the project
   is a draft or adopted and set once it is opened, `ck_projects_unopened_slug`; lower-case letters,
   digits and hyphens, never starting with `draft-`), `name`, the state (`draft`, `open`,
@@ -117,37 +120,25 @@ models in `backend/app/models/` and the Alembic revisions in `backend/alembic/ve
 
 **Sessions and environments**
 
-- `environments`: a KubeCoder environment Pilot has touched, keyed by its environment id. A work
-  item's start writes the row of an environment it creates from the create's answer, and so does
-  the store's update for the store it creates; an environment's start makes one from the
-  controller's report when it first touches it; the store's sidecar's first sync call makes the
-  store's the same way ([`sync.md`](sync.md)), or by its id alone while no controller is
-  configured. The fleet stream keeps its `name`, `last_state`,
-  `last_seen_at` and `exempt` current. A publication that names an environment Pilot has no row
-  for makes one as the stream reports it, else by its id with no `last_seen_at`
-  ([`collection.md`](collection.md)); a conversation's opening from an environment the controller
-  does not report makes one by its id the same way ([`conversations.md`](conversations.md)); and
-  Pilot's first touch gives such a row the controller's report
-  ([`controller.md`](controller.md#environments-on-demand)). A placement by name makes one from the
-  controller's report ([`sessions.md`](sessions.md)); `server_started_at` and `started_pod_at` are Pilot's claim,
-  that it started the environment and the pod's start that bring-up settled on, and `stop_due_at`
-  is when the claim's stop stops it. `started_for_person_at` is Pilot's latest start of it for a
-  person, a new chat's pick of a folder, a chat's turn or the Environments popup's Start or Retry,
-  stamped at every ask whether the environment ran or not, a join of a start under way included,
-  and null until the first; it is no claim, and counts as use for the idle stop and the room made
-  at the node's cap ([`controller.md`](controller.md#the-start-for-a-person)). An environment Pilot created is its own: its use, `use_code`,
-  `pool` or `store`, and `server_created_at`, set together at the create and the use never changed,
-  with its `repo`, which every one of Pilot's own has (`ck_environments_repo`). `repo` is the
-  environment's own repository, `owner/Name`, never one of the extras it declares: one of Pilot's
-  own is created with the repository it was made from, and every report of the controller's writes
-  the one it gives, Pilot's own's included, so any other environment has none until a report gives
-  one ([`controller.md`](controller.md)); and `delete_due_at`, when Pilot
-  deletes it while it stays free, which only the pool's has (`ck_environments_delete_due_at`). The
-  take's index covers the pool's alone, and at most one store is not `gone`
-  (`ix_environments_store`): the store the record names ([`controller.md`](controller.md#pilots-own-environments)).
-  `halt_requested_at` says the halt file may be there: set before its write goes out, cleared once
-  its delete is answered; while it is set and the file wanted, the file is written again at every
-  tick ([`usage.md`](usage.md)).
+- `environments`: a KubeCoder environment Pilot has touched, keyed by its environment id, as [the copy of
+  what Agents has](agents.md#the-copy-of-an-environment), whose page says what such a touch is: its `name`,
+  its `repo`, the environment's own repository, `owner/Name`, never one of the extras it declares, and
+  its `last_state`, KubeCoder's word for its status, or `gone`. `as_of` is the number of the newest of
+  Agents' events that the copy reflects, none for an environment that Agents never told of, whose name is
+  its id. `halt_requested_at` is this app's own and no part of the copy. It says the halt file may be there:
+  set before its write goes out, cleared once its delete is answered; while it is set and the file wanted,
+  the file is written again at every tick ([`usage.md`](usage.md)).
+- `lease_registrations`: a lease that this app holds at Agents, and the truth of it
+  ([`leases.md`](leases.md)). Its `id` is the lease's at Agents too, one that can't be guessed. It is for
+  a work item or a job, `work_id`, for a chat on no project, `standalone_chat_id`, or with neither for a
+  store, at most one of each (`uq_lease_registrations_work_id`, `uq_lease_registrations_standalone_chat_id`,
+  and for the stores `uq_lease_registrations_store` on the environment). `environment_id` is none until its
+  start has saved the environment, and for a store until the record names it. `reason` is a line for a
+  person, `strength` a Lease Strength, and `since` when what it is for was placed. One from the pool has
+  `repo`, and `environment_name`, what its environment is to be named after, where its project has a slug.
+  `ahead_since`, a chat's alone, says that a message to it is on its way. The sequence `lease_list_numbers`
+  numbers the lists. All of it but the ids is worked out from the rest of the record, and written by the
+  step that makes a list alone, and the mark by who sends the message.
 - `sessions`: a run of a Claude Code conversation in one environment, none while its start has not
   provided one, for one project, but a run of a chat on no project, Session Kind `standalone`, which
   is for none (`ck_sessions_project`), of a session kind, in a state (`held`, `starting`, `running`, `idle`, `stopped`, `ended`, `failed`), the held
@@ -551,7 +542,9 @@ a Tool Call did in a Repository, as its call showed it and as the Repository's h
   `reconciled_at` can come before `acted_at`. Then `lift_requested_at`, written by a lift's ask, and
   `lifted_at`. `error` is the sequence's last
   failure, cleared at the next attempt. At most one is not lifted, its `lifted_at` none
-  (`uq_store_updates_unlifted`). No column names the jobs an update stopped: they are read from
+  (`uq_store_updates_unlifted`). `environment_id` is the environment that it created, reset or restarted,
+  none until it comes to its act: the store is the one that the latest `create` made, unless that is gone
+  ([`controller.md`](controller.md#the-store)). No column names the jobs an update stopped: they are read from
   their stop, a job's Session stopped by Pilot while the update stood.
 
 **What the dashboard stores** ([`dashboard.md`](dashboard.md#what-the-dashboard-stores)), each row
@@ -599,6 +592,39 @@ read whole
   publish that turns the item urgent ([`notifications.md`](notifications.md)). It keeps no time:
   when a member was first alerted of an item is stored nowhere, and when an ask became a person's
   is its Block's `handed_at` (D231).
+
+### Agents' tables
+
+They are in the schema `agents`, their classes in `backend/app/agents/models/`. An environment and a lease
+have a row on each side, so a class of one name is in both packages, or a registration beside a lease.
+
+- `agents.environments`: an environment of KubeCoder's fleet, each that a report of the controller's has
+  reached, whether Pilot ever touched it or not. One that left the fleet stays, `gone`. The fleet stream keeps
+  its `name`, `repo`, `last_state`, `last_seen_at` and `exempt` current
+  ([`controller.md`](controller.md#the-fleet-stream)).
+  - **Pilot's own** have `server_created_at`, when the server created it, and so the `repo` it was made from,
+    and `pooled` says which of them are the pool's, set at the create and never changed
+    (`ck_environments_repo`).
+  - **Pilot's claim** is `server_started_at` and `started_pod_at`, that Pilot started it and the pod's start
+    that bring-up settled on, and `stop_due_at` is when the claim's stop stops it
+    ([`controller.md`](controller.md#environments-on-demand)).
+  - `delete_due_at` is when Pilot deletes it while it stays free, which only the pool's has
+    (`ck_environments_delete_due_at`).
+  - `started_for_person_at` is Pilot's latest start of it for a person, a new chat's pick of a folder, a
+    chat's turn or the Environments popup's Start or Retry, stamped at every ask whether the environment ran or
+    not, a join of a start under way included. It is no claim, and counts as use for the idle stop and the room
+    made at the node's cap ([`controller.md`](controller.md#the-start-for-a-person)).
+  - `closed_for_starts_at` and `closed_for_starts_words`, both or neither, are since when no start under a
+    lease goes there, and what the app that closed it says for that
+    ([`leases.md`](leases.md#an-environment-that-an-app-runs-itself)).
+- `agents.leases`: the copy of each lease, by its holder's last list: `id`, `holder`, `held_for`, the holder's
+  own word for what it is for, `reason`, `strength`, `since`, `repo` and `environment_name`. Two columns are
+  Agents' own: `environment_id` of one from the pool, the environment that Agents gave it, and `fresh_for`, the
+  last try that its tree was made afresh for ([`leases.md`](leases.md#a-start)).
+- `agents.lease_holders`: an app that has sent the list of its leases, its `name` and the number of the newest
+  list that Agents took, `last_list`.
+- `agents.app_events`: [Agents' events](agents.md#its-events), as [every
+  app's](../../../docs/events.md#saving-an-event).
 
 ## The reference values
 
@@ -703,9 +729,13 @@ keeps the environment it was placed in by name.
   never edited.
 - **The suite holds the models to the revisions.** Every test database is built by the revisions;
   `test_models_match_revisions` (`backend/tests/test_database_schema.py`) fails on any difference
-  between the models and them. Autogenerate compares no enum type, so `TestEnumTypes`
+  between the models and them, in every schema. Autogenerate compares no enum type, so `TestEnumTypes`
   (`backend/tests/models/test_reference.py`) holds the module's `ENUM_TYPES` to the database's:
   a value a revision adds goes into the `StrEnum` with it.
+- **A table of Agents' is made in the schema `agents`**, which the revisions themselves make, as the app's own
+  role: production's read-only role reads what that role creates
+  ([`deployment.md`](../../../docs/deployment.md#the-databases)). Its class is in
+  `backend/app/agents/models/`, which `backend/app/models/__init__.py` imports whole and hands nothing of on.
 - **An enum type is created once.** The revision that first needs it creates it, and every column,
   in that revision or a later one, references it with `postgresql.ENUM(name=…, create_type=False)`;
   a model uses `app.models.reference`'s type.

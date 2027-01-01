@@ -72,8 +72,9 @@ its command. A check cut short after step 2 ends with step 8, which deletes what
 and only that, before it runs again: step 1's seed recreates the database step 8 finds them in.
 
 1. **The dev backend in testing mode, on the dev controller**, by the switch the sync's live proof
-   makes (`scripts/sync-live-proof.py`), not a second one: settings appended to `apps/projects/backend/.env`,
-   which the backend restarts on (`apps/projects/backend/scripts/dev-watch.sh`) and whose last line for a key wins
+   makes (`scripts/sync-live-proof.py`), not a second one: settings appended to
+   `apps/projects/backend/.env`, which the backend restarts on
+   (`apps/projects/backend/scripts/dev-watch.sh`) and whose last line for a key wins
    (python-dotenv), and the file's original bytes written back in step 8, whatever happened before
    it. A step 1 run again before step 8 keeps the copy the first one saved, the only copy of the
    original, and step 8 clears `tmp/fleet/` once the original is back. `FLASK_ENV=testing` opens the
@@ -84,12 +85,14 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    `ENVIRONMENT_DELETE_AFTER_SECONDS=300` shorten the shutdown timer and the delete timer to fit the
    check; `ENVIRONMENT_IDLE_STOP_AFTER_SECONDS` stays unset, so the stack's idle stop is off (`The
    idle stop is off: …` in its log). A worker's turn end places a job in the store, which needs a
-   store: `STORE_ENVIRONMENT_ID=fleet-check-store`, an id no environment of `kubecoder-dev` has, lets
-   the job be placed, and its start then fails at the store's read, `not-found`, as the store's
-   refresh does at the sweep's first round (`Upkeep rule store-refresh raised`); neither touches the
-   fleet. With no store the job's placing refuses, and the worker's turn never ends. The store's
-   update is no way to a store here: its create names the store `pilot-store`, which `pilot-dev`'s
-   store holds on `kubecoder-dev`, a name the fleet holds once. `CONTROLLER_CA_FILE` stays unset: the `modern-app` container's `REQUESTS_CA_BUNDLE` is the
+   store: `STORE_ENVIRONMENT_ID=fleet-check-store`, an id no environment of `kubecoder-dev` has,
+   lets the job be placed, and its start then fails at the store's read, `not-found`, as the store's
+   refresh does at its first tick (`Timer store-refresh raised`); neither touches the fleet. Agents
+   leaves the lease on it out of each list, which the log says (`The lease <id> of projects is left
+   out: Agents has no environment fleet-check-store`). With no store the job's placing refuses, and
+   the worker's turn never ends. The store's update is no way to a store here: its create names the
+   store `pilot-store`, which `pilot-dev`'s store holds on `kubecoder-dev`, a name the fleet holds
+   once. `CONTROLLER_CA_FILE` stays unset: the `modern-app` container's `REQUESTS_CA_BUNDLE` is the
    system bundle, which holds the homelab root. The dev seed goes in first, for the person the
    check's projects are made by, and the operator's environments of the repository, those no client
    manages, are read with their name, status and `updatedAt` for step 7 to read again. `updatedAt`
@@ -131,7 +134,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    Session is `starting` with no Environment. Once the request commits, its start finds no free
    environment of Pilot's own made from the repository and creates one (`POST /environments`,
    `managed: true`, named the project's slug), commits its row, Pilot's own (`server_created_at`,
-   `repo`), as the Session's Environment, and awaits its bring-up; then the headless create in
+   `repo`), and then the Session's Environment, and awaits its bring-up; then the headless create in
    `cwd`, then the brief as Turn 1. The route answers the work item's id, its Session's too; the
    subscribe follows its `201`:
 
@@ -195,8 +198,8 @@ and only that, before it runs again: step 1's seed recreates the database step 8
 4. **Free, then a second fresh start that takes it**, run as soon as step 3 has ended, before step
    5: the delete timer deletes the environment 300 s after it became free, and one deleted before
    the take, a `Deleted environment` line before `took environment`, is the check's own pace, not a
-   finding: step 8, then the check again. The turn's end left no Session there `running`,
-   `starting`, `held`, `stopped` or `failed`, nor a document its run registered still open, so the
+   finding: step 8, then the check again. The turn's end made the work item done, with no document its
+   run registered still open, so its lease went with the list behind it ([`leases.md`](leases.md)). The
    environment is free, and the delete timer's
    next tick (`SCHEDULER_TICK_SECONDS`, 10) clears its name at the controller and sets its
    `delete_due_at` (`Environment <id> is free: its name cleared, its delete due <iso>`). A file is
@@ -220,8 +223,8 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    The row reads the environment free and one a start takes: its name its id, its delete due, and
    `running` under Pilot's claim, or `t|t|f|stopping` or `t|t|f|stopped` once the shutdown timer has
    stopped it, 60 s after the turn's end; the controller's `name` is `None`. The second start takes
-   it, the first of the repository's free ones in the take's order
-   ([`controller.md`](controller.md#the-pool)), its claim and its delete cleared, renames it the
+   it, the first of the repository's free ones in the order in which they are given
+   ([`controller.md`](controller.md#the-pool)), its deadlines cleared, renames it the
    second project's slug and writes `Preparing <slug-2>…`; then it stops it, unless it is stopped,
    waits for its settled `stopped`, resets it (`POST …/reset`) and awaits the bring-up the reset
    ends in, with no start after it:

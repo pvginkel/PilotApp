@@ -22,7 +22,8 @@ actually reached it.
 
 Small topic docs, one subject each: one on an app sits in that app's own `docs/`, Core's in
 `apps/core/docs/`, the fleet's MCP server's in `apps/mcp/docs/`, Agents' in `apps/agents/docs/` and
-today's app's in `apps/projects/docs/`, and one on the whole repository in `docs/`, beside this plan.
+today's app's in `apps/projects/docs/`, where the side of Agents that is built inside it has its pages too,
+and one on the whole repository in `docs/`, beside this plan.
 An app's new `docs/` folder comes with its component in `.kubecoder/project.yaml`, `docs:<app>`
 ([`suites.md`](suites.md#the-gate)). The design record in `../PilotAppSpecs/design/` is the input the
 application is built from, not its documentation: as slices build what it describes, the design

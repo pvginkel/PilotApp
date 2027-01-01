@@ -5,14 +5,14 @@ The backend's long-lived work runs as threads of its own process, under the supe
 consumer, a relay per session with a turn in flight, an interrupt per turn stopped under it, a start
 per session coming up, the release of the held ones, the usage halts' hard stop and the nudges, the
 halt file's writes and deletes, the reads and the write-backs of the documents a work item's run
-registered, the store's update, the outage's turn told, the notifications' and the alarms' pushes,
-the following of Core and the telling of how the app is, and the timers.
+registered, the store's update, the list of the app's leases, the outage's turn told, the notifications'
+and the alarms' pushes, the following of Core and of Agents, the telling of how the app is, and the timers.
 Every job resumes from rows, so nothing drains to completion: a roll or a crash costs a restart of
 the job, never its work.
 
 | Name | Kind | Does |
 |---|---|---|
-| `fleet` | a job with one loop | keeps the Environment rows current from the controller's fleet stream ([`controller.md`](controller.md)) |
+| `fleet` | a job with one loop | keeps a row of each environment of the fleet from the controller's fleet stream ([`controller.md`](controller.md#the-fleet-stream)) |
 | `relay:<session id>` | a loop of the job `relay` | relays a Session's turn in flight into its records ([`sessions.md`](sessions.md)) |
 | `interrupt:<session id>` | a loop of the job `interrupt` | asks the controller's interrupt of a turn stopped under it ([`sessions.md`](sessions.md)) |
 | `start:<session id>` | a loop of the job `start` | brings a `starting` Session up ([`sessions.md`](sessions.md)) |
@@ -25,20 +25,25 @@ the job, never its work.
 | `halt-file:<env id>` | a loop of the job `halt-file` | writes or deletes the halt file in the environment until it is as the rows want it ([`usage.md`](usage.md)) |
 | `read:<session id>` | a loop of the job `read` | reads the documents a work item's ended run registered, and publishes each or fails its read ([`round-trip.md`](round-trip.md)) |
 | `write-back:<session id>` | a loop of the job `write-back` | writes a run's closed registered documents back to their files ([`round-trip.md`](round-trip.md)) |
-| `environment-stopped` | a loop of the job `environment-stopped` | at a connect's list of the fleet, hands every Session between its turns whose environment the record reads stopped or gone to its use ([`sessions.md`](sessions.md#an-environment-restarted-or-stopped-under-the-turn)) |
-| `environment-stopped:<env id>` | a loop of the job `environment-stopped` | the same, for one environment a fleet frame reports stopping, stopped, deleting or gone |
+| `environment-stopped` | a loop of the job `environment-stopped` | at the app's start, hands every Session between its turns whose environment the record reads stopped or gone to its use ([`sessions.md`](sessions.md#an-environment-restarted-or-stopped-under-the-turn)) |
+| `environment-stopped:<env id>` | a loop of the job `environment-stopped` | the same, for one environment whose copy has come to say that it is stopping, stopped, deleting or gone |
+| `leases` | a job with one loop | sends Agents the list of this app's leases, at the app's start and behind each commit that changed what they are worked out from ([`leases.md`](leases.md#the-list)) |
 | `chat-title:<chat id>` | a loop of the job `chat-title` | reads the title KubeCoder reports for a chat on no project's session at its turn's end ([`standalone-chats.md`](standalone-chats.md#the-title)) |
 | `store-update` | a job with one loop | runs the unlifted store's update's sequence from its row: the stop, the act (a reset, the store's create or a restart), the retry and the lift ([`store-update.md`](store-update.md)) |
 | `usage-halts` | a timer | decides the usage halts again, for a stale reading's window past its reset ([`usage.md`](usage.md)) |
 | `halt-file` | a timer | sweeps the halt files ([`usage.md`](usage.md)) |
-| `environment-upkeep` | a timer | the upkeep sweep, a rule per kind of environment: the claim's stop of the environments Pilot started, the idle stop, and the store's refresh when its images drift ([`controller.md`](controller.md#the-upkeep-sweep)) |
+| `environment-upkeep` | a timer | the upkeep sweep, a rule per kind of environment: the claim's stop of the environments Pilot started, and the idle stop ([`controller.md`](controller.md#the-upkeep-sweep)) |
 | `environment-delete` | a timer | clears the name of a free environment of the pool, and deletes one that stays free ([`controller.md`](controller.md)) |
+| `leases` | a timer | asks for the list of the leases every three minutes, and has the marks looked for that an app left over as it ended ([`leases.md`](leases.md#a-message-to-a-chats-open-run)) |
 | `chat-close` | a timer | closes the project chats, the conversations and the runs of the chats on no project that have stood quiet past their timeout ([`chats.md`](chats.md)) |
 | `relay-watchdog` | a timer | restarts a relay the fleet stream shows stuck or stopped ([`sessions.md`](sessions.md)) |
 | `controller-probe` | a timer | while the controller is unreachable, asks whether it answers ([`controller.md`](controller.md)) |
 | `nudges` | a timer | asks for `start:nudges` while a nudge owed is held by nothing, one whose time came by the clock among them, or a wall decided missed still owes one ([`usage.md`](usage.md)) |
 | `store-update` | a timer | tells the conditions when the unlifted store's update turned, and runs the job `store-update` while one stands not waiting for the sync ([`store-update.md`](store-update.md)) |
+| `store-refresh` | a timer | reads every hour whether the store's images have drifted, and makes its restart where they have ([`store-update.md`](store-update.md#the-stores-refresh)) |
 | `core` | a job with one loop | follows Core's events, and keeps the copy of its Users by them ([`core.md`](core.md#the-copy-of-cores-users)) |
+| `agents` | a job with one loop | follows Agents' events, and keeps the copies of the environments by them ([`agents.md`](agents.md#its-events)) |
+| `agents-event-clean-up` | a job with one loop | deletes Agents' old events, by how Core says every app is ([the rule](../../../docs/events.md#the-clean-up)) |
 | `core-telling` | a job with one loop | tells Core once a minute for how long the app has been without trouble ([`core.md`](core.md#how-this-app-is)) |
 | `conditions` | a job with one loop | tells the outage's turn, off the thread of the call that met it: the conditions' listeners, then every person's connections ([`controller.md`](controller.md)) |
 | `notification:<project id>` | a loop of the job `notification` | reconciles each member of the project: pushes their browsers a notification of each item that waits on them that they have not been alerted of ([`notifications.md`](notifications.md)) |
@@ -48,16 +53,18 @@ the job, never its work.
 | `wait-due` | a timer | fires each open timed wait whose due time has passed, once ([`waits.md`](waits.md)) |
 | `wait-batch` | a timer | places the run of each wait whose oldest pending firing is the quiet window old ([`waits.md`](waits.md)) |
 
-Each but Core's two, the conditions', the notifications', the alarms' and the timers `usage-halts`,
-`nudges`, `store-update`, `app-page-expiry` and `wait-due` needs the controller. With `CONTROLLER_URL` unset
-(the backend suite, a dev stack without the credential), none of them starts, and the log says so once at
-STARTUP: `No controller configured (CONTROLLER_URL unset): the jobs and timers that need one do not
-start (<names>)`. Production refuses to start without `CONTROLLER_URL` and `CONTROLLER_TOKEN`; the
-check is in the server's background start, which the CLI, and so the `migrate` init container, never
-runs. The notifications' and the alarms' need the stage's VAPID key instead: with
-`VAPID_PRIVATE_KEY` unset (the backend suite, the dev stack), none of them is registered, and
-production refuses to start so. Core's two need Core: with `CORE_URL` unset (most of the backend suite)
-neither is registered, and production refuses to start so too.
+Each but Core's two, Agents' two, the leases', the conditions', the notifications', the alarms' and
+the timers `usage-halts`, `leases`, `nudges`, `store-update`, `app-page-expiry`, `alarm-due` and
+`wait-due` needs the controller. With `CONTROLLER_URL` unset (the backend suite, a dev stack without
+the credential), none of them starts, and the log says so once at STARTUP: `No controller configured
+(CONTROLLER_URL unset): the jobs and timers that need one do not start (<names>)`. Production
+refuses to start without `CONTROLLER_URL` and `CONTROLLER_TOKEN`; the check is in the server's
+background start, which the CLI, and so the `migrate` init container, never runs. The notifications'
+and the alarms' need the stage's VAPID key instead: with `VAPID_PRIVATE_KEY` unset (the backend
+suite, the dev stack), none of them is registered, and production refuses to start so. Core's two
+need Core: with `CORE_URL` unset (most of the backend suite) neither is registered, and production
+refuses to start so too. The clean-up of Agents' events isn't registered there either, since nobody
+can say then how the apps are.
 
 ## Jobs, loops and timers
 
@@ -67,10 +74,10 @@ a registration after STARTUP raises `InvalidOperationException`.
 - **A job**: `register_job(job, *, needs_controller, reconcile=None)`. Its reconcile,
   `Callable[[Session], None]`, runs once at STARTUP in a database session of its own, which commits
   when it returns and rolls back when it raises. The reconciles run in registration order (`core`,
-  `core-telling`, `fleet`, `halt-file`, `read`, `relay`, `interrupt`, `start`, `store-update`,
-  `write-back`, `notification`, `alarm`) on a thread of the
-  supervisor's, not the lifecycle coordinator's, so the server serves while they run. One that
-  raises is logged, and its job's loops start regardless.
+  `agents`, `agents-event-clean-up`, `core-telling`, `fleet`, `halt-file`, `leases`, `read`,
+  `relay`, `interrupt`, `environment-stopped`, `start`, `store-update`, `write-back`,
+  `notification`, `alarm`) on a thread of the supervisor's, not the lifecycle coordinator's, so the
+  server serves while they run. One that raises is logged, and its job's loops start regardless.
 - **A loop**: `start_loop(job, run, key=None, *, again=False, quiet=False) -> bool` runs `run(handle)` as the
   loop `job` or `job:key`, on a daemon thread of its own, one live loop per name. A loop requested
   before its job's reconcile has run waits for it. A request for a name with a live or waiting loop
@@ -90,8 +97,8 @@ a registration after STARTUP raises `InvalidOperationException`.
   returns. `interrupt_loop(job, key=None) -> bool` closes what a live loop's run holds without
   stopping the loop, and is True when it closed something.
 - **A timer**: `register_timer(timer, run, *, needs_controller)`. The scheduler runs the timers in
-  registration order (`usage-halts`, `halt-file`, `environment-upkeep`, `environment-delete`,
-  `chat-close`, `relay-watchdog`, `controller-probe`, `nudges`, `store-update`,
+  registration order (`usage-halts`, `halt-file`, `environment-upkeep`, `environment-delete`, `leases`,
+  `chat-close`, `relay-watchdog`, `controller-probe`, `nudges`, `store-update`, `store-refresh`,
   `app-page-expiry`, `alarm-due`, `wait-due`, then `wait-batch`), the first round at STARTUP,
   then each round `SCHEDULER_TICK_SECONDS` after the last ended. Each run has a database session of its
   own; one that raises is logged and counted, and the rest of the round runs.
@@ -128,9 +135,11 @@ Each write a job makes is conditional on rows it reads under their lock. Four ca
   ([`deployment.md`](../../../docs/deployment.md#the-roll)).
 
 The lock is the Session row's for a relay, a start, the release of a held one, the hard stop, a nudge
-and a send. It is the Environment row's for the halt file's write or delete, the shutdown and delete
-timers and a start's take, and a chat's Session's for the chat-close timer; the timers and the take
-skip a row another transaction holds. A read's or a write-back's take is under the Project's, the
+and a send. It is an Environment's for the halt file's write or delete, its copy's, and Agents' row's for
+the shutdown and delete timers and a start's take, and a chat's Session's for the chat-close timer; the
+timers and the take skip a row another transaction holds. The list of the leases is made one at a time
+under an advisory lock, and Agents takes none that is older than the last
+([`leases.md`](leases.md#the-list)). A read's or a write-back's take is under the Project's, the
 Session's and the Document's rows, re-checked there. A member's pushes in a project, and a person's
 alarms, take turns under an advisory lock of their own, held by the one transaction of the turn, so
 that two processes push them once; a person's pages are written under their User row's lock, the

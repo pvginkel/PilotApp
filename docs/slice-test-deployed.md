@@ -234,7 +234,10 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      pages. Those that come meanwhile are dropped;
    - `core_event`: it can't take an event of Core's, or the whole of Core's Users, and nothing
      behind it either. The words name whom it is about, and [the move's
-     page](data-moves.md#where-cores-database-was-lost-or-set-back) has what to do.
+     page](data-moves.md#where-cores-database-was-lost-or-set-back) has what to do;
+   - `agents_connection` and `agents_event`: the same two about [Agents' side of today's
+     app](../apps/projects/docs/agents.md#its-events), whose events its copies of the environments follow. Both
+     ends are in the one backend, so neither is ever Core's doing or the network's.
 
    Never through `https://pilot-dev.home/health/readyz`: `/health/` is registered at the app root,
    outside `/api/`, and the UI's nginx, which Core's page server passes the path on to, answers
@@ -267,13 +270,13 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    `pilot-app-dev-projects`:
 
    ```bash
-   curl -s -m 10 "http://$IP:3501/metrics" | grep '^pilot_stuck_event_seconds'          # {follows="core"} 0.0
+   curl -s -m 10 "http://$IP:3501/metrics" | grep '^pilot_stuck_event_seconds'          # {follows="core"} 0.0, {follows="agents"} 0.0
    cexec iac kubectl -n pilot-dev logs $POD -c backend | grep -E "Took Core's|Following core from event" | tail -n 3
    cexec iac kubectl -n pilot-dev logs $CORE -c backend | grep -E 'app=pilot-app-dev-projects |PUT /api/core/apps/projects' | tail -n 4
    ```
 
-   - **The figure is `0.0`:** the app isn't stuck on an event. Prometheus reads it at this port,
-     3501.
+   - **Both figures are `0.0`:** the app isn't stuck on an event, of Core's or of Agents'. Prometheus
+     reads them at this port, 3501.
    - **The app's log says `Following core from event <n> on`,** the last of its lines on Core.
    - **`Took Core's <number> Users, current up to event <n>`** is there where the app began with all
      of them, as it does the first time it starts behind a move of the Users. It takes them only
@@ -284,6 +287,21 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      after the app started. While the app has any trouble it tells nothing, a collector or a
      controller that is away among it, so without the pair look at its readiness first. A `403`
      there says that Core has another client for Projects than the one that calls.
+
+   **Today's app keeps its copies of the environments, and sends Agents its leases**
+   ([`leases.md`](../apps/projects/docs/leases.md#the-list)). Both are in the one backend, so its own log has
+   both:
+
+   ```bash
+   cexec iac kubectl -n pilot-dev logs $POD -c backend | grep -E 'Took the whole of agents|Following agents from event' | tail -n 2
+   cexec iac kubectl -n pilot-dev logs $POD -c backend | grep -E 'Loop (agents|leases) raised|Timer leases raised|is left out: Agents has no environment' | tail -n 5
+   ```
+
+   - **The first ends with `Following agents from event <n> on`.** `Took the whole of agents, up to
+     event <n>` is there where the app began with everything, as it does once on a database.
+   - **The second prints nothing.** A list that raised goes again at the next try, and one that keeps raising is
+     a finding, since what needs a lease waits for it. A lease that is left out is on an environment that Agents
+     has none of: what it is for says whether that is a finding.
 
    **Today's app holds a web socket to Core**, on which its events go to Core's channels, and sends
    Core its badge and its conditions as whole lists:

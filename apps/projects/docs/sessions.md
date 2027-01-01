@@ -16,7 +16,7 @@ on in [`jobs.md`](jobs.md).
 
 | Service | Does |
 |---|---|
-| `SessionStartService` (`session_start_service.py`, over its layers in `session_start_held.py`, `session_start_loop.py`, `session_start_stops.py` and `session_start_resume.py`) | a work item placed by repository or by name, a run's continuation or a clarification run, its Session written `held` or `starting` through the gate and brought up by its start loop in an environment of Pilot's own, or in the one it was placed in by name; a brain session's start, a chat's, a conversation's or a job's, brought up in the store, a job briefed as it leaves the gate; Stop and Resume, and a document's Stop and take over ([`round-trip.md`](round-trip.md)); the usage halts' hard stop and the nudges ([`usage.md`](usage.md)) |
+| `SessionStartService` (`session_start_service.py`, over its layers in `session_start_held.py`, `session_start_environment.py`, `session_start_loop.py`, `session_start_stops.py` and `session_start_resume.py`) | a work item placed by repository or by name, a run's continuation or a clarification run, its Session written `held` or `starting` through the gate and brought up by its start loop in an environment of Pilot's own, or in the one it was placed in by name; a brain session's start, a chat's, a conversation's or a job's, brought up in the store, a job briefed as it leaves the gate; Stop and Resume, and a document's Stop and take over ([`round-trip.md`](round-trip.md)); the usage halts' hard stop and the nudges ([`usage.md`](usage.md)) |
 | `start_gate.py` | `held_reason`, the gate every start passes, and `WorkSlots`, its slot; `pause_lets_through` and `let_through`, the jobs the pause lets through, and `carried`, the conversation another run holds |
 | `holds.py` | `turn_hold`, the one writer of a Session's Holds, `at_rest`, why a Session owed its nudge is kept from it, and `KEEPS_NOTHING_UP`, the kinds of Hold under which a start keeps no environment up |
 | `session_use.py` | `SessionUse`, a Session's use, and `SessionUses`, the lookup that finds it by its Session Kind (below) |
@@ -75,7 +75,7 @@ Sessions differently, as Chat's does a chat in an environment's run and a chat w
 | `admit_reader` | who reads its records, its Turns and its stream | whoever the API's `editor` gate admits |
 | `timed_close`, `closed`, `close` | which of its Sessions the close timer closes, the cause one closed with, and what its close writes | the project's chat's and a conversation's ([`chats.md`](chats.md#the-close)) |
 | `store_stopped`, `follow_store`, `switched` | what the store's update owes its Sessions in the store as it writes `stopped_at`; what of its own follows the store's switch to a new store, before its Sessions there move; and what the browsers are told of those it moved, together ([`store-update.md`](store-update.md)) | nothing at the stop; a chat's and a conversation's project told it changed, a job's timeline and project once per project |
-| `stop_reaches`, `environment_stopped` | what its environment stopped or gone under a Session owes: at the end of the turn in flight the stop ended, and, for the Sessions `stop_reaches` takes, at the fleet stream's report of the stop with no turn in flight (below) | nothing |
+| `stop_reaches`, `environment_stopped` | what its environment stopped or gone under a Session owes: at the end of the turn in flight the stop ended, and, for the Sessions `stop_reaches` takes, once the copy of its environment says so with no turn in flight (below) | nothing |
 | `let_go`, `ended`, `next_turn` | at its turn's end: what it was writing let go, what the end does to it, and the server's next Turn | all four the engine's turn end; a work item's and a job's run done, failed or owed its nudge; the follow-up turn, a draft's Create (below) |
 | `stopped`, `stopped_turn_ended`, `carry_on` | what a stop made elsewhere owes, what follows the end of a stopped turn, and the message that carries it on after its controller session was created anew | a pass's debrief's notice; a closed run's read; a work item's restart's turn |
 
@@ -103,25 +103,24 @@ and with `RecordNotFoundException` for no such Project or a task not in the plan
 is read under the lock its Item's birth takes, `next_seq`'s `FOR UPDATE`, so a start and a Finish
 or an Archive never interleave, and two starts of one project go one after the other.
 
-`start_work_in(db, project_id, environment_id, *, title, brief, message, cwd, …) -> Work` places a work item
-in the environment `environment_id` by name, as `start_work` places one by repository but for its
-placement: its Work keeps no `repo`, and its Session is in that environment from its birth, held or
-not, counted for the slot as any. It makes no controller call either, and refuses the store's
-environment too, and the one a store's create replaced ("it is the store's environment, where no
-work item runs", [`controller.md`](controller.md#the-store)). The environment's row
-is the caller's to make first, `named_environment(db, environment_id)`, which asks the controller
-before the placing takes a lock, makes the row from its report where Pilot has none and leaves one
-that exists as it is; an environment the controller does not have is `RecordNotFoundException`,
-"Environment <id> was not found", whether Pilot has its row or not, a conversation's caller's
-among them ([`conversations.md`](conversations.md)). A work item is placed by name exactly when its
-Work has no `repo`. Its start, and its Resume on no conversation, take, make, rename and reset no
-environment: they start the one named where it is stopped, under Pilot's claim, so that the
-claim's stop stops it again once nothing runs there, and leave one already running under none
+`start_work_in(db, project_id, environment_id, *, title, brief, message, cwd, …) -> Work` places a
+work item in the environment `environment_id` by name, as `start_work` places one by repository but
+for its placement: its Work keeps no `repo`, and its Session is in that environment from its birth,
+held or not, counted for the slot as any. It makes no controller call either, and refuses the
+store's environment too, and the one a store's create replaced ("it is the store's environment,
+where no work item runs", [`controller.md`](controller.md#the-store)). The environment's row is the
+caller's to make first, by what `named_environment(db, environment_id)` answers: that ends the
+caller's transaction and asks the controller, before the placing takes a lock. An environment the
+controller does not have is `RecordNotFoundException`, "Environment <id> was not found", whether
+Pilot has its row or not, a conversation's caller's among them
+([`conversations.md`](conversations.md)). A work item is placed by name exactly when its Work has no
+`repo`. Its start, and its Resume on no conversation, take, make, rename and reset no environment:
+they start the one named where it is stopped, under Pilot's claim, so that the claim's stop stops it
+again once nothing runs there, and leave one already running under none
 ([`controller.md`](controller.md)); its phase reads "Starting <environment name>…", never
-"Preparing". Two placed in one environment are both placed there, beside whatever else runs there. No
-start by repository takes an environment while a placement by name in it is uncommitted or its
-work under way, the placed Session's row holding the Environment's, nor does the delete timer
-delete it.
+"Preparing". Two placed in one environment are both placed there, beside whatever else runs there.
+Its lease keeps the environment from a start by repository and from the delete timer, and nothing of
+its start is there before Agents has that ([`leases.md`](leases.md#a-start)).
 
 Then the gate decides its state. **The gate** (`held_reason(gate=, halted=, paused=, let_through=,
 updating=, unreachable=, filled=, queued=, conversing=)`) reads only the reasons its use's `gate`
@@ -141,12 +140,11 @@ for a run in the store, while the store's update is unlifted, never for anything
 ([`standalone-chats.md`](standalone-chats.md#chats-use)). A start the gate holds
 is `held`: its Turn 1 unsent, a job's not yet written (below), no `server` record, no current line,
 and no loop run for it. One it lets through is `starting`, takes its slot, and has its loop run once
-the transaction commits. A `starting` Session that has an Environment already, a Resume's, has the
-environment's shutdown timer cleared in the same transaction, and gets the `server` record `{"type":
-"starting", "text": "Starting <environment name>…"}`, in no Turn, and the current line from it,
-unless it has its controller session or its rename is still to make (the start loop, below). The
-record reads "Preparing <environment name>…" for an environment of Pilot's own on a new
-conversation, created or reset, never for one a work item was placed in by name.
+the transaction commits. A `starting` Session that has an Environment already, a Resume's, gets the
+`server` record `{"type": "starting", "text": "Starting <environment name>…"}`, in no Turn, and the
+current line from it, unless it has its controller session or its tree is to be made afresh (the start
+loop, below). The record reads "Preparing <environment name>…" for an environment of Pilot's own on a
+new conversation, created or reset, never for one a work item was placed in by name.
 
 **What the pause lets through** (`pause_lets_through`). Two jobs of Pilot's own go on while their
 project is paused, a Retry of each included: the setup, which runs under the pause a person's Create
@@ -200,69 +198,64 @@ is briefed in that transaction at its trigger's instant, its Session's `created_
 briefed by the release that moves it, at that instant.
 
 **The lock order.** A start, a Resume and the release take their locks in one order: the Project's
-row, the Session's, the slot's lock, then an Environment's. The Project's row is what the project's
-uses take before the Session's (`SessionUse.lock`, through `SessionRecordService.lock_ahead`); a use
-that takes no row ahead starts at its Session's. A start that places a work item holds
-its Project's row `FOR UPDATE`, as `next_seq` takes it, so its Item's birth asks for no lock
-stronger than one it holds; a Resume shares the row. A close that places a continuation holds the
-Project's row `FOR UPDATE`, then the Document's, the slot's and an Environment's; a Resume of a
-continuation locks the documents it carries after its Session's, before the slot. A job's release
-holds its Project's row `FOR SHARE` before its Session's: its brief writes the Session's row a second
-time, whose foreign key's check then takes the Project's row, which an Item's birth holds
-exclusively. Every turn end, a stopped turn's included, takes its Project's row before its
-Session's (`SessionUse.lock_turn_end`, the project's uses' `lock_project`): a worker's `FOR UPDATE`, as it may place the job
-after its turn (below), and so does a pass's, the job after a worker's turn, as it may place its
-clarification run, and an unattended draft's definition chat's, as its end may run Create project,
-which takes the row for update ([`chats.md`](chats.md#create-at-an-unattended-drafts-turn-end));
-any other's shared, `FOR KEY SHARE`. PostgreSQL checks a row's foreign keys
-again on an `UPDATE` of a row its transaction already wrote, so a transaction that writes its
-Session twice takes the Project's row `FOR KEY SHARE` late, which against a close holding that
-row and waiting on the Session deadlocks; taken first, it waits instead. A send's accept and a
-failed start take the row shared as well, and so do the usage halt's hard stop, whose stop and
-owed nudge write the Session twice, and the relay's resume of a gone controller session, whose
-re-create and Turn do. The resume holds the row across the controller's create, as a chat's send
-holds it (below), so that a take-over, Pilot's stop or Finish, or a worker's turn end holding it
-exclusively finishes first, and the resume then finds the Session moved on and creates nothing. The start loop's send (`send_turn`) holds the Session's
-send lock, an advisory lock of two keys, `(226, <a key drawn from the Session's id>)` (`hold_send`,
-`backend/app/services/pilot_server.py`), from before the controller's call to its commit, before
-any row, and takes the Project's row only once the call has returned, so the start loop makes no
-controller call while a Project row is locked; a tool call its turn makes before that commit
-waits on the send lock ([`mcp.md`](mcp.md)). A chat's send takes its Project's row shared before
-its Session's and holds it across the controller's call ([`chats.md`](chats.md)).
+row, the Session's, the slot's lock, then an Environment's, that of its copy
+([`agents.md`](agents.md#the-copy-of-an-environment)). The Project's row is what the project's uses
+take before the Session's (`SessionUse.lock`, through `SessionRecordService.lock_ahead`); a use that
+takes no row ahead starts at its Session's. A start that places a work item holds its Project's row
+`FOR UPDATE`, as `next_seq` takes it, so its Item's birth asks for no lock stronger than one it
+holds; a Resume shares the row. A close that places a continuation holds the Project's row `FOR
+UPDATE`, then the Document's, the slot's and an Environment's; a Resume of a continuation locks the
+documents it carries after its Session's, before the slot. A job's release holds its Project's row
+`FOR SHARE` before its Session's: its brief writes the Session's row a second time, whose foreign
+key's check then takes the Project's row, which an Item's birth holds exclusively. Every turn end, a
+stopped turn's included, takes its Project's row before its Session's (`SessionUse.lock_turn_end`,
+the project's uses' `lock_project`): a worker's `FOR UPDATE`, as it may place the job after its turn
+(below), and so does a pass's, the job after a worker's turn, as it may place its clarification run,
+and an unattended draft's definition chat's, as its end may run Create project, which takes the row
+for update ([`chats.md`](chats.md#create-at-an-unattended-drafts-turn-end)); any other's shared,
+`FOR KEY SHARE`. PostgreSQL checks a row's foreign keys again on an `UPDATE` of a row its
+transaction already wrote, so a transaction that writes its Session twice takes the Project's row
+`FOR KEY SHARE` late, which against a close holding that row and waiting on the Session deadlocks;
+taken first, it waits instead. A send's accept and a failed start take the row shared as well, and
+so do the usage halt's hard stop, whose stop and owed nudge write the Session twice, and the relay's
+resume of a gone controller session, whose re-create and Turn do. The resume holds the row across
+the controller's create, as a chat's send holds it (below), so that a take-over, Pilot's stop or
+Finish, or a worker's turn end holding it exclusively finishes first, and the resume then finds the
+Session moved on and creates nothing. The start loop's send (`send_turn`) holds the Session's send
+lock, an advisory lock of two keys, `(226, <a key drawn from the Session's id>)` (`hold_send`,
+`backend/app/services/pilot_server.py`), from before the controller's call to its commit, before any
+row, and takes the Project's row only once the call has returned, so the start loop makes no
+controller call while a Project row is locked; a tool call its turn makes before that commit waits
+on the send lock ([`mcp.md`](mcp.md)). A chat's send takes its Project's row shared before its
+Session's and holds it across the controller's call ([`chats.md`](chats.md)).
 
 **The start loop.** Once a `starting` Session's transaction commits, the loop `start:<session id>`
-runs the start from the rows. Where they name a controller session already, a Resume's, or one the
-start created before it was held at its first send, the loop asks the controller about it first. One
+runs the start from the rows. It does nothing at the controller before Agents has the lease for it
+([`leases.md`](leases.md#a-start)). Where the rows name a controller session already, a Resume's, or one
+the start created before it was held at its first send, the loop asks the controller about it first. One
 that is gone, its name holding another conversation, or whose environment is not running is given up,
 with a `session-gone` record, and so is one that ended, but for one that has had a first start's
-Turn, which the send finds there. The start then goes on from its environment, one of the pool's
-reset again where the start is on a new conversation.
+Turn, which the send finds there. The start then goes on from its environment.
 
-A start with no controller session brings its environment up first:
+A start with no controller session has its environment brought up first, by [the calls that Agents has for
+a start](leases.md#a-start):
 
-- **None yet**: under the Session's lock, it takes a free environment of Pilot's own made from the
-  Work's repository ([`controller.md`](controller.md)), the Session's Environment written in the
-  take's transaction, which commits before any controller call (`Session <id> took environment
-  <env id>`). A taken one is renamed after the project: its slug, or `<slug>-2`, `<slug>-3`, …
-  while the fleet holds that name already, KubeCoder's names being unique across it. Then
-  `{"type": "starting", "text": "Preparing <name>…"}` is written, and the environment reset. With
-  none free to take, it creates one from the repository, named the same way, and commits its row,
-  Pilot's own, with the Session's Environment and the "Preparing <name>…" record before its
-  bring-up is waited on; a created one is not reset. One created for a Session that moved on
-  meanwhile, stopped or given an environment by another process, is stopped at once and left free,
-  or left up where a waiting work item will take it.
-- **One whose reset is still to make**, a fresh-start Resume's (below), or that of a start on a new
-  conversation that a pause or a usage halt held: renamed, "Preparing <name>…" and reset, as a taken
-  one is.
-- **One with a bring-up of Pilot's still to settle**, a create's, a reset's or a start's: that
-  settle is awaited, never a second scheduled.
-- **Any other**: started ([`controller.md`](controller.md)).
-
-A brain session's environment is the store as it stands at its start, the one the record names,
-else the one `STORE_ENVIRONMENT_ID` names ([`controller.md`](controller.md#the-store)), never one of
-the pool's: its loop writes it under the Session's lock with "Starting <name>…", the store's row made
-from the controller's report where Pilot has none yet, then starts the store and awaits its settle
-([`chats.md`](chats.md)). A start that finds no store fails ("Pilot has no store environment").
+- **A start on a new conversation, by repository**, asks for the environment of its lease, a free one of
+  Pilot's own made from the Work's repository or one that is created from it, already named after the
+  project: its slug, or `<slug>-2`, `<slug>-3`, … while the fleet holds that name already, KubeCoder's
+  names being unique across it. Under the Session's lock it saves that as the Session's Environment
+  (`Session <id> took environment <env id>`, but for one that was created) with `{"type": "starting",
+  "text": "Preparing <name>…"}`, and has it brought up, reset unless it was created for this start. A
+  fresh-start Resume's, and that of a start that a pause or a usage halt held, is so reset again.
+- **Any other** has its environment brought up as it stands: one that a conversation goes on in, and one
+  it was placed in by name.
+- **A brain session's** is the store as it stands at its start, the one the record names, else the one
+  `STORE_ENVIRONMENT_ID` names ([`controller.md`](controller.md#the-store)), never one of the pool's: its
+  loop writes it under the Session's lock with "Starting <name>…", its copy made first where Pilot has
+  none yet, then has it up ([`chats.md`](chats.md)). A start that finds no store fails ("Pilot has no store
+  environment"). Under a store's update the gate holds such a start; one that had passed the gate before
+  the update was made, and finds the store closed for starts, goes back to `held` for it
+  ([`store-update.md`](store-update.md#the-sequence)).
 
 A continuation's start first writes back what the documents it carries still owe, before its
 environment is brought up ([`round-trip.md`](round-trip.md)). Then it writes `{"type": "starting",
@@ -310,12 +303,12 @@ gate, read afresh, is open for it, a work item's slot counted under the slot's l
 held write's commit asks for the release too, while the outage is off, since the gate may have
 opened between the write's read and its commit. The log says `Session <id> is held at its start:
 <reason>` and `Session <id> goes on from held`. The environment a held start will take, its own or a
-free one of its repository, is kept up for it meanwhile, but under a pause or a usage halt, when it
-goes under the shutdown timer ([`controller.md`](controller.md#kept-up-for-a-held-start)).
+free one of its repository, is kept up for it meanwhile, but under a pause or a usage halt
+([`leases.md`](leases.md#kept-up-for-a-lease-that-waits)).
 
 **A start that meets the outage.** A start one of whose calls the controller does not answer
-(`ControllerUnreachable`, [`controller.md`](controller.md)), any call of its environment's
-bring-up, the headless session's create and the send among them, goes back to `held` with its rows
+(`ControllerUnreachable`, [`controller.md`](controller.md)), the list with its lease, any call of its
+environment's bring-up, the headless session's create and the send among them, goes back to `held` with its rows
 as they stand, its last current line kept, and is released from them once the gate opens. The log
 says `Session <id> is held: <error>`.
 
@@ -332,23 +325,22 @@ transaction: the `server` record `{"type": "start-failed", "reason": <reason>}` 
 reason the use's (`start_reason`): the start's own sentence, `error`, but for a chat on no
 project's, the controller's words alone, the environment start's reason or a refusal's title, empty
 where the controller gave none ([`standalone-chats.md`](standalone-chats.md#the-close)); the Turn it
-sends ended, the Session `failed` with `error`, its current line cleared, its slot given back, and
-its environment, when it has one, handed to the shutdown timer: armed where it has no deadline, so
-that the claim's stop stops an environment Pilot started for it, one whose reset was still to make
-claimed first, so that it is stopped too. The log says `Session <id> failed to start: <error>`. A
-Turn whose send fails fails the Session the same way, with its Turn's `send-failed` record (below)
-instead of a `start-failed` one. Nothing is retried but by a Resume. A job's failed start, its first
-turn's or a continuation's, ends its run once that commits, on the loop `start:start-failed:<session
-id>`: a pre-ruling pass's end, which places the debrief's notice of the run it followed and puts the
-questions it asked to the writer
+sends ended, the Session `failed` with `error`, its current line cleared, and its slot given back.
+Its lease then keeps the environment that it has for a Resume and no longer running, so the claim's
+stop stops it once its time has run ([`leases.md`](leases.md#what-a-strength-allows)). The log says
+`Session <id> failed to start: <error>`. A Turn whose send fails fails the Session the same way,
+with its Turn's `send-failed` record (below) instead of a `start-failed` one. Nothing is retried but
+by a Resume. A job's failed start, its first turn's or a continuation's, ends its run once that
+commits, on the loop `start:start-failed:<session id>`: a pre-ruling pass's end, which places the
+debrief's notice of the run it followed and puts the questions it asked to the writer
 ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice),
 [`round-trip.md`](round-trip.md)). A chat on no project's failed start closes its run in the
 failure's own transaction, and one that found its chat's folder missing binds its chat back to the
 environment it ran in before ([`standalone-chats.md`](standalone-chats.md#a-chats-environment)).
 
 **The cwd's check.** A Session whose use says so (`checks_folder`), a chat in an environment's run,
-has its cwd listed off its environment's share (`ControllerClient.check_folder`,
-[`controller.md`](controller.md)) before each create of its controller session, a Resume's new one
+has its cwd listed off its environment's share (`Agents.check_folder`,
+[`agents.md`](agents.md#the-calls)) before each create of its controller session, a Resume's new one
 included (`_check_folder`, `session_start_loop.py`): KubeCoder checks the cwd of a boxed create
 alone, and an unboxed one with a cwd missing fails its first turn at the spawn instead. The listing
 reads a stopped environment's share too. Refused `404 not-found` or `409 not-a-directory`, it fails
@@ -393,10 +385,9 @@ first, and on its `202`, under the Session row's lock:
 - the Session `running`, its current line kept when it has one, as the session start's, and else
   `thinking` from the send, and its `turns`, `turn_started_at` and `turn_ended_at` refreshed as the
   latest Turn's;
-- the environment's shutdown timer cleared;
 - the Session's relay started once the transaction commits.
 
-The send first reads the controller session (`ControllerClient.get_session_holding`,
+The send first reads the controller session (`ControllerSessions.get_session_holding`,
 [`controller.md`](controller.md)): KubeCoder gives a name its session's end or its environment's
 restart freed to the next create, and a send names no conversation, so a name that holds another
 conversation than the Session's, or none where the Session has one, is the controller session
@@ -477,17 +468,18 @@ in order:
 - **The `result` frame ends the Turn**, and nothing else does (D004). In one transaction: the
   `result` record, its payload the frame's data and its offset the stream's last raw frame's; the
   Turn ended, with `error` the result's text (or "The turn ended in an error") when the frame says
-  `isError`; with no later Turn in flight, the Session's state (below), no current line and its
-  turn caches refreshed; the engine's `turn_ended(session)` ([`engine.md`](engine.md)), and a brain
+  `isError`; with no later Turn in flight, the Session's state (below), no current line and its turn
+  caches refreshed; the engine's `turn_ended(session)` ([`engine.md`](engine.md)), and a brain
   session's follow-up turn on the saves it returns still held, else an unattended draft's definition
-  chat's Create project and its refusal turn, each its use's (`let_go`, `ended`, `next_turn`); and a closed chat's close record,
-  where the close came while the turn was in flight ([`chats.md`](chats.md)). Once it
-  commits, the environment's shutdown timer is armed if nothing else runs there, and, when the
-  turn made a work item done, the documents its run registered are read
-  ([`round-trip.md`](round-trip.md)). A worker's run done with no document registered has the job
-  after its turn placed in the turn end's own transaction; one that registered documents gets it
-  once the read has settled every one ([`work.md`](work.md)). A `result` whose
-  Turn has already ended, through another process's relay, writes nothing.
+  chat's Create project and its refusal turn, each its use's (`let_go`, `ended`, `next_turn`); and a
+  closed chat's close record, where the close came while the turn was in flight
+  ([`chats.md`](chats.md)). Once it commits, the list of the leases that follows sets the
+  environment's deadline where nothing else runs there
+  ([`controller.md`](controller.md#the-shutdown-timer)), and, when the turn made a work item done,
+  the documents its run registered are read ([`round-trip.md`](round-trip.md)). A worker's run done
+  with no document registered has the job after its turn placed in the turn end's own transaction;
+  one that registered documents gets it once the read has settled every one ([`work.md`](work.md)).
+  A `result` whose Turn has already ended, through another process's relay, writes nothing.
 
 The Session's state at its turn's end: `stopped` when the turn was interrupted, by no one
 (`stopped_at` the end, `stopped_by_user_id` none), even when the frame also says `isError`, a
@@ -577,27 +569,26 @@ once, then waits for it to settle, `GET ?wait=settled` 10 s at a time, and acts 
   `environment_deleting`, `environment_error` or `environment_gone` and its `reason` "environment
   <id> is stopped", "… is deleting", "… is in error" or the `404`'s, is the Turn's last; every Turn
   in flight ends with no `result`; a `running` Session is `stopped` as a Stop stops it, by no one,
-  with no current line, and one stopped already keeps its stop. The documents it was writing are
-  let go, as at a turn's end, the environment's shutdown timer is armed, and a work item's slot is
-  given back. The log says `Session <id> stopped under its turn: <reason>`. A pre-ruling pass
-  stopped so, which nothing retries, has the debrief's notice of the run it followed placed once
-  that commits, on the loop `start:pass-stopped:<session id>`, one stopped already keeping what
-  its stop owes ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)).
+  with no current line, and one stopped already keeps its stop. The documents it was writing are let
+  go, as at a turn's end, and a work item's slot is given back. The log says `Session <id> stopped
+  under its turn: <reason>`. A pre-ruling pass stopped so, which nothing retries, has the debrief's
+  notice of the run it followed placed once that commits, on the loop `start:pass-stopped:<session
+  id>`, one stopped already keeping what its stop owes
+  ([`progress-and-debrief.md`](progress-and-debrief.md#its-debriefs-notice)).
 
 A stop made elsewhere also tells the Session's use, at that turn's end, what its environment
 stopped under it owes (`SessionUse.environment_stopped`), whatever the Session's state, after the
 turns end and before the close's record a closed chat owes, which a chat on no project's run then writes as it closes
 ([`standalone-chats.md`](standalone-chats.md#a-chats-environment)).
 
-A Session between its turns, which no relay reads, is reached by `EnvironmentStops`, a listener of
-the fleet consumer ([`controller.md`](controller.md)), which tells it of every list and every
-environment's frame once the environment's row is written. For an environment a frame reports
-`stopping`, `stopped` or `deleting`, or gone, the loop `environment-stopped:<env id>` hands each
+A Session between its turns, which no relay reads, is reached by `EnvironmentStops`, which goes by [the
+copy of its environment](agents.md#the-copy-of-an-environment). Behind the commit by which one comes to
+say `stopping`, `stopped`, `deleting` or `gone`, the loop `environment-stopped:<env id>` hands each
 Session there that its use's `stop_reaches` takes and that has no Turn in flight to
 `environment_stopped`, with no Turn, each in a transaction of its own under the rows its use locks
-before its Session's and its Session's, where both are read again; a list runs the loop
-`environment-stopped` over every environment the record reads so, the stops made while the stream
-was down among them. A restart reads `provisioning` or `starting` and reaches nothing.
+before its Session's and its Session's, where both are read again. At the app's start the loop
+`environment-stopped` runs over every environment whose copy reads so, in case the app ended behind such
+a commit. A restart reads `provisioning` or `starting` and reaches nothing.
 
 Resume starts the environment again (below), which is also KubeCoder's way out of `error`. No
 column holds the cause: the record that ended the turn is the fact, which the work item's line
@@ -609,33 +600,32 @@ Each is a work item's, by its id, which is its Session's, behind the API's `edit
 answers `200` with the item's work status as the timeline reads it ([`work.md`](work.md)), or `404`
 for an unknown Session.
 
-**`POST /api/projects/ui/sessions/<id>/stop`**, no body (`SessionStartService.stop`), stops it where it is, as
-the signed-in person: the Session `stopped`, `stopped_at` now, `stopped_by_user_id` the person, no
-current line, its environment, when it has one, handed to the shutdown timer as a failed start's is
-(above), and a work item's slot given back. A usage halt's hard stop stops a running work item
-the same way, by Pilot, its nudge owed ([`usage.md`](usage.md)), and the store's update every Session in the store
+**`POST /api/projects/ui/sessions/<id>/stop`**, no body (`SessionStartService.stop`), stops it where
+it is, as the signed-in person: the Session `stopped`, `stopped_at` now, `stopped_by_user_id` the
+person, no current line, and a work item's slot given back. Its lease keeps its environment as a
+failed start's does (above). A usage halt's hard stop stops a running work item the same way, by
+Pilot, its nudge owed ([`usage.md`](usage.md)), and the store's update every Session in the store
 `running` or `starting`, a job's, a Chat's, a Conversation's or a chat run's on no project, by
 Pilot, with no nudge owed and a Chat or a Conversation left open, a chat run closed at the update's
-`stopped_at` ([`store-update.md`](store-update.md)). It calls no controller in the
-transaction. A running Session's Turn stays in flight: once the stop
-commits, the loop `interrupt:<id>` asks the controller's interrupt, and the relay records the turn
-to the `result` the interrupt brings, its lines arriving, its line and state unmoved, its work item
-not done. A controller that does not answer the interrupt lets the turn run out; a controller
-session or an environment that is gone, a name holding another conversation among them, has no
-turn to interrupt, and the relay ends that Turn with
-no `result` (a `session-gone` record where its controller session is gone), as it does a turn the
-controller never got. A held or starting Session's Turn ends at the stop, unsent, a `server` record
-`{"type": "stopped-unsent"}` its last, from which the chat and the session log draw " · Stopped",
-and its start sends nothing more, unless its send was already going out: that Turn is put back in
-flight and interrupted (`send_turn`, above). A running turn's stop writes none: its relay records
-the interrupt's `result`. An `idle` work item whose nudge is owed, its turn ended on a `halted:`
-line, is stopped where it rests (`_stop_at_rest`, as Stop and take over stops one), by the
-person, its turn as it ended and its nudge owed no more, not done (D169); it held no slot,
-and its environment went to the shutdown timer at its turn's end. It is a `409` for a Session that is no work item's, for a job's,
-Pilot's own work ("it is Pilot's own work"), which a person stops only through a document's Stop and
-take over ([`round-trip.md`](round-trip.md)), for one neither running, starting, held nor idle with its nudge owed ("its
-turn has ended", "it is stopped already", "it has failed", "its session has ended"), and for a caller
-with no handle.
+`stopped_at` ([`store-update.md`](store-update.md)). It calls no controller in the transaction. A
+running Session's Turn stays in flight: once the stop commits, the loop `interrupt:<id>` asks the
+controller's interrupt, and the relay records the turn to the `result` the interrupt brings, its
+lines arriving, its line and state unmoved, its work item not done. A controller that does not
+answer the interrupt lets the turn run out; a controller session or an environment that is gone, a
+name holding another conversation among them, has no turn to interrupt, and the relay ends that Turn
+with no `result` (a `session-gone` record where its controller session is gone), as it does a turn
+the controller never got. A held or starting Session's Turn ends at the stop, unsent, a `server`
+record `{"type": "stopped-unsent"}` its last, from which the chat and the session log draw " ·
+Stopped", and its start sends nothing more, unless its send was already going out: that Turn is put
+back in flight and interrupted (`send_turn`, above). A running turn's stop writes none: its relay
+records the interrupt's `result`. An `idle` work item whose nudge is owed, its turn ended on a
+`halted:` line, is stopped where it rests (`_stop_at_rest`, as Stop and take over stops one), by the
+person, its turn as it ended and its nudge owed no more, not done (D169); it held no slot, and its
+environment had its deadline from its turn's end on. It is a `409` for a Session that is no work
+item's, for a job's, Pilot's own work ("it is Pilot's own work"), which a person stops only through
+a document's Stop and take over ([`round-trip.md`](round-trip.md)), for one neither running,
+starting, held nor idle with its nudge owed ("its turn has ended", "it is stopped already", "it has
+failed", "its session has ended"), and for a caller with no handle.
 
 **`POST /api/projects/ui/sessions/<id>/resume`**, no body (`SessionStartService.resume`), carries a stopped or
 failed work item on: a Turn of the server's own, `continue`, or the latest Turn's message while the
@@ -647,19 +637,19 @@ under a share lock on the project's row, its slot counted before its environment
 A nudge owed to it is owed no more: the Resume stands in for it, one continuation, never two. A
 nudge carries a run on the same way, its Turn the nudge's words ([`usage.md`](usage.md)).
 A stopped or failed work item keeps its environment meanwhile, while it is open: no other start
-takes it, and nothing resets or deletes it (D042, [`controller.md`](controller.md)).
+takes it, and nothing resets or deletes it (D042, [`leases.md`](leases.md#what-has-a-lease)).
 
 - **With a conversation to continue**, its start loop sends the Turn to the controller session it
   has; one that is gone, ended, its name holding another conversation, or whose environment is not
   running (`404`, `409 conflict`) is given up first (the start loop, above), and the start goes on
   from the environment's start, one in `error` among them, and a create resuming the conversation.
   Its environment is never reset, so the conversation carries on in the tree as the session left it.
-- **With none**, a start that failed before its first line or a held start stopped before it took
-  an environment, it is a fresh start: in a headless session of its own, its controller session
-  cleared, in its environment taken back, its claim cleared in the Resume's transaction, so that its
-  start renames, stops and resets it as it does a taken one. One gone or deleting is let go, and
-  the start takes a free one or creates one. A work item placed by name keeps its environment as
-  it stands, never let go, and its start starts it where it is stopped (above).
+- **With none**, a start that failed before its first line or a held start stopped before it took an
+  environment, it is a fresh start: in a headless session of its own, its controller session
+  cleared, in its environment, which is reset for it as another try
+  ([`leases.md`](leases.md#a-start)). One gone or deleting is let go, and the start gets a free one
+  or one that is created. A work item placed by name keeps its environment as it stands, never let
+  go, and its start starts it where it is stopped (above).
 
 Once the Resume's Turn is sent, its `started_at` is the Session's `started_at`. The item stays one
 item. It is a `409` with no controller configured, for a Session that is no work item's, for a job's
@@ -736,16 +726,16 @@ conversation among them (D230). A pause that holds three Sessions is three Holds
 nudges decide from what they read themselves, never from a Hold, and a held line reads the gate's
 reason at display. A held start's open Hold decides one thing, whether its environment is kept up for
 it: under `week_halt`, `five_hour_halt` and `pause` it is not, and under any other kind it is
-([`controller.md`](controller.md#kept-up-for-a-held-start)).
+([`leases.md`](leases.md#kept-up-for-a-lease-that-waits)).
 
 `turn_hold(db, session, held, at)` (`holds.py`) is its one writer, under the Session's lock, in the
 transaction that moves the Session, reads the gate for it or reads what keeps it at rest: it keeps
-an open Hold of the reason's kind, ends one of another kind and starts the next at the same
-instant, starts one where none is open, and with no reason ends the open one; and it returns the kind
-that stood before, by which a start's environment is handed to the shutdown timer or taken back. A
-Session has one Hold open at a time, whatever writes at once (`uq_holds_open_session_id`), and a Hold
-never ends before it started: an instant read before the lock, or by another process's clock, is
-moved up to its start.
+an open Hold of the reason's kind, ends one of another kind and starts the next at the same instant,
+starts one where none is open, and with no reason ends the open one; and it returns the kind that
+stood before, by which a start behind a pause or a usage halt lets go an environment that is
+leaving. A Session has one Hold open at a time, whatever writes at once
+(`uq_holds_open_session_id`), and a Hold never ends before it started: an instant read before the
+lock, or by another process's clock, is moved up to its start.
 
 - **A held start.** A start the gate holds, `start_work`'s, a brain session's, a run's
   continuation's and a clarification run's, a Resume's and a nudge's, opens a Hold of the gate's
@@ -929,27 +919,24 @@ an update left unlifted ([`store-update.md`](store-update.md)). Each run resumes
   another process's send.
 - **The start** with no controller session goes on from its environment as its rows have it and
   creates the session again; one with a controller session sends its Turn, the brief or a Resume's,
-  unless the controller has it. The rows tell where the environment's bring-up stands: the take and
-  a fresh Resume clear the environment's claim in their own transaction, and a create's or a
-  reset's `202` sets it, so no claim on Pilot's own is the rename, the stop and the reset still to
-  make, and a claim with no pod yet a bring-up whose settle is still to await. A reset whose `202`
-  was lost reads as not made and is made again. A start released from `held` after its `202` keeps
-  the environment's claim ([`controller.md`](controller.md)). Each write the start makes is conditional on the Session
-  still being `starting`, under its lock, so a second process running the same start changes
-  nothing the first wrote; a headless session the second created is left to the controller.
+  unless the controller has it. Its environment it asks Agents for again under the same lease and the
+  same try, and goes on from what Agents has saved of it ([`leases.md`](leases.md#a-start)): a reset that
+  was made isn't made again, and one whose `202` was lost is. Each write the start makes is conditional
+  on the Session still being `starting`, under its lock, so a second process running the same start
+  changes nothing the first wrote; a headless session the second created is left to the controller.
 
-**The watchdog.** The timer `relay-watchdog` reads the fleet consumer's latest state
-([`controller.md`](controller.md)) for every Session with a controller session that is `running`,
-or stopped with a Turn in flight, and restarts its relay when the fleet stream says its turn is no
-longer running: its controller session not `working`, or the environment `running` with no such
-session, on two ticks in a row; or, at once, the environment's pod restart count moved since the
-last tick, or the environment reported `stopping`, `stopped` or `deleting`. A restart closes the
-relay's stream (`Supervisor.interrupt_loop`), on this process's open relays only, and the run
-reopens it, which delivers the buffered `result` of a turn that ended, carries on with one that did
-not, meets the session gone and resumes it, or meets the environment stopped and stops the Session.
-The log says `Restarted the relay of session <id>: <cause>`. The watchdog ends no Turn and writes
-no Session: the fleet stream carries no turn event, so the `result` frame is the end of a turn and
-the fleet stream only its watchdog (D004).
+**The watchdog.** The timer `relay-watchdog` reads what the fleet stream last said
+(`Agents.last_said`, [`agents.md`](agents.md#the-calls)) for every Session with a controller session
+that is `running`, or stopped with a Turn in flight, and restarts its relay when the fleet stream
+says its turn is no longer running: its controller session not `working`, or the environment
+`running` with no such session, on two ticks in a row; or, at once, the environment's pod restart
+count moved since the last tick, or the environment reported `stopping`, `stopped` or `deleting`. A
+restart closes the relay's stream (`Supervisor.interrupt_loop`), on this process's open relays only,
+and the run reopens it, which delivers the buffered `result` of a turn that ended, carries on with
+one that did not, meets the session gone and resumes it, or meets the environment stopped and stops
+the Session. The log says `Restarted the relay of session <id>: <cause>`. The watchdog ends no Turn
+and writes no Session: the fleet stream carries no turn event, so the `result` frame is the end of a
+turn and the fleet stream only its watchdog (D004).
 
 ## Metrics
 

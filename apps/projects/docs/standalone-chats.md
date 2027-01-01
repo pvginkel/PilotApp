@@ -86,9 +86,10 @@ with Pilot names neither. It answers `201` the chat. A refused Send writes nothi
   stay the chat's for good, each run's Session taking a copy. **`GET /api/projects/ui/chat/offer`**
   answers the two lists and the defaults, `{models, reasoning_efforts, default_model,
   default_reasoning_effort}`.
-- **A chat in an environment's** environment row is made from the controller's report on Pilot's
-  first touch of it, before anything is written; an environment the controller does not have is a
-  `404`, and a controller that does not answer, or fails, that touch a `502`.
+- **A chat in an environment's** environment is asked for on Pilot's first touch of it, before anything
+  is written, and [the app's copy of it](agents.md#the-copy-of-an-environment) is made with the chat; an
+  environment the controller does not have is a `404`, and a controller that does not answer, or fails,
+  that touch a `502`.
 - **Its title** is its first message's words as KubeCoder titles a prompt (`prompt_title`): its
   lines joined with spaces and trimmed, then, past 200 UTF-16 code units, cut there, trimmed and
   ended with "…".
@@ -106,19 +107,22 @@ with Pilot names neither. It answers `201` the chat. A refused Send writes nothi
 the chat, is taken under the chat's row's lock, held to the commit, so of two people's messages at
 once the first is taken and the second meets its turn in flight. With the chat's run open, the
 message is a Turn of it, sent as `RelayService.send` sends one, which re-creates a controller
-session that is gone ([`sessions.md`](sessions.md#the-send)). With none open, it is the first Turn
-of the chat's next run, whose Session takes the chat's folder, model, effort and conversation: it
-resumes the conversation where the chat has one, and starts afresh where none of its runs came up.
-A chat in an environment's next run is in the environment the chat is bound to then; a chat with
-Pilot's in the store as the record names it then. Every message moves the chat's
-`last_message_at` and tells `turn_began`. It answers `201` `{chat, run, turn, error}`, `error` the
-send's failure where the controller failed it, the Turn written ended. It is a `409` for a caller
-with no handle, "a turn is in flight" while a turn of the chat is, its start held or under way or a
-stopped turn still ending among it, "no controller is configured", "Pilot has no store
-environment" for a chat with Pilot, and, under an unlifted store's update, "Pilot is updating" for a
-chat with Pilot and "Pilot is updating its store" for one bound to an environment that is or was
-the store: chats in every other environment go on. A message whose send began before the update
-was made lands with its run's start held at the gate. An unknown chat is a `404`.
+session that is gone ([`sessions.md`](sessions.md#the-send)). Outside the store it goes out only
+once Agents has [the chat's lease for it](leases.md#a-message-to-a-chats-open-run), for which the
+chat's row is let go and everything checked again under it; with no answer of Agents' the Turn is
+written ended, as where the controller failed the send. With none open, it is the first Turn of the
+chat's next run, whose Session takes the chat's folder, model, effort and conversation: it resumes
+the conversation where the chat has one, and starts afresh where none of its runs came up. A chat in
+an environment's next run is in the environment the chat is bound to then; a chat with Pilot's in
+the store as the record names it then. Every message moves the chat's `last_message_at` and tells
+`turn_began`. It answers `201` `{chat, run, turn, error}`, `error` the send's failure where the
+controller failed it, the Turn written ended. It is a `409` for a caller with no handle, "a turn is
+in flight" while a turn of the chat is, its start held or under way or a stopped turn still ending
+among it, "no controller is configured", "Pilot has no store environment" for a chat with Pilot,
+and, under an unlifted store's update, "Pilot is updating" for a chat with Pilot and "Pilot is
+updating its store" for one bound to an environment that is or was the store: chats in every other
+environment go on. A message whose send began before the update was made lands with its run's start
+held at the gate. An unknown chat is a `404`.
 
 **The sender's line.** A Turn's message is the person's words after the line `The message, from
 <handle>:` where the chat has no conversation to resume, or where the chat's latest Turn with an
@@ -193,7 +197,7 @@ From its first Send a chat holds the title of its first message. Once its first 
 has ended with no `error`, each turn's end of its runs asks for the title KubeCoder's worker derives
 for the latest run's controller session, read on a loop of its own, `chat-title:<chat id>`, once the
 end commits, while that session's name still holds the run's conversation
-(`ControllerClient.get_session_holding`); the snapshot's `title` ([`controller.md`](controller.md)).
+(`ControllerSessions.get_session_holding`); the snapshot's `title` ([`controller.md`](controller.md)).
 KubeCoder reports a title as a string alone, so Pilot tells what it is from what it holds
 (`reported_title`):
 
@@ -211,34 +215,35 @@ the chat's row and told `titled`. A chat whose first start failed keeps its firs
 
 ## A chat's environment
 
-A chat names its environment as KubeCoder names it now, the fleet stream keeping its row's name;
-once KubeCoder no longer has it, by its last name, keeping its repository, `repo` as the controller
-last reported it ([`controller.md`](controller.md)); and by its id where no report of it reached
-Pilot. It is **gone** once its row's `last_state` is `gone`: deleted from the popup or elsewhere. A
-stopped environment is not gone.
+A chat names its environment as KubeCoder names it now, by [the app's copy of
+it](agents.md#the-copy-of-an-environment), which follows Agents' events; once KubeCoder no longer has it,
+by its last name, keeping its repository, `repo` as the controller last reported it; and by its id where
+no report of it reached Pilot. It is **gone** once its copy's `last_state` is `gone`: deleted from the
+popup or elsewhere. A stopped environment is not gone.
 
-**What holds it.** A turn of a chat in flight holds its environment as any Session's does: the
-claim's stop, the idle stop, the room made at the node's cap and the pool's take each count a
-Session of any kind there ([`controller.md`](controller.md)). Between its turns nothing holds it, so
-one of the pool's whose chat is between turns may be taken or deleted.
+**What holds it.** A turn of a chat holds its environment by [a lease](leases.md#what-has-a-lease), from
+before its message goes out to its end: no stop of Pilot's stops the environment, and no start takes it.
+Between its turns nothing holds it, so one of the pool's whose chat is between turns may be taken or
+deleted.
 
 **Stopped or gone under it.** Its environment stopped, by a person, by KubeCoder or by the room made
 at the node's cap, or deleted, closes its open run, its close's record `environment_stopped`, the
 chat keeping its binding: at the end of a turn in flight, which the relay ends where it is, or, with
-none in flight, at the fleet stream's report of the stop (`EnvironmentStops`,
+none in flight, once the copy of the environment says so (`EnvironmentStops`,
 [`sessions.md`](sessions.md#an-environment-restarted-or-stopped-under-the-turn)). A turn in flight
 its environment's deletion ended fails, "It was deleted". A restart under a turn closes nothing: the
 relay carries the turn on once the environment is back.
 
 **The pick.** **`PUT /api/projects/ui/chat/<id>/environment`** `{environment_id}` binds a stopped
-chat whose environment is gone to another environment of the same repository, running or not, in
-its own folder, for everyone, under the chat's row's lock, and tells `bound`. It starts nothing: the
-next message resumes the chat there. The environment's row is made on Pilot's first touch as the
-first Send makes it. It answers `200` the chat. It is a `409` "Cannot pick an environment because
-…": "a chat with Pilot is bound to no environment", "its environment is not gone", "it is still
-running", "<name> is deleting" or "<name> is gone", and "<name> is not of the chat's repository";
-a `404` for an unknown chat or an environment the controller does not have, and a `502` for a
-controller that does not answer, or fails, the touch.
+chat whose environment is gone to another environment of the same repository, running or not, in its
+own folder, for everyone, under the chat's row's lock, and tells `bound`. It starts nothing: the
+next message resumes the chat there. The environment is asked for on Pilot's first touch as the
+first Send asks for it, and the pick is checked again behind the answer. It answers `200` the chat.
+It is a `409` "Cannot pick an environment because …": "a chat with Pilot is bound to no
+environment", "its environment is not gone", "it is still running", "<name> is deleting" or "<name>
+is gone", and "<name> is not of the chat's repository"; a `404` for an unknown chat or an
+environment the controller does not have, and a `502` for a controller that does not answer, or
+fails, the touch.
 
 **The bind back.** A run whose start finds the chat's folder missing from its environment, by the
 listing before its create (`MissingFolder`, above), fails as any start does and binds its chat back,

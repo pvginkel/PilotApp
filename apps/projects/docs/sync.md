@@ -25,13 +25,13 @@ A call past the bearer takes the store's turn before the gate reads the store, a
 shared to the call's commit, which the store's switch takes alone, so that a call from the store a
 switch replaces either commits first or reads the new store and is refused
 ([`store-update.md`](store-update.md#the-switch)). A call the gate refuses touches nothing. One it
-lets through makes the store's Environment row when there is none. While a controller is configured
-([`controller.md`](controller.md)), the row is the controller's report of the store
-(`EnvironmentService.ensure_environment`), so its name and its exemption, PilotProjects'
-`capacityExempt`, are the fleet's from the row's first moment, and the start job can start the
-store. While that row is still to be made, a call is answered `502`, and makes none, when the
-controller does not report the store or cannot be reached. With no controller, the row is named by
-the store's id and not exempt.
+lets through makes [the copy of the store's environment](agents.md#the-copy-of-an-environment) when there
+is none that Agents told of. While a controller is configured ([`controller.md`](controller.md)), the gate
+asks Agents for the store, which asks the controller, so the copy has the fleet's name from its first
+moment. It asks with no transaction open: the turn that it held is over by then, so it takes the turn
+again behind the answer and reads the store once more. While that copy is still to be made, a call is
+answered `502`, and makes none, when the controller does not report the store or cannot be reached. With
+no controller, the copy is named by the store's id.
 
 **The protocol version.** The server serves `SYNC_PROTOCOL_MIN` to `SYNC_PROTOCOL_MAX`
 (`backend/app/services/sync_service.py`), both 2, and `pilot-sync` speaks `protocol.Version`, 2. A

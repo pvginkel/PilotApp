@@ -280,7 +280,7 @@ environment share its file, and so do a halt and a pause: it goes once nothing h
 goes out, cleared once the delete is answered, so that a write the controller made but whose answer
 never came is deleted too. What is owed is read from the rows: an environment whose column is unset
 where the file is wanted, or set where it is not. Each is settled by a loop of its own,
-`halt-file:<env id>`, under the Environment's row lock, reading again after each write or delete
+`halt-file:<env id>`, under the lock of the environment's copy, reading again after each write or delete
 until nothing is owed; it writes the file wherever it is wanted, whatever the column says, and a
 delete the controller answers `404` counts as done. A call the controller does not answer, or
 refuses, its `409 conflict` while it works on the tree among the refusals, raises, and the loop
@@ -336,7 +336,7 @@ While its nudge is owed, the item waits on nobody, and its line says what the nu
 usage halt or the pause, in a held start's words; else, where a usage limit no halt covers cut the
 run off, the limit's reset or the next try, with its time (D397, below); else "Waiting for its
 nudge". Its session log says the same under "The turn ended · <time>" ([`work.md`](work.md)). It
-keeps its environment, which no other start takes ([`controller.md`](controller.md)), and holds no
+keeps its environment, which no other start takes ([`leases.md`](leases.md#what-has-a-lease)), and holds no
 slot. Resume refuses it, as it refuses any Session that is `idle`; Stop, offered on it as on a run
 under way, leaves it `stopped` by the person, its nudge owed no more, not done, so that the run is
 not carried on (D169; [`sessions.md`](sessions.md)), and so does the brain's `stop_work`, by Pilot
@@ -521,7 +521,7 @@ conversation was never collected stands in for its Calls with its own cost and t
 ## Testing it
 
 The backend pins the reading in `backend/tests/services/test_usage_service.py`,
-`backend/tests/models/test_usage.py`, `fleet_consumer/test_fleet_consumer_usage.py` and
+`backend/tests/models/test_usage.py`, `backend/tests/agents/fleet_consumer/test_fleet_consumer_usage.py` and
 `backend/tests/utils/test_jsonb.py`, and revision `0076`, the answer's, in
 `backend/tests/migrations/test_0076_a_usage_readings_answer.py`; the halts, the watcher and the
 overrules' taking hold and ends in `usage_halts/`, `test_usage_halts_ahead.py` the one made ahead,

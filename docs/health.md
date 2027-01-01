@@ -14,10 +14,12 @@ there](deployment.md#the-sites-door).
   words by its name, and has no such key while there is none. No problem makes the app not ready, since a
   `503` would take away all that works. Both calls may be made at each try: reported again under its
   name a problem gets the new words, and the end of one that isn't there does nothing. Two problems that
-  can be there at once need two names. Today's app can have three, all about
+  can be there at once need two names. Today's app can have five. Three are about
   [Core](../apps/projects/docs/core.md): `core_connection` while the stream of Core's events isn't open,
   `core_event` while it can't take what Core told it, and `core_channels` while the web socket isn't open
-  on which its own events go.
+  on which its own events go. Two are about [Agents' side of that
+  app](../apps/projects/docs/agents.md#its-events), `agents_connection` and `agents_event`, of the same kinds
+  as Core's first two.
 
 | `status` | HTTP | When |
 |---|---|---|

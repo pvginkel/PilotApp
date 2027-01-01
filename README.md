@@ -26,8 +26,9 @@ and the address bar and shows each app's page in a frame. No address leads to it
 in `apps/mcp/`, is the fleet's MCP server, a small Python service with no database and no page: its tools let
 any Claude session of the fleet read Pilot's projects and what their work cost, start one and talk with Pilot,
 each a call to the app. Of a further app, Agents, there is one React library, in `apps/agents/`: the usage ring,
-which today's page mounts. What the apps share is in `libs/`: `pilot-platform`, by which one follows another's
-events, `pilot-ui`, the React parts that every app's screen needs, its colours and type, buttons, menus, dialogs
+which today's page mounts. Its backend is built inside the app in `apps/projects/` first, behind a line of its
+own: it has the fleet's environments, and a lease keeps each one that is needed. What the apps share is in
+`libs/`: `pilot-platform`, by which one follows another's events, `pilot-ui`, the React parts that every app's screen needs, its colours and type, buttons, menus, dialogs
 and toasts, `pilot-dsl`, which reads and writes the documents, and `pilot-scenario`, the invented fleet that the
 tests and the development data are made of. CI builds the apps and Argo CD deploys them: every green build, but
 one of docs or environment configuration alone, to the dev stage at `https://pilot-dev.home`, and production at

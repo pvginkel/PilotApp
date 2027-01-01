@@ -12,20 +12,25 @@ first takes is [`pilot-ui.md`](../../../docs/pilot-ui.md#the-one-question)'s.
 
 ## The fleet in the browser
 
-`FleetView` (`backend/app/services/fleet_view.py`), the container's `fleet_view`, built at the
+All that both show and do goes by [the calls of Agents' side](agents.md#the-calls), which has the fleet,
+the folders, the acts and the start; the routes and the words for the browser are the rest of the
+app's.
+
+`FleetView` (`backend/app/agents/fleet_view.py`), the container's `fleet_view`, built at the
 server's start, is a listener of the fleet consumer
 ([`controller.md`](controller.md#the-fleet-stream), `FleetConsumer.subscribe`). It keeps each
-environment of a status Pilot knows in the browser's shape, and tells every person's connections
-what changed: one `fleet_changed` for each list or frame that changed what the browser reads, a
-frame that moves only KubeCoder's last use or the editor's address telling nothing. While the stream
-is down it keeps the environments as Pilot last read them, and the next connect's list replaces
-them, telling what changed meanwhile and what left. An environment carrying a value the browser's
-shape does not know, an issue's severity, a setup's status, a mode or an editor's state, is left out
-and logged, as the consumer leaves out a status it does not know. `tell_every_person`
-(`backend/app/services/every_person.py`) sends to every person's connections, the people read on a
-session of its own, and to [Core](core.md#its-events-on-cores-channels) once; the start's end uses it
-too, and a project's events, which go to every service user's connections as well
-([`timeline.md`](timeline.md#live)).
+environment of a status Pilot knows in the shape for a page (`fleet_shapes.py` beside it), which
+`Agents.fleet()` gives, and says what changed once for each list or frame that changed any of it, a
+frame that moves only KubeCoder's last use or the editor's address saying nothing.
+`EnvironmentPages` (`backend/app/services/environment_pages.py`) tells that to every person's
+connections, as `fleet_changed`. While the stream is down it keeps the environments as Pilot last
+read them, and the next connect's list replaces them, telling what changed meanwhile and what left.
+An environment carrying a value the browser's shape does not know, an issue's severity, a setup's
+status, a mode or an editor's state, is left out and logged, as the consumer leaves out a status it
+does not know. `tell_every_person` (`backend/app/services/every_person.py`) sends to every person's
+connections, the people read on a session of its own, and to
+[Core](core.md#its-events-on-cores-channels) once; the start's end uses it too, and a project's
+events, which go to every service user's connections as well ([`timeline.md`](timeline.md#live)).
 
 - `GET /api/projects/ui/environments` → `{read, environments}`: `read` false until Pilot's first read of the
   fleet since it started; each environment `env_id`, `name`, `repo` (`owner/Name`), `ref`,
@@ -36,7 +41,10 @@ too, and a project's events, which go to every service user's connections as wel
   what it `opens`, null unless `running`. Its address in the cluster stays on the server, and its
   token is not on it at all ([`codeproxy.md`](codeproxy.md)). No screen shows the editor.
 - `fleet_changed` → `{environments, left}`: the environments that came or changed, whole, and the
-  ids of those that left.
+  ids of those that left. One with neither has the pages read again what they show of an environment
+  beside the fleet, a chat's: [the app's copy of one](agents.md#the-copy-of-an-environment) has just come
+  to say another name, another repository or that it is gone, which is a moment behind the fleet's own
+  change.
 
 `useFleet()` (`frontend/src/hooks/use-fleet.ts`) is the read, `undefined` until it lands, followed
 on `fleet_changed` while a screen that shows it is mounted: the event is written over the cached
@@ -77,7 +85,12 @@ controller's ([`controller.md`](controller.md#the-start-for-a-person)), null whe
 which the browser says as "Failed" alone; `status` is where a failed start left the environment;
 `title` and `detail` are the controller's refusal, null where no refusal failed it.
 
-**The folders.** `EnvironmentFolders` (`backend/app/services/environment_folders.py`) reads
+The routes ask `EnvironmentPopup` (`backend/app/services/environment_popup.py`), the container's
+`environment_popup`, which asks Agents and words a failure for the page: the controller's title and
+detail where it refused, "the controller does not answer", or neither. What an answer says of the
+environment is in the app's copy at once. A start makes the copy, and an act makes none.
+
+**The folders.** `EnvironmentFolders` (`backend/app/agents/environment_folders.py`) reads
 KubeCoder's launch folders, which the controller answers itself in every status, with no call to the
 environment's worker, and `404 not-found` for an environment it does not have. KubeCoder gives a
 folder under `/work` relative to it, and `/work/` is put before it, so that each is an absolute
@@ -86,29 +99,30 @@ that a read finding none, or only it, gives one. A failed read is `folders` null
 controller's title, "the controller does not answer", or null for "Failed" alone, and `detail` its
 detail.
 
-**The acts.** `EnvironmentActs` (`backend/app/services/environment_acts.py`), the container's
-`environment_acts`, passes each act to the controller at a person's press, on any environment of
-the fleet, and answers what it answered. Nothing is checked on the server before the call: a press
-on an environment the fleet no longer holds, or on a verb its state no longer offers, is the
-browser's to refuse with nothing sent (below). A refusal is `done` false, `reason` the controller's
-title, "the controller does not answer", or null for "Failed" alone, and `detail` its detail;
-Pilot's log writes it at info with the controller's whole answer ("Could not <verb> environment
-<id> for a person: …"). A Restart waits for nothing (`schedule_restart`). A Delete the controller
-answers with the environment already gone is done. No act makes room at the node's cap, stamps a
-start for a person or touches Pilot's rows; the answers carry no environment, and the new state, a
+**The acts.** `EnvironmentActs` (`backend/app/agents/environment_acts.py`), the container's
+`environment_acts`, passes each act to the controller at a person's press, on any environment of the
+fleet, whatever leases are on it, and answers what it answered. Nothing is checked on the server
+before the call: a press on an environment the fleet no longer holds, or on a verb its state no
+longer offers, is the browser's to refuse with nothing sent (below). A refusal is `done` false,
+`reason` the controller's title, "the controller does not answer", or null for "Failed" alone, and
+`detail` its detail; Pilot's log writes it at info with the controller's whole answer ("Could not
+<verb> environment <id> for a person: …"). A Restart waits for nothing (`schedule_restart`). A
+Delete the controller answers with the environment already gone is done. No act makes room at the
+node's cap or stamps a start for a person; the answers carry no environment, and the new state, a
 reason or a rename's new name reach the browser on `fleet_changed`, as KubeCoder's next frame
 reaches Pilot. Create makes an environment no client manages (`create_environment(repo,
 managed=False)`), which arrives in the fleet the same way.
 
 **The warnings' facts.** `EnvironmentWarnings` (`backend/app/services/environment_warnings.py`),
-the container's `environment_warnings`, reads Pilot's record on the request's session as a question
-opens, never from a cache. `running` holds the title of each work item, a job included, whose
-Session is `running`, `starting` or `held` there; `waiting` each other one bound there between its
-turns, by the pool's rule of what binds an environment ([`controller.md`](controller.md#the-pool):
-stopped or failed and still open, owed its nudge, or with a document its run registered there still
-open), a work item in one list at most, each list in the order the items were placed. `store` is
+the container's `environment_warnings`, makes them of [the leases](leases.md) on the environment as a
+question opens. It sends Agents the list of the leases first, so that they are what the record says then,
+never what it said at the last list. `running` holds the title of each work item, a job included, whose
+lease is `kept_running` or `kept_idle`, its Session `running`, `starting` or `held` there; `waiting` each
+other one bound there between its turns, its lease `reserved`. A work item is in one list at most, by its
+lease's reason, which is its title, and each list is in the order the items were placed. `store` is
 true for the store the record names, or the setting's while the record names none; the hand-made
-store a create replaced is an ordinary environment. A chat answering there is in neither list.
+store a create replaced is an ordinary environment. A chat answering there is in neither list. Where
+Agents gives no answer the read fails, `502`, and the popup asks no question and does nothing.
 
 ## The environment picker
 
@@ -300,9 +314,10 @@ outside the popup, the menu or any other `PopSheet`.
 
 ## Tests
 
-The backend's are `backend/tests/api/test_environments.py`, and in `backend/tests/services/`
-`test_fleet_view.py`, `environment_person_start/`, `test_environment_folders.py`,
-`test_environment_acts.py` and `test_environment_warnings.py`.
+The backend's are `backend/tests/api/test_environments.py`, in `backend/tests/agents/`
+`test_fleet_view.py`, `environment_person_start/`, `test_environment_folders.py` and
+`test_environment_acts.py`, and in `backend/tests/services/` `test_environment_popup.py`,
+`test_environment_pages.py` and `test_environment_warnings.py`.
 
 The browser's specs are in `frontend/tests/chats/`, each on the worker's own fleet: `picker.spec.ts`
 (New chat's picker and a new chat's page on a phone, each an entry of its own in the history, and

@@ -116,23 +116,21 @@ draft, a fresh definition chat.
 
 The chat's Session passes the gate as a work item's does ([`sessions.md`](sessions.md)), held while
 the store's update is unlifted and while the controller is unreachable, never for the pause or a
-usage halt, and taking no slot
-(`SessionStartService.start_brain`); it is refused with no controller configured or no store, the
-store being the one the record names, else the one `STORE_ENVIRONMENT_ID` names
-([`controller.md`](controller.md#the-store)). A chat's turn that dies at the quota
-wall fails as any failed turn does, with no nudge after it: the person sends again (D096,
-[`usage.md`](usage.md)). Its start loop takes the store: the
-store's Environment row made from the controller's report where Pilot has none yet, the Session's
-Environment written under its lock with "Starting <store's name>…", and the store started and its
-settle awaited, as a stopped store is started on demand ([`controller.md`](controller.md)). No stop
-of the upkeep sweep's and no room made at the node's cap ever stops the store, because it is the
-store ([`controller.md`](controller.md#the-store)): only the store's update stops and resets it,
-stopping a chat's running turn first and leaving the chat open, or restarts it when its images drift
-([`store-update.md`](store-update.md)). Then "Creating the session…", and the
-create as `scoped_create` derives it ([`sessions.md`](sessions.md)): the cwd read-only, the
-project's folder, `/work/Projects/<folder>`, the one folder under `/work` it writes, `PILOT_PROJECT`
-naming that folder, `PILOT_SESSION` its own Session's id, and `pilot-store` handed to it
-([`mcp.md`](mcp.md)).
+usage halt, and taking no slot (`SessionStartService.start_brain`); it is refused with no controller
+configured or no store, the store being the one the record names, else the one
+`STORE_ENVIRONMENT_ID` names ([`controller.md`](controller.md#the-store)). A chat's turn that dies
+at the quota wall fails as any failed turn does, with no nudge after it: the person sends again
+(D096, [`usage.md`](usage.md)). Its start loop takes the store: the copy of the store's environment
+made from the controller's report where Pilot has none yet, the Session's Environment written under
+its lock with "Starting <store's name>…", and the store started and its settle awaited, as a stopped
+store is started on demand ([`controller.md`](controller.md)). No stop of the upkeep sweep's and no
+room made at the node's cap ever stops the store, which has a lease of its own
+([`controller.md`](controller.md#the-store)): only the store's update stops and resets it, stopping
+a chat's running turn first and leaving the chat open, or restarts it when its images drift
+([`store-update.md`](store-update.md)). Then "Creating the session…", and the create as
+`scoped_create` derives it ([`sessions.md`](sessions.md)): the cwd read-only, the project's folder,
+`/work/Projects/<folder>`, the one folder under `/work` it writes, `PILOT_PROJECT` naming that
+folder, `PILOT_SESSION` its own Session's id, and `pilot-store` handed to it ([`mcp.md`](mcp.md)).
 
 A create boxed with a folder to write that the controller refuses `422` meets that folder not on
 disk yet, as `pilot-sync` writes it a moment after the record changes, a new draft's

@@ -470,8 +470,8 @@ objects into each stage's namespace, and the status-matrix glue into production'
   controllers' certificates verify and which the image does not trust: the chart renders
   `chart/files/homelab-root.crt` into the ConfigMap `homelab-root-ca` and mounts it read-only at
   `/etc/ssl/homelab`. `migrate` sets none of the three. The backend refuses to start without the
-  URL and the token; with them it holds the controller's fleet stream open and keeps the
-  Environment rows current. A session starts only in a project: the record's testing route
+  URL and the token; with them it holds the controller's fleet stream open and keeps a row of each
+  environment of the fleet current. A session starts only in a project: the record's testing route
   `POST /api/projects/testing/projects/<id>/work`, which `prd` refuses, places a work item by repository on
   the dev stage, whose start takes or creates an environment of Pilot's own on `kubecoder-dev` and
   starts its session there; the claim's stop then stops that environment, and the delete timer
@@ -719,14 +719,14 @@ transaction: its engine's `begin` listener (`configure_engine()` in `backend/app
 every transaction with `SET LOCAL jit = off`. No read of the app gains from JIT, and once a plan
 passes `jit_above_cost`, its compile alone took seconds where the query ran in milliseconds.
 
-Production's database also has a read-only login role, `pilot_prd_readonly`, which the backend
-never uses: it reads every table and sequence of `pilot_prd_db`, those a later migration creates
-included, and writes nothing. The same Terraform makes it, in prd alone, with its credentials in
-the Secret `pilot-db-readonly` (PilotDeploy's README has its grants). A copy of its password in
-KubeCoder's prd catalog, key `pilot-prd-db-readonly-password`, reaches this repository's
-environment as `PILOTAPP_PRD_DB_PASSWORD`, beside `PILOTAPP_PRD_DB_HOST`, `PILOTAPP_PRD_DB_NAME`
-and `PILOTAPP_PRD_DB_USER` (`.kubecoder/config.yaml`), for the ad-hoc tools that read production,
-the cost dashboard among them.
+Production's database also has a read-only login role, `pilot_prd_readonly`, which the backend never
+uses: it reads every table and sequence of `pilot_prd_db`, those a later migration creates included,
+in a schema that one creates too, as `agents`, and writes nothing. The same Terraform makes it, in
+prd alone, with its credentials in the Secret `pilot-db-readonly` (PilotDeploy's README has its
+grants). A copy of its password in KubeCoder's prd catalog, key `pilot-prd-db-readonly-password`,
+reaches this repository's environment as `PILOTAPP_PRD_DB_PASSWORD`, beside `PILOTAPP_PRD_DB_HOST`,
+`PILOTAPP_PRD_DB_NAME` and `PILOTAPP_PRD_DB_USER` (`.kubecoder/config.yaml`), for the ad-hoc tools
+that read production, the cost dashboard among them.
 
 Production's state also owns PilotDeploy's GitHub webhook, which delivers the repository's pushes
 to Argo CD (`terraform/webhook.tf`): the webhook is one per repository, so `manage_webhook` is true
