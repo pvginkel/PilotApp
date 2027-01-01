@@ -8,8 +8,9 @@ it started, but the store at its update and, outside its claim, an idle one
 DB 649). A create, a start or a reset the node's cap refuses is made once more
 after that room is made (F171.5). The claim is `server_started_at`, set when
 Pilot's create, or a start or a reset for the claim's use, scheduled the
-bring-up, and `started_pod_at`, the `pod.startedAt` that bring-up settled on
-(D12; DB 233). An environment Pilot created is its own, its
+bring-up, and already as an environment is given to a lease that it is then
+reset for (`LeaseStarts`), and `started_pod_at`, the `pod.startedAt` that
+bring-up settled on (D12; DB 233). An environment Pilot created is its own, its
 `server_created_at` and `repo` set (DB 239, 644); the pool's rules are the
 pool's module (`EnvironmentPool`). The shutdown timer's deadline, `stop_due_at`,
 is armed only on an environment Pilot started, whatever KubeCoder's exemption of
@@ -25,8 +26,8 @@ deadline among them, end together. The fleet consumer writes none of them (§13.
 The core's create, start, reset and settle serve a use its caller brings
 (`StartUse`): the core brings the environment up, makes room at the node's
 cap by the use's rule and settles it; whether a bring-up it scheduled takes
-the claim, and what its failure says, is the use's. A Session's start and the
-store's update bring the claim's (`ClaimedStart`), whose settled start checks
+the claim, and what its failure says, is the use's. A start under a lease and
+the store's update bring the claim's (`ClaimedStart`), whose settled start checks
 the claim; a start for a person brings its own, which takes none
 (`PersonStart`; DB 683).
 

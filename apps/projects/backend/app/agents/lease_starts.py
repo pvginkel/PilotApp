@@ -1,5 +1,6 @@
 """The start of what a lease is for, in the two calls that its holder makes: the lease is
-given its environment, and that is brought up (F143.1; DB 239 to 242).
+given its environment, and that is brought up (F143.1; DB 239 to 242). One that goes on in
+the environment that it is on already makes the second alone.
 
 Each can be made again after an answer that was lost, and goes on from what was saved of
 it: which environment the lease has, whether its tree was made afresh, and whether a

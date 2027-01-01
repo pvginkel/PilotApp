@@ -352,18 +352,20 @@ class HeldLayer:
 
     def _let_go_if_afresh(self, db: Session, session: AgentSession) -> None:
         """A start in a tree made afresh, its headless session still to create,
-        lets its environment go where that is leaving. Any other start keeps
+        lets the environment that it has go where that is leaving. Any other start keeps
         its own: one a conversation goes on in, one a work item was placed in
         by name (DB 344), the store."""
-        if session.controller_session is None and _afresh(
-            db, self._uses().of(session), session
+        if (
+            session.environment_id is not None
+            and session.controller_session is None
+            and _afresh(db, self._uses().of(session), session)
         ):
             self._let_go_if_leaving(db, session)
             self._run_moved(db, session)
 
     def _let_go_if_leaving(self, db: Session, session: AgentSession) -> None:
-        """The Session's environment, if it has one, let go where it is being
-        deleted or gone: its start is given another."""
+        """The Session's environment let go where it is being deleted or gone:
+        its start is given another."""
         environment = _environment(db, session)
         if environment is not None and environment.last_state in LEAVING:
             logger.info(

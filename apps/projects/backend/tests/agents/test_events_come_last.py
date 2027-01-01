@@ -4,7 +4,6 @@ event can be given to anybody."""
 
 import re
 import threading
-import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
@@ -17,17 +16,15 @@ from sqlalchemy import event, func, select
 from app.agents.controller_fleet_stream import GoneFrame, StateFrame
 from app.agents.models import EVENTS, Environment
 from app.database import scoped_session
-from app.models import User
-from app.models.reference import UserKind
 from app.services.container import ServiceContainer
 from tests.support.environments import (
     ENV,
-    REPO,
     fleet_consumer,
     pool_environment,
     reported_environment,
 )
 from tests.support.fake_controller import ControllerClient, ServedFakeController
+from tests.support.leases import waiting_lease
 from tests.support.supervisor import Supervise
 
 _WRITES = re.compile(r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+([\w.\"]+)", re.I)
@@ -120,21 +117,13 @@ def _a_start_for_a_person(container: ServiceContainer, _: Supervise) -> None:
     container.environment_person_start().start(ENV).ended(timeout=30)
 
 
-def _a_create(container: ServiceContainer, _: Supervise) -> None:
-    """Whose record is only the beginning of its caller's transaction."""
-    created = container.environment_pool().create(REPO, "camp", uuid.uuid4())
+def _a_start_under_a_lease(container: ServiceContainer, _: Supervise) -> None:
+    """In the environment that is free, or in one that is created."""
     with scoped_session(container) as db:
-        container.environment_copies().take(
-            db, container.environment_pool().record_created(db, created, REPO)
-        )
-        db.add(
-            User(
-                kind_code=UserKind.SERVICE,
-                subject="subject-fleet",
-                handle="fleet",
-                name="The fleet",
-            )
-        )
+        lease_id = waiting_lease(db).id
+    agents = container.agents()
+    given = agents.give_environment(lease_id, afresh_for="1.0.0").answer
+    agents.bring_up_environment(given.environment.id, lease_id, afresh_for="1.0.0")
 
 
 @pytest.mark.parametrize(
@@ -148,7 +137,8 @@ def _a_create(container: ServiceContainer, _: Supervise) -> None:
         (_the_delete_timer, "overdue"),
         (_a_first_touch, None),
         (_a_start_for_a_person, None),
-        (_a_create, None),
+        (_a_start_under_a_lease, "pooled"),
+        (_a_start_under_a_lease, None),
     ],
     ids=[
         "a-list",
@@ -159,6 +149,7 @@ def _a_create(container: ServiceContainer, _: Supervise) -> None:
         "a-delete",
         "a-first-touch",
         "a-start-for-a-person",
+        "a-take",
         "a-create",
     ],
 )
