@@ -1,6 +1,7 @@
 """A route's web socket, on the server that a stage runs and on Flask's own. The route is
 one of the test's, on the whole of Core."""
 
+import gc
 import inspect
 import logging
 import os
@@ -10,7 +11,7 @@ import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Any
 
 import httpx
@@ -65,14 +66,32 @@ class Site:
         assert [answer.text for answer in answers] == ["here"] * THREADS
 
         def is_left() -> bool:
-            threads, files = _held()
-            return bool(threads - self.at_rest[0]) or files > self.at_rest[1]
+            threads, files, selectors = _held()
+            threads_at_rest, files_at_rest, selectors_at_rest = self.at_rest
+            if threads - threads_at_rest or files > files_at_rest:
+                return True
+            if selectors <= selectors_at_rest:
+                return False
+            # Flask's own server reads what is left on a line behind its answer, with a
+            # selector that it leaves open where that read fails, as on a line that the
+            # other side reset. Nothing has it any more, and the collector closes it.
+            gc.collect()
+            return _held()[2] > selectors_at_rest
 
         until(lambda: not is_left(), "the end of all that a web socket had")
 
 
-def _held() -> tuple[set[threading.Thread], int]:
-    return set(threading.enumerate()), len(os.listdir("/proc/self/fd"))
+def _held() -> tuple[set[threading.Thread], int, int]:
+    """The threads, the open files that are no selector, and the selectors."""
+    names = os.listdir("/proc/self/fd")
+    selectors = 0
+    for name in names:
+        # The one that the list was read through is closed by now.
+        with suppress(FileNotFoundError):
+            selectors += (
+                os.readlink(f"/proc/self/fd/{name}") == "anon_inode:[eventpoll]"
+            )
+    return set(threading.enumerate()), len(names) - selectors, selectors
 
 
 def _say_back(web_socket: Connection) -> None:
