@@ -170,7 +170,8 @@ class TestClosedForStarts:
         camp: Project,
         stored: Callable[[StoreUpdateAct], str | None],
     ) -> None:
-        """The attempt before it closed the store, and failed."""
+        """The attempt before it closed the store, and failed. It opens before the lift is
+        saved, which releases the starts that it held."""
         stored(StoreUpdateAct.RESTART)
         fake.set_status(STORE_ENVIRONMENT_ID, "stopped")
         update = hold(session, StoreUpdateAct.RESTART)
@@ -178,9 +179,16 @@ class TestClosedForStarts:
             _run(updater)
         assert _closed(session, STORE_ENVIRONMENT_ID) == CLOSED_FOR
         _brain(container, session, camp, "chat", SessionState.RUNNING)
+        lifted_as_it_opened: list[datetime | None] = []
 
-        _run(updater)
+        with behind(
+            container,
+            "open_for_starts",
+            lambda: lifted_as_it_opened.append(_update(session, update.id).lifted_at),
+        ):
+            _run(updater)
 
+        assert lifted_as_it_opened == [None]
         lifted = _update(session, update.id)
         assert (lifted.lifted_at is not None, lifted.acted_at) == (True, None)
         assert _closed(session, STORE_ENVIRONMENT_ID) is None

@@ -12,7 +12,7 @@ from app.models import Project, StoreUpdate, User
 from app.models import Session as AgentSession
 from app.models.reference import ProjectState, SessionState, StoreUpdateAct, UserKind
 from app.services.container import ServiceContainer
-from app.services.controller_problems import ControllerProblem
+from app.services.controller_problems import ControllerProblem, ControllerUnreachable
 from app.services.environment_store_refresh import (
     OWED_TOO_LONG,
     REFRESH_EVERY,
@@ -21,6 +21,7 @@ from app.services.environment_store_refresh import (
 from app.services.fake_controller_records import ComposedImage
 from app.services.store_update_service import unlifted
 from app.services.supervisor import Supervisor
+from tests.support.agents import no_answer, unanswered
 from tests.support.environments import names_the_store
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
@@ -260,6 +261,28 @@ class TestStoreRefresh:
         refresh.run(session)
 
         assert (fake_controller.calls, updates(session), made) == ([], [], [])
+
+    @pytest.mark.usefixtures("store")
+    @no_answer
+    def test_with_no_answer_it_makes_none(
+        self,
+        container: ServiceContainer,
+        refresh: StoreRefresh,
+        fake_controller: ServedFakeController,
+        session: Session,
+        made: list[StoreUpdate],
+        arrived: bool,
+    ) -> None:
+        _store(fake_controller)
+        fake_controller.image_drift(STORE_ENVIRONMENT_ID, stale=[HOME_LOCAL])
+
+        with (
+            unanswered(container, "stale_images", arrived=arrived),
+            pytest.raises(ControllerUnreachable),
+        ):
+            refresh.run(session)
+
+        assert (updates(session), made) == ([], [])
 
     @pytest.mark.usefixtures("store")
     def test_a_refresh_owed_for_more_than_a_day_is_logged_at_each_read(
