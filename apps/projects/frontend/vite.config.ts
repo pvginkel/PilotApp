@@ -93,26 +93,6 @@ const forwardOrigin: ProxyOptions['configure'] = (proxy) => {
   })
 }
 
-// Flush an SSE response's head at once, so EventSource.onopen fires on
-// connect, not on the first heartbeat (http-proxy holds the head until data
-// flows). Transfer-Encoding goes first: http-proxy drops chunking only after
-// `proxyRes`, and a chunked head over the raw piped stream makes the browser
-// buffer the stream forever. The `: proxy-connected` comment forces the flush.
-const configureSseProxy: ProxyOptions['configure'] = (proxy) => {
-  proxy.on('proxyRes', (proxyRes, _req, res) => {
-    const contentType = proxyRes.headers['content-type'] ?? ''
-    if (!contentType.includes('text/event-stream')) {
-      return
-    }
-    if (!res.headersSent) {
-      const headers = { ...proxyRes.headers }
-      delete headers['transfer-encoding']
-      res.writeHead(proxyRes.statusCode ?? 200, headers)
-    }
-    res.write(': proxy-connected\n\n')
-  })
-}
-
 const backendProxyTarget = process.env.BACKEND_URL || 'http://localhost:3501'
 
 export default defineConfig({
@@ -139,12 +119,6 @@ export default defineConfig({
     allowedHosts: true,
     proxy: {
       ...loadAppProxies(),
-      '/api/projects/ui/sse': {
-        target: backendProxyTarget,
-        changeOrigin: true,
-        secure: false,
-        configure: configureSseProxy,
-      },
       '/api': {
         target: backendProxyTarget,
         changeOrigin: true,
@@ -157,12 +131,6 @@ export default defineConfig({
   preview: {
     proxy: {
       ...loadAppProxies(),
-      '/api/projects/ui/sse': {
-        target: backendProxyTarget,
-        changeOrigin: true,
-        secure: false,
-        configure: configureSseProxy,
-      },
       '/api': {
         target: backendProxyTarget,
         changeOrigin: true,
