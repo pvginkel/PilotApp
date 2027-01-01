@@ -169,8 +169,8 @@ export async function connectOver(messenger: Messenger, address: string, begin: 
 /**
  * Connects the page to the shell in whose frame it is. An app calls it as its page starts, and draws nothing before
  * it has the answer, which is all that it needs to draw; `begin` has it first, before anybody sees the page. It waits
- * for as long as the shell takes, and without an end where the two are of versions that don't fit. A page that somebody opened by itself gets none: it leads the browser to the same
- * address under the shell.
+ * for as long as the shell takes, and without an end where the two are of versions that don't fit. A page that somebody
+ * opened by itself gets none: it leads the browser to the same address under the shell.
  */
 export async function connectToShell(routes: AppRoutes, begin?: Begin): Promise<Frame> {
   if (window.parent !== window) {
