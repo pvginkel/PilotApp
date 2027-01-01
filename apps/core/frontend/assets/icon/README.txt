@@ -6,7 +6,7 @@ To render both: save your Blender changes, then double-click render_both.cmd in 
 
 Inside Blender, you can also open render_both.py in the Scripting workspace (Text > Open) and click Run Script.
 
-The app uses the renders as they are: frontend/vite-icons.ts serves them under the names the app asks for (favicon.png, icon-192.png, icon-512.png, icon-512-maskable.png, logo.png and badge.png), so committing new renders is all it takes; nothing is copied.
+The page has the renders as they are, each a copy in frontend/public/ under the name that it is asked for by: favicon.png is tower-blue-384.png, icon-192.png tower-blue-192.png, icon-512.png tower-blue-512.png, icon-512-maskable.png tower-blue-512-maskable.png, logo.png tower-white-96.png, which a bar shows at 32 pixels, and badge.png tower-badge-96.png. Copy a new render there and commit both: frontend/tests/support/icons.test.ts is red while they differ. The names stay, since an installed Pilot asks for them.
 
 A notification's badge, the icon Android shows in the status bar, is no Blender render: tower-badge.svg is the tower's silhouette, white on nothing, and tower-badge-96.png is that drawing at its own 96 pixels square. Android draws the badge's alpha alone, in the bar's colour. After an edit of the drawing, export it again at 96 pixels on a transparent ground, in a browser or in Inkscape.
 
