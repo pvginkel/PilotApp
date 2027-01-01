@@ -4,11 +4,15 @@
  * the item, what a click does, and the markers in the point, the first six of them.
  */
 
-import { describe, expect, test } from 'vitest';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { beforeEach, describe, expect, test } from 'vitest';
 import type { Series } from '@/lib/dashboard/series-layout';
 import { itemUnder, markerLines, seriesCross, seriesTip, seriesUnder } from '@/lib/dashboard/series-pointer';
 import { colored, day, item, layOut, ordered, panel, point, quartiles, ratio, series, version, week, WORDS } from '@/testing/dashboard-series';
 import { said } from '@/testing/tip-lines';
+
+// The fixtures' year: a time's words leave the year off only where it is the current one.
+beforeEach(() => stopClock('2026-12-01T12:00:00Z'));
 
 describe('Over a series', () => {
   const overhead = ratio('r:overhead', { label: 'Overhead ratio', median: 0.2 });

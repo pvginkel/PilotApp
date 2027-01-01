@@ -6,11 +6,15 @@
  * item under the pointer.
  */
 
-import { describe, expect, test } from 'vitest';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { eventLines, eventsOf } from '@/lib/dashboard/series-events';
 import { seriesCross, seriesTip } from '@/lib/dashboard/series-pointer';
 import { inWindow } from '@/lib/dashboard/series-window';
 import { day, item, layOut, ordered, panel, series, strip, WORDS } from '@/testing/dashboard-series';
+
+// The fixtures' year: a time's words leave the year off only where it is the current one.
+beforeEach(() => stopClock('2026-12-01T12:00:00Z'));
 
 const COST = [panel('cost.sum')];
 

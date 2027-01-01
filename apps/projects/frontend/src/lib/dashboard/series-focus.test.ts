@@ -4,10 +4,14 @@
  * and an item that hold it after its ring.
  */
 
-import { describe, expect, test } from 'vitest';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { focusLabels, type FocusMark } from '@/lib/dashboard/series-focus';
 import { seriesTip, seriesUnder } from '@/lib/dashboard/series-pointer';
 import { item, layOut, ordered, panel, ratio, series, WORDS } from '@/testing/dashboard-series';
+
+// The fixtures' year: a time's words leave the year off only where it is the current one.
+beforeEach(() => stopClock('2026-12-01T12:00:00Z'));
 
 const measure = (text: string) => text.length * 5;
 

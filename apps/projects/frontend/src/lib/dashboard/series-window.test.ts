@@ -5,13 +5,17 @@
  * changed; the axes with no window; and the words of what is in view and of a drag that zooms.
  */
 
-import { describe, expect, test } from 'vitest';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { layOutSeries } from '@/lib/dashboard/series-layout';
 import { inWindow, seriesLine } from '@/lib/dashboard/series-window';
 import { readState, writeState } from '@/lib/dashboard/state';
 import type { Span } from '@/lib/dashboard/window';
 import type { Words } from '@/lib/dashboard/describe';
 import { day, drawing, item, layOut, ordered, panel, point, quartiles, series, week, WORDS } from '@/testing/dashboard-series';
+
+// The fixtures' year: a time's words leave the year off only where it is the current one.
+beforeEach(() => stopClock('2026-12-01T12:00:00Z'));
 
 const COST = [panel('cost.sum')];
 

@@ -4,12 +4,16 @@
  * over a label, a row and the All row, under Relative too.
  */
 
-import { describe, expect, test } from 'vitest';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { layOut } from '@/lib/dashboard/rows-layout';
 import { rowsCross, rowsTip, rowsUnder } from '@/lib/dashboard/rows-pointer';
 import { answerOf, row } from '@/testing/dashboard';
 import { colored, panel } from '@/testing/dashboard-series';
 import { said } from '@/testing/tip-lines';
+
+// The fixtures' year: a time's words leave the year off only where it is the current one.
+beforeEach(() => stopClock('2026-12-01T12:00:00Z'));
 
 const measure = (text: string) => text.length * 5;
 

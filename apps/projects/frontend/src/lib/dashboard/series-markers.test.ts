@@ -7,11 +7,15 @@
  * point's, is series-pointer.test.ts's.
  */
 
-import { describe, expect, test } from 'vitest';
+import { stopClock } from 'pilot-ui/testing/clock';
+import { beforeEach, describe, expect, test } from 'vitest';
 import type { Series } from '@/lib/dashboard/series-layout';
 import type { MarkerMark } from '@/lib/dashboard/series-markers';
 import { inWindow } from '@/lib/dashboard/series-window';
 import { day, layOut, ordered, panel, point, series, shift, version, week } from '@/testing/dashboard-series';
+
+// The fixtures' year: a time's words leave the year off only where it is the current one.
+beforeEach(() => stopClock('2026-12-01T12:00:00Z'));
 
 const COST = [panel('cost.sum')];
 
