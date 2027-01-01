@@ -25,16 +25,26 @@ interface Watched extends ResizeObserverOptions {
 /**
  * A `ResizeObserver` that passes over an element without a size. What it hands on is the browser's own,
  * unchanged and in the browser's own moment: its first call too, and the one as the element is shown again,
- * also at the size it had before.
+ * also at the size it had before. Beside the entries it says whether an element among them was passed over
+ * until then, `shown`: by its size alone, one that is shown again reads as one that was in sight all along.
  */
 export class SizeObserver {
   readonly #observer: ResizeObserver;
   readonly #judges = new WeakMap<Element, Element | undefined>();
+  readonly #passedOver = new WeakSet<Element>();
 
-  constructor(told: (entries: ResizeObserverEntry[]) => void) {
+  constructor(told: (entries: ResizeObserverEntry[], shown: boolean) => void) {
     this.#observer = new ResizeObserver((entries) => {
-      const sized = entries.filter((entry) => this.#isSized(entry));
-      if (sized.length > 0) told(sized);
+      let shown = false;
+      const sized = entries.filter((entry) => {
+        if (!this.#isSized(entry)) {
+          this.#passedOver.add(entry.target);
+          return false;
+        }
+        shown = this.#passedOver.delete(entry.target) || shown;
+        return true;
+      });
+      if (sized.length > 0) told(sized, shown);
     });
   }
 

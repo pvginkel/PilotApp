@@ -140,6 +140,62 @@ describe('An observer', () => {
   });
 });
 
+describe('A call that an observer hands on', () => {
+  /** What each call of an observer of the elements said of them: whether one was passed over until then. */
+  function shownOf(...elements: HTMLElement[]) {
+    const heard: boolean[] = [];
+    const observer = new SizeObserver((_, shown) => heard.push(shown));
+    for (const element of elements) observer.observe(element);
+    const { told } = watch(...elements.map((element): Watching => [element]));
+    onTestFinished(() => observer.disconnect());
+    return { heard, told };
+  }
+
+  test('says so as the page is shown again, at the size from before or another, and of no change in sight', async () => {
+    const { part, hide, show } = pageOf(BOX);
+    const { heard, told } = shownOf(part('box'));
+    await expect.poll(() => told.length).toBe(1);
+    part('box').style.width = '300px';
+    await expect.poll(() => told.length).toBe(2);
+    expect(heard).toEqual([false, false]);
+
+    for (const [width, calls] of [['300px', 4], ['200px', 6]] as const) {
+      hide();
+      await expect.poll(() => told.length).toBe(calls - 1);
+      part('box').style.width = width;
+      show();
+      await expect.poll(() => told.length).toBe(calls);
+    }
+    part('box').style.width = '250px';
+    await expect.poll(() => told.length).toBe(7);
+    expect(heard).toEqual([false, false, true, true, false]);
+  });
+
+  test('says so of an element that had no size from the start', async () => {
+    const { part, hide, show } = pageOf(BOX);
+    hide();
+    const { heard, told } = shownOf(part('box'));
+    await expect.poll(() => told).toEqual([['box 0 x 0']]);
+    show();
+    await expect.poll(() => told.length).toBe(2);
+    expect(heard).toEqual([true]);
+  });
+
+  test('says so as one comes back among others, and not of the others while it is gone', async () => {
+    const { part } = pageOf(LINES);
+    const { heard, told } = shownOf(part('one'), part('two'));
+    await expect.poll(() => told.length).toBe(1);
+
+    part('one').style.display = 'none';
+    part('two').style.height = '80px';
+    await expect.poll(() => told.length).toBe(2);
+    part('one').style.display = '';
+    part('two').style.height = '90px';
+    await expect.poll(() => told.length).toBe(3);
+    expect(heard).toEqual([false, false, true]);
+  });
+});
+
 describe('Lines that are watched for their box', () => {
   /** The three lines in their box, each judged by it. */
   function watchLines() {
