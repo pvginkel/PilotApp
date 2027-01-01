@@ -21,7 +21,7 @@ from pilot_core_client.list_sender import badges_sender, conditions_sender
 from pilot_core_client.lists import BadgeSchema, ConditionSchema
 
 from app.app_config import AppSettings
-from tests.support.channels import Json, Site
+from tests.support.channels import EndedBeforeReady, Json, Site
 from tests.support.signing_core import SigningCore
 
 HARBOUR = "harbour"
@@ -191,7 +191,7 @@ class TinyPage:
     def _run(self) -> None:
         while not self._closed.is_set():
             # Its stream ends, or Core is away.
-            with suppress(httpx.HTTPError, StopIteration):
+            with suppress(httpx.HTTPError, StopIteration, EndedBeforeReady):
                 self._follow()
             time.sleep(0.01)
 

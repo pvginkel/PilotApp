@@ -26,6 +26,11 @@ MARK = "projects/mark"
 type Json = dict[str, Any]
 
 
+class EndedBeforeReady(Exception):
+    """A stream that ended with nothing said. Core ends each stream as a web socket opens,
+    one that hasn't begun too."""
+
+
 class Page:
     """What a page hears on its stream. One that is open has a heartbeat every second where
     there is no event, and five of them in a row fail a test that waits for one, or for the
@@ -132,7 +137,12 @@ class Site:
         """The page of somebody who is signed in, once its stream is `ready`."""
         query = {"request_id": request_id, "channel": channels}
         with self.said(query, self.cookies(subject)) as page:
-            assert page.frame() == ("ready", {"heartbeat": 1})
+            try:
+                first = page.frame()
+            except StopIteration:
+                # Which a context manager would give as a RuntimeError.
+                raise EndedBeforeReady from None
+            assert first == ("ready", {"heartbeat": 1})
             yield page
 
     def change(
