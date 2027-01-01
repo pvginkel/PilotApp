@@ -7,7 +7,7 @@ own, and on the 13th the loose thread's Call. `modelled` puts the third Call,
 of 1.00, on another model.
 """
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy.orm import Session as DbSession
@@ -186,7 +186,7 @@ class TestWhereAMeasureStacks:
     def test_in_order_each_member_has_its_own(
         self, service: SeriesService, worked: Record
     ) -> None:
-        worked.chat.created_at = worked.work.created_at.replace(year=2027)
+        worked.chat.created_at = worked.work.created_at + timedelta(days=365)
 
         found = _series(service, "t=all&by=psession&p=order&m=cost.sum&col=model")
 
