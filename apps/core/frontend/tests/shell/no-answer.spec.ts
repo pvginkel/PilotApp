@@ -115,6 +115,22 @@ test('one that answers late says so meanwhile, and is not asked anew while its p
   expect(asked).toBe(1);
 });
 
+test('one whose page is there while its files are on their way, as over a slow line, is not said to, and opens as they come', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
+  await apps.answers('harbour', 'halfway');
+  await people.signIn();
+  await opened(page, shell, '/harbour');
+  await expect(apps.harbour.inside.locator('#root:empty')).toBeAttached();
+  await page.clock.runFor(29_000);
+  await expect(apps.noAnswer).toHaveCount(0);
+  await expect(apps.harbour.element).toHaveCSS('visibility', 'hidden');
+
+  await apps.answers('harbour', 'well');
+  await apps.areAt('harbour', '/harbour');
+  await page.clock.runFor(60_000);
+  await expect(apps.noAnswer).toHaveCount(0);
+  await expect(apps.harbour.name).toBeVisible();
+});
+
 test('one that is loaded again in its frame is not asked anew either while its page loads there', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
   await people.signIn();
   await opened(page, shell, '/harbour');
@@ -127,6 +143,9 @@ test('one that is loaded again in its frame is not asked anew either while its p
   await apps.harbour.inside.locator(':root').evaluate(() => location.reload());
   await expect(apps.harbour.inside.locator('#root:empty')).toBeAttached();
   await page.clock.runFor(5000);
+  await expect(apps.noAnswer).toHaveCount(0);
+  // Its files never come, for all that the page knows.
+  await page.clock.runFor(25_000);
   await expect(apps.noAnswer).toBeVisible();
   await page.clock.runFor(20_000);
 
@@ -136,18 +155,24 @@ test('one that is loaded again in its frame is not asked anew either while its p
   expect(asked).toBe(1);
 });
 
-test('one whose page never comes is asked anew after half a minute', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
-  await apps.answers('harbour', 'late');
-  await people.signIn();
-  await opened(page, shell, '/harbour');
-  await page.clock.runFor(5000);
-  await expect(apps.noAnswer).toBeVisible();
-  const again = page.waitForRequest((request) => new URL(request.url()).pathname === '/ui/harbour/');
-  await page.clock.runFor(30_000);
-  await again;
-  await apps.answers('harbour', 'well');
-  await expect(apps.harbour.name).toBeVisible();
-});
+for (const [what, answers, wait] of [
+  ['whose page never comes', 'late', 5000],
+  ['whose page comes and its files never do', 'halfway', 30_000],
+] as const) {
+  test(`one ${what} is asked anew half a minute after it was said not to answer`, { tag: '@flow' }, async ({ page, people, shell, apps }) => {
+    await apps.answers('harbour', answers);
+    await people.signIn();
+    await opened(page, shell, '/harbour');
+    if (answers === 'halfway') await expect(apps.harbour.inside.locator('#root:empty')).toBeAttached();
+    await page.clock.runFor(wait);
+    await expect(apps.noAnswer).toBeVisible();
+    const again = page.waitForRequest((request) => new URL(request.url()).pathname === '/ui/harbour/');
+    await page.clock.runFor(30_000);
+    await again;
+    await apps.answers('harbour', 'well');
+    await expect(apps.harbour.name).toBeVisible();
+  });
+}
 
 test('on a phone the navigation comes once the app has connected, or is late, so that there is a way out of it', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
   await page.setViewportSize(PHONE);

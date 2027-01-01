@@ -5,7 +5,8 @@
  * the app has connected and has taken on the theme and the size, whatever page that is, also where the app's own was
  * there and is loaded again in the frame, as by the browser's menu. One that has not in the time for it is another page,
  * as the page server's error while the app is away: another frame takes its place, again and again until the app answers,
- * at the address of that moment.
+ * at the address of that moment. A page that has come and whose files are on their way, as over a slow line, has far
+ * longer.
  *
  * In view or not, it hears who is signed in and how the page looks, raises toasts, has the sign-in renewed for a call
  * of its own that came too late, gets the events of the channels that it asked for, and hears how the page's stream
@@ -18,8 +19,8 @@
  * nothing. It has the whole page loaded again, and where that was done for it already it counts as an app that doesn't
  * answer (page-reload.ts).
  *
- * This page looks into the app's for three things (app-frames.ts): the keys that the app has no use for (keys.ts), what
- * a reload would take, and whether somebody types there.
+ * This page looks into the app's for four things (app-frames.ts): the keys that the app has no use for (keys.ts), what
+ * a reload would take, whether somebody types there, and whether a page has come at all.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -32,7 +33,7 @@ import type { AppFrame, Frames } from '@/hooks/use-frames';
 import { useOwedReload } from '@/hooks/use-owed-reload';
 import { browserHistory, follow, go, loadedAt, move } from '@/lib/address';
 import { signIn } from '@/lib/api/fetch-extensions';
-import { pageIn } from '@/lib/app-frames';
+import { hasCome, pageIn } from '@/lib/app-frames';
 import { pageStream } from '@/lib/event-stream';
 import { hearTypingOn, keyboardUp } from '@/lib/keyboard';
 import { hearKeysOf } from '@/lib/keys';
@@ -42,10 +43,16 @@ import { joinPresses } from '@/lib/presses';
 import { reloadHold } from '@/lib/reload-hold';
 import { cn } from '@/lib/utils';
 
-/** How long an app's page has until it can be seen before the page says that the app doesn't answer, in milliseconds. */
+/**
+ * How long an app's page has until it can be seen before the page says that the app doesn't answer, in milliseconds,
+ * from its start, and anew once it has loaded.
+ */
 const SILENT_MS = 5000;
 
-/** How long a page may load after that before another one is asked for in its place. */
+/**
+ * How long a page may load: one that has come, as over a slow line, until the page says so of it too, and each after that
+ * until another one is asked for in its place.
+ */
 const LOADING_MS = 30_000;
 
 /** How long a person who presses an entry waits for its app to say where that leads. */
@@ -205,9 +212,14 @@ function Attempt({ frame, shown, person, frames, toasts }: AppFrameViewProps) {
   useEffect(() => {
     if (standing === 'open') return undefined;
     const { late, again } = now.current.frames;
-    const [wait, then] =
-      standing === 'opening' ? [SILENT_MS, () => late(app)] : [loaded ? retryDelay(attempt) : LOADING_MS, () => again(app)];
-    const timer = setTimeout(then, wait);
+    let timer: ReturnType<typeof setTimeout>;
+    const isLate = () => late(app);
+    const look = () => {
+      if (!loaded && hasCome(element.current)) timer = setTimeout(isLate, LOADING_MS - SILENT_MS);
+      else isLate();
+    };
+    if (standing === 'opening') timer = setTimeout(look, SILENT_MS);
+    else timer = setTimeout(() => again(app), loaded ? retryDelay(attempt) : LOADING_MS);
     return () => clearTimeout(timer);
   }, [app, standing, loaded, attempt]);
 
