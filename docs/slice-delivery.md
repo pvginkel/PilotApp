@@ -368,7 +368,7 @@ such run wipes:
 It waits for a roll to begin for 137 minutes after a PilotApp push at most: the build's two minutes
 to appear, a build superseded at the end of its 60, the 60 of the one that replaced it, and 15 for
 the roll. A PilotDeploy push has no build before its roll, and 15 minutes. Every command it runs has
-a limit of its own, so that the whole push ends within two hours and 55 minutes whatever hangs. [The
+a limit of its own, so that the whole push ends within two hours and 56 minutes whatever hangs. [The
 follow](#following-a-build) comes after it, which diagnoses the build and follows the pin commit
 into Argo CD.
 

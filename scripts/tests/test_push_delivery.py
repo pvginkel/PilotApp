@@ -677,7 +677,7 @@ class TestWhateverHangs:
         in_all = by_hand + waits + first + pushes + opens + ends + reads_end
 
         assert script.POD_INTERVAL == check.LIST_INTERVAL
-        assert in_all == ((2 * 60) + 54) * 60 + 55
+        assert in_all == ((2 * 60) + 55) * 60 + 1
 
     def test_no_wait_is_shorter_than_what_it_waits_for(
         self, delivery: Delivery
