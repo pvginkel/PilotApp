@@ -5,6 +5,7 @@
     "title": "Harbour",
     "address": "/harbour",
     "page": "/ui/harbour",
+    "outside": ["/radar/"],
     "entries": [
       {
         "title": "Harbour",

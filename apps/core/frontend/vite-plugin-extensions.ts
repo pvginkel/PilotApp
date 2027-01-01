@@ -1,20 +1,18 @@
 import { text } from 'node:stream/consumers'
-import { resolve } from 'node:path'
 import type { Connect, Plugin, PluginOption } from 'vite'
 import { librariesAsTheyStand } from 'pilot-ui/libraries'
+import { appsList } from './vite-apps-list'
 import { buildCommit } from './vite-build-commit'
+import { serviceWorker } from './vite-service-worker'
 
 const IN_TEST_MODE = () => process.env.VITE_TEST_MODE === 'true'
 
-/**
- * In test mode the page has the list of the tests' apps in the place of its own (src/lib/apps.ts), which the
- * tests' Core has too. Nothing else gives it another list than other-apps/apps.json.
- */
+/** In test mode the page has the list of the tests' apps in the place of its own (src/lib/apps.ts). */
 const testsApps: Plugin = {
   name: 'tests-apps',
   enforce: 'pre',
   apply: IN_TEST_MODE,
-  resolveId: (source) => (source.endsWith('/other-apps/apps.json') ? resolve(__dirname, 'tests/tiny-app/apps.json') : undefined),
+  resolveId: (source) => (source.endsWith('/other-apps/apps.json') ? appsList() : undefined),
 }
 
 /**
@@ -44,5 +42,5 @@ function testsVersion(): Plugin {
  * This file is never overwritten by template updates.
  */
 export function loadAppPlugins(): PluginOption[] {
-  return [testsApps, testsVersion(), buildCommit(), librariesAsTheyStand(__dirname)]
+  return [testsApps, testsVersion(), buildCommit(), serviceWorker(), librariesAsTheyStand(__dirname)]
 }

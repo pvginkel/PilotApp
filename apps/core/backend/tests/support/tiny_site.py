@@ -5,8 +5,9 @@ One page serves for every app of the suite's list, at `/ui/<app>/`, so that ther
 one, and each can go wrong by itself. The harbour alone has a backend (`tiny_app.py`), which
 keeps logs, each with a channel of its own, `harbour/<name>/log`. Its page reads them at
 `/api/harbour/ui/logs/<name>`. To somebody who is signed in, by the check that every app makes
-of that, it answers three calls more:
+of that, it answers four calls more:
 
+- `GET /api/harbour/ui/chart` is a picture, one pixel wide.
 - `POST /api/harbour/ui/book` signs its book.
 - `POST /api/harbour/ui/messages/read` takes away the dot of whoever has a message there.
 - `POST /api/harbour/ui/pilots/<ships>` is what the button of a condition can call, and is
@@ -22,6 +23,8 @@ of that, it answers three calls more:
 - `refusing`: its backend takes nobody's sign-in, however new it is.
 - `strangely`: its page says things of another version than the shell takes.
 
+The harbour's radar, `/radar/`, is a page of its own and no part of the shell, as the list says.
+
 Each app's page has a version, which its page server names at `/ui/<app>/version.json` too.
 `POST /testing/<app>/release` is the next one of it, as after a build of the app alone.
 
@@ -33,6 +36,7 @@ any more."""
 import argparse
 import threading
 import time
+from base64 import b64decode
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from pathlib import Path
@@ -81,6 +85,21 @@ _AWAY = """<html>
 </body>
 </html>
 """
+
+_RADAR = """<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Radar</title>
+  </head>
+  <body>Nothing in sight</body>
+</html>
+"""
+
+_CHART = b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5E"
+    "rkJggg=="
+)
 
 
 class Manners:
@@ -214,6 +233,15 @@ def tiny_site(page: Path, harbour: Harbour) -> Flask:
         if path == "version.json":
             return jsonify(version=versions[app])
         return Response(_PAGE.format(app=app, version=versions[app], answers=answers))
+
+    @site.get("/radar/")
+    def its_radar() -> str:
+        return _RADAR
+
+    @site.get("/api/harbour/ui/chart")
+    def its_chart() -> Response:
+        harbour.caller(manners.of(HARBOUR))
+        return Response(_CHART, mimetype="image/png")
 
     @site.get("/api/harbour/ui/logs/<name>")
     def its_log(name: str) -> tuple[dict[str, int], int]:

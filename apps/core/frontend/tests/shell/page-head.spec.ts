@@ -1,14 +1,20 @@
 /**
- * What the page's head names, as it is served: the manifest with its icons and the favicon; and what the page asks
- * for once it is open. Its title and its viewport are src/index-html.test.ts's, and the colours of a browser's own
- * bar src/lib/look.browser.test.tsx's.
+ * What the page's head names, as it is served: the manifest with its icons, the favicon and the colours of a browser's
+ * own bar; and what the page asks for once it is open. Its title and its viewport are src/index-html.test.ts's, and that
+ * bar under a theme that the person picked src/lib/look.browser.test.tsx's.
  */
 
 import type { APIRequestContext } from '@playwright/test';
+import { barColour, computed, servedThemeColours } from '../support/browser-bar';
 import { expect, test } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { withoutSharedWorker } from '../support/shared-worker';
 import { fog, pilotsFor } from '../support/weather';
+
+const DESK = { width: 1280, height: 720 };
+const PHONE = { width: 390, height: 844 };
+/** The top bar's blue, #568ed2, as the browser computes it. */
+const TOP_BAR_COLOUR = 'rgb(86, 142, 210)';
 
 /** The value of an attribute of the page's first tag that has `beginning`, as the server sends it. */
 async function named(request: APIRequestContext, beginning: string, attribute: string): Promise<string> {
@@ -52,7 +58,25 @@ test('the favicon is Pilot’s mark', { tag: '@platform' }, async ({ request }) 
   expect(pngSize(await image.body())).toBe('384x384');
 });
 
-test('the page asks Core’s screen’s API and no other, also for an app’s channels, but for its own version and the address of a condition’s button, and registers no service worker', { tag: '@platform' }, async ({ page, context, people, shell, apps, toastHelper }) => {
+test('the browser’s bar has its colours before any script runs: the tabs’ tint of each scheme on a phone, the top bar’s off it', { tag: '@platform' }, async ({ page, people, shell }) => {
+  await people.signIn();
+  await shell.open('/profile');
+  const served = await servedThemeColours(page);
+  expect(served).toHaveLength(3);
+  for (const [window, colour] of [
+    [PHONE, 'hsl(var(--side))'],
+    [DESK, TOP_BAR_COLOUR],
+  ] as const) {
+    await page.setViewportSize(window);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+      expect(await barColour(page, served), `${window.width} wide, ${scheme}`).toBe(await computed(page, colour));
+    }
+  }
+});
+
+test('the page asks Core’s screen’s API and no other, also for an app’s channels, but for its own version and the address of a condition’s button', { tag: '@platform' }, async ({ page, context, people, shell, apps, toastHelper }) => {
   // Its stream is its own then, and no worker's, whose requests nobody sees here.
   await withoutSharedWorker(context);
   const asked = new Set<string>();
@@ -75,5 +99,4 @@ test('the page asks Core’s screen’s API and no other, also for an app’s ch
   await toastHelper.waitForToast();
   // The toast asks whether it may show an error's detail.
   expect([...asked].sort()).toEqual([...ofCore, '/api/core/ui/ui-setup', '/api/harbour/ui/pilots/3'].sort());
-  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 });

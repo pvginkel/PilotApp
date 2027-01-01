@@ -12,11 +12,13 @@ import { whileOpen } from '@/lib/awake';
 import { startKeyboard } from '@/lib/keyboard';
 import { startLook } from '@/lib/look';
 import { startPresses } from '@/lib/presses';
+import { startServiceWorker } from '@/lib/service-worker';
 import { Providers } from '@/providers';
 
 startLook();
 startPresses();
 startKeyboard();
+startServiceWorker();
 whileOpen((date) => signIn.renewDueBy(date));
 
 export const Route = createRootRoute({

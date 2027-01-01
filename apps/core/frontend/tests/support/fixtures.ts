@@ -5,13 +5,15 @@
  * `people` signs the spec in as a fresh person, `shell` is what the page has around every screen, `handleStep` the step
  * at a first sign-in, and `profile` the profile page. `apps` is the frames of the tests' apps, each of which answers well
  * again after the spec, and the harbour's weather is over by then. `outage` takes the pages' streams away, until the
- * spec's end at the latest, and `pageServer` has a newer version of the page until then. `coreOpen`, the worker's, waits until its Core can sign somebody in, and has the harbour's
- * web socket: as that opens every page's stream ends.
+ * spec's end at the latest, and `pageServer` has a newer version of the page until then. `device` is the page's service
+ * worker and the notifications. `coreOpen`, the worker's, waits until its Core can sign somebody in, and has the
+ * harbour's web socket: as that opens every page's stream ends.
  */
 
 /* eslint-disable react-hooks/rules-of-hooks */
 import { expect } from '@playwright/test';
 import { infrastructureFixtures } from './fixtures-infrastructure';
+import { Device } from './device';
 import { Outage } from './outage';
 import { FramesPage } from './page-objects/frames-page';
 import { HandleStepPage } from './page-objects/handle-step-page';
@@ -28,6 +30,7 @@ interface DomainFixtures {
   apps: FramesPage;
   outage: Outage;
   pageServer: PageServer;
+  device: Device;
 }
 
 interface DomainWorkerFixtures {
@@ -71,6 +74,9 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
     const pageServer = new PageServer(page, frontendUrl);
     await use(pageServer);
     await pageServer.clearUp();
+  },
+  device: async ({ page }, use) => {
+    await use(new Device(page));
   },
 });
 
