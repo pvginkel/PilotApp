@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { execSync } from 'child_process';
-import { writeFileSync, mkdirSync } from 'fs';
+import { readdirSync, writeFileSync, mkdirSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { fetchAndCache } from './fetch-openapi.js';
@@ -16,6 +16,11 @@ const HOOKS_FILE = path.join(OUTPUT_DIR, 'hooks.ts');
 const ROLES_FILE = path.join(OUTPUT_DIR, 'roles.ts');
 const ROLE_MAP_FILE = path.join(OUTPUT_DIR, 'role-map.json');
 
+const SPEC_FILE = path.join(__dirname, '..', 'openapi-cache', 'ui.json');
+// What the page calls of another app's API, `<app>-api.json` each: the calls and their schemas as that app describes
+// them, which scripts/regenerate-openapi.py at the repository's root writes.
+const EXCEPTIONS_DIR = path.join(__dirname, '../src/exceptions');
+
 /**
  * Ensures output directory exists
  */
@@ -28,13 +33,10 @@ function ensureOutputDir() {
 }
 
 /**
- * Generates TypeScript types from OpenAPI spec
+ * Generates the TypeScript types of an OpenAPI spec
  */
-function generateTypes() {
+function generateTypes(specFile, typesFile) {
   console.log('🔄 Generating TypeScript types...');
-
-  // Write spec to temporary file for openapi-typescript
-  const specFile = path.join(__dirname, '..', 'openapi-cache', 'ui.json');
 
   try {
     // Run openapi-typescript to generate types.
@@ -45,7 +47,7 @@ function generateTypes() {
     // `required` entry; openapi-typescript 7's default would make those
     // request fields required on the TypeScript side.
     execSync(
-      `npx openapi-typescript ${specFile} --default-non-nullable false --output ${TYPES_FILE}`,
+      `npx openapi-typescript ${specFile} --default-non-nullable false --output ${typesFile}`,
       { stdio: 'inherit' },
     );
 
@@ -112,9 +114,16 @@ function generateHooks(spec) {
 
   const hooksContent = `// Generated TanStack Query hooks - do not edit manually
 import { ${Array.from(imports).join(', ')} } from '@tanstack/react-query';
+import type { Query } from '@tanstack/react-query';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from './client';
 import type { paths, components } from './types';
+
+/** The \`meta\` flag of a query that a write's read of every query passes over: one of another app's, whose answer no write at Core waits for. */
+export const WRITES_PASS_OVER = 'writesPassOver';
+
+/** The queries a mutation hook's success reads again: every one but those whose \`meta\` holds \`WRITES_PASS_OVER\`. */
+const READ_AFTER_A_WRITE = { predicate: (query: Query) => query.meta?.[WRITES_PASS_OVER] !== true };
 
 // Type aliases for better developer experience
 ${typeAliases.join('\n')}
@@ -263,7 +272,7 @@ export function ${hookName}(options?: Omit<Parameters<typeof useMutation>[0], 'm
     },
     ...rest,
     onSuccess: (...args) => {
-      const read = queryClient.invalidateQueries();
+      const read = queryClient.invalidateQueries(READ_AFTER_A_WRITE);
       return onSuccess === undefined ? undefined : Promise.all([read, onSuccess(...args)]);
     },
   });
@@ -576,14 +585,17 @@ async function generateAPI(options = {}) {
     });
 
     // Generate all the files
-    generateTypes();
+    generateTypes(SPEC_FILE, TYPES_FILE);
+    const otherApps = readdirSync(EXCEPTIONS_DIR).filter((file) => file.endsWith('-api.json'));
+    const otherTypes = otherApps.map((file) => path.join(OUTPUT_DIR, file.replace(/\.json$/, '.ts')));
+    otherApps.forEach((file, index) => generateTypes(path.join(EXCEPTIONS_DIR, file), otherTypes[index]));
     generateClient();
     generateHooks(spec);
     generateRoles(spec);
 
     console.log('✅ API code generation completed successfully!');
     console.log(`   Generated files:`);
-    console.log(`   - ${TYPES_FILE}`);
+    for (const typesFile of [TYPES_FILE, ...otherTypes]) console.log(`   - ${typesFile}`);
     console.log(`   - ${CLIENT_FILE}`);
     console.log(`   - ${HOOKS_FILE}`);
     console.log(`   - ${ROLES_FILE}`);
