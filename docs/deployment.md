@@ -430,13 +430,12 @@ objects into each stage's namespace, and the status-matrix glue into production'
   `BRAIN_REASONING_EFFORT` and `chatCloseTimeout` as `CHAT_CLOSE_TIMEOUT`, `opus`, `xhigh` and 3300
   on both stages, the backend's own defaults. `migrate` sets none of them.
   The backend serves the store's sync routes, `/api/projects/sync/`
-  ([`sync.md`](../apps/projects/docs/sync.md)), to the stage's store alone
-  ([below](#the-store-environments)): the one its record names, else the hand-made one
-  `store.environmentId` in the values names, as `STORE_ENVIRONMENT_ID`; and the store's bearer as
-  `SYNC_TOKEN`, from the Secret `pilot-sync`.
+  ([`sync.md`](../apps/projects/docs/sync.md)), to the stage's store alone, the one its record names
+  ([below](#the-store-environments)). It takes the store's bearer as `SYNC_TOKEN`, from the Secret
+  `pilot-sync`.
   That reference is optional: a backend started while the Secret is absent runs with `SYNC_TOKEN`
   unset, which refuses every sync call, until its next start, and never fails to start for it.
-  `migrate` sets neither. Where the stage has a collector (below), the backend takes the
+  `migrate` does not set it. Where the stage has a collector (below), the backend takes the
   collector's bearer as `COLLECTOR_TOKEN` from the Secret `pilot-collector-token`, key `password`,
   a read that is not optional; where it has none it takes no bearer, so the collector's door
   refuses every call and the readiness check `collector` reads `disabled`
@@ -654,15 +653,9 @@ whose `pilot-sync` sidecar is the one sidecar the stage's sync admits ([`sync.md
 where the stage's record named no store, and which the record names from then on
 ([`store-update.md`](../apps/projects/docs/store-update.md#the-switch), [`controller.md`](../apps/projects/docs/controller.md#the-store)): the
 dev stage's is `pvginkel-pilotprojects-160b95` on `kubecoder-dev`, production's
-`pvginkel-pilotprojects-e372d8` on KubeCoder's production fleet. Until a stage's update has created it,
-the stage's store is the hand-made one `store.environmentId` in
-`config/<stage>/values.yaml` names, `STORE_ENVIRONMENT_ID`: `pvginkel-pilotprojects-d75970` on
-`kubecoder-dev`, `pvginkel-pilotprojects-8b0225` on KubeCoder's production fleet. The update that
-creates `pilot-store` stops the hand-made store and moves the store's chats, conversations and jobs
-to the new one; the server never starts, resets or stops the hand-made one again, and deleting it
-is the operator's. The chart sets `STORE_ENVIRONMENT_ID` on both stages; a stage whose record names
-its store reads it only to keep the hand-made store out of every act of the server's. Nothing
-PilotDeploy renders runs
+`pvginkel-pilotprojects-e372d8` on KubeCoder's production fleet. Neither stage sets
+`STORE_ENVIRONMENT_ID`, which names a hand-made store for a stage whose record names none, so a
+stage has no store until its update has created one. Nothing PilotDeploy renders runs
 `pilot-sync`, the one image no pin names: KubeCoder composes it into the store's pod from its catalog entry,
 which is KubeCoderDeploy's. The brain's sessions there are boxed ([`sessions.md`](../apps/projects/docs/sessions.md)),
 which needs the store's pod composed with KubeCoder's sandbox profile: one started before its fleet
