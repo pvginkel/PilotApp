@@ -81,12 +81,14 @@ describe('The dev server', () => {
   test('serves the pre-bundled dependencies from its own cache', async () => {
     const frontend = await ownFrontend(ownLogs());
 
+    // Its root leads to the app's page, wherever that is.
+    const { url } = await fetch(frontend.url);
     // The app's entry, whose imports the server names by their addresses, bundled yet or not.
-    const entry = await (await fetch(`${frontend.url}/src/main.tsx`)).text();
+    const entry = await (await fetch(new URL('src/main.tsx', url))).text();
     const deps = [...entry.matchAll(/"([^"?]*\/deps\/[^"?]*)/g)].map(([, path]) => path);
 
     expect(deps).not.toHaveLength(0);
-    const ownCache = `/node_modules/.tmp/vite-playwright/${frontend.port}/deps/`;
+    const ownCache = new URL(`node_modules/.tmp/vite-playwright/${frontend.port}/deps/`, url).pathname;
     expect(deps.filter((path) => !path.startsWith(ownCache))).toEqual([]);
   });
 });

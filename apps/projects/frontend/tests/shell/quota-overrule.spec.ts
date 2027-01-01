@@ -53,7 +53,7 @@ test.describe('The week’s overrule', () => {
     await expect.poll(async () => (await projects.work(project, work)).state).toBe('held');
     await timeline.open(project);
     await deploymentSse.ensureConnected();
-    const other = await openAnother(page, '/profile');
+    const other = await openAnother(page, '/projects/draft-new');
     const item = timeline.item(work).work;
     const badge = shell.goldBadge('week_halt');
     const button = shell.goldOverrule(shell.goldPopover);
@@ -100,7 +100,7 @@ test.describe('The week’s overrule', () => {
   }) => {
     await people.signIn();
     await controller.usage({ seven_day: 0.92, five_hour: 0.1 });
-    await shell.open('/profile');
+    await shell.open();
     await deploymentSse.ensureConnected();
     await expect(shell.goldBadge('week_halt')).toHaveText(WEEK_BADGE);
 

@@ -17,6 +17,7 @@ import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { holdAnswers } from '../support/network';
 import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
@@ -40,8 +41,6 @@ async function answered(page: Page, backendUrl: string, state: string): Promise<
   expect(response.status(), await response.text()).toBe(200);
   return ((await response.json()) as Rows).rows;
 }
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 const SPICES = '#2 Sort the spices';
 const CHAT = 'Project chat';
@@ -69,7 +68,7 @@ test.describe('A row’s ring', () => {
     await dashboard.ring(row).click();
 
     await expect(dashboard.labels).toHaveText(['Turn 1 · brief', 'Turn 2 · continuation']);
-    const opened = stateOf(page);
+    const opened = await stateOf(page);
     expect(opened.replace(/^t=wk(,[^&]+)+&/, 't=wk&')).toBe(
       `t=wk&by=pturn&m=calls.count&m=r:per_call&dr=project:${recipes}@project&dr=psession:${spices}@psession&col=source&f=psession:${spices}&rel=1&mk=model&dw=band:off&roll=5,5`,
     );
@@ -85,7 +84,7 @@ test.describe('A row’s ring', () => {
 
     await page.goBack();
     await expect(dashboard.labels).toHaveCount(3);
-    expect(stateOf(page)).toBe(state);
+    expect(await stateOf(page)).toBe(state);
   });
 
   test('at rest stands on the row that holds the focus, first whatever its figure, and on its item in the drawer, and its label in a series names it; each drops it, the drill and the chips staying, a new entry; an item’s ring opens the view on it, the drawer closed', { tag: '@flow' }, async ({
@@ -140,7 +139,7 @@ test.describe('A row’s ring', () => {
     await item.hover();
     await dashboard.ring(item).click();
     await expect(dashboard.pathValues.last()).toHaveText(CHAT);
-    expect(stateOf(page)).toMatch(new RegExp(`&f=psession:${chat}$`));
+    expect(await stateOf(page)).toMatch(new RegExp(`&f=psession:${chat}$`));
     await expect(dashboard.drawer).toHaveCount(0);
   });
 
@@ -157,7 +156,7 @@ test.describe('A row’s ring', () => {
 
     // A conversation holds no unit of work.
     await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Cache misses']);
-    expect(stateOf(page)).toMatch(new RegExp(`&by=conversation&m=cost\\.sum&m=misses\\.sum&.*&f=errand:${errand}$`));
+    expect(await stateOf(page)).toMatch(new RegExp(`&by=conversation&m=cost\\.sum&m=misses\\.sum&.*&f=errand:${errand}$`));
     await expect(dashboard.refused).toHaveCount(0);
 
     // One of them taken, they stay, the card naming the one refused.
@@ -167,7 +166,7 @@ test.describe('A row’s ring', () => {
     await dashboard.ring(row).click();
     await expect(dashboard.refused).toBeVisible();
     await expect(dashboard.measureHeadings).toHaveText(['Work units', 'Calls']);
-    expect(stateOf(page)).toContain('&by=conversation&m=units.count&m=calls.count&');
+    expect(await stateOf(page)).toContain('&by=conversation&m=units.count&m=calls.count&');
   });
 
   test('an opening refused stands in the banner, the view staying, until its Retry; one a later move overtakes, or another screen, is let go', { tag: '@cache' }, async ({
@@ -189,7 +188,7 @@ test.describe('A row’s ring', () => {
     await dashboard.ring(row).click();
 
     await expect(dashboard.banner).toBeVisible();
-    expect(stateOf(page)).toBe(state);
+    expect(await stateOf(page)).toBe(state);
     await expect(dashboard.labels).toHaveCount(3);
     await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
 
@@ -217,12 +216,12 @@ test.describe('A row’s ring', () => {
     await expect(dashboard.screen).toBeHidden();
     await shell.dashboardTab.click();
     await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
-    expect(stateOf(page)).toBe(state);
+    expect(await stateOf(page)).toBe(state);
 
     await overtaken(() => dashboard.measure('Cost').sort.click());
     await land();
     await expect(dashboard.labels.last()).toHaveText(RIDES);
     await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
-    expect(stateOf(page)).toBe(`${state}&o=asc,cost.sum`);
+    expect(await stateOf(page)).toBe(`${state}&o=asc,cost.sum`);
   });
 });

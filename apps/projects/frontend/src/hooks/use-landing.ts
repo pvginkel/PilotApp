@@ -43,12 +43,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-/** The key of the entry a reload loaded the page at, which shows no item's document. */
-const RELOADED =
-  (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
-    ? (window.history.state as { __TSR_key?: string } | null)?.__TSR_key
-    : undefined;
-
 /** A link as the server reads it: the project its folder names, and the thing its path names there. */
 type Permalink = components['schemas']['PermalinksSchema.7c55d22.PermalinkSchema'];
 
@@ -270,7 +264,7 @@ export function useGoneToast(gone: string | undefined, path: string, press: numb
 }
 
 /** The item whose document the entry `state` says shows, unless a reload loaded the page at it. */
-const documentIn = (state: ParsedLocation['state']): string | undefined => (state.__TSR_key === RELOADED ? undefined : state.itemDocument);
+const documentIn = (state: ParsedLocation['state']): string | undefined => (state.reloaded === true ? undefined : state.itemDocument);
 
 /**
  * What `of` reads of the entry at the project's address `at`, the matches' own: the router takes a

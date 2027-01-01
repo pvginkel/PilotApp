@@ -12,6 +12,7 @@ import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import { projectAddress, type Projects } from '../support/projects';
 
@@ -44,21 +45,7 @@ function timelineRead(page: Page): Promise<UiStateTestEvent> {
   return waitTestEvent<UiStateTestEvent>(page, 'ui_state', (event) => event.scope === 'project.timeline' && event.phase === 'ready' && event.metadata?.status !== 'aborted');
 }
 
-const historyLength = (page: Page) => page.evaluate(() => history.length);
-
 const box = (locator: Locator) => locator.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect);
-
-test.describe('The screens’ tabs', () => {
-  test('are not there at the handle step, where a dashboard address shows the handle step', { tag: '@flow' }, async ({ page, people, shell, handleStep, dashboard }) => {
-    await people.firstSignIn();
-    await shell.open('/projects/dashboard');
-
-    await expect(handleStep.root).toBeVisible();
-    await expect(shell.screens).toHaveCount(0);
-    await expect(dashboard.screen).toHaveCount(0);
-    await expect(page).toHaveURL('/projects/dashboard');
-  });
-});
 
 test.describe('The dashboard beside the Projects screen', () => {
   test('Dashboard shows it as a new entry, the project out of sight in the same box; Projects shows the project as it was left, nothing read again, and the dashboard stays drawn, its module read once', { tag: ['@core', '@flow'] }, async ({

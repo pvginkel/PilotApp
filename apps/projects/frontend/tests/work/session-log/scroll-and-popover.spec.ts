@@ -12,6 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '../../support/fixtures';
 import { makeUnique } from '../../support/helpers';
+import { historyLength } from '../../support/history';
 import { projectAddress } from '../../support/projects';
 import { debriefAddress } from '../../support/page-objects/debrief-page';
 import { documentAddress } from '../../support/page-objects/overlay-page';
@@ -77,7 +78,7 @@ test.describe('Off a phone, the session log’s popover', () => {
     await expect(item.root).toHaveAttribute('data-state', 'done');
     await expect(item.debrief).toBeVisible();
     const { done } = await projects.item(project, work);
-    const entries = await page.evaluate(() => history.length);
+    const entries = await historyLength(page);
 
     await item.line.hover();
     await item.open.click();
@@ -96,7 +97,7 @@ test.describe('Off a phone, the session log’s popover', () => {
     await expect(sessionLog.log).toHaveCount(0);
     expect(await debrief.overlay.boundingBox()).toEqual(frame);
     await expect(timeline.root).not.toHaveAttribute('inert');
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await historyLength(page)).toBe(entries);
 
     await item.line.hover();
     await item.open.click();
@@ -120,7 +121,7 @@ test.describe('Off a phone, the session log’s popover', () => {
     await debrief.close.click();
     await expect(debrief.overlay).toHaveCount(0);
     await expect(page).toHaveURL(projectAddress(project));
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await historyLength(page)).toBe(entries);
   });
 
   test('lies over the tab showing, which keeps its place in the line, in the same place as over the timeline; closing it shows the tab again at its address; another project closes it, and the row brings back the tab under it', { tag: '@flow' }, async ({

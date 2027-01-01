@@ -32,6 +32,7 @@ import { createContext, useContext, useLayoutEffect, useRef, useState } from 're
 import { useLocation, useMatches, useRouter, type ParsedLocation, type RouterHistory } from '@tanstack/react-router';
 import { OVER_HOME, putHomeUnder } from '@/hooks/use-phone-home';
 import { ShownProjectContext } from '@/hooks/use-project-address';
+import { loadedAt } from '@/lib/app-history';
 import { pathWithin } from '@/lib/project-paths';
 import { hashOf, screenOf } from '@/lib/screens';
 
@@ -92,12 +93,6 @@ interface PhoneScreen {
 
 /** Each view's scroll, by its name (`phoneView`). */
 const scrolls = new Map<string, number>();
-
-/**
- * The index in the browser's history of the entry this page loaded at, the router's 0 for a new
- * one: an entry under it is an earlier page's, and the way back to it loads the page afresh.
- */
-const LOADED_AT: number = (window.history.state as { __TSR_index?: number } | null)?.__TSR_index ?? 0;
 
 /** What an entry shows on a phone: the tab under the views, and the views. */
 interface Shown {
@@ -239,7 +234,7 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
     if (shown.unsaid === null || said.current === key || history.location.state.__TSR_key !== key || screenOf(hashOf(shown.location.href)) === 'chat') return;
     said.current = key;
     const href = history.location.href;
-    if (shown.unsaid === 'followed' && index - shown.over >= LOADED_AT) {
+    if (shown.unsaid === 'followed' && index - shown.over >= loadedAt(history)) {
       followed.current = { href, from: index, to: index - shown.over };
       history.go(-shown.over);
       return;
@@ -263,7 +258,7 @@ export function usePhoneTab(draft: boolean, overlaid: boolean | null): PhoneScre
 
   // Until its entry says so, a view's name is its entry's key: the history keys every one, the page's first included.
   const name = shown.location.state.phoneView ?? shown.location.state.__TSR_key!;
-  const following = shown.unsaid === 'followed' && shown.location.state.__TSR_index - shown.over >= LOADED_AT;
+  const following = shown.unsaid === 'followed' && shown.location.state.__TSR_index - shown.over >= loadedAt(router.history);
   return {
     tab,
     show,

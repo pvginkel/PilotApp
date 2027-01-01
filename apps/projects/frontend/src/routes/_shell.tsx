@@ -14,6 +14,7 @@
  * (`use-notification-closing.ts`), and beats while its person is active in it (`use-app-page.ts`),
  * the Projects screen behind the dashboard showing nothing.
  * On a phone a dashboard address shows the app, its hash taken off (`use-screens.ts`).
+ * A press on an entry of the shell's navigation leads where the screen's own tab does (`use-entry-presses.ts`).
  * Every text of a screen links through the link settings read here.
  * Once it shows, a route keeps the screen showing while it reads its own (`screen-reads.ts`).
  * While the connection to the server is down or slow, the page lies under its tint (F149).
@@ -31,6 +32,7 @@ import { PhoneFrame } from '@/components/shell/phone-frame';
 import { useSseContext } from '@/contexts/sse-context';
 import { useAppPage } from '@/hooks/use-app-page';
 import { useConditions } from '@/hooks/use-conditions';
+import { useEntryPresses } from '@/hooks/use-entry-presses';
 import { useNarrow } from '@/hooks/use-narrow';
 import { useNotificationClosing } from '@/hooks/use-notification-closing';
 import { useProjectEvents } from '@/hooks/use-project-events';
@@ -39,10 +41,8 @@ import { isPerson, PersonProvider, useSelf } from '@/hooks/use-self';
 import { useKeysListKey } from '@/lib/keys';
 import { startLook } from '@/lib/look';
 import { screenShown } from '@/lib/screen-reads';
-import { registerServiceWorker } from '@/lib/service-worker';
 
 startLook();
-registerServiceWorker();
 
 const ChatScreen = lazy(() => import('@/components/chats/chat-screen').then((module) => ({ default: module.ChatScreen })));
 const DashboardScreen = lazy(() => import('@/components/dashboard/dashboard-screen').then((module) => ({ default: module.DashboardScreen })));
@@ -58,6 +58,7 @@ function Shell() {
   const narrow = useNarrow();
   const person = self !== undefined && isPerson(self) ? self : null;
   const screens = useScreens(phone, person !== null);
+  useEntryPresses(phone, screens);
   useAppPage(self, screens.shown === 'projects');
   useNotificationClosing(self);
   const pathname = useRouterState({ select: (state) => state.location.pathname });

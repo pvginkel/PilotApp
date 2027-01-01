@@ -1,8 +1,7 @@
 /**
  * The frame on a phone (F98.3, F111): no top bar and no drawer. The gold bar spans the page's top,
  * over the centre, and over it the offer of the browser's notifications, a bar of its own (F146.2);
- * the centre holds the home, the project list (F98.6), or a screen opened from it. The browser's
- * own bar takes the bottom tabs' tint, by `index.html`'s theme-colors. At a first sign-in the
+ * the centre holds the home, the project list (F98.6), or a screen opened from it. At a first sign-in the
  * handle step stands under the home's head (F137). The loading bar lies at the page's top. Chat,
  * once drawn, lies in the centre's place under the gold bar, a view over the home (F175.6), drawn
  * beside the frame (`_shell.tsx`); while it shows, the centre is out of sight, inert and out of view

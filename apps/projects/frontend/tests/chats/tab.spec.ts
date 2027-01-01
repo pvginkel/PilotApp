@@ -18,11 +18,10 @@ import type { Controller } from '../support/controller';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitForUiState } from '../support/helpers';
 import { createDeploymentSseHelper } from '../support/helpers/deployment-sse';
+import { historyLength } from '../support/history';
 import { ShellPage } from '../support/page-objects/shell-page';
 import { projectAddress } from '../support/projects';
 import { text } from '../chat/chat-tab/support';
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** A page of the same person's beside the spec's, open at the app's bare address with its stream up. */
 async function anotherDevice(page: Page): Promise<{ device: Page; shell: ShellPage }> {
@@ -211,8 +210,7 @@ test.describe("Chat's tab's dot", () => {
     await browserPush.install();
     const me = await people.signIn();
     const project = await projects.make({ name: makeUnique('Apart'), members: [me.handle!] });
-    await shell.open('/profile');
-    await shell.listening();
+    await profile.open();
     await profile.turnDevice();
     await timeline.open(project);
     await deploymentSse.ensureConnected();

@@ -49,11 +49,9 @@ test.describe('The amber dot', () => {
       const flood = await projects.place(calm, { kind: 'question', title: 'Flood coming?', text: URGENT });
       await projects.answer(storm, 'Q1', 'No');
 
-      for (const address of ['/projects/draft-new', '/profile']) {
-        await page.goto(address);
-        await expect(shell.homeButton).toBeVisible();
-        await expect(dot).toBeVisible();
-      }
+      await page.goto('/projects/draft-new');
+      await expect(shell.homeButton).toBeVisible();
+      await expect(dot).toBeVisible();
 
       // At the narrow width the way back to the list is the drawer's toggle.
       await page.setViewportSize({ width: 1000, height: 800 });

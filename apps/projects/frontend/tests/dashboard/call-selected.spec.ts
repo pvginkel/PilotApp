@@ -15,6 +15,7 @@ import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { dragLine } from '../support/drag-line';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { PageFetches } from '../support/network';
 import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
@@ -53,8 +54,6 @@ async function loaded({ page, backendUrl, people, projects, collection, shell, d
   };
   return { view, reading: `${view}&d=items&it=conversation,${spices.id}`, calls, open };
 }
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** Whether a place that stood at `stood` still does: to the pixel, a line's height being half of one. */
 const stands = (now: number, stood: number) => expect(Math.abs(now - stood)).toBeLessThanOrEqual(1);
@@ -142,7 +141,7 @@ test('A call selected on the rail, by its bar, by its row and from the drawer’
   await away(5);
   await reader.line('Call 5').click();
   await expect.poll(() => dashboard.rowInSight(row(5))).toBe(true);
-  expect(stateOf(page)).toBe(`${reading.replace('&d=items', '&d=items&ig=call')}&call=${calls[4]}`);
+  expect(await stateOf(page)).toBe(`${reading.replace('&d=items', '&d=items&ig=call')}&call=${calls[4]}`);
 
   // By its row, at the main area's foot, which stays there.
   await scrollMain(dashboard, 0);

@@ -5,8 +5,7 @@
  * stream, sends a named `rejected` event carrying `{status, message}` and
  * ends it. The app must not retry that
  * stream in a loop. It checks the session through /api/core/ui/auth/self, and then
- * opens a new stream when the session is valid, leaves the redirect to login
- * to the page's sign-in once that is over, and otherwise opens a new stream after the
+ * opens a new stream when the session is valid, and otherwise after the
  * backoff, which a refusal brings back to the check: no toast asks for a
  * reload, and the page's tint says the stream is down (F149, F112).
  *
@@ -112,7 +111,7 @@ async function expectRejected(page: Page, status: number): Promise<void> {
 for (const path of PATHS) {
   const tag = path.sharedWorker ? ['@preview'] : [];
   test.describe(`SSE refusal recovery (${path.name})`, { tag }, () => {
-    test.beforeEach(({ auth }) => auth.createSession({ roles: ['editor'] }));
+    test.beforeEach(async ({ people }) => void (await people.signIn()));
 
     test('opens a new stream when the session is valid', { tag: '@live' }, async ({
       page,
@@ -156,29 +155,6 @@ for (const path of PATHS) {
         matcher: event => extractSseData<{ version?: string }>(event)?.version === version,
         timeoutMs: 15000,
       });
-    });
-
-    test('sends the user to login when the session is gone', { tag: '@auth' }, async ({
-      page,
-      frontendUrl,
-      backendUrl,
-      auth,
-      deploymentSse,
-    }) => {
-      test.skip(path.sharedWorker && process.env.PLAYWRIGHT_PREVIEW_MODE !== 'true', PREVIEW_ONLY_REASON);
-
-      await openApp(page, frontendUrl, path, deploymentSse);
-
-      await armConnectRefusal(page, backendUrl, 401);
-      // The session check says that it ran out, and its renewal that it is over.
-      await auth.endSignIns();
-      await auth.forceError(401);
-      const loginRequest = page.waitForRequest(request => request.url().includes('/api/core/ui/auth/login'));
-
-      await forceReconnect(page);
-      await expectRejected(page, 401);
-
-      expect((await loginRequest).url()).toContain('redirect=');
     });
 
     test('opens a new stream after the backoff when the session check fails, with no toast', { tag: '@live' }, async ({

@@ -57,7 +57,7 @@ export function mount(ui: ReactNode, { at = '/', link = unlinked, toasts = newTo
       <LinksContext value={link}>
         <ToastContext value={toasts}>
           <Drawn value={children}>
-            {/* The type registered is the app's own router's (App.tsx). */}
+            {/* The type registered is the app's own router's (router.ts). */}
             <RouterProvider router={router as never} />
           </Drawn>
         </ToastContext>

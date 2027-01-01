@@ -5,6 +5,7 @@
 
 import type { Page, Request } from '@playwright/test';
 import { apiPath } from './api-routes';
+import { topPage } from './framed-page';
 
 /** Every request the page sends waits `latency` milliseconds longer, until the returned call. */
 export async function slowNetwork(page: Page, latency: number): Promise<() => Promise<void>> {
@@ -70,7 +71,7 @@ export class PageFetches {
   /** Every fetch the page had sent before the call has ended. */
   async landed(): Promise<void> {
     // The page reports each fetch it sends before it answers a later evaluate.
-    await this.page.evaluate(() => undefined);
+    await topPage(this.page).evaluate(() => undefined);
     await Promise.all([...this.underWay].map((request) => this.ended(request)));
   }
 

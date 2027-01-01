@@ -10,6 +10,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { expectConsoleError, makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -20,7 +21,6 @@ const BY_MODEL = 't=qw&by=model&m=cost.sum&col=none';
 const LOOKING = 't=all&by=project&m=cost.sum&col=none&d=items&rel=1&z=1763600000,1763686400.5';
 const SYSTEM_VIEW = 'Work types';
 
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
 const open = (dashboard: DashboardPage, list: Locator, name: string) => dashboard.view(list, name).getByTestId('dashboard.panel.view.open').click();
 

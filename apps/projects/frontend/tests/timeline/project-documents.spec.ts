@@ -16,6 +16,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { handbookAddress, projectDocumentAddress } from '../support/page-objects/overlay-page';
 import { attachmentAddress } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile, type Projects } from '../support/projects';
@@ -207,14 +208,14 @@ test.describe('A link to the project’s attached material', () => {
     await projects.endTurn(id);
     await overlay.openProjectDocument(id, 'draft');
 
-    const entries = await page.evaluate(() => history.length);
+    const entries = await historyLength(page);
     await overlay.materialLinks.click();
     await expect(page).toHaveURL(await projects.linkAt(attachmentAddress(id, camp, map)));
     await expect(overlay.title).toHaveText('Camp map');
     await expect(overlay.sub).toHaveText('Attachment of “The camp”');
     await expect(overlay.attachment.prose).toContainText('By the lake.');
     expect(await docTabs.keys()).toEqual(['project-document', `attachment ${map}`]);
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await historyLength(page)).toBe(entries);
 
     await docTabs.attachment(map).close.click();
     await expect(page).toHaveURL(projectDocumentAddress(id));

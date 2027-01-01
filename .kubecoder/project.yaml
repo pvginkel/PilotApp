@@ -307,7 +307,7 @@ projects:
   projects:frontend:
     description: >-
       React SPA with a generated OpenAPI client; Playwright E2E suite that boots
-      the backend, and Core's beside it, per worker.
+      the backend, and Core's backend and page beside it, per worker.
     cwd: apps/projects/frontend
     setup:
       - cexec modern-app pnpm install --frozen-lockfile --config.confirmModulesPurge=false
@@ -323,10 +323,12 @@ projects:
     # (tests/support/process/servers.ts). `build-fast` alone: the lint verb runs
     # the check `pnpm build` adds. That build and the run are one statement, so
     # that a failed build runs no test on the dist/ an earlier build left. A
-    # direct `pnpm playwright test` stays on the Vite dev server and builds
-    # nothing.
+    # direct `pnpm playwright test` stays on the Vite dev server and doesn't
+    # build the app. Either builds Core's page itself, the shell, in whose frame
+    # each worker has the app (tests/support/shell.ts), by what the setup of
+    # core:frontend installed.
     # Four workers over the config's one, each a backend, a Core, a preview
-    # server and a Chromium of its own: 5.4 to 11.1 min by the node's load,
+    # server of either page and a Chromium of its own: 5.4 to 11.1 min by the node's load,
     # peaking at 4.8 to 4.9 GiB. Six, before a worker had a Core, were inside
     # four's spread and peaked 0.7 GiB higher.
     # TEST_SUITE_LOCK_WAIT as in the backend's.

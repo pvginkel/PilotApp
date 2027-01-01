@@ -25,9 +25,12 @@ const START = 300_000;
 // DEV_RERUN_TESTS names such a list.
 const listed = listedTests();
 
-/** The app's plugins but the one that asks after a backend, which no test here has. */
-const withoutBackend = (plugin: PluginOption): boolean =>
-  !(plugin && typeof plugin === 'object' && 'name' in plugin && plugin.name === 'backend-proxy-status');
+// The one that asks after a backend, which no test here has, and the one that gives the app's page its address, which
+// Vitest's own pages don't have.
+const NOT_HERE = ['backend-proxy-status', 'at-own-address'];
+
+/** Whether a plugin of the app's is for the unit tests too. */
+const isForTests = (plugin: PluginOption): boolean => !(plugin && typeof plugin === 'object' && 'name' in plugin && NOT_HERE.includes(plugin.name));
 
 /** Answers the API's addresses with an error, where Vite's own answer is the page's HTML, with a 200. */
 const noBackend: Plugin = {
@@ -81,7 +84,7 @@ const NOT_BUNDLED = new Set([
  * never its server, whose proxy would hand a request to whatever listens on the backend's port.
  */
 export default defineConfig({
-  plugins: [noBackend, ...(appConfig.plugins ?? []).filter(withoutBackend)],
+  plugins: [noBackend, ...(appConfig.plugins ?? []).filter(isForTests)],
   resolve: appConfig.resolve,
   define: appConfig.define,
   test: {

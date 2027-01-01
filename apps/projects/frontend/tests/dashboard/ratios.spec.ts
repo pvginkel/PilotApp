@@ -14,6 +14,7 @@ import type { Page, Request } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -27,8 +28,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
   await collection.loadScenario('tally', { 'recipe-box': recipeBox, 'bike-log': bikeLog });
   return { recipeBox, recipes, chip: `c=project:${[recipeBox, bikeLog].sort().join(',')}` };
 }
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** The heading's panel of the measure named `name` opened, by its menu's sign, which shows under the pointer. */
 async function openPanel(dashboard: DashboardPage, name: string): Promise<void> {
@@ -82,7 +81,7 @@ test.describe('A custom ratio', () => {
     await expect(dashboard.allValues).toHaveText(['$2.29', '2.6']);
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18', '0']);
     await expect(dashboard.values(dashboard.rows.last())).toHaveText(['$1.11', '3.25']);
-    expect(stateOf(page)).toMatch(/&m=r:person_calls_a_turn\w*&/);
+    expect(await stateOf(page)).toMatch(/&m=r:person_calls_a_turn\w*&/);
     expect(await historyLength(page)).toBe(entries);
   });
 
@@ -164,13 +163,13 @@ test.describe('A custom ratio', () => {
     await expect(dashboard.chips).toHaveCount(1);
     await expect(dashboard.labels).toHaveText([/^Bikes/, /^Recipes/]);
     // A chip gone leaves another scope: the window goes with it, where a measure gone leaves it.
-    expect(stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=none`);
+    expect(await stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=none`);
     expect((await dashboard.keptTabs()).map((tab) => tab.now ?? '').filter((now) => now.includes(ratio))).toEqual([]);
     await expect(dashboard.reset).toBeDisabled();
 
     await dashboard.lineTabs.first().click();
     await expect(dashboard.measureHeadings).toHaveText(['Cost']);
-    expect(stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=none&z=1,2`);
+    expect(await stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=none&z=1,2`);
     await expect(dashboard.reset).toBeDisabled();
     await dashboard.addMeasure.click();
     await expect(dashboard.addMeasureRow(spend.name).row).toHaveCount(0);

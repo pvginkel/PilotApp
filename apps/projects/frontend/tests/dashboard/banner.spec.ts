@@ -14,6 +14,7 @@ import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique, waitTestEvent } from '../support/helpers';
+import { PageFetches } from '../support/network';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -203,9 +204,11 @@ test.describe('The dashboard’s banner', () => {
       const url = new URL(request.url());
       if (url.pathname === '/api/projects/ui/dashboard/values') lookups.push(url.searchParams.get('search') ?? '');
     });
+    const fetches = new PageFetches(page);
     await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await expect(dashboard.bannerText).toContainText(TIMED_OUT);
     await expect.poll(() => new Set(lookups).size).toBe(2);
+    await fetches.landed();
 
     // The pane's values refused under a timeout of their own, so that its refusal reads apart.
     await dashboardBounds.set({ timeout_seconds: 2 * NONE_LEFT });

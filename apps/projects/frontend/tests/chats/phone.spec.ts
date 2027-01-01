@@ -12,10 +12,11 @@
  * it made, which stand first, being the newest.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import type { Controller } from '../support/controller';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { text } from '../chat/chat-tab/support';
 
 const PHONE = { width: 390, height: 844 };
@@ -25,8 +26,6 @@ const OUTSIDE = '/manifest.json';
 
 /** The box of `locator`, in the window's pixels. */
 const box = async (locator: Locator) => (await locator.boundingBox())!;
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** The party's reply in the session's turn: its words, then the turn's end. */
 async function reply(controller: Controller, envId: string, session: string, words: string): Promise<void> {

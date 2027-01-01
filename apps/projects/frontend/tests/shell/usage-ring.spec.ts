@@ -47,7 +47,7 @@ test.describe('The usage ring', () => {
   test('moves with each poll and each overrule on every open page, with no reload', { tag: ['@core', '@live'] }, async ({ page, people, controller, shell, usage, deploymentSse }) => {
     await people.signIn();
     await controller.usage({ seven_day: 0.74, five_hour: 0.1 });
-    await shell.open('/profile');
+    await shell.open();
     await deploymentSse.ensureConnected();
     const other = await openAnother(page, '/projects/dashboard');
     for (const each of [usage, other]) {
@@ -89,12 +89,9 @@ test.describe('The usage ring', () => {
 
     await expect(shell.homeHead.getByTestId('shell.usage')).toHaveAccessibleName(named(80));
 
-    // In no other view's: a project's, the profile page, the list's own views, and Chat over the home.
+    // In no other view's: a project's, the list's own views, and Chat over the home.
     await shell.open(projectAddress(project));
     await expect(projectHead.name).toBeVisible();
-    await expect(usage.ring).toHaveCount(0);
-    await shell.open('/profile');
-    await expect(shell.homeButton).toBeVisible();
     await expect(usage.ring).toHaveCount(0);
     await shell.open();
     await projectList.row('archived').root.click();
@@ -107,7 +104,7 @@ test.describe('The usage ring', () => {
     await expect(usage.ring).toBeHidden();
   });
 
-  test('hears the usage move on a phone while another screen shows, and stands at the new figure from the moment the home is back', { tag: '@live' }, async ({ page, people, controller, shell, usage, deploymentSse }) => {
+  test('hears the usage move on a phone while another screen shows, and stands at the new figure from the moment the home is back', { tag: '@live' }, async ({ page, people, controller, projectList, shell, usage, deploymentSse }) => {
     await page.setViewportSize(PHONE);
     await people.signIn();
     await controller.usage({ seven_day: 0.3, five_hour: 0.1 });
@@ -115,8 +112,8 @@ test.describe('The usage ring', () => {
     await deploymentSse.ensureConnected();
     await expect(usage.ring).toHaveAccessibleName(named(30));
 
-    await shell.user.click();
-    await shell.profileItem.click();
+    await projectList.row('archived').root.click();
+    await expect(projectList.view('archived').root).toBeVisible();
     await expect(usage.ring).toHaveCount(0);
     const heard = waitForSseEvent(page, {
       streamId: 'usage_changed',
@@ -128,7 +125,7 @@ test.describe('The usage ring', () => {
     await heard;
 
     const names = await ringNames(page);
-    await shell.homeButton.click();
+    await projectList.view('archived').back.click();
     await expect(usage.ring).toHaveAccessibleName(named(60));
     expect(await names()).toEqual([named(60)]);
   });
@@ -136,7 +133,7 @@ test.describe('The usage ring', () => {
   test('is read again when the stream comes back up, showing what moved while it was down', { tag: '@live' }, async ({ page, people, controller, shell, usage, outage, deploymentSse }) => {
     await people.signIn();
     await controller.usage({ seven_day: 0.3, five_hour: 0.1 });
-    await shell.open('/profile');
+    await shell.open();
     await deploymentSse.ensureConnected();
     await waitForUiState(page, 'shell.usage', 'ready');
     await expect(usage.ring).toHaveAccessibleName(named(30));

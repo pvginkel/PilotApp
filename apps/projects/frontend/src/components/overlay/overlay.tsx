@@ -37,6 +37,7 @@
 
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
+import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { focusLost, LAYERS, onceSized, PopSheet, ScrollBar, SizeObserver, smoothly, useEscape } from 'pilot-ui';
 import { readPlace } from '@/components/overlay/read-place';
@@ -107,6 +108,7 @@ export function Overlay({
   const ownBody = useRef<HTMLDivElement>(null);
   const body = bodyRef ?? ownBody;
   const { fresh, flashed, flash } = useFlashes();
+  const isOwnLink = useIsOwnLink();
   const sections = useSections(at === null ? null : blockKey(at.item, at.block));
   // Its body for what it shows is where it was left, as its body mounts.
   const [left, setLeft] = useState(() => ({ showing, top: kept?.scroll ?? 0 }));
@@ -215,7 +217,7 @@ export function Overlay({
               acts={acts}
               last={alert}
               onClose={onClose}
-              opener={ownLink}
+              opener={isOwnLink}
               showing={showing}
               testId="overlay"
             >
@@ -312,10 +314,17 @@ function Sheet({ view, showing, back, titles, doc, lines, acts, alert, onClose, 
   );
 }
 
-/** A link to the address showing, the popover's: its opener. */
-function ownLink(target: Element): boolean {
-  const link = target.closest('a[href]');
-  return link instanceof HTMLAnchorElement && link.origin === window.location.origin && link.pathname === window.location.pathname;
+/** Whether an element is in a link to the address showing, the popover's: its opener. */
+function useIsOwnLink(): (target: Element) => boolean {
+  const { history } = useRouter();
+  return useCallback(
+    (target) => {
+      const link = target.closest('a[href]');
+      if (!(link instanceof HTMLAnchorElement) || link.origin !== window.location.origin) return false;
+      return link.pathname === new URL(history.location.pathname, window.location.origin).pathname;
+    },
+    [history],
+  );
 }
 
 /** The column holds something drawn: its height is more than its padding's, and it has none without a size. */

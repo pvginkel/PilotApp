@@ -22,7 +22,7 @@ test.describe('The usage ring’s popover', () => {
       return { answer: usageAnswer({}, { limits, products: [{ display_name: 'Workbench', percent: product }] }) };
     };
     await controller.usage({ seven_day: 0.62, five_hour: 0.12 }, answer(62, 91));
-    await shell.open('/profile');
+    await shell.open();
     await deploymentSse.ensureConnected();
     await usage.ring.click();
 

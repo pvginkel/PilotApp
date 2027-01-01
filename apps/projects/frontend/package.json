@@ -41,6 +41,7 @@
     "lucide-react": "^0.468.0",
     "openapi-fetch": "^0.12.0",
     "pilot-agents-ui": "file:../../agents/libs/ui",
+    "pilot-core-frame": "file:../../core/libs/frame",
     "pilot-ui": "file:../../../libs/react/pilot-ui",
     "postcss": "^8.4.0",
     "react": "^19.1.1",

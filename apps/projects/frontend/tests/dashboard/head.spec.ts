@@ -18,6 +18,7 @@ import { TALLY, type Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { extractSseData, waitForSseEvent } from '../support/helpers/test-events';
+import { historyLength } from '../support/history';
 import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -38,8 +39,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
     },
   };
 }
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /**
  * By's list once every entry it draws has its count: until then an entry of one value or none moves
@@ -116,7 +115,7 @@ test.describe('By', () => {
     await expect(dashboard.labels).toHaveText(['Turn 1 · brief', 'Turn 1 · brief', 'Turn 2 · continuation', 'Turn 1 · person', 'Turn 2 · person']);
     await expect(dashboard.byWords).toHaveText('Pilot turn');
     await expect(dashboard.tab).toHaveText('Pilot turn');
-    expect(stateOf(page)).toBe(`t=all&by=pturn&m=cost.sum&${chip}&col=none`);
+    expect(await stateOf(page)).toBe(`t=all&by=pturn&m=cost.sum&${chip}&col=none`);
     expect(await historyLength(page)).toBe(entries + 1);
     await expect(page.getByTestId('dashboard.by.pop')).toHaveCount(0);
   });
@@ -164,7 +163,7 @@ test.describe('By', () => {
     await dashboard.entry('color', 'Pilot session').pick.click();
     await expect(dashboard.legend.locator('.lbl')).toHaveText('Pilot session, by Cost');
     await expect(dashboard.colorWords).toHaveText('Pilot session');
-    expect(stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=psession`);
+    expect(await stateOf(page)).toBe(`t=all&by=project&m=cost.sum&${chip}&col=psession`);
   });
 
   test('’s counts are not asked again by a walk while the list is open; its next opening asks them again', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
@@ -367,7 +366,7 @@ test.describe('The table', () => {
 
     await dashboard.relative.click();
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['1.4×']);
-    expect(stateOf(page)).toBe(`t=all&by=psession&m=cost.sum&${chip}&col=none&rel=1`);
+    expect(await stateOf(page)).toBe(`t=all&by=psession&m=cost.sum&${chip}&col=none&rel=1`);
     await dashboard.relative.click();
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18 · 52%']);
     expect(await historyLength(page)).toBe(entries);
@@ -377,7 +376,7 @@ test.describe('The table', () => {
 
     await expect(dashboard.tableRows).toHaveCount(3);
     await expect(dashboard.rows).toHaveCount(0);
-    expect(stateOf(page)).toBe(`t=all&by=psession&p=table&m=cost.sum&${chip}&col=none`);
+    expect(await stateOf(page)).toBe(`t=all&by=psession&p=table&m=cost.sum&${chip}&col=none`);
     expect(await historyLength(page)).toBe(entries + 1);
     await expect(dashboard.tab.locator('svg.lucide-table')).toHaveCount(1);
     await expect(dashboard.cells(dashboard.tableAll)).toHaveText(['$2.29', String(TALLY.calls), '100%']);

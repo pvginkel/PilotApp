@@ -5,7 +5,7 @@ import { emitTestEvent } from '../support/helpers/test-events';
 const ROUTE_EVENT_KIND = 'route';
 
 test.describe('Playwright bridge instrumentation', () => {
-  test.beforeEach(({ auth }) => auth.createSession({ roles: ['editor'] }));
+  test.beforeEach(async ({ people }) => void (await people.signIn()));
 
   test('captures route events emitted by the app', { tag: '@harness' }, async ({ page, frontendUrl, testEvents }) => {
     await page.goto(frontendUrl);

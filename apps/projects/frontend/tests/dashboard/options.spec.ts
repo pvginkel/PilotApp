@@ -8,10 +8,11 @@
  * projects of the spec's own.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -24,8 +25,6 @@ async function load(people: People, projects: Projects, collection: Collection) 
   await collection.loadScenario('weeks', { 'recipe-box': ids[0], 'bike-log': ids[1] });
   return { chip: `c=project:${[...ids].sort().join(',')}` };
 }
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** How many marks the paths of `marks` draw, each from its own `M`. */
 const drawn = (marks: Locator) => marks.evaluateAll((paths) => paths.reduce((sum, path) => sum + path.getAttribute('d')!.split('M').length - 1, 0));
@@ -54,7 +53,7 @@ test.describe('Options', () => {
     await dashboard.bandReads.press('Enter');
     await expect(dashboard.seriesSaid).toHaveText(/ · band: rolling median and IQR of the previous 5 Pilot turns, from the \w+ on$/);
     const rolled = `${state}&roll=5,15`;
-    expect(stateOf(page)).toBe(rolled);
+    expect(await stateOf(page)).toBe(rolled);
     expect(reads()).toEqual([`/api/projects/ui/dashboard/series ${rolled}`]);
 
     await dashboard.option('cols').click();
@@ -67,7 +66,7 @@ test.describe('Options', () => {
     await expect(cost.band).toHaveCount(1);
     await dashboard.option('band').click();
     await expect(cost.band).toHaveCount(0);
-    expect(stateOf(page)).toBe(`${state}&dw=dots:none,cols:off,med:off,band:off&roll=5,15`);
+    expect(await stateOf(page)).toBe(`${state}&dw=dots:none,cols:off,med:off,band:off&roll=5,15`);
 
     // The kinds of marker the weeks have, in the catalogue's words.
     expect(await dashboard.kindOptions('Markers')).toEqual(['claude-code version 5', 'plugin:pantry version 1', 'Model and effort 2']);
@@ -75,7 +74,7 @@ test.describe('Options', () => {
     await dashboard.option('marker.claude_code_version').click();
     await expect(dashboard.seriesMarkers).toHaveCount(3);
     await expect(dashboard.seriesMarkerLabels.filter({ hasText: 'cook: claude-opus-4-5 high → claude-opus-5-5 medium, from ' })).toHaveCount(1);
-    const marked = stateOf(page);
+    const marked = await stateOf(page);
     // Every other kind of the catalogue's.
     const shown = /&mk=([^&]+)/.exec(marked)![1].split(',');
     expect(shown).toEqual(expect.arrayContaining(['model', 'plugin_pantry_version']));
@@ -95,7 +94,7 @@ test.describe('Options', () => {
 
     await page.reload();
     await expect(dashboard.seriesPanels).toHaveCount(1);
-    expect(stateOf(page)).toBe(marked);
+    expect(await stateOf(page)).toBe(marked);
     await expect(dashboard.optionsPanel).toHaveCount(0);
     await expect(cost.columns).toHaveCount(0);
     await expect(dashboard.seriesMarkers).toHaveCount(3);

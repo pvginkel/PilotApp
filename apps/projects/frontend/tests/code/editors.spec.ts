@@ -9,6 +9,7 @@
 import type { BrowserContext, Page, Response } from '@playwright/test';
 import { startCodeProxy, FAKE_EDITOR_TOKEN } from '../support/code-proxy';
 import { expect, test } from '../support/fixtures';
+import { topPage } from '../support/framed-page';
 import { startFrontend } from '../support/process/servers';
 
 /** Pilot's sign-in, the cookie that a request to its origin is let in by (docs/sign-in.md). */
@@ -32,7 +33,7 @@ async function brought(response: Response): Promise<string> {
 
 /** A call of Pilot's API by a script of the page's own: its status and its answer. */
 function call(page: Page, method: string, path: string, body?: unknown): Promise<{ status: number; answer: unknown }> {
-  return page.evaluate(
+  return topPage(page).evaluate(
     async ([method, path, body]) => {
       const response = await fetch(path, { method, body, headers: { 'Content-Type': 'application/json' } });
       return { status: response.status, answer: await response.json() };
@@ -96,7 +97,7 @@ test.describe("An environment's editor", () => {
 
   test('runs its scripts as Pilot’s page does: they call Pilot’s API with the person’s sign-in', { tag: '@auth' }, async ({ editors, page, people, shell }) => {
     const person = await people.signIn();
-    await shell.open('/profile');
+    await shell.open();
     const pilots = await call(page, 'GET', '/api/core/ui/people/self');
     expect(pilots).toEqual({ status: 200, answer: expect.objectContaining({ handle: person.handle }) });
     const { path } = await editors.running();
@@ -118,31 +119,31 @@ test.describe('An editor for someone not signed in', () => {
     const signIn = { issuerUrl: 'http://127.0.0.1:9/realms/example', siteUrl: 'http://127.0.0.1' };
     const proxy = await startCodeProxy({ workerIndex, backendUrl, logs: appLogs, signIn });
     const env = { ..._serviceManager.app.frontendEnv, CODE_PROXY_URL: proxy.url };
-    const frontend = await startFrontend({ workerIndex, backendUrl, logs: frontendLogs, env }).catch(
-      async (error: unknown) => {
-        await proxy.dispose();
-        throw error;
-      },
-    );
-
+    const started = [proxy];
     try {
-      await people.signIn();
-      const response = await page.goto(`${frontend.url}/code/example-environment`);
-      expect(response!.status()).toBe(401);
-      await expect(page.locator('body')).toHaveText('Sign in to Pilot to open VS Code. Open Pilot');
+      const frontend = await startFrontend({ workerIndex, backendUrl, logs: frontendLogs, env });
+      started.unshift(frontend);
+      const front = await _serviceManager.app.startFront(frontend.url);
+      started.unshift(front);
 
-      await page.goto(`${frontend.url}/profile`);
-      await page.evaluate(() => document.body.append(Object.assign(document.createElement('iframe'), { src: '/code/example-environment' })));
-      await page.frameLocator('iframe').getByRole('link', { name: 'Open Pilot' }).click();
+      await people.signIn();
+      const tab = topPage(page);
+      const response = await tab.goto(`${front.url}/code/example-environment`);
+      expect(response!.status()).toBe(401);
+      await expect(tab.locator('body')).toHaveText('Sign in to Pilot to open VS Code. Open Pilot');
+
+      await tab.goto(`${front.url}/profile`);
+      await tab.evaluate(() => document.body.append(Object.assign(document.createElement('iframe'), { src: '/code/example-environment', title: 'The editor' })));
+      const editor = tab.getByTitle('The editor');
+      await editor.contentFrame().getByRole('link', { name: 'Open Pilot' }).click();
       // The home goes on to the first project there is, one of the worker's earlier specs'.
-      await expect(page).toHaveURL((url) => url.origin === frontend.url && /^\/projects\/.+$/.test(url.pathname));
-      await expect(page.locator('iframe')).toHaveCount(0);
+      await expect(tab).toHaveURL((url) => url.origin === front.url && /^\/projects\/.+$/.test(url.pathname));
+      await expect(editor).toHaveCount(0);
       await expect(shell.topBar).toBeVisible();
     } finally {
       // The page off the frontend first: a read it has under way would fail in its console.
       await page.goto('about:blank');
-      await frontend.dispose();
-      await proxy.dispose();
+      for (const service of started) await service.dispose();
     }
   });
 });

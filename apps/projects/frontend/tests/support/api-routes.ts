@@ -1,9 +1,8 @@
 /**
  * The routes of the API, by the description the backend commits (openapi-cache/openapi.json), which a test of the
- * backend's holds to them, and of the API of Core's own screen, where the page signs in and has its person, by its copy
- * (openapi-core/ui.json), which a test of Core's backend holds to Core's. An address that has moved answers
- * `404`, as a thing that is gone does, and a look at the page's requests for one at such an address finds none.
- * So every request a page makes to an API is held to the routes and to those that are the page's to ask
+ * backend's holds to them, and of the API of Core's own screen, the shell, by the one that Core's commits. An address that
+ * has moved answers `404`, as a thing that is gone does, and a look at the page's requests for one at such an address finds
+ * none. So every request a page makes to an API is held to the routes and to those that are that page's to ask
  * (route-guard.ts), and a spec that says one was not made, or that holds or picks the page's requests by their
  * path, takes the path from `apiPath()`, which throws where no route has it.
  */
@@ -24,13 +23,21 @@ interface Route {
   open: boolean;
 }
 
-const DESCRIPTIONS = ['openapi-cache/openapi.json', 'openapi-core/ui.json'].map((file) => resolve(import.meta.dirname, '../..', file));
+const CORE = resolve(import.meta.dirname, '../../../../core');
+
+const DESCRIPTIONS = [resolve(import.meta.dirname, '../../openapi-cache/openapi.json'), resolve(CORE, 'backend/openapi-cache/ui.json')];
+
+/** All that the shell's page asks of this app's API, by the part of its description that Core keeps. */
+const OF_THE_SHELL = resolve(CORE, 'frontend/src/exceptions/projects-api.json');
 
 /** Where the API answers the screen. */
 const SCREENS = '/api/projects/ui/';
 
+/** Where Core's answers its own, the shell. */
+const CORES_SCREEN = '/api/core/ui/';
+
 /**
- * All that the page asks of Core: the way to sign in and the way out, who is signed in, and a renewal; and the person
+ * All that the app's page asks of Core: the way to sign in and the way out, who is signed in, and a renewal; and the person
  * on the record, with the handle they choose and their alarms switch.
  */
 const OF_CORE = [
@@ -52,9 +59,14 @@ const FORMATS: Record<string, RegExp> = {
 };
 
 let read: Route[] | undefined;
+let shells: Route[] | undefined;
 
-function routes(): Route[] {
-  read ??= DESCRIPTIONS.flatMap((file) => Object.entries((JSON.parse(readFileSync(file, 'utf8')) as Description).paths)).flatMap(([path, operations]) =>
+const routes = (): Route[] => (read ??= DESCRIPTIONS.flatMap(routesIn));
+const shellsRoutes = (): Route[] => (shells ??= routesIn(OF_THE_SHELL));
+
+/** The routes that the description in `file` has. */
+function routesIn(file: string): Route[] {
+  return Object.entries((JSON.parse(readFileSync(file, 'utf8')) as Description).paths).flatMap(([path, operations]) =>
     Object.entries(operations).map(([method, { parameters = [] }]) => {
       const formats = new Map(parameters.filter((each) => each.in === 'path').map(({ name, schema }) => [`{${name}}`, schema.format ?? '']));
       const parts = path.split('/');
@@ -65,7 +77,6 @@ function routes(): Route[] {
       };
     }),
   );
-  return read;
 }
 
 /** Whether `route` takes `path`, `*` in it standing for any one part. */
@@ -80,9 +91,14 @@ export function isRouted(method: string, path: string): boolean {
   return routes().some((route) => route.method === method && takes(route, path));
 }
 
-/** Whether a request of `method` to `path` is the page's to make: at the screen's own address, or one of those to Core. */
-export function isThePages(method: string, path: string): boolean {
+/** Whether a request of `method` to `path` is the app's page's to make: at the screen's own address, or one of those to Core. */
+export function isTheApps(method: string, path: string): boolean {
   return path.startsWith(SCREENS) || OF_CORE.includes(`${method} ${path}`);
+}
+
+/** Whether it is the shell's page's to make: at the address of Core's own screen, or one of those to this app. */
+export function isTheShells(method: string, path: string): boolean {
+  return path.startsWith(CORES_SCREEN) || shellsRoutes().some((route) => route.method === method && takes(route, path));
 }
 
 /** `path`, an address of the API's, `*` in it standing for any one part. Throws where no route has it. */

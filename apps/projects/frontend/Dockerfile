@@ -1,7 +1,7 @@
-# The image of today's app's page, pilot-ui: NGINX, which serves the frontend's build and
-# passes the API and the editors on. Its build context is the repository's root, not this
-# folder, since the frontend takes libraries of the top-level libs/ and of another app's.
-# Each has a COPY here and its lines in Dockerfile.dockerignore.
+# The image of today's app's page, pilot-ui: NGINX, which serves the frontend's build under
+# /ui/projects/ and passes the API and the editors on. Its build context is the repository's
+# root, not this folder, since the frontend takes libraries of the top-level libs/ and of
+# other apps'. Each has a COPY here and its lines in Dockerfile.dockerignore.
 
 # The build image (DockerImages, modern-app-frontend-build) carries Node, curl
 # and corepack; corepack runs the pnpm that package.json's packageManager names.
@@ -17,6 +17,7 @@ WORKDIR /src/apps/projects/frontend
 # The libraries, which the install copies into node_modules
 COPY libs/react/pilot-ui /src/libs/react/pilot-ui
 COPY apps/agents/libs/ui /src/apps/agents/libs/ui
+COPY apps/core/libs/frame /src/apps/core/libs/frame
 
 # Copy package files for dependency caching
 COPY apps/projects/frontend/package.json apps/projects/frontend/pnpm-lock.yaml ./
@@ -45,8 +46,8 @@ COPY apps/projects/frontend/nginx.conf /etc/nginx/nginx.conf
 RUN mkdir -p /etc/nginx/snippets
 COPY apps/projects/frontend/snippets/proxy.conf /etc/nginx/snippets/proxy.conf
 
-# Copy built static assets from build stage
-COPY --from=build /src/apps/projects/frontend/dist /usr/share/nginx/html
+# Copy built static assets from build stage, to where the page's address leads
+COPY --from=build /src/apps/projects/frontend/dist /usr/share/nginx/html/ui/projects
 
 # Expose port 3500
 EXPOSE 3500

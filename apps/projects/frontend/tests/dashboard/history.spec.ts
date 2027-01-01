@@ -7,9 +7,10 @@
  * of Pilot's opens on the page it is read on, the project kept behind.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -29,7 +30,6 @@ const text = (id: string, words: string) =>
     session_id: CONVERSATION,
   });
 
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 const open = (dashboard: DashboardPage, list: Locator, name: string) => dashboard.view(list, name).getByTestId('dashboard.panel.view.open').click();
 const lineTab = (dashboard: DashboardPage, name: string) => dashboard.lineTab(name).getByRole('tab');
 

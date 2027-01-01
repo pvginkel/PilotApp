@@ -136,8 +136,8 @@ test.describe('A change of the view', () => {
       await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
       await move();
       await expect.poll(() => stateOf(page)).toMatch(to);
-      expect(stateOf(page)).not.toMatch(/&(it|call)=/);
-      expect(stateOf(page)).toContain('&d=items');
+      expect(await stateOf(page)).not.toMatch(/&(it|call)=/);
+      expect(await stateOf(page)).toContain('&d=items');
       await expect(dashboard.card).toHaveAttribute('aria-busy', 'false');
       await expect(dashboard.banner).toHaveCount(0);
     };

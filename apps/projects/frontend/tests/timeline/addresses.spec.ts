@@ -10,6 +10,7 @@
 import { test, expect } from '../support/fixtures';
 import { endFlash, expectNoFlash, holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { PageFetches, slowNetwork } from '../support/network';
 import { ITEM_MARGIN } from '../support/landing';
 import { addressOf } from '../support/page-objects/timeline-page';
@@ -85,7 +86,7 @@ test.describe('An item’s address', () => {
     const id = await projects.makeWithSession({ name, members: [me.handle!] });
     const decision = await projects.place(id, { kind: 'decision', title: 'Which tent?', text: DECISION });
     await notices(projects, id);
-    await page.goto('/profile');
+    await page.goto('/projects/draft-new');
     await holdFlashes(page);
     await timeline.openAt(id, decision);
     const item = timeline.item(decision);
@@ -96,7 +97,7 @@ test.describe('An item’s address', () => {
     await controller.play(chats.store, session, [text('again', `See <quoted_item id="${decision}">Which tent?</quoted_item id="${decision}">.`)]);
     const chip = chat.texts.getByTestId('chat.quote');
     await expect(chip).toHaveText('Which tent?');
-    const entries = await page.evaluate(() => history.length);
+    const entries = await historyLength(page);
 
     // The project's own address keeps the timeline where it stands.
     await projectList.tab(name).click();
@@ -115,9 +116,9 @@ test.describe('An item’s address', () => {
     // Neither move added an entry: Back is the page the project was opened from.
     await projectList.tab(name).click();
     await expect(page).toHaveURL(projectAddress(id));
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await historyLength(page)).toBe(entries);
     await page.goBack();
-    await expect(page).toHaveURL('/profile');
+    await expect(page).toHaveURL('/projects/draft-new');
   });
 
   test('opened from a chat’s quote chip on a timeline read before the item came, waits for the read that draws it, then goes to it', { tag: '@cache' }, async ({

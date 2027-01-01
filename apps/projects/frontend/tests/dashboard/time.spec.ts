@@ -10,12 +10,11 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { components } from '@/lib/api/generated/types';
 
 type Catalogue = components['schemas']['CatalogueResponseSchema.b67cf98'];
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** The time part of the address. */
 const timeOf = (page: Page) => new URL(page.url()).hash.match(/[/&]t=([^&]*)/)?.[1];

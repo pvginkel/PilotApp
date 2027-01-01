@@ -19,6 +19,7 @@ import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { dayTime } from '@/lib/dashboard/dates';
 import { expectConsoleError, makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -52,8 +53,6 @@ async function betweenTheTurns(page: Page, backendUrl: string, chip: string): Pr
   return `t=c,${bound(started('Turn 1 · person'))},${bound(started('Turn 2 · continuation'))}`;
 }
 
-const historyLength = (page: Page) => page.evaluate(() => history.length);
-
 test.describe('The drill path', () => {
   test('a row drills into its value, the path naming each level and the tab the last; a parent’s press goes back to it with its By, All’s clears the drill, each a new entry', { tag: ['@core', '@flow'] }, async ({
     page,
@@ -74,7 +73,7 @@ test.describe('The drill path', () => {
     await dashboard.row(recipes).click();
 
     await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
-    expect(stateOf(page)).toContain(`by=errand&m=cost.sum&dr=project:${recipeBox}@project&`);
+    expect(await stateOf(page)).toContain(`by=errand&m=cost.sum&dr=project:${recipeBox}@project&`);
     await expect(dashboard.pathKinds).toHaveText(['Project']);
     await expect(dashboard.pathValues).toHaveText([recipes]);
     await expect(dashboard.tab).toHaveText(recipes);
@@ -89,22 +88,22 @@ test.describe('The drill path', () => {
     await expect(dashboard.pathKinds).toHaveText(['Project', 'Errand']);
     await expect(dashboard.pathValues).toHaveText([recipes, 'Sort the spices']);
     await expect(dashboard.allValues).toHaveText(['$0.86']);
-    expect(stateOf(page)).toMatch(/^t=all&by=conversation&.*&dr=errand:[^&]+@errand&/);
+    expect(await stateOf(page)).toMatch(/^t=all&by=conversation&.*&dr=errand:[^&]+@errand&/);
     await expect(dashboard.path).toHaveAttribute('title', `All › Project ${recipes} › Errand Sort the spices`);
     await expect(dashboard.tab).toHaveText('Sort the spices');
 
     await dashboard.pathSegments.nth(1).click();
 
     await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
-    expect(stateOf(page)).toContain(`by=errand&m=cost.sum&dr=project:${recipeBox}@project&`);
-    expect(stateOf(page)).not.toContain('dr=errand');
+    expect(await stateOf(page)).toContain(`by=errand&m=cost.sum&dr=project:${recipeBox}@project&`);
+    expect(await stateOf(page)).not.toContain('dr=errand');
     await expect(dashboard.pathValues).toHaveText([recipes]);
 
     await dashboard.pathSegments.first().click();
 
     await expect(dashboard.labels).toHaveText([bikes, recipes]);
-    expect(stateOf(page)).not.toContain('dr=');
-    expect(stateOf(page)).toContain('by=project&');
+    expect(await stateOf(page)).not.toContain('dr=');
+    expect(await stateOf(page)).toContain('by=project&');
     await expect(dashboard.pathSegments).toHaveText(['All']);
     await expect(dashboard.tab).toHaveText('Project');
     expect(await historyLength(page)).toBe(entries + 4);
@@ -195,7 +194,7 @@ test.describe('A filter’s chip', () => {
 
     await expect(dashboard.labels).toHaveText([recipes]);
     await expect(dashboard.allValues).toHaveText(['$0.86']);
-    expect(stateOf(page)).toMatch(/&c=psession:[^&]+&/);
+    expect(await stateOf(page)).toMatch(/&c=psession:[^&]+&/);
     await expect(dashboard.chipWords(dashboard.chips.last())).toHaveText('Pilot session: #2 Sort the spices');
     expect(await historyLength(page)).toBe(entries + 1);
   });

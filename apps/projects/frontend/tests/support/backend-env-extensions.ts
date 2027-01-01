@@ -21,7 +21,7 @@ const UNBOUNDED_WORK = 10_000;
 // (tests/support/waits.ts).
 const NO_BATCH_SECONDS = 86_400;
 
-/** The settings of the backend serving at `backendUrl` the frontend at `frontendUrl`. */
+/** The settings of the backend serving at `backendUrl` the page at `frontendUrl`, the shell's address. */
 export function loadAppBackendEnv(backendUrl: string, frontendUrl: string): NodeJS.ProcessEnv {
   return {
     // The stage's address, the page's origin: every link of Pilot's the backend hands out is on it,

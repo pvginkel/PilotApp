@@ -58,7 +58,7 @@ for (const path of PATHS) {
       const name = makeUnique('Mine');
       await projects.make({ name, members: [me.handle!] });
       await page.clock.install();
-      await shell.open(`/profile${path.query}`);
+      await shell.open(`/${path.query}`);
       await deploymentSse.ensureConnected();
       const connected = async () => (await deploymentSse.getStatus()).isConnected;
       const moments = await watchConnection(page);
@@ -108,7 +108,7 @@ for (const path of PATHS) {
     }) => {
       await people.signIn();
       await page.clock.install();
-      await shell.open(`/profile${path.query}`);
+      await shell.open(`/${path.query}`);
       await deploymentSse.ensureConnected();
       const moments = await watchConnection(page);
 
@@ -147,7 +147,7 @@ test.describe('A dropped connection', () => {
   }) => {
     await people.signIn();
     await page.clock.install();
-    await shell.open('/profile');
+    await shell.open();
     await deploymentSse.ensureConnected();
     const moments = await watchConnection(page);
     await expectConsoleError(page, /ERR_INTERNET_DISCONNECTED/);
@@ -185,7 +185,7 @@ test.describe('A dropped connection', () => {
   test('a quiet stream stands on its heartbeat, every 5 s, an event the page hears', { tag: '@live' }, async ({ page, people, shell, deploymentSse }) => {
     await people.signIn();
     await page.clock.install();
-    await shell.open('/profile');
+    await shell.open();
     await deploymentSse.ensureConnected();
     const moments = await watchConnection(page);
 

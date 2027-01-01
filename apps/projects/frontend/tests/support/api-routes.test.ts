@@ -1,11 +1,11 @@
 /**
  * The routes of the API as the specs know them (api-routes.ts), over the descriptions of it and of Core's: which
- * request has one, which a page may make, and that a path none has is refused where a spec names it. That a page's
- * request to one fails its spec is tests/infrastructure/route-guard.spec.ts's.
+ * request has one, which the app's page may make and which the shell's, and that a path none has is refused where a spec
+ * names it. That a page's request to one fails its spec is tests/infrastructure/route-guard.spec.ts's.
  */
 
 import { describe, expect, test } from 'vitest';
-import { apiParts, apiPath, isRequestTo, isRouted, isThePages } from './api-routes';
+import { apiParts, apiPath, isRequestTo, isRouted, isTheApps, isTheShells } from './api-routes';
 
 const ID = '00000000-0000-4000-8000-000000000000';
 
@@ -24,7 +24,7 @@ describe('A request to the API', () => {
   });
 });
 
-describe('A page', () => {
+describe('The app’s page', () => {
   test('asks Core for what signing in takes and for the person, each of it a route of Core’s', () => {
     const asked = [
       ['GET', '/api/core/ui/auth/login'],
@@ -35,15 +35,33 @@ describe('A page', () => {
       ['POST', '/api/core/ui/people/self/handle'],
       ['PUT', '/api/core/ui/people/self/alarms'],
     ] as const;
-    for (const [method, path] of asked) expect([isRouted(method, path), isThePages(method, path)], path).toEqual([true, true]);
+    for (const [method, path] of asked) expect([isRouted(method, path), isTheApps(method, path)], path).toEqual([true, true]);
   });
 
   test('asks Core for nothing else, though it has a route, and no address of the API’s but the screen’s', () => {
-    expect(isThePages('GET', '/api/projects/ui/projects')).toBe(true);
-    expect([isRouted('GET', '/api/core/ui/ui-setup'), isThePages('GET', '/api/core/ui/ui-setup')]).toEqual([true, false]);
-    expect([isRouted('GET', '/api/projects/projects'), isThePages('GET', '/api/projects/projects')]).toEqual([true, false]);
-    expect(isThePages('GET', '/api/core/ui/auth/renew')).toBe(false);
-    expect(isThePages('POST', '/api/core/token')).toBe(false);
+    expect(isTheApps('GET', '/api/projects/ui/projects')).toBe(true);
+    expect([isRouted('GET', '/api/core/ui/ui-setup'), isTheApps('GET', '/api/core/ui/ui-setup')]).toEqual([true, false]);
+    expect([isRouted('GET', '/api/projects/projects'), isTheApps('GET', '/api/projects/projects')]).toEqual([true, false]);
+    expect(isTheApps('GET', '/api/core/ui/auth/renew')).toBe(false);
+    expect(isTheApps('POST', '/api/core/token')).toBe(false);
+  });
+});
+
+describe('The shell’s page', () => {
+  test('asks at the address of Core’s own screen, and of this app what Core keeps the description of, by the method too', () => {
+    const asked = [
+      ['GET', '/api/core/ui/conditions'],
+      ['GET', '/api/projects/ui/usage'],
+      ['PUT', '/api/projects/ui/people/self/join-calls'],
+      ['POST', '/api/projects/ui/quota-overrules/7/take-back'],
+    ] as const;
+    for (const [method, path] of asked) expect([isRouted(method, path), isTheShells(method, path)], path).toEqual([true, true]);
+  });
+
+  test('asks nothing else of this app, though it has a route', () => {
+    for (const [method, path] of [['GET', '/api/projects/ui/projects'], ['GET', '/api/projects/projects'], ['POST', '/api/projects/ui/usage']] as const) {
+      expect(isTheShells(method, path), path).toBe(false);
+    }
   });
 });
 

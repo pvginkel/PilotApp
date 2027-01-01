@@ -34,9 +34,10 @@ test.describe("A member's notifications", () => {
     const me = await people.signIn();
     const name = makeUnique('Lake');
     const projectId = await projects.makeWithSession({ members: [me.handle!], name });
-    await shell.open('/profile');
-    await shell.listening();
+    await profile.open();
     await profile.turnDevice();
+    await shell.open('/projects/draft-new');
+    await shell.listening();
 
     const question = await projects.place(projectId, { kind: 'question', title: 'Which lake?', text: QUESTION });
     const link = await projects.linkAt(`${projectAddress(projectId)}/items/${question}`);

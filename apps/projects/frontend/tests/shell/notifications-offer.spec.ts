@@ -1,5 +1,5 @@
 /**
- * The gold bar's offer of the browser's notifications (F146.2): Turn on asks the permission from its
+ * The shell's offer of the browser's notifications (F146.2): Turn on asks the permission from its
  * tap, on a phone as off one, and subscribes the browser with the worker's fake push service; after
  * that it never shows in that browser again, a load of the page included. That it goes with the
  * profile page's switch too is tests/people/profile.spec.ts's.
@@ -8,32 +8,33 @@
  */
 
 import { test, expect } from '../support/fixtures';
+import { topPage } from '../support/framed-page';
 import { waitTestEvent } from '../support/helpers';
 import type { FormTestEvent } from '@/lib/test/test-events';
 
 const SUBSCRIPTIONS = '/api/projects/ui/people/self/push-subscriptions';
 
 test.describe("The notifications' offer", () => {
-  test('Turn on asks the permission from its tap and writes the subscription; it never shows again', { tag: ['@core', '@wire'] }, async ({ page, people, shell, profile, browserPush }) => {
+  test('Turn on asks the permission from its tap and writes the subscription; it never shows again', { tag: ['@core', '@wire'] }, async ({ page, people, around, profile, browserPush }) => {
     await browserPush.install();
     await people.signIn();
-    await shell.open();
-    await expect(shell.offer).toBeVisible();
+    await page.goto('/');
+    await expect(around.offer).toBeVisible();
     // The phone's frame has it as well: it is answered there.
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(shell.topBar).toHaveCount(0);
+    await expect(around.topBar).toHaveCount(0);
     const written = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === SUBSCRIPTIONS);
-    const turnedOn = waitTestEvent<FormTestEvent>(page, 'form', (event) => event.formId === 'shell.notifications-offer' && event.phase === 'success');
+    const turnedOn = waitTestEvent<FormTestEvent>(topPage(page), 'form', (event) => event.formId === 'shell.notifications-offer' && event.phase === 'success');
 
-    await shell.offerOn.click();
+    await around.offerOn.click();
 
-    await expect(shell.offer).toHaveCount(0);
+    await expect(around.offer).toHaveCount(0);
     await turnedOn;
     expect(await browserPush.prompts()).toBe(1);
     expect((await written).postDataJSON()).toEqual(await browserPush.subscription());
 
-    await shell.open('/profile');
+    await profile.open();
     await expect(profile.device).toHaveAttribute('aria-checked', 'true');
-    await expect(shell.offer).toHaveCount(0);
+    await expect(around.offer).toHaveCount(0);
   });
 });

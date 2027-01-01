@@ -1,12 +1,18 @@
 import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import type { RegisteredRouter } from '@tanstack/react-router';
 import { apiParts, apiPath, isRequestTo } from '../api-routes';
+import { shellHeard } from '../framed-page';
+import { typeHash } from '../history';
 import { DashboardReader } from './dashboard-reader';
 
 /** The dashboard's address of a view tab and its view's state (F160.3). */
 export const dashboardAddress = (state: string, tab = 't1') => `/projects/dashboard#${tab}/${state}`;
 
-/** The state that the page's address names, its tab's id read off. */
-export const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#[^/=]+\//, ''));
+/** The state that the page's address names, its tab's id read off, with every move that the app has made. */
+export async function stateOf(page: Page): Promise<string> {
+  await shellHeard(page);
+  return decodeURIComponent(new URL(page.url()).hash.replace(/^#[^/=]+\//, ''));
+}
 
 /**
  * The dashboard (F160), the second screen beside Projects: its screen, and the reads of its module,
@@ -689,21 +695,23 @@ export class DashboardPage {
 
   /**
    * The tab `address` names moved to the state it names, a new entry, as the dashboard's own moves
-   * write one (F160.4): its entry carries in the history's state the tab's id, and the saved view
+   * write one (F160.4), by the app's router: its entry keeps the tab's id, and the saved view
    * and the state it opened with that the entry before held of the same tab.
    */
   async go(address: string): Promise<void> {
     await this.page.evaluate((to) => {
-      const tab = /#([^/=]+)\//.exec(to)?.[1];
-      const was = (history.state as { dash?: { tab: string; view: unknown; opened: unknown } } | null)?.dash;
+      const { history } = (window as unknown as { __TSR_ROUTER__: RegisteredRouter }).__TSR_ROUTER__;
+      const [, tab, view] = /#([^/=]+)\/(.*)$/.exec(to)!;
+      const was = history.location.state.dash;
       const kept = was !== undefined && was.tab === tab ? was : { view: null, opened: null };
-      history.pushState({ dash: { tab, view: kept.view, opened: kept.opened } }, '', to);
+      // In the app's own form (src/lib/screens.ts), at the path that is behind the dashboard.
+      history.push(`${history.location.href.replace(/#.*$/, '')}#dash/${tab}/${view}`, { dash: { tab, view: kept.view, opened: kept.opened } });
     }, address);
   }
 
   /** What is behind the `#` of the dashboard's address, `hash` with its `#`, moved there as from outside the dashboard: typed, or followed. */
   async follow(hash: string): Promise<void> {
-    await this.page.evaluate((to) => (location.hash = to), hash);
+    await typeHash(this.page, hash);
   }
 
   /** The tabs the browser keeps, each its id and its state now, in the order opened. */

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { isTestMode } from '@/lib/config/test-mode'
 import { NEW_VERSION } from '@/lib/config/new-version'
+import { frame } from '@/lib/frame'
 import { useOwedReload } from '../hooks/use-owed-reload'
 import { useVersionSSE } from '../hooks/use-version-sse'
 import { useSseContext } from './sse-context'
@@ -59,7 +60,7 @@ export function DeploymentProvider({ children }: DeploymentProviderProps) {
   }, [sseContext])
 
   const reloadApp = useCallback(() => {
-    window.location.reload()
+    frame().reload()
   }, [])
 
   const isWriting = useCallback(() => queryClient.isMutating() > 0, [queryClient])

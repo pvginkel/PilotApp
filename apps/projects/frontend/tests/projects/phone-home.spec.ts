@@ -92,9 +92,9 @@ test.describe('The phone’s home', () => {
     await page.goForward();
     await expect(projectHead.name).toHaveText(name);
 
-    await shell.open('/profile');
+    await profile.open();
     await expect(profile.root).toBeVisible();
-    await shell.homeButton.tap();
+    await profile.back.tap();
     await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
 

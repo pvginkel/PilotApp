@@ -51,10 +51,7 @@ describe('The top bar', () => {
     // The palette's six colours, round again from the seventh slot.
     const { brand, avatar, userName } = await headOf(person({ avatar_slot: 8 }));
     await expect.element(brand).toHaveTextContent('Pilot');
-    const logo = brand.css('img.logo');
-    await expect.element(logo).toHaveAttribute('src', '/logo.png');
-    // Three times the bar's 32px: the 96px render, served under the logo's name (vite-icons.ts).
-    await expect.poll(() => (logo.element() as HTMLImageElement).naturalWidth).toBe(96);
+    await expect.element(brand.css('img.logo')).toHaveAttribute('src', '/logo.png');
     await expect.element(avatar).toHaveTextContent('AE');
     await expect.element(avatar).toHaveAttribute('title', 'Ada Example');
     await expect.element(avatar).toHaveAttribute('data-colour', '2');

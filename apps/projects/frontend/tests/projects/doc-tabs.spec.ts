@@ -23,6 +23,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { documentAddress, documentAttachmentAddress, handbookAddress, journalAddress, projectDocumentAddress, PROJECT_DOCUMENT_ICONS } from '../support/page-objects/overlay-page';
 import { addressOf } from '../support/page-objects/timeline-page';
 import { projectAddress, type AttachedFile } from '../support/projects';
@@ -359,14 +360,14 @@ test.describe('Each project’s line kept in the browser', () => {
     await timeline.item(a).card.open.click();
     await expect(page).toHaveURL(await projects.linkAt(documentAddress(id, a)));
     await expect(overlay.title).toHaveText('Alpha');
-    const entries = await page.evaluate(() => history.length);
+    const entries = await historyLength(page);
 
     await projectList.tab(name).click();
     await expect(page).toHaveURL(projectAddress(id));
     await expect(docTabs.first).toHaveAttribute('aria-selected', 'true');
     await expect(overlay.root).toHaveCount(0);
     await expect(timeline.item(a).root).toBeVisible();
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await historyLength(page)).toBe(entries);
     await page.goBack();
     await expect(page).toHaveURL('/profile');
   });

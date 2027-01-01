@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from '../support/fixtures';
 import type { Controller } from '../support/controller';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import type { People } from '../support/people';
 import { projectAddress, type DebriefEntry, type Projects } from '../support/projects';
 import { debriefAddress, fullDebriefAddress } from '../support/page-objects/debrief-page';
@@ -70,7 +71,7 @@ test.describe('Off a phone, the full debrief', () => {
     const { project, work } = await debriefed({ people, projects, controller });
     await timeline.open(project);
     const item = timeline.item(work);
-    const entries = await page.evaluate(() => history.length);
+    const entries = await historyLength(page);
 
     await item.debrief.click();
     await expect(debrief.text).toBeVisible();
@@ -86,14 +87,14 @@ test.describe('Off a phone, the full debrief', () => {
     expect(tall.x).toBe(frame.x);
     expect(tall.width).toBe(frame.width);
     expect(tall.height).toBeGreaterThan(frame.height);
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await historyLength(page)).toBe(entries);
 
     await debrief.back.click();
     await expect(page).toHaveURL(debriefAddress(project, work));
     await expect(debrief.text).toBeVisible();
     await expect(debrief.back).toHaveCount(0);
     expect(await debrief.overlay.boundingBox()).toEqual(frame);
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await historyLength(page)).toBe(entries);
 
     await debrief.full.click();
     await expect(debrief.rows).toHaveCount(NAMES.length);
@@ -101,7 +102,7 @@ test.describe('Off a phone, the full debrief', () => {
     await expect(debrief.overlay).toHaveCount(0);
     await expect(page).toHaveURL(projectAddress(project));
     await expect(item.debrief).toBeFocused();
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await historyLength(page)).toBe(entries);
   });
 
   test('opens at its own address; a done work item’s whose session gave none, or no work item’s, reads “The debrief did not load”', { tag: '@flow' }, async ({

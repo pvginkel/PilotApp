@@ -15,6 +15,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -28,8 +29,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
   await collection.loadScenario('tally', { 'recipe-box': recipeBox, 'bike-log': bikeLog });
   return { recipes, chip: `c=project:${[recipeBox, bikeLog].sort().join(',')}` };
 }
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** The middle of what `locator` holds, in the page. */
 async function middle(locator: Locator): Promise<{ x: number; y: number }> {
@@ -70,13 +69,13 @@ test.describe('A measure’s heading', () => {
     await expect(dashboard.labels.first()).toHaveText(/^Recipes/);
     await expect(dashboard.measure('Calls').arrow).toHaveText('▼');
     await expect(dashboard.measure('Cost').arrow).toHaveCount(0);
-    expect(stateOf(page)).toContain('o=desc,calls.count');
+    expect(await stateOf(page)).toContain('o=desc,calls.count');
 
     await dashboard.measure('Calls').sort.click();
 
     await expect(dashboard.labels.first()).toHaveText(/^Bikes/);
     await expect(dashboard.measure('Calls').arrow).toHaveText('▲');
-    expect(stateOf(page)).toContain('o=asc,calls.count');
+    expect(await stateOf(page)).toContain('o=asc,calls.count');
 
     // Dragged before the first, its column moves there, and the rows keep their sort.
     await dragOver(page, dashboard.measure('Calls').sort, dashboard.measure('Cost').head);
@@ -85,8 +84,8 @@ test.describe('A measure’s heading', () => {
     await page.mouse.up();
     await expect(dashboard.measureHeadings).toHaveText(['Calls', 'Cost', 'Cost per conversation (median)']);
     await expect(dashboard.labels.first()).toHaveText(/^Bikes/);
-    expect(stateOf(page)).toContain('m=calls.count&m=cost.sum&m=cost.median.conversation');
-    expect(stateOf(page)).toContain('o=asc,calls.count');
+    expect(await stateOf(page)).toContain('m=calls.count&m=cost.sum&m=cost.median.conversation');
+    expect(await stateOf(page)).toContain('o=asc,calls.count');
 
     // Its × hides it, its sort forgotten, and + Measure shows it again.
     await dashboard.measure('Calls').head.hover();
@@ -95,7 +94,7 @@ test.describe('A measure’s heading', () => {
     await dashboard.addMeasure.click();
     await dashboard.addMeasureEntry('Calls').click();
     await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Cost per conversation (median)', 'Calls']);
-    expect(stateOf(page)).not.toContain('o=');
+    expect(await stateOf(page)).not.toContain('o=');
 
     // Its panel changes it in place, open as the view is read again.
     await dashboard.measure('Cost').head.hover();
@@ -122,29 +121,29 @@ test.describe('A By’s sort within a tab', () => {
 
     await dashboard.row(recipes).click();
     await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
-    expect(stateOf(page)).not.toContain('o=');
+    expect(await stateOf(page)).not.toContain('o=');
     await dashboard.measure('Cost').sort.click();
     await expect(dashboard.labels).toHaveText(['(No Errand)', 'Sort the spices']);
-    expect(stateOf(page)).toContain('o=asc,cost.sum');
+    expect(await stateOf(page)).toContain('o=asc,cost.sum');
 
     await dashboard.pathSegments.first().click();
 
     await expect(dashboard.labels.first()).toHaveText(/^Bikes/);
-    expect(stateOf(page)).toContain('by=project&');
-    expect(stateOf(page)).toContain('o=asc,calls.count');
+    expect(await stateOf(page)).toContain('by=project&');
+    expect(await stateOf(page)).toContain('o=asc,calls.count');
     expect(await dashboard.keptSorts()).toEqual({ errand: { direction: 'asc', column: 'cost.sum' } });
 
     // A new build's reload: the tab's sorts come back from the browser.
     await page.reload();
     await dashboard.row(recipes).click();
     await expect(dashboard.labels).toHaveText(['(No Errand)', 'Sort the spices']);
-    expect(stateOf(page)).toContain('o=asc,cost.sum');
+    expect(await stateOf(page)).toContain('o=asc,cost.sum');
 
     await dashboard.reset.click();
     await expect(dashboard.labels.first()).toHaveText(/^Bikes/);
-    expect(stateOf(page)).toContain('o=asc,calls.count');
+    expect(await stateOf(page)).toContain('o=asc,calls.count');
     await dashboard.row(recipes).click();
     await expect(dashboard.labels).toHaveText(['Sort the spices', '(No Errand)']);
-    expect(stateOf(page)).not.toContain('o=');
+    expect(await stateOf(page)).not.toContain('o=');
   });
 });

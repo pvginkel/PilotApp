@@ -1,28 +1,46 @@
 import type { Locator, Page } from '@playwright/test';
+import { topPage } from '../framed-page';
 import { waitTestEvent } from '../helpers';
-import type { FormTestEvent } from '@/lib/test/test-events';
+import type { FormTestEvent, UiStateTestEvent } from '@/lib/test/test-events';
 
 /**
- * The profile page (F134): the person and their handle, this browser's notifications switch, the alarms switch and the
- * switch *Join projects started on my behalf*.
+ * The profile page (F134), the shell's: the person and their handle, this browser's notifications switch, the alarms
+ * switch and the switch *Join projects started on my behalf*.
  */
 export class ProfilePage {
   readonly root: Locator;
   readonly heading: Locator;
+  /** On a phone, the arrow to the home that it lies over. */
+  readonly back: Locator;
   readonly handle: Locator;
   readonly device: Locator;
   readonly deviceNote: Locator;
   readonly alarms: Locator;
   readonly joinCalls: Locator;
 
-  constructor(private readonly page: Page) {
+  private readonly page: Page;
+
+  constructor(appPage: Page) {
+    const page = topPage(appPage);
+    this.page = page;
     this.root = page.getByTestId('profile');
     this.heading = this.root.getByRole('heading');
+    this.back = page.getByTestId('shell.back');
     this.handle = page.getByTestId('profile.handle');
     this.device = page.getByTestId('profile.device');
     this.deviceNote = page.getByTestId('profile.device.note');
     this.alarms = page.getByTestId('profile.alarms');
     this.joinCalls = page.getByTestId('profile.join-calls');
+  }
+
+  /** Opens it, once the signed-in person is read: not at the ready StrictMode's first unmount reports, marked aborted. */
+  async open(): Promise<void> {
+    await this.page.goto('/profile');
+    await waitTestEvent<UiStateTestEvent>(
+      this.page,
+      'ui_state',
+      (event) => event.scope === 'people.self' && event.phase === 'ready' && event.metadata?.status !== 'aborted',
+    );
   }
 
   /** Turns this browser's notifications switch; returns once its turn has ended, as `outcome` expects. */

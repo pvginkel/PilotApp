@@ -63,15 +63,13 @@ test.describe('A document a run leaves during its project’s pause', () => {
     chats,
     timeline,
     projectList,
-    shell,
     profile,
     browserPush,
     deploymentSse,
   }) => {
     await browserPush.install();
     const { name, project, work, pitch, finish } = await running({ people, projects, controller });
-    await shell.open('/profile');
-    await shell.listening();
+    await profile.open();
     await profile.turnDevice();
     await timeline.open(project);
     await deploymentSse.ensureConnected();

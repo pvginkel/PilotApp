@@ -9,10 +9,10 @@
  * own: cost per call $0.39 on Bikes and $0.09 on Recipes.
  */
 
-import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -25,8 +25,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
   await collection.loadScenario('tally', { 'recipe-box': recipeBox, 'bike-log': bikeLog });
   return { chip: `c=project:${[recipeBox, bikeLog].sort().join(',')}` };
 }
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** The heading's panel of the measure named `name` opened, by its menu's sign, which shows under the pointer. */
 async function openPanel(dashboard: DashboardPage, name: string): Promise<void> {
@@ -57,7 +55,7 @@ test.describe('A filter on a measure', () => {
     await expect(dashboard.measurePane).toHaveCount(0);
     await expect(dashboard.chipWords(dashboard.chips.last())).toHaveText('By rows: Cost per call > 0.3');
     await expect(dashboard.labels).toHaveText([/^Bikes/]);
-    expect(stateOf(page)).toContain('c=@rows,gt,0.3,r:per_call');
+    expect(await stateOf(page)).toContain('c=@rows,gt,0.3,r:per_call');
     expect(await historyLength(page)).toBe(entries + 1);
 
     await dashboard.chipWords(dashboard.chips.last()).click();
@@ -68,7 +66,7 @@ test.describe('A filter on a measure', () => {
 
     await expect(dashboard.chipWords(dashboard.chips.last())).toHaveText('By rows: Cost per call < 0.3');
     await expect(dashboard.labels).toHaveText([/^Recipes/]);
-    expect(stateOf(page)).toContain('c=@rows,lt,0.3,r:per_call');
+    expect(await stateOf(page)).toContain('c=@rows,lt,0.3,r:per_call');
 
     await dashboard.chipWords(dashboard.chips.last()).click();
     await dashboard.thresholdMark.click();
@@ -77,7 +75,7 @@ test.describe('A filter on a measure', () => {
     // A row marked has the mark's sign before its label.
     await expect(dashboard.labels).toHaveText([/^Bikes/, /^◇ Recipes/]);
     await expect(page.locator('[data-testid="dashboard.row"].marked')).toHaveCount(1);
-    expect(stateOf(page)).toContain('c=~@rows,lt,0.3,r:per_call');
+    expect(await stateOf(page)).toContain('c=~@rows,lt,0.3,r:per_call');
 
     await dashboard.chipWords(dashboard.chips.last()).click();
     await dashboard.thresholdRemove.click();

@@ -38,7 +38,6 @@ test.describe('Every pane that scrolls a page’s content', () => {
     chat,
     shell,
     projectHead,
-    profile,
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({
@@ -68,10 +67,6 @@ test.describe('Every pane that scrolls a page’s content', () => {
     const work = await projects.startWork(id, { title: 'Survey', brief: 'Survey the stylesheets.', cwd: '/work/Example' });
     await sessionLog.open(id, work);
     await expectDrawnBar(sessionLog.body);
-
-    await page.goto('/profile');
-    await expect(profile.heading).toBeVisible();
-    await expectDrawnBar(profile.root);
   });
 });
 

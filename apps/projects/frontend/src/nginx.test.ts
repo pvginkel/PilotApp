@@ -2,12 +2,13 @@
  * The production image's nginx.conf, read from the file the Dockerfile copies: which location
  * nginx picks for a path, by nginx's own rule — an exact `=` match; else the longest prefix,
  * kept if it is `^~`; else the first regex in file order that matches; else that longest
- * prefix. A regex location in front of /api/ answers its paths from the static root.
+ * prefix. And the address that the build is made for, which the page's locations are of.
  */
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { atOwnAddress } from '../vite-plugin-extensions';
 
 interface Directive {
   name: string;
@@ -205,11 +206,6 @@ describe('The production nginx', () => {
       expect(headers.map(([, value]) => value), path).toEqual(headers.map(() => ''));
       expect(values(editors, 'gzip'), path).toEqual([]);
     }
-    // Without a location of its own, nginx answers it with a redirect to /code/ at its own port.
-    expect(location('/code').args).toEqual(['=', '/code']);
-    expect(values(location('/code'), 'proxy_pass')).toEqual([]);
-    // Handed on to /index.html's own location, whose headers keep the page out of the cache.
-    expect(values(location('/code'), 'try_files')).toEqual([['$uri', '/index.html']]);
   });
 
   test('proxies with the browser’s host, the upgrade headers and no buffering', () => {
@@ -222,32 +218,59 @@ describe('The production nginx', () => {
     expect(only(snippet, 'proxy_buffering').args).toEqual(['off']);
   });
 
-  test('has the browser revalidate every file of the root', () => {
-    const files = readdirSync(join(FRONTEND, 'public'));
+  test('answers each address under /ui/projects/ with the page, also one that ends in a file’s name, and keeps none of it', () => {
+    const paths = [
+      '/ui/projects/',
+      '/ui/projects/chat/1',
+      '/ui/projects/assets',
+      ...['js', 'css', 'png', 'ico', 'svg', 'json', 'JSON', 'html'].map(extension => `/ui/projects/acme-rollout/items/1/attachments/photo.${extension}`),
+      // Without a location of its own, nginx answers it with a redirect to the same with a slash, at its own port.
+      '/ui/projects',
+    ];
 
-    expect(files).not.toHaveLength(0);
-    for (const file of files) {
-      expect(values(location(`/${file}`), 'add_header'), file).toEqual([
-        ['Cache-Control', 'no-cache'],
-      ]);
+    for (const path of paths) {
+      // Handed on to the page's own location, whose headers keep it out of the cache.
+      expect(values(location(path), 'try_files'), path).toEqual([['$uri', '/ui/projects/index.html']]);
+      expect(values(location(path), 'add_header'), path).toEqual([]);
     }
+    const page = location('/ui/projects/index.html');
+    expect(page.args).toEqual(['=', '/ui/projects/index.html']);
+    expect(values(page, 'add_header')).toContainEqual(['Cache-Control', 'no-cache, no-store, must-revalidate']);
   });
 
-  test("caches the build's hashed assets for a year", () => {
-    for (const path of ['/assets/index-3f9a1c.js', '/assets/index-3f9a1c.css']) {
-      const assets = location(path);
-      expect(values(assets, 'expires'), path).toEqual([['1y']]);
-      expect(values(assets, 'add_header'), path).toEqual([
-        ['Cache-Control', 'public, immutable'],
-      ]);
+  test('has the build where the page’s address leads, its hashed files kept for a year in a folder that no project’s address names', () => {
+    expect(only(server.block, 'root').args).toEqual(['/usr/share/nginx/html']);
+    expect(readFileSync(join(FRONTEND, 'Dockerfile'), 'utf8')).toMatch(/^COPY --from=build \S+\/dist \/usr\/share\/nginx\/html\/ui\/projects$/m);
+    const { base, build } = (atOwnAddress.config as () => { base: string; build: { assetsDir: string } })();
+    expect(base).toBe('/ui/projects/');
+    // An address is of small letters, digits and hyphens.
+    expect(build.assetsDir).toMatch(/[^a-z0-9-]/);
+
+    for (const file of ['index-3f9a1c.js', 'index-3f9a1c.css']) {
+      const hashed = location(`${base}${build.assetsDir}/${file}`);
+      expect(values(hashed, 'expires'), file).toEqual([['1y']]);
+      expect(values(hashed, 'add_header'), file).toEqual([['Cache-Control', 'public, immutable']]);
     }
+    expect(values(location(`${base}version.json`), 'add_header')).toEqual([['Cache-Control', 'no-cache']]);
   });
 
-  test('answers the SPA, its index and the health check from their own locations', () => {
-    expect(values(location('/projects/acme-rollout'), 'try_files')).toEqual([
-      ['$uri', '$uri/', '/index.html'],
-    ]);
-    expect(location('/index.html').args).toEqual(['=', '/index.html']);
+  test('has no other address but the API’s, the editors’ and the health check’s', () => {
+    const paths = [
+      '/',
+      '/index.html',
+      '/projects/acme-rollout',
+      '/sw.js',
+      '/logo.png',
+      '/version.json',
+      '/assets/index-3f9a1c.js',
+      '/ui/',
+      '/ui/projects-of-old/',
+      // Without a location of its own, nginx answers each with a redirect to the same with a slash, at its own port.
+      '/api',
+      '/code',
+    ];
+
+    for (const path of paths) expect(values(location(path), 'return'), path).toEqual([['404']]);
     expect(values(location('/health'), 'return')).toEqual([['200', 'healthy\\n']]);
   });
 });

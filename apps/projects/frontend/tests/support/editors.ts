@@ -7,6 +7,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { FAKE_EDITOR_TOKEN } from './code-proxy';
 import type { Controller } from './controller';
+import { topPage } from './framed-page';
 import { makeUnique } from './helpers';
 
 /** An environment whose editor a spec opens. */
@@ -39,11 +40,12 @@ export class Editors {
     private readonly controller: Controller,
     private readonly fakeEditorUrl: string,
   ) {
-    this.environment = page.getByTestId('fake-editor.environment');
-    this.socket = page.getByTestId('fake-editor.socket');
-    this.message = page.getByTestId('fake-editor.message');
-    this.send = page.getByTestId('fake-editor.send');
-    this.echoes = page.getByTestId('fake-editor.echoes').getByRole('listitem');
+    const tab = topPage(page);
+    this.environment = tab.getByTestId('fake-editor.environment');
+    this.socket = tab.getByTestId('fake-editor.socket');
+    this.message = tab.getByTestId('fake-editor.message');
+    this.send = tab.getByTestId('fake-editor.send');
+    this.echoes = tab.getByTestId('fake-editor.echoes').getByRole('listitem');
   }
 
   /** A fresh environment, running, with an editor that is not. */

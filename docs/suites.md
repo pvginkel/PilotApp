@@ -66,7 +66,7 @@ gate is known red, so a red is the work's own until a run on an earlier commit s
 
 **A targeted check runs on one process**: the backend with a plain `uv run pytest <tests>`, Playwright at
 `--workers 1`, its config's own count, once `cexec go apps/projects/codeproxy/scripts/build.sh`, from the root,
-has built the two programs its worker runs ([`ui.md`](../apps/projects/docs/ui.md#testing-it)). It takes no lock
+has built the two programs its worker runs ([the commands](#the-shell-around-todays-page)). It takes no lock
 and starts at once. A run expected to take more than about 5 minutes is no targeted check ([the
 lock](#the-test-suite-lock)). The unit suites of both frontends and the three React libraries', which never take
 the lock, are given the files, or one test ([`unit-tests.md`](../apps/projects/docs/unit-tests.md#running-it)).
@@ -206,6 +206,49 @@ somebody in is in [`sign-in.md`](../apps/projects/docs/sign-in.md#testing-it).
   test. A spec uses its worker's, which the next spec has after it: the fixture `auth` has Keycloak
   back at the test's end, and whatever else a spec does to that Core it puts right itself.
 - **What it writes** is in a failed spec's attachment `app-services.log`.
+
+## The shell around today's page
+
+**Playwright has today's app in the frame of [the shell](../apps/core/docs/shell.md), Core's page**, with the
+real Core behind it, in the gate, in the build and in a targeted check (D426). Nothing stands in for it.
+
+- **The shell comes from a build in every run**, also where the app itself is on its dev server, since a dev
+  server of either page for each of four workers wouldn't fit in the container's memory. The run makes that
+  build as it starts, in some five seconds, and behind the test suite lock where it takes that
+  (`frontend/tests/support/shell.ts`). So a change of Core's page is in the next run, with nothing to build by
+  hand. It takes what the setup of `core:frontend` installed, which `run-suite` does for itself in CI. One
+  build takes the last one's place, so a second run in the same checkout waits for the first.
+- **The address of a worker's pages is the shell's**, and its backend has that as Pilot's. The app's own
+  server stands behind it, of its build or the dev one.
+- **A spec's `page` is the app's** (`frontend/tests/support/framed-page.ts`). What looks into the page, a
+  locator, a script or a wait on one, looks into the frame. The address, Back, the keys, the mouse, the window,
+  the requests and the console are the tab's. Every page that a spec opens or waits for is the same, in any
+  context.
+- **`topPage(page)` is the same tab with the shell's page in it**, for what the shell draws, as the profile
+  page, and for a page with no frame: an editor's, an attachment's, Keycloak's form.
+- **The test events of the two are apart**: `waitTestEvent(page, …)` hears the app's, and with
+  `topPage(page)` the shell's.
+- **The address follows a move of the app's a message later.** `expect(page).toHaveURL()` waits by itself, and
+  the page's own `goto()`, `reload()`, `goBack()` and `goForward()` come after what the app did. A spec that
+  reads the address or the history itself waits for `shellHeard(page)` first, which `historyLength()`
+  (`frontend/tests/support/history.ts`) does for it.
+- **The guard on the tests' calls** tells the two apart as well, by the frame that a request comes from
+  (`frontend/tests/support/route-guard.ts`).
+
+**A targeted check** is a plain run of the spec, once `cexec go apps/projects/codeproxy/scripts/build.sh` has
+built the two programs of the workers'. The first line has the app on its dev server, and the second on a build
+in test mode, as the gate has it, for a spec tagged `@preview` and for several files:
+
+```bash
+cexec modern-app sh -c 'cd apps/projects/frontend && pnpm playwright test tests/shell/beat.spec.ts'
+cexec modern-app sh -c 'cd apps/projects/frontend && VITE_TEST_MODE=true pnpm build-fast && PLAYWRIGHT_PREVIEW_MODE=true pnpm playwright test tests/chats'
+```
+
+**No gate runs these tests for a change of Core's page alone**, and neither does the build, since [a slice runs
+the tests of the app that it changes](#the-tests-a-gate-selects). A plan that changes what today's app has of
+the shell, as its frame, its address bar, its navigation or a word of
+[`pilot-core-frame`](../apps/core/docs/frame-library.md), names the component `projects:frontend` with the
+specs that go through it: `tests/shell/`, `tests/people/` and each folder's `@core` test.
 
 ## The tests a gate selects
 

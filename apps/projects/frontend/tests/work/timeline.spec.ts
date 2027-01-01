@@ -14,6 +14,7 @@
 
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { slugOf } from '../support/projects';
 import { sessionLogAddress } from '../support/page-objects/session-log-page';
 
@@ -77,12 +78,12 @@ test.describe('An open work item', () => {
     await expect(item.work.live.locator('.pulse')).toBeVisible();
 
     // The session log keeps its dots while the turn runs.
-    const entries = await page.evaluate(() => history.length);
+    const entries = await historyLength(page);
     await item.work.sessionLog.click();
     await expect(page).toHaveURL(sessionLogAddress(project, work));
     await expect(sessionLog.item).toHaveText(TITLE);
     await expect(sessionLog.cue).toHaveText('Waiting for the Explore agent');
     await expect(sessionLog.dots).toBeVisible();
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await historyLength(page)).toBe(entries);
   });
 });

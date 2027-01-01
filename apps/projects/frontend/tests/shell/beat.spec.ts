@@ -8,6 +8,7 @@
  */
 
 import type { Page, Request, Response } from '@playwright/test';
+import { stopClock } from '../support/clock';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 
@@ -56,7 +57,7 @@ async function idOf(response: Response): Promise<string> {
 }
 
 test.describe("A page's beat", () => {
-  test('beats at once when the project it shows changes', { tag: ['@core', '@wire'] }, async ({ page, people, projects, projectList, shell }) => {
+  test('beats at once when the project it shows changes', { tag: ['@core', '@wire'] }, async ({ page, people, projects, projectList, shell, timeline }) => {
     const me = await people.signIn();
     const here = await projects.make({ name: makeUnique('Here'), members: [me.handle!] });
     const thereName = makeUnique('There');
@@ -65,6 +66,8 @@ test.describe("A page's beat", () => {
     await projectList.open(here);
     const first = firstBeat(page);
     await shell.listening();
+    // Until the project is drawn the page shows none.
+    await expect(timeline.root).toBeVisible();
     await input(page);
     const opened = await first;
     expect(opened.request().postDataJSON()).toEqual({ project_id: here });
@@ -72,8 +75,7 @@ test.describe("A page's beat", () => {
     const tab = projectList.tab(thereName);
     await expect(tab).toBeVisible();
     // The page's clock stands still from here, so no beat of its thirty seconds comes.
-    // eslint-disable-next-line no-restricted-properties -- The page's own clock, read to pause it.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    await stopClock(page);
 
     // A beat asked for while the first was in flight goes after it with the project then shown, and
     // may be answered after this; with the clock still, only the change beats the next project.
@@ -89,7 +91,7 @@ test.describe("A page's beat", () => {
 
   test('sends its away as it hides, and beats afresh as it comes back', { tag: '@wire' }, async ({ page, people, shell, device }) => {
     await people.signIn();
-    await shell.open('/profile');
+    await shell.open();
     const first = firstBeat(page);
     await shell.listening();
     await input(page);
@@ -107,7 +109,7 @@ test.describe("A page's beat", () => {
   test('beats afresh once the server has ended its page', { tag: '@wire' }, async ({ page, people, shell, backendUrl }) => {
     await people.signIn();
     await page.clock.install();
-    await shell.open('/profile');
+    await shell.open();
     const first = firstBeat(page);
     await shell.listening();
     await input(page);

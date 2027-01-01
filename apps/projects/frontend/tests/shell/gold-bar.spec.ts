@@ -42,10 +42,10 @@ test.describe('The gold bar', () => {
     // grows while the outage holds.
     test.setTimeout(90_000);
     await people.signIn();
-    await shell.open('/profile');
+    await shell.open();
     await deploymentSse.ensureConnected();
     await waitForUiState(page, 'shell.conditions', 'ready');
-    const other = await openAnother(page, '/profile');
+    const other = await openAnother(page, '/');
     await expect(shell.goldBadge('outage')).toHaveCount(0);
 
     await controller.outage(true);
@@ -53,7 +53,7 @@ test.describe('The gold bar', () => {
     await expect(shell.goldBar).toHaveCount(0);
 
     // A browser opened while it holds reads it as it opens.
-    const late = await openAnother(page, '/profile');
+    const late = await openAnother(page, '/');
     await expect(late.goldBadge('outage')).toHaveText(BADGE);
 
     // On a phone: no top bar and no badge, a line with the badge's words.
@@ -79,7 +79,7 @@ test.describe('The gold bar', () => {
     test.setTimeout(90_000);
     await people.signIn();
     await page.clock.install();
-    await shell.open('/profile');
+    await shell.open();
     await deploymentSse.ensureConnected();
     await waitForUiState(page, 'shell.conditions', 'ready');
     await expect(shell.goldBadge('outage')).toHaveCount(0);

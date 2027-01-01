@@ -5,10 +5,11 @@
  * the browser does with one, and that the Projects screen behind is never drawn anew.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import type { Controller } from '../support/controller';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { historyLength, typeHash } from '../support/history';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import { projectAddress } from '../support/projects';
 import { text } from '../chat/chat-tab/support';
@@ -18,11 +19,6 @@ const PHONE = { width: 390, height: 844 };
 const OUTSIDE = '/manifest.json';
 const BY_PROJECT = 't=qw&by=project&m=cost.sum&col=none';
 const BY_MODEL = 't=qw&by=model&m=cost.sum&col=none';
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/** Types `hash` behind the address that the open page is at, a new entry. */
-const typeHash = (page: Page, hash: string) => page.evaluate((typed) => (location.hash = typed), hash);
 
 /** The party's reply in the session's turn: its words, then the turn's end. */
 async function reply(controller: Controller, envId: string, session: string, words: string): Promise<void> {

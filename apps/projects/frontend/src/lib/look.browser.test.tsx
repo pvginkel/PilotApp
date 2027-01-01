@@ -1,15 +1,13 @@
 /**
  * The theme on the app's page (look.ts; F109): one chosen holds over the OS's, over the page's own tokens
- * too, and is kept in the browser; and a phone's browser bar in the tabs' tint of the theme that shows, by
- * the page's theme-colors. What a reload reads of it is theme.spec.ts's, and how a theme follows the OS
+ * too, and is kept in the browser. What a reload reads of it is theme.spec.ts's, and how a theme follows the OS
  * pilot-ui's page-theme.browser.test.tsx's.
  */
 
 import { expect, test } from 'vitest';
-import { commands, page, userEvent } from 'vitest/browser';
+import { commands, userEvent } from 'vitest/browser';
 import { THEMES, useSetting, type Theme } from 'pilot-ui';
-import { startLook, THEME } from '@/lib/look';
-import { cssColour } from 'pilot-ui/testing/colours';
+import { THEME } from '@/lib/look';
 import { mount } from '@/testing/mount';
 
 /** The theme's choice, as the profile menu offers it. */
@@ -33,12 +31,6 @@ async function drawn() {
 const shows = (theme: 'light' | 'dark') => expect.poll(() => document.documentElement.dataset.theme).toBe(theme);
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const kept = () => (JSON.parse(localStorage.getItem('pilot')!) as { theme: string }).theme;
-
-/** The colour the browser paints its own bar in: the first of the page's theme-colors whose media holds. */
-function barColour(): string {
-  const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
-  return cssColour(metas.find(({ media }) => matchMedia(media || 'all').matches)!.content);
-}
 
 for (const { theme, os, background, secondary } of [
   { theme: 'dark', os: 'light', background: 'rgb(3, 7, 17)', secondary: '215 28% 17%' },
@@ -66,34 +58,3 @@ for (const { theme, os, background, secondary } of [
     expect(kept()).toBe('system');
   });
 }
-
-test('a theme chosen over the OS’s paints a phone’s browser bar in its own tabs’ tint, from the app’s start, and System in the OS’s again', async () => {
-  await page.viewport(390, 844);
-  const { choose } = await drawn();
-  const served = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((meta) => ({ meta, content: meta.content }));
-  const tint = () => cssColour('hsl(var(--side))');
-
-  await choose('dark');
-  await shows('dark');
-  const dark = tint();
-  expect(barColour()).toBe(dark);
-  // The page as it is served, and the app starting on it.
-  served.forEach(({ meta, content }) => (meta.content = content));
-  expect(barColour()).not.toBe(dark);
-  startLook();
-  expect(barColour()).toBe(dark);
-
-  await commands.emulateMedia({ colorScheme: 'dark' });
-  await choose('light');
-  await shows('light');
-  const light = tint();
-  expect(light).not.toBe(dark);
-  expect(barColour()).toBe(light);
-
-  await choose('system');
-  await shows('dark');
-  expect(barColour()).toBe(dark);
-  await commands.emulateMedia({ colorScheme: 'light' });
-  await shows('light');
-  expect(barColour()).toBe(light);
-});

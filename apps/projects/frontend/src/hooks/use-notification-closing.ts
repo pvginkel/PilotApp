@@ -4,8 +4,8 @@
  * /api/projects/ui/people/self/standing-notifications), when the page loads, when it comes back to
  * the foreground, and when it hears that what waits on its person may have changed: a project's
  * `project_changed`, its own write's among them, and `conditions_changed`. A read closes only a
- * notification pushed before it was read, by the `read_at` its push carried, as the service worker
- * closes by a push's list (`public/sw.js`). Nothing closes for being shown, and a tap closes nothing.
+ * notification pushed before it was read, by the `read_at` its push carried, as the shell's service
+ * worker closes by a push's list. Nothing closes for being shown, and a tap closes nothing.
  *
  * Only a person with a handle reads: the server refuses a page before it. A browser that has not
  * granted Pilot the notifications permission shows none of its notifications and reads nothing.

@@ -13,23 +13,18 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { Page } from '@playwright/test';
 import type { Controller } from '../support/controller';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { historyLength, typeHash } from '../support/history';
 import { projectAddress } from '../support/projects';
 import { text } from '../chat/chat-tab/support';
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** The party's reply in the session's turn: its words, then the turn's end. */
 async function reply(controller: Controller, envId: string, session: string, words: string): Promise<void> {
   await controller.play(envId, session, [text(makeUnique('reply'), words)]);
   await controller.finish(envId, session, 'success', words);
 }
-
-/** Types `hash` into the address bar of the page as it stands, a new entry. */
-const typeHash = (page: Page, hash: string) => page.evaluate((typed) => (location.hash = typed), hash);
 
 test.describe("Chat's addresses", () => {
   test('`/projects/chat` opens the chat last open in this browser, else a new chat, its entry replaced; Chat’s tab enters there, after a reload too; a new chat’s page is the chat last open in its turn', { tag: '@flow' }, async ({

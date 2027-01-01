@@ -2,10 +2,14 @@
  * Domain-specific test fixtures.
  * App-owned — extends infrastructure fixtures with domain page objects.
  *
+ * `page` is the app's page in the frame of the shell's, and so is every page that the spec opens
+ * (framed-page.ts, whose `topPage()` is the shell's).
+ *
  * `people` signs the spec in as a fresh person, `projects` puts projects on the record, `links` sets
  * what links in text, `linkReads` holds the reads of links, `controller` drives the worker's fake controller, `editors` puts
  * environments with a VS Code in its fleet and reads what arrives there, `outage` takes the page's stream down, `shell` is the frame every
- * screen sits in, `usage` its usage ring and the ring's popover, `handleStep` and `profile` the person's own pages, `projectList` the side column's
+ * screen sits in, as the app draws it, `around` what Core's page, the shell, has of the same parts around the app, `usage` the app's usage ring and
+ * the ring's popover, `profile` the person's own page, which is the shell's, `projectList` the side column's
  * list, `projectHead` a project's head, `timeline` its timeline, `overlay` a document opened, in its
  * tab or its view, or the session log over the timeline,
  * `sessionLog` a work item's session log in it, `debrief` a done work item's debrief there, `docTabs` the desktop's tab line under the head, `panel`
@@ -30,7 +34,7 @@
  * `statementCap` one where the worker's backend sent a statement over its bound, and `lineGuard` one
  * where a statement or a transaction of it has tables of both sides of the line between Agents' side
  * and the rest. `routeGuard` fails one whose page asked the API for a path that no route has, or that
- * is not the screen's, or asked Core for more than the sign-in and the person.
+ * is not that page's to ask for.
  */
 
 /* eslint-disable react-hooks/rules-of-hooks */
@@ -49,6 +53,7 @@ import { Device } from './device';
 import { Editors } from './editors';
 import { infrastructureFixtures } from './fixtures-infrastructure';
 import { makeUnique } from './helpers';
+import { framedBrowser, topPage } from './framed-page';
 import { createSession } from './helpers/auth-factory';
 import { LinkReads } from './link-reads';
 import { Links } from './links';
@@ -56,7 +61,6 @@ import { ChatPage } from './page-objects/chat-page';
 import { ConversationPage } from './page-objects/conversation-page';
 import { DashboardPage } from './page-objects/dashboard-page';
 import { DocTabsPage } from './page-objects/doc-tabs-page';
-import { HandleStepPage } from './page-objects/handle-step-page';
 import { DebriefPage } from './page-objects/debrief-page';
 import { OverlayPage } from './page-objects/overlay-page';
 import { PanelPage } from './page-objects/panel-page';
@@ -69,7 +73,7 @@ import { SessionLogPage } from './page-objects/session-log-page';
 import { ShellPage } from './page-objects/shell-page';
 import { TimelinePage } from './page-objects/timeline-page';
 import { UsagePage } from './page-objects/usage-page';
-import { People, tookCoresPeople } from './people';
+import { chooseHandle, People, tookCoresPeople } from './people';
 import { Projects } from './projects';
 import { RouteGuard } from './route-guard';
 import { SavedViews } from './saved-views';
@@ -87,8 +91,8 @@ interface DomainFixtures {
   editors: Editors;
   outage: Outage;
   shell: ShellPage;
+  around: ShellPage;
   usage: UsagePage;
-  handleStep: HandleStepPage;
   profile: ProfilePage;
   chatScreen: ChatScreenPage;
   projectList: ProjectListPage;
@@ -128,6 +132,7 @@ interface DomainWorkerFixtures {
 }
 
 export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFixtures>({
+  browser: [async ({ browser }, use) => use(framedBrowser(browser)), { scope: 'worker' }],
   people: async ({ page, auth, backendUrl, frontendUrl }, use) => {
     await use(new People(page, auth, backendUrl, frontendUrl));
   },
@@ -195,14 +200,18 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   ],
   // The worker's dev server starts on an empty dependency cache (process/servers.ts), so the first
   // page it serves waits for the dependencies' pre-bundling and every module's transform: on a
-  // loaded node, the whole of a 10 s wait armed before that page. Loaded here once, by somebody
-  // signed in and on the fixture's own timeout, the app is served from the server's cache to every
-  // test's page.
+  // loaded node, the whole of a 10 s wait armed before that page, and longer than the shell gives the
+  // app. Loaded here once, by somebody signed in and on the fixture's own timeout, the app is served
+  // from the server's cache to every test's page.
   warmFrontend: [
     async ({ browser, _serviceManager }, use) => {
       const page = await browser.newPage();
-      await createSession(page.request, _serviceManager.frontendUrl, { subject: makeUnique('harness'), roles: ['editor'] });
-      await page.goto(_serviceManager.frontendUrl, { waitUntil: 'load' });
+      const { frontendUrl, backendUrl } = _serviceManager;
+      await createSession(page.request, frontendUrl, { subject: makeUnique('harness'), roles: ['editor'] });
+      // The shell makes no frame before its person has a handle.
+      await chooseHandle(page.request, backendUrl, frontendUrl, makeUnique('h', 8));
+      await page.goto(frontendUrl);
+      await expect(page.getByTestId('app-shell.root')).toBeVisible({ timeout: 110_000 });
       await page.close();
       await use();
     },
@@ -211,11 +220,11 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   shell: async ({ page }, use) => {
     await use(new ShellPage(page));
   },
+  around: async ({ page }, use) => {
+    await use(new ShellPage(topPage(page)));
+  },
   usage: async ({ page }, use) => {
     await use(new UsagePage(page));
-  },
-  handleStep: async ({ page }, use) => {
-    await use(new HandleStepPage(page));
   },
   profile: async ({ page }, use) => {
     await use(new ProfilePage(page));

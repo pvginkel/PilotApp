@@ -1,6 +1,6 @@
 /**
  * The history of the app's router, which has each address in the app's own form (`screens.ts`), over the history of the
- * address bar, which has it in the bar's:
+ * address bar, the shell's (pilot-core-frame), which has it in the bar's:
  *
  * | The app's | In the bar |
  * |---|---|
@@ -13,17 +13,26 @@
  * one that a link led to, it is the last that the page had, and the home's in a page that has had none.
  *
  * An entry in any other form gives way to the bar's in its place, before the app hears of it: the app's own form, which
- * links to Pilot had once and a person can still type, also behind a path of the bar's. That the address was typed is
- * kept with the entry, as `typed` of its state, until the app writes there or the page is loaded at it.
+ * links to Pilot had once and a person can still type, also behind a path of the bar's. That path is written there
+ * first, by itself, since the navigation's entry of Projects leads to the last of its addresses that the app wrote. That
+ * the address was typed is kept with the entry, as `typed` of its state, until the app writes there or the page is loaded
+ * at it.
+ *
+ * What the app's page can't tell by itself the history says. At the entry that a reload loaded the page at the state has
+ * `reloaded`, for as long as the page has that entry as it was, and nothing of it is kept in the bar's. And `loadedAt()`
+ * is the index of the entry that the page was loaded at.
  */
 
 import { createMemoryHistory, type HistoryState, type RouterHistory } from '@tanstack/react-router';
+import type { Frame } from 'pilot-core-frame';
 import { CHAT, DASH, hashOf, IN_BAR, pathBehind, screenInBar, screenOf } from '@/lib/screens';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
     /** At an entry of Chat's or the dashboard's: its address was typed into the open page, and nothing has been written there since. */
     typed?: boolean;
+    /** A reload loaded the page at the entry, and nothing has been written there since. */
+    reloaded?: boolean;
   }
 }
 
@@ -71,12 +80,26 @@ function locationOf(href: string, state: Location['state']): Location {
 function kept(href: string, state: HistoryState | undefined): Partial<Kept> {
   const keeps: Partial<Kept> = { ...state };
   delete keeps.typed;
+  delete keeps.reloaded;
   if (screenOf(hashOf(href)) !== 'projects') keeps.behind = pathBehind(href);
   return keeps;
 }
 
-/** The app's history over the `bar`'s; `typedIn` whether the address that the bar is at was typed into the open page. */
-export function appHistory(bar: RouterHistory, typedIn: () => boolean): RouterHistory {
+/** An address of the app's, and what its entry is to keep, as the bar has the two. */
+export const inBar = (href: string, state: HistoryState): { href: string; keeps: Partial<Kept> } => ({ href: toBar(href), keeps: kept(href, state) });
+
+interface AppHistory extends RouterHistory {
+  loadedAt: number;
+}
+
+/**
+ * The index in the history of the entry that the page was loaded at: one under it is an earlier page's, and the way back
+ * there loads the page afresh. A history that doesn't say has none of an earlier page's.
+ */
+export const loadedAt = (history: RouterHistory): number => (history as Partial<AppHistory>).loadedAt ?? 0;
+
+/** The app's history over the address bar's, by what the shell says of that one. */
+export function appHistory({ history: bar, arrival, loadedAt }: Pick<Frame, 'history' | 'arrival' | 'loadedAt'>): AppHistory {
   let last = HOME;
 
   /** The entry showing: where the bar has it, what it keeps, and where the app is at it. */
@@ -90,16 +113,19 @@ export function appHistory(bar: RouterHistory, typedIn: () => boolean): RouterHi
     const { href, own, hasBehind, inside } = entry();
     const over = screenOf(hashOf(inside)) !== 'projects';
     if (toBar(inside) === href && (hasBehind || !over) && !(loads && own.typed)) return;
-    const typed = over && (typedIn() || (own.typed === true && !loads));
+    const typed = over && (arrival() === 'typed' || (own.typed === true && !loads));
+    if (over && screenInBar(pathBehind(href)) === 'projects') bar.replace(pathBehind(href), {});
     bar.replace(toBar(inside), { ...kept(inside, own), ...(typed && { typed }) });
   };
+  const isReloaded = arrival() === 'reloaded';
+  settle(true);
+  const loaded = bar.location.state.__TSR_key;
   const read = (): Location => {
     const { own, inside } = entry();
     last = pathBehind(inside);
-    return locationOf(inside, own);
+    return locationOf(inside, isReloaded && own.__TSR_key === loaded ? { ...own, reloaded: true } : own);
   };
 
-  settle(true);
   let location = read();
   const subscribers: RouterHistory['subscribers'] = new Set();
   const notify: RouterHistory['notify'] = (action) => subscribers.forEach((subscriber) => subscriber({ location, action }));
@@ -115,6 +141,7 @@ export function appHistory(bar: RouterHistory, typedIn: () => boolean): RouterHi
 
   return {
     ...bar,
+    loadedAt,
     get location() {
       return location;
     },

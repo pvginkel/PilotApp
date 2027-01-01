@@ -17,6 +17,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '../support/fixtures';
 import { expectConsoleError, makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { projectAddress } from '../support/projects';
 import { conversationAddress } from '../support/page-objects/conversation-page';
 
@@ -60,11 +61,11 @@ test.describe('A conversation’s transcript', () => {
     // Read-only: no field, no Send.
     await expect(conversation.overlay.getByRole('textbox')).toHaveCount(0);
 
-    const entries = await page.evaluate(() => history.length);
+    const entries = await historyLength(page);
     await conversation.close.click();
     await expect(conversation.overlay).toHaveCount(0);
     await expect(page).toHaveURL(projectAddress(project));
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await historyLength(page)).toBe(entries);
   });
 
   test('streams the conversation as a chat’s — the caller’s messages under the environment’s name, Pilot’s reply with its cue, its phantom and its end — and ends on “Conversation closed · <time>” once its caller ends it, its head Closed', { tag: '@live' }, async ({

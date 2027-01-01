@@ -43,7 +43,7 @@ async function anotherPerson(browser: Browser, frontendUrl: string, backendUrl: 
   const context = await browser.newContext({ baseURL: frontendUrl });
   const page = await context.newPage();
   await new People(page, new AuthFactory(frontendUrl, page), backendUrl, frontendUrl).signIn();
-  return { ...(await opened(page, '/profile')), close: () => context.close() };
+  return { ...(await opened(page, '/')), close: () => context.close() };
 }
 
 /** Whether a button is drawn as given: pressed, in the muted primary, its check before its label. */
@@ -80,7 +80,7 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
   }) => {
     await people.signIn();
     await controller.usage({ seven_day: 0.62, five_hour: 0.1 });
-    await opened(page, '/profile');
+    await opened(page, '/');
     const other = await anotherPerson(browser, frontendUrl, backendUrl);
 
     // Each press by one of them, both pages showing what is given and the ring's notch with it.
@@ -185,7 +185,7 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
     const other = await anotherPerson(browser, frontendUrl, backendUrl);
     // Read and left standing: a press on a toast is one outside the popover, which closes it.
     const toast = (text: string) => page.getByTestId('app-shell.toast.item').getByText(text, { exact: true });
-    await opened(page, '/profile');
+    await opened(page, '/');
     await usage.extension.click();
     await expectGiven(usage.extension, true);
     await expect(other.usage.extension).toHaveAttribute('aria-pressed', 'true');
@@ -228,7 +228,7 @@ test.describe('The week’s next halt, pre-approved from the usage ring', () => 
   test('takes hold in the halt’s place as the week reaches it, with no gold badge and no line on a phone, and the next halt’s is offered in its turn', { tag: '@live' }, async ({ page, people, controller, conditions, usage }) => {
     await people.signIn();
     await controller.usage({ seven_day: 0.89, five_hour: 0.1 });
-    await opened(page, '/profile');
+    await opened(page, '/');
     const context = page.context();
     const phone = await context.newPage();
     await phone.setViewportSize(PHONE);

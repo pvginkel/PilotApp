@@ -15,6 +15,7 @@ import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -22,7 +23,6 @@ import { setDesktopViewport } from '../support/screen';
 
 const SCRATCH = 't=qw&by=project&m=cost.sum&col=none';
 
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
 
 /** A project of the person's, signed in. */

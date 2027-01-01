@@ -1,10 +1,10 @@
 /**
- * A new version deployed: Pilot reloads itself (`src/lib/config/new-version.ts`), with no banner,
- * once the reload takes nothing being typed in, a write on its way among it. What of a field holds it
+ * A new version deployed: the app's page is loaded again by itself (`src/lib/config/new-version.ts`), alone in the shell's
+ * frame and with no banner, once the reload takes nothing being typed in, a write on its way among it. What of a field holds it
  * is src/hooks/use-owed-reload.browser.test.tsx's.
  */
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
 import type { DeploymentSseHelper } from '../support/helpers/deployment-sse';
@@ -38,17 +38,18 @@ function held(page: Page, hold: Hold): Promise<UiStateTestEvent> {
   return waitTestEvent<UiStateTestEvent>(page, 'ui_state', (event) => event.scope === 'deployment.reload' && event.metadata?.held === hold);
 }
 
+/** Marks what the page draws in `root`, which a page that is loaded again doesn't have. */
+const mark = (root: Locator) => root.evaluate((element) => void (element.dataset.marked = ''));
+
 test.describe('A new version', () => {
   test('reloads the page by itself, with no banner', { tag: ['@core', '@live'] }, async ({ page, backendUrl, people, shell, deploymentSse }) => {
     await people.signIn();
     await shell.open();
     const newer = await deployed(page, backendUrl, deploymentSse);
-    await page.evaluate(() => Object.assign(window, { beforeTheReload: true }));
+    await mark(shell.app);
 
-    const reloaded = page.waitForEvent('load');
     await newer();
-    await reloaded;
-    expect(await page.evaluate(() => 'beforeTheReload' in window)).toBe(false);
+    await expect(shell.app).not.toHaveAttribute('data-marked');
     await deploymentSse.ensureConnected();
     await expect(shell.app).toBeVisible();
     await expect(page.getByTestId('deployment.banner')).toHaveCount(0);
@@ -68,6 +69,7 @@ test.describe('A new version', () => {
     await timeline.open(id);
     const { block } = timeline.item(decision);
     const newer = await deployed(page, backendUrl, deploymentSse);
+    await mark(timeline.root);
 
     await block.other.click();
     await block.field.fill('Neither: the van');
@@ -81,9 +83,10 @@ test.describe('A new version', () => {
     await block.answerSend.click();
     await expect(block.console).toHaveCount(0);
     await held(page, 'write');
-    const reloaded = page.waitForEvent('load');
+    await expect(timeline.root).toHaveAttribute('data-marked');
     await land();
-    await reloaded;
+    await expect(timeline.root).toBeVisible();
+    await expect(timeline.root).not.toHaveAttribute('data-marked');
     expect((await projects.block(id, decision)).answer).toBe('Neither: the van');
   });
 });

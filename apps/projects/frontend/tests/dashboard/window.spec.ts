@@ -15,8 +15,10 @@ import type { components } from '@/lib/api/generated/types';
 import { figure } from '@/lib/dashboard/figures';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
+import { shellHeard, topPage } from '../support/framed-page';
 import { makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
+import { historyLength } from '../support/history';
 import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -67,22 +69,30 @@ interface Seen {
  * words of what is in view, which a gesture draws by hand.
  */
 async function watch(page: Page): Promise<() => Promise<Seen>> {
-  await page.evaluate(() => {
-    const seen: Seen = { addresses: [], changes: 0 };
-    Object.assign(window, { seen });
+  await topPage(page).evaluate(() => {
+    const addresses: string[] = [];
+    Object.assign(window, { addresses });
     for (const move of ['pushState', 'replaceState'] as const) {
       const own = history[move].bind(history);
       history[move] = (state, unused, url) => {
-        if (url != null) seen.addresses.push(`${move} ${String(url).split('&').at(-1)}`);
+        if (url != null) addresses.push(`${move} ${String(url).split('&').at(-1)}`);
         own(state, unused, url);
       };
     }
+  });
+  await page.evaluate(() => {
+    const seen = { changes: 0 };
+    Object.assign(window, { seen });
     const byHand = ['dashboard.series', 'dashboard.tip', 'dashboard.window.words'].map((id) => `[data-testid="${id}"]`).join(', ');
     new MutationObserver((records) => {
       seen.changes += records.filter(({ target }) => !(target instanceof Element && target.closest(byHand) !== null)).length;
     }).observe(document.querySelector('[data-testid="dashboard.card"]')!, { subtree: true, childList: true, attributes: true, characterData: true });
   });
-  return () => page.evaluate(() => (window as unknown as { seen: Seen }).seen);
+  return async () => {
+    await shellHeard(page);
+    const addresses = await topPage(page).evaluate(() => (window as unknown as Seen).addresses);
+    return { addresses, ...(await page.evaluate(() => (window as unknown as { seen: { changes: number } }).seen)) };
+  };
 }
 
 /** The weeks by the day, two projects of theirs under one chip, their cost over the median cost of a turn. */
@@ -117,7 +127,7 @@ test.describe('The window', () => {
     await expect(dashboard.undoZoom).toHaveCount(0);
     const reads = dashboard.dashboardReads();
     const seen = await watch(page);
-    const entries = await page.evaluate(() => history.length);
+    const entries = await historyLength(page);
     const at = (first: number, last: number) => expect.poll(() => stateOf(page)).toBe(`${state}&${windowOf(answer, first, last)}`);
 
     await page.mouse.move(...(await placeOn(dashboard, 4.4, DAYS)));
@@ -158,14 +168,14 @@ test.describe('The window', () => {
     // Under the pointer stands the day in view, and a click there drills into it, its window gone with the place it leaves.
     await dashboard.windowTool('in').click();
     await at(5, 14);
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await historyLength(page)).toBe(entries);
     await page.mouse.move(...(await placeOn(dashboard, 1.5, 10)));
     expect((await dashboard.tipLines())[0]).toContain(`Cost: ${figure('usd', answer.points[6].values[0])}`);
     expect(reads()).toEqual([]);
     await page.mouse.click(...(await placeOn(dashboard, 1.5, 10)));
     await expect(dashboard.seriesCaption).toHaveText('Hour of day');
     const day = String(answer.points[6].key);
-    expect(stateOf(page)).toBe(state.replace('t=all', `t=c,${day},${day}`).replace('time,day', 'time,hod'));
+    expect(await stateOf(page)).toBe(state.replace('t=all', `t=c,${day},${day}`).replace('time,day', 'time,hod'));
     await expect(dashboard.windowTools).toHaveCount(0);
   });
 
@@ -181,7 +191,7 @@ test.describe('The window', () => {
     await expect(dashboard.panel).toBeVisible();
     await dashboard.lineTabs.first().click();
     await expect(dashboard.undoZoom).toHaveCount(1);
-    expect(stateOf(page)).toBe(zoomed);
+    expect(await stateOf(page)).toBe(zoomed);
 
     await dashboard.lineTabs.first().getByTestId('dashboard.tabs.tab.close').click();
     await expect(dashboard.panel).toBeVisible();
@@ -192,10 +202,10 @@ test.describe('The window', () => {
 
     await dashboard.windowTool('in').click();
     await expect(dashboard.undoZoom).toHaveCount(1);
-    const left = stateOf(page);
+    const left = await stateOf(page);
     await page.reload();
     await expect(dashboard.inViewWords).toHaveText(/ of 20 days \(zoomed\)$/);
-    expect(stateOf(page)).toBe(left);
+    expect(await stateOf(page)).toBe(left);
     await expect(dashboard.undoZoom).toHaveCount(0);
   });
 
@@ -216,7 +226,7 @@ test.describe('The window', () => {
 
     await dashboard.grain('Week').click();
     await expect(dashboard.seriesCaption).toHaveText('Quota week');
-    expect(stateOf(page)).toBe(plain.replace('time,day', 'time,qweek'));
+    expect(await stateOf(page)).toBe(plain.replace('time,day', 'time,qweek'));
     await expect(dashboard.inViewWords).toHaveText(/^Week \d+ → Week \d+ · 4 weeks$/);
     await expect(dashboard.undoZoom).toHaveCount(0);
 
@@ -241,7 +251,7 @@ test.describe('The window', () => {
     await deploymentSse.ensureConnected();
     await dashboard.windowTool('in').click();
     await expect(dashboard.undoZoom).toHaveCount(1);
-    const zoomed = stateOf(page);
+    const zoomed = await stateOf(page);
     // Its first turn and how many it holds: the other projects' turns come at the same times.
     const inView = async () => /^(.+) → .+ · (\d+) of /.exec((await dashboard.inViewWords.textContent())!)!.slice(1);
     const [first, held] = await inView();
@@ -272,7 +282,7 @@ test.describe('The window', () => {
 
     await expect(dashboard.inViewWords).toHaveText(new RegExp(` of ${2 * TALLY.turns} Pilot turns \\(zoomed\\)$`));
     expect(await inView()).toEqual([first, String(2 * Number(held))]);
-    expect(stateOf(page)).toBe(zoomed);
+    expect(await stateOf(page)).toBe(zoomed);
     await expect(dashboard.undoZoom).toHaveCount(1);
   });
 });

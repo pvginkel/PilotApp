@@ -15,6 +15,7 @@ import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -36,8 +37,6 @@ async function answered(page: Page, backendUrl: string, state: string): Promise<
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()) as Series;
 }
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** The spot of a series' `count` points' point `index`, 10 px over the axis, on no item's dot. */
 async function spotOf(dashboard: DashboardPage, index: number, count: number) {
@@ -72,7 +71,7 @@ test('a week sets the time to itself by the day, a day by the hour, an hour is k
   await expect(dashboard.seriesCaption).toHaveText('Day');
   await expect(dashboard.tip).toBeHidden();
   const byDay = `t=wk,${String(weeks.points.at(-1)!.key)}&by=project&p=time,day&${rest}&col=none`;
-  expect(stateOf(page)).toBe(byDay);
+  expect(await stateOf(page)).toBe(byDay);
   expect(await historyLength(page)).toBe(entries + 1);
   const days = await answered(page, backendUrl, byDay);
   expect(days.points.reduce((sum, point) => sum + point.values[0]!, 0)).toBe(TALLY.calls);
@@ -82,14 +81,14 @@ test('a week sets the time to itself by the day, a day by the hour, an hour is k
   await expect(dashboard.seriesCaption).toHaveText('Hour of day');
   const day = String(days.points[0].key);
   const byHour = `t=c,${day},${day}&by=project&p=time,hod&${rest}&col=none`;
-  expect(stateOf(page)).toBe(byHour);
+  expect(await stateOf(page)).toBe(byHour);
   const hours = await answered(page, backendUrl, byHour);
 
   await page.mouse.click(...(await spotOf(dashboard, 0, hours.points.length)));
 
   await expect(dashboard.rows).not.toHaveCount(0);
   const hour = Number(hours.points[0].key);
-  expect(stateOf(page)).toBe(`t=c,${day},${day}&by=project&${rest}&c=hod:${hour}&col=none`);
+  expect(await stateOf(page)).toBe(`t=c,${day},${day}&by=project&${rest}&c=hod:${hour}&col=none`);
   await expect(dashboard.chipWords(dashboard.chips.last())).toHaveText(`Hour of day: ${String(hour).padStart(2, '0')}:00`);
   await expect(dashboard.all).toContainText(String(hours.points[0].values[0]));
   expect(await historyLength(page)).toBe(entries + 3);
@@ -123,7 +122,7 @@ test('a point in order drills into its value as its row does, and an item’s do
   await page.mouse.click(...spot);
 
   await expect(dashboard.labels).toHaveText(['Turn 1 · brief', 'Turn 2 · continuation']);
-  expect(stateOf(page)).toBe(`t=all&by=pturn&m=cost.sum&dr=psession:${String(points[at].key)}@session_start&${chip}&col=none`);
+  expect(await stateOf(page)).toBe(`t=all&by=pturn&m=cost.sum&dr=psession:${String(points[at].key)}@session_start&${chip}&col=none`);
   await expect(dashboard.pathValues).toHaveText(['#2 Sort the spices']);
   // The point's name is the level's: none is looked up.
   expect(lookups().filter((read) => read.startsWith(apiPath('/api/projects/ui/dashboard/values')) && read.endsWith(' psession'))).toEqual([]);
@@ -131,7 +130,7 @@ test('a point in order drills into its value as its row does, and an item’s do
   await dashboard.pathSegments.first().click();
 
   await expect(dashboard.seriesCaption).toHaveText('Pilot session, in the order created →');
-  expect(stateOf(page)).toBe(state);
+  expect(await stateOf(page)).toBe(state);
 
   // The turns' dots over the week, one of them pointed at where its place in the week and its figure put it.
   const overTime = `t=all&by=project&p=time,qweek&m=cost.median.pturn&${chip}&col=none`;
@@ -157,11 +156,11 @@ test('a point in order drills into its value as its row does, and an item’s do
   await page.mouse.click(...dot);
 
   await expect(dashboard.pathValues).toHaveText(['Turn 2 · continuation']);
-  expect(stateOf(page)).toBe(`t=all&by=conversation&m=cost.median.pturn&dr=pturn:${String(dots[turn].key)}@qweek&${chip}&col=none`);
+  expect(await stateOf(page)).toBe(`t=all&by=conversation&m=cost.median.pturn&dr=pturn:${String(dots[turn].key)}@qweek&${chip}&col=none`);
   await expect(dashboard.rows).not.toHaveCount(0);
 
   await dashboard.pathSegments.first().click();
 
   await expect(dashboard.seriesPanels).toHaveCount(1);
-  expect(stateOf(page)).toBe(overTime);
+  expect(await stateOf(page)).toBe(overTime);
 });

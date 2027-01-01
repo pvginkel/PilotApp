@@ -19,6 +19,7 @@ import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { getTestEventBuffer, waitForSseEvent } from '../support/helpers/test-events';
+import { historyLength } from '../support/history';
 import { slowNetwork } from '../support/network';
 import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
@@ -109,7 +110,7 @@ test.describe('The strip under a series', () => {
 
     const named = (isError: boolean) => kinds.filter((kind) => kind.is_error === isError).map(({ label, total }) => `${label} ${total}`);
     const reads = dashboard.dashboardReads();
-    const entries = await page.evaluate(() => history.length);
+    const entries = await historyLength(page);
     await dashboard.options.click();
     expect(await dashboard.kindOptions('Error events')).toEqual(named(true));
     expect(await dashboard.kindOptions('Other events')).toEqual(named(false));
@@ -124,8 +125,8 @@ test.describe('The strip under a series', () => {
     expect(await placesOf(dashboard, dashboard.errorCells, DAYS)).toEqual([7, 9, 12]);
     expect(await placesOf(dashboard, dashboard.eventCells, DAYS)).toEqual([4, 5, 15]);
     const chosen = `${state}&ev=-api_error,burnt`;
-    expect(stateOf(page)).toBe(chosen);
-    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(await stateOf(page)).toBe(chosen);
+    expect(await historyLength(page)).toBe(entries);
     expect(reads()).toEqual([]);
 
     await page.reload();

@@ -232,7 +232,7 @@ class Environment(BaseSettings):
     # ── use_sse ────────────────────────────────────────────────────────
 
     FRONTEND_VERSION_URL: str = Field(
-        default="http://localhost:3500/version.json",
+        default="http://localhost:3500/ui/projects/version.json",
         description="URL to fetch frontend version information",
     )
     SSE_HEARTBEAT_INTERVAL: int = Field(
@@ -306,7 +306,7 @@ class Settings(BaseModel):
 
     # ── use_sse ────────────────────────────────────────────────────────
 
-    frontend_version_url: str = "http://localhost:3500/version.json"
+    frontend_version_url: str = "http://localhost:3500/ui/projects/version.json"
     sse_heartbeat_interval: int = 5
     sse_queue_max_frames: int = 1000
 

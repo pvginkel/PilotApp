@@ -10,6 +10,7 @@
  */
 
 import { expect, type Page } from '@playwright/test';
+import { topPage } from './framed-page';
 
 type Permission = 'default' | 'granted' | 'denied';
 
@@ -109,7 +110,7 @@ export class BrowserPush {
 
   /** How often the page asked the permission. */
   async prompts(): Promise<number> {
-    return Number((await this.page.evaluate((key) => localStorage.getItem(key), PROMPTS)) ?? '0');
+    return Number((await topPage(this.page).evaluate((key) => localStorage.getItem(key), PROMPTS)) ?? '0');
   }
 
   /** Every push the fake push service took for the browser's subscription, in order. */
@@ -125,7 +126,7 @@ export class BrowserPush {
 
   /** The subscription the browser holds, or none. */
   async subscription(): Promise<SubscriptionJson | null> {
-    const json = await this.page.evaluate((key) => localStorage.getItem(key), SUBSCRIPTION);
+    const json = await topPage(this.page).evaluate((key) => localStorage.getItem(key), SUBSCRIPTION);
     return json === null ? null : (JSON.parse(json) as SubscriptionJson);
   }
 }

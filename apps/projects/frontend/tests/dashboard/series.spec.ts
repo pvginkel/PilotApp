@@ -19,6 +19,7 @@ import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
+import { historyLength } from '../support/history';
 import { holdAnswers, PageFetches } from '../support/network';
 import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
@@ -39,8 +40,6 @@ async function load(people: People, projects: Projects, collection: Collection) 
     more: () => collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] }),
   };
 }
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 const pressed = (buttons: Locator) => buttons.evaluateAll((all) => all.filter((button) => button.getAttribute('aria-pressed') === 'true').map((button) => button.textContent));
 
@@ -121,7 +120,7 @@ test('The presentation’s control turns the view in order, over time, by the we
   await dashboard.orderPresentation.click();
 
   await expect(dashboard.seriesCaption).toHaveText('Pilot turn, in the order sent →');
-  expect(stateOf(page)).toBe(`t=all&by=pturn&p=order&${rest}`);
+  expect(await stateOf(page)).toBe(`t=all&by=pturn&p=order&${rest}`);
   expect(await historyLength(page)).toBe(entries + 1);
   expect(await drawn(dashboard.seriesPanel(0).columns)).toEqual([TALLY.turns]);
   await expect(dashboard.seriesSaid.first()).toHaveText(/ · band withheld: 5 Pilot turns, drawn from the 16th on$/);
@@ -129,19 +128,19 @@ test('The presentation’s control turns the view in order, over time, by the we
   await dashboard.timePresentation.click();
 
   await expect(dashboard.seriesCaption).toHaveText('Quota week');
-  expect(stateOf(page)).toBe(`t=all&by=pturn&p=time,qweek&${rest}`);
+  expect(await stateOf(page)).toBe(`t=all&by=pturn&p=time,qweek&${rest}`);
   expect(await historyLength(page)).toBe(entries + 2);
 
   await dashboard.grain('Hour').click();
 
   await expect(dashboard.seriesCaption).toHaveText('Hour of day');
-  expect(stateOf(page)).toBe(`t=all&by=pturn&p=time,hod&${rest}`);
+  expect(await stateOf(page)).toBe(`t=all&by=pturn&p=time,hod&${rest}`);
   expect(await historyLength(page)).toBe(entries + 3);
 
   await dashboard.rowsPresentation.click();
 
   await expect.poll(turns).toEqual(byCalls);
-  expect(stateOf(page)).toBe(`t=all&by=pturn&${rest}&o=desc,calls.count`);
+  expect(await stateOf(page)).toBe(`t=all&by=pturn&${rest}&o=desc,calls.count`);
   expect(await historyLength(page)).toBe(entries + 4);
 });
 

@@ -17,6 +17,7 @@ import type { Page, Request } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -37,8 +38,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
 }
 
 const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 const isMade = (request: Request) => request.method() === 'POST' && new URL(request.url()).pathname === '/api/projects/ui/dashboard/quick-filters';
 
@@ -85,7 +84,7 @@ test.describe('The quick filters', () => {
 
     await pastTtl.toggle.click();
 
-    expect(stateOf(page)).toContain('&b=past_ttl&');
+    expect(await stateOf(page)).toContain('&b=past_ttl&');
     await expect(pastTtl.toggle).toHaveAttribute('aria-pressed', 'true');
     await expect(pastTtl.item).toHaveClass(/\bon\b/);
     await expect(dashboard.rows).toHaveCount(1);
@@ -101,7 +100,7 @@ test.describe('The quick filters', () => {
 
     await pastTtl.toggle.click();
 
-    expect(stateOf(page)).not.toContain('b=');
+    expect(await stateOf(page)).not.toContain('b=');
     await expect(pastTtl.toggle).toHaveAttribute('aria-pressed', 'false');
     await expect(dashboard.rows).toHaveCount(16);
     await expectSeeded(dashboard);
@@ -119,7 +118,7 @@ test.describe('The quick filters', () => {
     const { chip } = await tally(people, projects, collection);
     await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     await expectSeeded(dashboard);
-    const before = stateOf(page);
+    const before = await stateOf(page);
     const entries = await historyLength(page);
 
     await dashboard.addFilter.click();
@@ -140,12 +139,12 @@ test.describe('The quick filters', () => {
     await expect(chats.amount).toHaveText('$0.25');
     await expect(chats.toggle.getByLabel('Marks')).toHaveCount(1);
     await expect(dashboard.chips).toHaveCount(1);
-    expect(stateOf(page)).toBe(before);
+    expect(await stateOf(page)).toBe(before);
     expect(await historyLength(page)).toBe(entries);
 
     await chats.toggle.click();
 
-    expect(stateOf(page)).toMatch(/&b=[^&]+&/);
+    expect(await stateOf(page)).toMatch(/&b=[^&]+&/);
     await expect(dashboard.rows).toHaveCount(16);
     await expect(page.locator('[data-testid="dashboard.row"].marked')).toHaveCount(3);
 

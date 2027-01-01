@@ -11,10 +11,11 @@
  * a spec names its environments and their repositories uniquely.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import type { Controller } from '../support/controller';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
+import { historyLength } from '../support/history';
 import { text } from '../chat/chat-tab/support';
 
 const PHONE = { width: 390, height: 844 };
@@ -24,8 +25,6 @@ const LONG = ['The route, stage by stage:', '', ...Array.from({ length: 60 }, (_
 
 /** The box of `locator`, in the window's pixels. */
 const box = async (locator: Locator) => (await locator.boundingBox())!;
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 /** A unique stem for a spec's environments' ids and names, lower-case. */
 const stem = () => makeUnique('env').toLowerCase();

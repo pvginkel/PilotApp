@@ -11,7 +11,7 @@
  * is focus.spec.ts's. The figures are the tally's, on two projects of the spec's own.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
@@ -19,6 +19,7 @@ import { NONE_LEFT } from '../support/dashboard-bounds';
 import { dragLine } from '../support/drag-line';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
+import { historyLength } from '../support/history';
 import { PageFetches } from '../support/network';
 import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
@@ -35,8 +36,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
   const more = () => collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] });
   return { recipes: ids[0], names, chip: `c=project:${[...ids].sort().join(',')}`, more };
 }
-
-const historyLength = (page: Page) => page.evaluate(() => history.length);
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -75,16 +74,16 @@ test.describe('The items’ drawer', () => {
     await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT]);
     expect(await dashboard.drawerColumn('Cost')).toEqual(COSTS.slice(0, 3));
     expect(await dashboard.drawerColumn('Calls')).toEqual(['7', '3', '3']);
-    expect(stateOf(page)).toBe(`${state}&d=items&sel=${recipes}`);
+    expect(await stateOf(page)).toBe(`${state}&d=items&sel=${recipes}`);
     expect((await box(dashboard.rowsChart)).width).toBeLessThan(wide.width / 2);
 
     await dashboard.all.click();
     await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT, RIDES]);
-    expect(stateOf(page)).toBe(`${state}&d=items`);
+    expect(await stateOf(page)).toBe(`${state}&d=items`);
 
     await dashboard.items.click();
     await expect(dashboard.drawer).toHaveCount(0);
-    expect(stateOf(page)).toBe(state);
+    expect(await stateOf(page)).toBe(state);
     await expect.poll(async () => (await box(dashboard.rowsChart)).width).toBe(wide.width);
     await dashboard.items.click();
     await expect(dashboard.drawerNames).toHaveCount(4);
@@ -111,7 +110,7 @@ test.describe('The items’ drawer', () => {
     await dashboard.tableRows.filter({ hasText: '(No Errand)' }).click();
     await expect(dashboard.drawerTitle).toHaveText('Items of Errand (No Errand)');
     await expect(dashboard.drawerItems).not.toHaveCount(0);
-    expect(stateOf(page)).toMatch(/&d=items&sel=~$/);
+    expect(await stateOf(page)).toMatch(/&d=items&sel=~$/);
   });
 });
 
@@ -138,7 +137,7 @@ test.describe('The list', () => {
     await expect(dashboard.drawerNames).toHaveText(['Turn 1 · brief', 'Turn 1 · person', 'Turn 2 · person', 'Turn 1 · brief', 'Turn 2 · continuation']);
     await expect(dashboard.drawerCount).toHaveText('5 Pilot turns');
     expect(await dashboard.drawerColumn('Failed turns')).toEqual(['0', '0', '0', '0', '0']);
-    expect(stateOf(page)).toBe(`${state}&ig=pturn`);
+    expect(await stateOf(page)).toBe(`${state}&ig=pturn`);
     await dashboard.drawerList.evaluate((list) => (list.scrollTop = 25));
 
     // Pressed low on the row, clear of the headings over its top: Playwright would else scroll the list to press it, and the list
@@ -164,7 +163,7 @@ test.describe('The list', () => {
     expect(await dashboard.drawerColumn('Event kind')).toEqual(['Compaction', 'Cache miss', 'Cache miss', 'Wait past the cache\'s lifetime']);
     await dashboard.drawerItems.first().click();
     await expect(dashboard.drawerCount).toHaveText('1 call');
-    await dashboard.go(dashboardAddress(stateOf(page).replace('&d=items', `&d=items&sel=${recipes}`)));
+    await dashboard.go(dashboardAddress((await stateOf(page)).replace('&d=items', `&d=items&sel=${recipes}`)));
     await page.reload();
     await expect(dashboard.drawerTitle).toHaveText(`Items of Project ${names[0]} › Event Compaction`);
     await expect(dashboard.drawerNames).toHaveText(['Call 4']);
@@ -183,7 +182,7 @@ test.describe('The list', () => {
     await dashboard.drawerSort('Cost').click();
     await expect(dashboard.drawerNames).toHaveText([RIDES, SPICES, CHAT, JARS]);
     expect(reads()).toEqual([]);
-    expect(stateOf(page)).toBe(state);
+    expect(await stateOf(page)).toBe(state);
 
     await dashboard.newView.click();
     await dashboard.lineTabs.first().click();

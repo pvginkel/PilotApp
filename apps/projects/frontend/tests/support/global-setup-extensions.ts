@@ -9,6 +9,7 @@ import type { FullConfig } from '@playwright/test';
 import { requireCodeProxyPrograms } from './code-proxy';
 import { CORE_SEED } from './core';
 import type { Seed } from './helpers/pg-admin';
+import { buildShell } from './shell';
 import { holdTestSuiteLock } from './test-suite-lock';
 
 /** The app's setup of a Playwright run, given the run's resolved config. */
@@ -18,6 +19,8 @@ export async function loadAppGlobalSetup(config: FullConfig): Promise<void> {
   // One run at a time across the project's environments, held until this runner ends; a run on
   // one worker takes none.
   await holdTestSuiteLock(config.workers);
+  // Behind the lock, since a build takes the last one's place, which another run may stand on.
+  buildShell();
 }
 
 /** The seeds of the backends that the app's services run beside each worker's own. */

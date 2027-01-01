@@ -10,14 +10,14 @@
 import { test, expect } from '../../support/fixtures'
 
 test.describe('Toast diagnostics', () => {
-  test('an exception toast has its copy button where the backend exposes internals', { tag: '@wire' }, async ({ page, auth, backendUrl, testEvents }) => {
-    await auth.createSession({ roles: ['editor'] })
+  test('an exception toast has its copy button where the backend exposes internals', { tag: '@wire' }, async ({ page, people, shell, backendUrl, testEvents }) => {
+    await people.signIn()
     const response = await page.request.get(`${backendUrl}/api/projects/ui/ui-setup`)
     expect(response.ok()).toBe(true)
     const { expose_internals: exposeInternals } = (await response.json()) as { expose_internals: boolean }
     expect(exposeInternals).toBe(true)
 
-    await page.goto('/')
+    await shell.open()
 
     await page.evaluate(() => {
       window.dispatchEvent(

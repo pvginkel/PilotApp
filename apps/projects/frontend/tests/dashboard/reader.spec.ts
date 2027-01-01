@@ -18,6 +18,7 @@ import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
+import { historyLength } from '../support/history';
 import { holdAnswers, PageFetches } from '../support/network';
 import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
@@ -35,11 +36,9 @@ async function tally(people: People, projects: Projects, collection: Collection)
   return { handle: me.handle!, chip: `c=project:${[...ids].sort().join(',')}`, spices, jars, chat, rides };
 }
 
-const historyLength = (page: Page) => page.evaluate(() => history.length);
-
 /** What the address says after `state`, which it opens on. */
-function after(page: Page, state: string): string {
-  const now = stateOf(page);
+async function after(page: Page, state: string): Promise<string> {
+  const now = await stateOf(page);
   expect(now.slice(0, state.length)).toBe(state);
   return now.slice(state.length);
 }
@@ -85,7 +84,7 @@ test.describe('A conversation', () => {
     await expect(reader.facts).toHaveText(/^7 calls · \$0\.85 · \w{3} \d{1,2} \w{3} \d{2}:\d{2} → (.* )?\d{2}:\d{2} · 1 h 6 min · opus-4-5 high$/);
     await expect(reader.lines).toHaveCount(7);
     await expect(reader.bars).toHaveCount(7);
-    expect(stateOf(page)).toBe(`${state}&it=conversation,${spices.id}`);
+    expect(await stateOf(page)).toBe(`${state}&it=conversation,${spices.id}`);
     await expect(dashboard.drawerList).toHaveCount(0);
 
     // What the engine says of a call, under the keys the reader looks it up by: a line's words, a bar's figures, what went wrong and the wait past the cache's lifetime.
@@ -97,7 +96,7 @@ test.describe('A conversation', () => {
 
     await reader.back.click();
     await expect(dashboard.drawerNames).toHaveText([SPICES]);
-    expect(stateOf(page)).toBe(state);
+    expect(await stateOf(page)).toBe(state);
     await fetches.landed();
     await expect.poll(() => paths(reads())).toEqual(readsOf(spices.id));
     expect(await historyLength(page)).toBe(entries);
@@ -111,10 +110,10 @@ test.describe('A conversation', () => {
     await expect(reader.title).toHaveText(SPICES);
     await expect(reader.bars).toHaveCount(7);
     expect(await reader.selected()).toEqual({ lines: ['Call 4'], bars: ['Call 4'] });
-    expect(stateOf(page)).toBe(`${calls}&it=conversation,${spices.id}&call=${call}`);
+    expect(await stateOf(page)).toBe(`${calls}&it=conversation,${spices.id}&call=${call}`);
     await reader.back.click();
     await expect(dashboard.drawerNames).toHaveText(['Call 4']);
-    expect(stateOf(page)).toBe(calls);
+    expect(await stateOf(page)).toBe(calls);
 
     await dashboard.drawerItem('Call 4').getByRole('button').focus();
     await page.keyboard.press('Enter');
@@ -142,7 +141,7 @@ test.describe('A conversation', () => {
     const { reader } = dashboard;
     await expect(reader.title).toHaveText(RIDES);
     expect(await reader.selected()).toEqual({ lines: ['Call 1'], bars: ['Call 1'] });
-    expect(after(page, state)).toMatch(new RegExp(`^&d=items&sel=${call}&it=conversation,[0-9a-f-]+&call=${call}$`));
+    expect(await after(page, state)).toMatch(new RegExp(`^&d=items&sel=${call}&it=conversation,[0-9a-f-]+&call=${call}$`));
     await fetches.landed();
     await expect.poll(() => paths(reads())).toEqual(readsOf(rides.id));
     expect(await historyLength(page)).toBe(entries);
@@ -173,13 +172,13 @@ test.describe('A conversation', () => {
     await expect(reader.startedBy).toHaveCount(0);
     await expect(reader.bars).toHaveCount(7);
     expect(await reader.selected()).toEqual({ lines: ['Call 2'], bars: ['Call 2'] });
-    expect(stateOf(page)).toMatch(new RegExp(`&it=conversation,${spices.id}&call=\\d+$`));
+    expect(await stateOf(page)).toMatch(new RegExp(`&it=conversation,${spices.id}&call=\\d+$`));
     expect(await historyLength(page)).toBe(entries);
 
     await reader.tools(reader.texts('Call 2')).getByText('Find where the jars are counted', { exact: true }).click();
 
     await expect(reader.title).toHaveText(JARS);
-    expect(stateOf(page)).toMatch(new RegExp(`&it=conversation,${jars.id}$`));
+    expect(await stateOf(page)).toMatch(new RegExp(`&it=conversation,${jars.id}$`));
     expect(await historyLength(page)).toBe(entries);
     const task = reader.messages(reader.texts('Call 1'));
     await expect(reader.sender(task)).toHaveText('The agent that started it');
@@ -244,7 +243,7 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   await expect(dashboard.drawerTitle).toHaveText('Items of Quota week All');
   await expect(dashboard.drawerItems).not.toHaveCount(0);
   await dashboard.drawerClose.click();
-  expect(stateOf(page)).toBe(state);
+  expect(await stateOf(page)).toBe(state);
 
   await expectConsoleError(page, /409/);
   await dashboardBounds.set({ timeout_seconds: NONE_LEFT });
@@ -259,7 +258,7 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   await expect(dashboard.banner).toHaveCount(0);
   await expect(reader.bars).toHaveCount(7);
   expect(await reader.selected()).toEqual({ lines: ['Call 6'], bars: ['Call 6'] });
-  expect(after(page, `${state}&d=items&sel=${String(points[0].key)}`)).toMatch(new RegExp(`^&it=conversation,[0-9a-f-]+&call=${String(dots[1].key)}$`));
+  expect(await after(page, `${state}&d=items&sel=${String(points[0].key)}`)).toMatch(new RegExp(`^&it=conversation,[0-9a-f-]+&call=${String(dots[1].key)}$`));
   await fetches.landed();
   await expect.poll(() => paths(reads())).toEqual([expect.stringMatching(/\/calls$/), expect.stringMatching(/\/reading$/), expect.stringMatching(/\/reading\/texts$/), '/api/projects/ui/dashboard/items']);
   expect(await historyLength(page)).toBe(entries);
@@ -291,7 +290,7 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
 test.describe('The rail', () => {
   test('and the conversation come back where they were read after another tab and a reload, a call selected; the walk’s event reads both again in place', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
     // Too low for its calls.
-    await setDesktopViewport(page, { width: 1600, height: 300 });
+    await setDesktopViewport(page, { width: 1600, height: 356 });
     const { chip, spices, handle } = await tally(people, projects, collection);
     await shell.open(dashboardAddress(`${listing(chip)}&it=conversation,${spices.id}`));
     const { reader } = dashboard;

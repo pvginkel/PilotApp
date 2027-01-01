@@ -131,7 +131,7 @@ test.describe('Pilot asking the writer', () => {
     const link = await projects.linkAt(documentAddress(project, kit));
     // Short enough a window that the kit's summary runs past the overlay's body, the box under it.
     await setDesktopViewport(page, { width: 1280, height: 480 });
-    await page.goto('/profile');
+    await page.goto('/projects/draft-new');
 
     await holdFlashes(page);
     await page.goto(clarificationAddress(project, kit));
@@ -141,7 +141,7 @@ test.describe('Pilot asking the writer', () => {
     await expect(overlay.clarification().question('D4').text).toHaveText(CHAIN);
 
     await page.goBack();
-    await expect(page).toHaveURL('/profile');
+    await expect(page).toHaveURL('/projects/draft-new');
     await page.goForward();
     await expect(page).toHaveURL(link);
     await expect(overlay.title).toHaveText('The kit');
