@@ -3,8 +3,8 @@
  * bar's badges, on one the gold bar's lines and the head of the home, where the app asks for that; and on a phone the
  * navigation's tab line at the foot, unless the app has none there. The screen is an app's, in a frame of its own, or one
  * of the page's. At a first sign-in the handle step stands in the screen's place (F137), on a phone under the home's
- * head: no app's frame is made before it, and nothing that Core has of the apps shows. The profile page, which the
- * avatar's menu opens, lies over a phone's home and its navigation.
+ * head: no app's frame is made before it, and nothing that Core has of the apps shows. It starts anew as the window
+ * crosses a phone's width. The profile page, which the avatar's menu opens, lies over a phone's home and its navigation.
  *
  * What an app asks of the page holds while its frame shows, and for no other screen: its title too, and that the page's
  * own parts are as dark as the app's page under a modal dialog. On a phone neither the head nor the navigation is there
@@ -107,7 +107,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {phone && person && <GoldBar {...gold} />}
         {phone && (newcomer || homeBar) && <HomeHead menu={menu} />}
       </OwnPart>
-      {newcomer && <HandleStep self={self} />}
+      {newcomer && <HandleStep key={phone ? 'on a phone' : 'off a phone'} self={self} />}
       {person && (
         <Screen frames={frames} self={self}>
           {children}

@@ -9,6 +9,7 @@ import type { FormTestEvent } from '@/lib/test/test-events';
 import { expect, test } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
 
+const DESK = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 800 };
 
 test.describe('The handle step', () => {
@@ -63,21 +64,26 @@ test.describe('The handle step', () => {
 
   test('stands on a phone under the head of its home, which goes with it', { tag: '@flow' }, async ({ page, people, shell, handleStep, apps }) => {
     await page.setViewportSize(PHONE);
-    await people.firstSignIn();
+    await people.firstSignIn({ name: 'Ada Lovelace' });
     await shell.open();
     await expect(shell.topBar).toHaveCount(0);
     await expect(shell.homeHead).toBeVisible();
 
-    // What is typed stays as the window crosses a phone's width, under the bar that it then has.
-    await handleStep.field.fill(makeUnique('p', 8));
-    const typed = await handleStep.field.inputValue();
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(shell.topBar).toBeVisible();
-    await expect(shell.homeHead).toHaveCount(0);
-    await expect(handleStep.field).toHaveValue(typed);
-    await page.setViewportSize(PHONE);
-    await expect(shell.homeHead).toBeVisible();
+    // It starts anew as the window crosses a phone's width, under the bar that it then has.
+    await expect(handleStep.field).toHaveValue('ada');
+    for (const [size, bar, other] of [
+      [DESK, shell.topBar, shell.homeHead],
+      [PHONE, shell.homeHead, shell.topBar],
+    ] as const) {
+      await handleStep.field.fill('grace');
+      await page.setViewportSize(size);
+      await expect(bar).toBeVisible();
+      await expect(other).toHaveCount(0);
+      await expect(handleStep.field).toHaveValue('ada');
+      await expect(handleStep.field).toBeFocused();
+    }
 
+    await handleStep.field.fill(makeUnique('p', 8));
     await handleStep.choose.click();
     await expect(handleStep.root).toHaveCount(0);
     await expect(shell.homeHead).toHaveCount(0);
