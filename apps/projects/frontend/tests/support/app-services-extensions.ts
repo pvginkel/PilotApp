@@ -1,6 +1,7 @@
 /**
  * App-owned services — what each Playwright worker runs beside its frontend and its backend
- * (tests/support/process/servers.ts), started before them and stopped after its frontend.
+ * (tests/support/process/servers.ts), started before them and stopped after its frontend, and what it
+ * has in front of that.
  * Modify this file to give the suite's workers services of the app's own.
  * This file is never overwritten by template updates.
  */
@@ -9,6 +10,7 @@ import { startCodeProxy, startFakeEditor } from './code-proxy';
 import { PROJECTS_CLIENT, startCore } from './core';
 import type { ServiceLogCollector } from './process/backend-logs';
 import type { ServerHandle } from './process/service';
+import { startShell } from './shell';
 
 /** A worker's own services, as the fixtures reach them (`_serviceManager.app`). */
 export interface AppServices {
@@ -18,6 +20,8 @@ export interface AppServices {
   readonly backendEnv: NodeJS.ProcessEnv;
   /** Where the fake editor stands, which every environment's editor in the worker's fleet is. */
   readonly fakeEditorUrl: string;
+  /** Starts what stands in front of the worker's frontend, which serves at `frontendUrl`: the page's address is its. */
+  startFront(frontendUrl: string): Promise<ServerHandle>;
   dispose(): Promise<void>;
 }
 
@@ -51,6 +55,7 @@ export async function startAppServices(options: {
         CORE_CLIENT_SECRET: PROJECTS_CLIENT.client_secret,
       },
       fakeEditorUrl: fakeEditor.url,
+      startFront: (frontendUrl) => startShell({ workerIndex: options.workerIndex, logs: options.logs, coreUrl: core.url, appsUrl: frontendUrl }),
       dispose,
     };
   } catch (error) {

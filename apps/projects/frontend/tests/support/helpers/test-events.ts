@@ -1,5 +1,6 @@
 import type { TestEvent, SseTestEvent } from '@/lib/test/test-events';
 import { Page } from '@playwright/test';
+import { framedPage, topPage } from '../framed-page';
 
 const DEFAULT_BUFFER_CAPACITY = 1000;
 const PLAYWRIGHT_BINDING_NAME = '__playwright_emitTestEvent';
@@ -205,7 +206,10 @@ export class TestEventBuffer {
 const bufferRegistry = new WeakMap<Page, TestEventBuffer>();
 const bindingRegistry = new WeakSet<Page>();
 
-export async function ensureTestEventBridge(page: Page): Promise<TestEventBuffer> {
+/** The two pages of a tab, each with its own events: the one in the frame and the one around it. */
+const pagesOf = (page: Page): Page[] => [framedPage(topPage(page)), topPage(page)];
+
+function bufferOf(page: Page): TestEventBuffer {
   let buffer = bufferRegistry.get(page);
 
   if (!buffer) {
@@ -213,14 +217,21 @@ export async function ensureTestEventBridge(page: Page): Promise<TestEventBuffer
     bufferRegistry.set(page, buffer);
   }
 
-  if (!bindingRegistry.has(page)) {
+  return buffer;
+}
+
+export async function ensureTestEventBridge(page: Page): Promise<TestEventBuffer> {
+  const [inFrame, top] = pagesOf(page);
+  const buffers = [inFrame, top].map(bufferOf);
+
+  if (!bindingRegistry.has(top)) {
     try {
-      await page.exposeBinding(PLAYWRIGHT_BINDING_NAME, async (_source, rawEvent) => {
-        buffer!.addEvent(rawEvent as TestEvent);
+      await top.exposeBinding(PLAYWRIGHT_BINDING_NAME, async ({ frame }, rawEvent) => {
+        bufferOf(frame.parentFrame() === null ? top : inFrame).addEvent(rawEvent as TestEvent);
       });
-      bindingRegistry.add(page);
+      bindingRegistry.add(top);
     } catch (error) {
-      bufferRegistry.delete(page);
+      [inFrame, top].forEach((each) => bufferRegistry.delete(each));
       throw new Error(
         `Failed to register Playwright test event binding: ${error instanceof Error ? error.message : String(error)}`,
         { cause: error }
@@ -228,17 +239,16 @@ export async function ensureTestEventBridge(page: Page): Promise<TestEventBuffer
     }
   }
 
-  buffer.setCapacity(DEFAULT_BUFFER_CAPACITY);
-  return buffer;
+  buffers.forEach((buffer) => buffer.setCapacity(DEFAULT_BUFFER_CAPACITY));
+  return bufferOf(page);
 }
 
 export function releaseTestEventBridge(page: Page): void {
-  const buffer = bufferRegistry.get(page);
-  if (buffer) {
-    buffer.dispose();
+  for (const each of pagesOf(page)) {
+    bufferRegistry.get(each)?.dispose();
+    bufferRegistry.delete(each);
+    bindingRegistry.delete(each);
   }
-  bufferRegistry.delete(page);
-  bindingRegistry.delete(page);
 }
 
 export function getTestEventBuffer(page: Page): TestEventBuffer {

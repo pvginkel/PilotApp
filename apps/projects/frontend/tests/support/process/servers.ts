@@ -31,10 +31,11 @@ type ServicesOptions = {
 };
 
 /**
- * The app's own services, then a worker's frontend, then its backend. The frontend's proxy sends /api,
- * the SSE stream included, to the backend's port, so that port is picked first, and the app's
- * services are told it as the frontend is; the backend is told the frontend's origin, the stage's
- * address its links are on, since the frontend may start on another port than its first pick. The
+ * The app's own services, then a worker's frontend, with what the app has in front of it, then its
+ * backend. The frontend's proxy sends /api, the SSE stream included, to the backend's port, so that port
+ * is picked first, and the app's services are told it as the frontend is; the backend is told the
+ * origin of the page, the stage's address its links are on, since the frontend, or what is in front of
+ * it, may start on another port than its first pick. The
  * backend binds its port only once its app is built, seconds after the pick: in between another
  * process can take it, another worker's backend or an outgoing connection. A backend refused its
  * port stops its frontend and the app's services, and all start again, the backend on a fresh pick,
@@ -52,7 +53,7 @@ export async function startServices(
 
     let frontend: FrontendServerHandle;
     try {
-      frontend = await startFrontend({
+      const own = await startFrontend({
         workerIndex: options.workerIndex,
         backendUrl,
         logs: options.frontendLogs,
@@ -60,6 +61,7 @@ export async function startServices(
         streamLogs: options.streamFrontendLogs,
         env: app.frontendEnv,
       });
+      frontend = await behindFront(own, app.startFront);
     } catch (error) {
       await app.dispose();
       options.frontendLogs.log(`Frontend failed to start: ${(error as Error)?.message ?? String(error)}`);
@@ -93,6 +95,23 @@ export async function startServices(
       exclude.push(port);
       port = await getPort({ exclude });
     }
+  }
+}
+
+/** The frontend behind the server that the app has in front of it, whose address is the page's. The two go together. */
+async function behindFront(frontend: FrontendServerHandle, startFront: AppServices['startFront']): Promise<FrontendServerHandle> {
+  try {
+    const front = await startFront(frontend.url);
+    return {
+      ...front,
+      dispose: async () => {
+        await front.dispose();
+        await frontend.dispose();
+      },
+    };
+  } catch (error) {
+    await frontend.dispose();
+    throw error;
   }
 }
 
