@@ -7,11 +7,12 @@ import { addressesOutside } from './vite-apps-list'
  * This file is never overwritten by template updates.
  *
  * The apps' own pages, those that stand outside the shell and their APIs are where APPS_URL says, as a page server passes
- * them on. Without it there are none.
+ * them on. Without it there are none. A page's web socket goes along: that of an app's own dev server, by which a change of
+ * its code shows, and an editor's.
  */
 export function loadAppProxies(): Record<string, ProxyOptions> {
   const target = process.env.APPS_URL
   if (!target) return {}
-  const addresses = ['/ui/', '^/api/(?!core/)', ...addressesOutside()]
-  return Object.fromEntries(addresses.map((address) => [address, { target }]))
+  const pages = Object.fromEntries(['/ui/', ...addressesOutside()].map((address) => [address, { target, ws: true }]))
+  return { ...pages, '^/api/(?!core/)': { target } }
 }

@@ -1,17 +1,21 @@
 import { text } from 'node:stream/consumers'
 import type { Connect, Plugin, PluginOption } from 'vite'
 import { librariesAsTheyStand } from 'pilot-ui/libraries'
-import { appsList } from './vite-apps-list'
+import { appsList, buildFolder } from './vite-apps-list'
 import { buildCommit } from './vite-build-commit'
 import { serviceWorker } from './vite-service-worker'
 
 const IN_TEST_MODE = () => process.env.VITE_TEST_MODE === 'true'
 
-/** In test mode the page has the list of the tests' apps in the place of its own (src/lib/apps.ts). */
+/**
+ * In test mode the page has the list of the tests' apps in the place of its own (src/lib/apps.ts), unless the settings
+ * ask for its own (vite-apps-list.ts). By them a build goes into one folder or the other, and a preview serves it from there.
+ */
 const testsApps: Plugin = {
   name: 'tests-apps',
   enforce: 'pre',
   apply: IN_TEST_MODE,
+  config: () => ({ build: { outDir: buildFolder() } }),
   resolveId: (source) => (source.endsWith('/other-apps/apps.json') ? appsList() : undefined),
 }
 

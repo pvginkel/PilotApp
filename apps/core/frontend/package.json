@@ -10,6 +10,8 @@
     "prebuild-fast": "node libraries.ts",
     "build-fast": "pnpm generate:api:build && pnpm generate:routes && vite build && pnpm verify:build",
     "build": "pnpm build-fast && pnpm check",
+    "prebuild:own-apps": "node libraries.ts",
+    "build:own-apps": "pnpm generate:api:build && pnpm generate:routes && VITE_TEST_MODE=true TEST_MODE_APPS=own vite build",
     "check": "pnpm check:lint && pnpm check:type-check && pnpm check:knip",
     "precheck:lint": "node libraries.ts",
     "check:lint": "eslint .",
