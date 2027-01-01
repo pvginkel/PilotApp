@@ -3,7 +3,7 @@
  * (apps/projects/frontend/src/hooks/use-phone-home.ts and use-phone-tab.ts, src/components/shell/home-tabs.tsx). On a
  * phone its home lies under the list of its ships, and that under a ship, by a note at each entry; one that has none,
  * as a link's from elsewhere, gets what is missing put under it. A press on an entry of the navigation goes by the
- * notes there too.
+ * notes there too. An old address of one of its charts takes its new form in place.
  */
 
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
@@ -46,6 +46,11 @@ export function useShipsHistory(name: string, { history, arrival, shown, onEntry
       history.push(href, { ...state, overList: true });
     } else history.push(href, { ...state, overHome: true });
   });
+
+  const [, chart] = /#chart\/(\w+)$/.exec(href) ?? [];
+  useLayoutEffect(() => {
+    if (chart !== undefined) history.replace(`${home}/charts/${chart}`, {});
+  }, [home, chart, history]);
 
   useEffect(
     () =>

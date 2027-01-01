@@ -54,6 +54,31 @@ test('with a key held or the middle button it is the browser’s own, on the add
   await apps.areAt('lighthouse', '/lighthouse');
 });
 
+test('after an old address, which its app writes anew as another entry’s, each entry leads to where the person was in it, with a key held too', { tag: '@flow' }, async ({ page, context, people, shell, apps }) => {
+  const opensAt = async (entry: string, href: string) => {
+    const opened = context.waitForEvent('page');
+    await apps.entry(entry).click({ modifiers: ['ControlOrMeta'] });
+    const tab = await opened;
+    await expect(tab).toHaveURL(href);
+    await tab.close();
+  };
+  await people.signIn();
+  await shell.open('/harbour#chart/north');
+  await apps.areAt('harbour', '/harbour/charts/north');
+  await opensAt('Harbour', '/harbour');
+
+  // Typed into the open page.
+  await apps.entry('Ships').click();
+  await apps.harbour.link('Ship 8').click();
+  await apps.areAt('harbour', '/harbour/ships/8');
+  await page.evaluate(() => void (location.hash = '#chart/south'));
+  await apps.areAt('harbour', '/harbour/charts/south');
+  await opensAt('Charts', '/harbour/charts/south');
+  await opensAt('Ships', '/harbour/ships/8');
+  await apps.entry('Ships').click();
+  await apps.areAt('harbour', '/harbour/ships/8');
+});
+
 test('on a phone it goes the app’s own way: to the list over the home, and Back to the home', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
   await page.setViewportSize(PHONE);
   await people.signIn();
