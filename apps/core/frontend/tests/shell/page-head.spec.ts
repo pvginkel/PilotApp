@@ -52,28 +52,28 @@ test('the favicon is Pilot’s mark', { tag: '@platform' }, async ({ request }) 
   expect(pngSize(await image.body())).toBe('384x384');
 });
 
-test('the page asks Core’s screen’s API and no other, also for an app’s channels, but for the address of a condition’s button, and registers no service worker', { tag: '@platform' }, async ({ page, context, people, shell, apps, toastHelper }) => {
+test('the page asks Core’s screen’s API and no other, also for an app’s channels, but for its own version and the address of a condition’s button, and registers no service worker', { tag: '@platform' }, async ({ page, context, people, shell, apps, toastHelper }) => {
   // Its stream is its own then, and no worker's, whose requests nobody sees here.
   await withoutSharedWorker(context);
   const asked = new Set<string>();
   page.on('request', (request) => {
-    const { pathname } = new URL(request.url());
     // The app's page has calls of its own.
-    if (request.frame() === page.mainFrame() && pathname.startsWith('/api/')) asked.add(pathname);
+    if (request.frame() === page.mainFrame() && ['fetch', 'xhr', 'eventsource'].includes(request.resourceType())) asked.add(new URL(request.url()).pathname);
   });
   const quay = makeUnique('quay');
   await people.signIn();
   await shell.open();
   await apps.harbour.follow(quay);
   await expect(apps.harbour.log(quay)).toHaveText(/^0 lines, 0 heard/);
-  const ofCore = ['auth/self', 'badges', 'conditions', 'people/self', 'sse/channels', 'sse/stream'].map((path) => `/api/core/ui/${path}`);
-  expect([...asked].sort()).toEqual(ofCore);
+  // And which version of it the page server has, a file of its own page.
+  const ofCore = [...['auth/self', 'badges', 'conditions', 'people/self', 'sse/channels', 'sse/stream'].map((path) => `/api/core/ui/${path}`), '/version.json'];
+  await expect.poll(() => [...asked].sort()).toEqual(ofCore);
 
   await apps.haveWeather(fog({ button: pilotsFor(3) }));
   await shell.goldBadges.click();
   await shell.goldButton.click();
   await toastHelper.waitForToast();
   // The toast asks whether it may show an error's detail.
-  expect([...asked].sort()).toEqual([...ofCore, '/api/core/ui/ui-setup', '/api/harbour/ui/pilots/3']);
+  expect([...asked].sort()).toEqual([...ofCore, '/api/core/ui/ui-setup', '/api/harbour/ui/pilots/3'].sort());
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 });

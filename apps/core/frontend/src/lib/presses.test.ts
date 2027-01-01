@@ -1,7 +1,7 @@
 /** One press at a time over this page and the apps' (presses.ts): what each page hears of the others. The lock of one page is pilot-ui's use-press.browser.test.tsx's. */
 
 import { expect, onTestFinished, test } from 'vitest';
-import { joinPresses } from './presses';
+import { isAnySaving, joinPresses } from './presses';
 
 function join() {
   const presses = joinPresses();
@@ -35,4 +35,25 @@ test('A page that comes hears of what is under way, and one that goes takes its 
   expect(lighthouse.elsewhere.read()).toBe(true);
   harbour.leave();
   expect(lighthouse.elsewhere.read()).toBe(false);
+});
+
+test('A page is saving something by a press and by a write that no press made, which holds back no press elsewhere', () => {
+  const [harbour, lighthouse] = [join(), join()];
+  const saving = () => [harbour.isSaving(), lighthouse.isSaving(), isAnySaving()];
+  expect(saving()).toEqual([false, false, false]);
+
+  harbour.tellWrite(true);
+  expect(saving()).toEqual([true, false, true]);
+  expect(lighthouse.elsewhere.read()).toBe(false);
+  // Beside one of a person's, whose end is not its own.
+  harbour.tell(true);
+  harbour.tell(false);
+  expect(saving()).toEqual([true, false, true]);
+  harbour.tellWrite(false);
+  expect(saving()).toEqual([false, false, false]);
+
+  lighthouse.tell(true);
+  expect(saving()).toEqual([false, true, true]);
+  lighthouse.leave();
+  expect(isAnySaving()).toBe(false);
 });

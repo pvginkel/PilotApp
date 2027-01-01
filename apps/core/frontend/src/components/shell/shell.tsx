@@ -17,7 +17,8 @@
  * The dots of the navigation and the gold bar are what Core has of every app, on every screen (use-standing.ts).
  *
  * The page's stream of events is open for as long as somebody is signed in, and over all of the page lies the tint of a
- * connection that is down or slow.
+ * connection that is down or slow. Each time it is back the page looks for a newer version of itself, and loads itself
+ * again for one, as for an app that it doesn't fit (page-reload.ts), once that takes nothing from the person.
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -38,18 +39,25 @@ import { useConditionPress } from '@/hooks/use-condition-press';
 import { useEntryPress } from '@/hooks/use-entry-press';
 import { useFocusPlace } from '@/hooks/use-focus-place';
 import { useFrames, type Frames } from '@/hooks/use-frames';
+import { useNewerVersion } from '@/hooks/use-newer-version';
 import { OVER_HOME } from '@/hooks/use-over-home';
+import { useOwedReload } from '@/hooks/use-owed-reload';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { isPerson, useSelf, type Self } from '@/hooks/use-self';
 import { useStanding } from '@/hooks/use-standing';
 import { browserHistory, usePlace } from '@/lib/address';
 import { ownCallSlow } from '@/lib/api/fetch-extensions';
+import { allPages } from '@/lib/app-frames';
 import { ENTRIES, entryAt, type Entry } from '@/lib/apps';
 import { signOut } from '@/lib/auth-redirect';
 import { pageStream } from '@/lib/event-stream';
+import { keyboardUp } from '@/lib/keyboard';
 import { useKeysListKey } from '@/lib/keys';
 import { lastPlaceIn } from '@/lib/last-places';
+import { pageReload } from '@/lib/page-reload';
+import { isAnySaving } from '@/lib/presses';
 import { isProfile, PROFILE } from '@/lib/profile-address';
+import { reloadHold } from '@/lib/reload-hold';
 
 const PHONE_ENTRIES = ENTRIES.filter(({ phone }) => phone);
 
@@ -64,6 +72,14 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => pageStream.open(), []);
   const stream = useSyncExternalStore(pageStream.state.onChange, pageStream.state.read);
   const slow = useSyncExternalStore(ownCallSlow.onChange, ownCallSlow.read);
+  const keyboard = useSyncExternalStore(keyboardUp.onChange, keyboardUp.read);
+  useNewerVersion();
+  useOwedReload({
+    of: 'page',
+    isOwed: useSyncExternalStore(pageReload.isOwed.onChange, pageReload.isOwed.read),
+    hold: (returning) => reloadHold(allPages(), isAnySaving(), returning),
+    reload: pageReload.reload,
+  });
   const { dots, conditions } = useStanding(self?.handle ?? null);
   const gold = { conditions, onPress: useConditionPress() };
   const openProfile = () => {
@@ -97,7 +113,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {children}
         </Screen>
       )}
-      <OwnPart under={dialog}>{person && phone && tabs && <PhoneEntries entries={PHONE_ENTRIES} current={current} dots={dots} onGo={go} />}</OwnPart>
+      <OwnPart under={dialog}>{person && phone && tabs && <PhoneEntries entries={PHONE_ENTRIES} current={current} dots={dots} onGo={go} keyboardUp={keyboard} />}</OwnPart>
       {dialog && <Dimmed onPress={shown!.page!.pressBeside} />}
       {keysList && <KeysList onClose={() => setKeysList(false)} />}
       <ConnectionTint stream={stream} slow={slow || shown?.slow === true} />

@@ -19,6 +19,10 @@ of that, it answers three calls more:
 - `late`: whoever asks waits until a test says something else, which is the answer then.
 - `unchecked`: its backend can't check a sign-in yet, as before its first word from Core.
 - `refusing`: its backend takes nobody's sign-in, however new it is.
+- `strangely`: its page says things of another version than the shell takes.
+
+Each app's page has a version, which its page server names at `/ui/<app>/version.json` too.
+`POST /testing/<app>/release` is the next one of it, as after a build of the app alone.
 
 What a test has the harbour's backend do is under `/testing/harbour/`: a line written in a log,
 a message left for somebody by their handle or taken back, the weather, which is a list of
@@ -35,7 +39,7 @@ from typing import Literal, get_args
 from uuid import UUID
 
 import httpx
-from flask import Flask, Response, request, send_from_directory
+from flask import Flask, Response, jsonify, request, send_from_directory
 from pilot_core_client.core import Core
 from pilot_core_client.kept import KeptCheck, KeptToken
 from pilot_core_client.people import UserSchema
@@ -50,10 +54,10 @@ from werkzeug.serving import run_simple
 from tests.support.channels import Json
 from tests.support.tiny_app import CLIENT, HARBOUR, TinyApp
 
-type Answers = Literal["well", "not", "late", "unchecked", "refusing"]
+type Answers = Literal["well", "not", "late", "unchecked", "refusing", "strangely"]
 
 _PAGE = """<!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-version="{version}" data-answers="{answers}">
   <head>
     <meta charset="UTF-8" />
     <title>{app}</title>
@@ -193,15 +197,19 @@ def tiny_site(page: Path, harbour: Harbour) -> Flask:
     """`page` is the folder with the page as it was built: `page.js` and `page.css`."""
     site = Flask(__name__)
     manners = Manners()
+    versions: Counter[str] = Counter()
 
     @site.get("/ui/<app>/", defaults={"path": ""})
     @site.get("/ui/<app>/<path:path>")
     def its_page(app: str, path: str) -> Response:
-        if manners.of(app) == "not":
+        answers = manners.of(app)
+        if answers == "not":
             return Response(_AWAY, status=502)
         if path.startswith("assets/"):
             return send_from_directory(page.resolve(), path.removeprefix("assets/"))
-        return Response(_PAGE.format(app=app))
+        if path == "version.json":
+            return jsonify(version=versions[app])
+        return Response(_PAGE.format(app=app, version=versions[app], answers=answers))
 
     @site.get("/api/harbour/ui/logs/<name>")
     def its_log(name: str) -> tuple[dict[str, int], int]:
@@ -265,6 +273,11 @@ def tiny_site(page: Path, harbour: Harbour) -> Flask:
     @site.get("/testing/harbour/connected")
     def its_web_socket() -> tuple[str, int]:
         return "", 204 if harbour.is_connected() else 503
+
+    @site.post("/testing/<app>/release")
+    def its_next_version(app: str) -> dict[str, int]:
+        versions[app] += 1
+        return {"version": versions[app]}
 
     @site.put("/testing/<app>")
     def its_manners(app: str) -> tuple[str, int]:

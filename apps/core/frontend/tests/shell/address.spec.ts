@@ -20,6 +20,7 @@ test('every move in a frame, Back and forward through two apps, and a link from 
   });
   await people.signIn();
   await shell.open('/harbour');
+  await shell.hasReadWhatStands();
   await apps.areAt('harbour', '/harbour');
   await expect(apps.harbour.link('Ship 8')).toHaveAttribute('href', '/harbour/ships/8');
   const before = await entries(page);
@@ -33,8 +34,8 @@ test('every move in a frame, Back and forward through two apps, and a link from 
   await apps.areAt('lighthouse', '/lighthouse/lamp?by=night#log/{a}');
   await expect(apps.lighthouse.came).toHaveText('moved at 2, loaded at 0');
   await expect(apps.harbour.address).toHaveText('/harbour/ships/8');
-  // Its page alone: nobody is asked what the link leads to.
-  expect(asked.slice(loaded).filter((path) => !path.includes('/assets/'))).toEqual(['/ui/lighthouse/lamp']);
+  // Its page alone: nobody is asked what the link leads to. An app reads its version whenever it hears of the stream.
+  expect(asked.slice(loaded).filter((path) => !/\/assets\/|\/version\.json$/.test(path))).toEqual(['/ui/lighthouse/lamp']);
 
   await apps.lighthouse.link('Elsewhere').click();
   await apps.areAt('harbour', '/harbour/ships/9');

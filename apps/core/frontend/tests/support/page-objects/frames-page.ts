@@ -16,6 +16,9 @@ class TinyPage {
   /** Whether it is on a phone, and how wide its window was as it drew first. */
   readonly screen: Locator;
   readonly words: Locator;
+  /** Whether a phone's keyboard is up, by the shell's word, and which version of the app's page this is. */
+  readonly keyboard: Locator;
+  readonly version: Locator;
   /** Whether the shell says that the page's stream stands. */
   readonly stream: Locator;
   /** Who is signed in by the shell's word, and the theme and the zoom that the page was drawn with at first. */
@@ -40,6 +43,8 @@ class TinyPage {
     this.shown = this.inside.getByTestId('tiny.shown');
     this.screen = this.inside.getByTestId('tiny.screen');
     this.words = this.inside.getByTestId('tiny.words');
+    this.keyboard = this.inside.getByTestId('tiny.keyboard');
+    this.version = this.inside.getByTestId('tiny.version');
     this.stream = this.inside.getByTestId('tiny.stream');
     this.person = this.inside.getByTestId('tiny.person');
     this.look = this.inside.getByTestId('tiny.look');
@@ -81,7 +86,7 @@ class TinyPage {
 
 type App = 'harbour' | 'lighthouse';
 
-type Answers = 'well' | 'not' | 'late' | 'unchecked' | 'refusing';
+type Answers = 'well' | 'not' | 'late' | 'unchecked' | 'refusing' | 'strangely';
 
 /** The apps' frames under the shell's bar, the navigation in its two forms, and what stands in an app's place. */
 export class FramesPage {
@@ -158,6 +163,13 @@ export class FramesPage {
   async answers(app: App, answers: Answers): Promise<void> {
     const response = await this.page.request.put(`${this.siteUrl}/testing/${app}`, { data: { answers } });
     expect(response.status()).toBe(204);
+  }
+
+  /** The app's page server has a newer version of its page from here on, which it names; the apps look for one as `roll()` ends their stream. */
+  async release(app: App): Promise<string> {
+    const response = await this.page.request.post(`${this.siteUrl}/testing/${app}/release`);
+    expect(response.status()).toBe(200);
+    return `Version ${((await response.json()) as { version: number }).version}`;
   }
 
   /** The harbour writes a line in its log of this name, and tells the pages; how many it has now. */

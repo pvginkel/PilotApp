@@ -5,7 +5,7 @@
  * `people` signs the spec in as a fresh person, `shell` is what the page has around every screen, `handleStep` the step
  * at a first sign-in, and `profile` the profile page. `apps` is the frames of the tests' apps, each of which answers well
  * again after the spec, and the harbour's weather is over by then. `outage` takes the pages' streams away, until the
- * spec's end at the latest. `coreOpen`, the worker's, waits until its Core can sign somebody in, and has the harbour's
+ * spec's end at the latest, and `pageServer` has a newer version of the page until then. `coreOpen`, the worker's, waits until its Core can sign somebody in, and has the harbour's
  * web socket: as that opens every page's stream ends.
  */
 
@@ -17,6 +17,7 @@ import { FramesPage } from './page-objects/frames-page';
 import { HandleStepPage } from './page-objects/handle-step-page';
 import { ProfilePage } from './page-objects/profile-page';
 import { ShellPage } from './page-objects/shell-page';
+import { PageServer } from './page-server';
 import { People } from './people';
 
 interface DomainFixtures {
@@ -26,6 +27,7 @@ interface DomainFixtures {
   profile: ProfilePage;
   apps: FramesPage;
   outage: Outage;
+  pageServer: PageServer;
 }
 
 interface DomainWorkerFixtures {
@@ -64,6 +66,11 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
     const outage = new Outage(page, backendUrl);
     await use(outage);
     await outage.end();
+  },
+  pageServer: async ({ page, frontendUrl }, use) => {
+    const pageServer = new PageServer(page, frontendUrl);
+    await use(pageServer);
+    await pageServer.clearUp();
   },
 });
 

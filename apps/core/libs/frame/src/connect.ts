@@ -38,6 +38,19 @@ export interface Frame {
    * under way at a time in all of Pilot's page. A write that no press made is none of them.
    */
   presses: { elsewhere: () => boolean; tell: ShellWords['press'] };
+  /**
+   * Says whether a write of the app's is under way, by a press or not, each time that changes: a reload that would take
+   * the page waits for its end.
+   */
+  saving: ShellWords['saving'];
+  /**
+   * Has the app's page loaded again, as for a new version of it, at the address where it is: another page takes the place
+   * of this one, once nobody types and nothing that is typed or being saved would be lost. An app asks for it once for
+   * each version, or its page would be loaded again and again.
+   */
+  reload: ShellWords['reload'];
+  /** Whether a phone's keyboard is up, for the `keyboardUp` of a tab line of the app's. */
+  keyboardUp: Told<boolean>;
   /** Raises a toast, which the shell draws, whether or not the frame is shown. */
   toast: ShellWords['toast'];
   /** Takes the app's toast of a name away. */
@@ -70,7 +83,7 @@ export interface Frame {
 type Begin = (frame: Frame) => Wants;
 
 /** What the shell tells again as it changes, beside what it said in its answer. */
-type News = Pick<FrameWords, 'goTo' | 'show' | 'person' | 'look' | 'stream' | 'press'>;
+type News = Pick<FrameWords, 'goTo' | 'show' | 'person' | 'look' | 'stream' | 'press' | 'keyboard'>;
 
 /** Connects the app at `address` to the shell that listens at the other end of `messenger`. */
 export async function connectOver(messenger: Messenger, address: string, begin: Begin = () => ({})): Promise<Frame> {
@@ -86,6 +99,7 @@ export async function connectOver(messenger: Messenger, address: string, begin: 
     look: (look) => void answer.then((take) => take.look(look)),
     stream: (stands) => void answer.then((take) => take.stream(stands)),
     press: (elsewhere) => void answer.then((take) => take.press(elsewhere)),
+    keyboard: (up) => void answer.then((take) => take.keyboard(up)),
     wayTo: (entry) => wayTo?.(entry),
     hear: (event) => channels.hear(event),
     pressedBeside: () => wants.pressedBeside(),
@@ -105,6 +119,7 @@ export async function connectOver(messenger: Messenger, address: string, begin: 
   const { tell: tellSize, ...size } = told(welcome.look.size);
   const { tell: tellStream, ...stream } = told(welcome.stream);
   const { tell: tellPress, ...press } = told(welcome.press);
+  const { tell: tellKeyboard, ...keyboardUp } = told(welcome.keyboard);
   answered({
     goTo: take,
     show: tellShown,
@@ -115,6 +130,7 @@ export async function connectOver(messenger: Messenger, address: string, begin: 
     },
     stream: tellStream,
     press: tellPress,
+    keyboard: tellKeyboard,
   });
   await answer;
 
@@ -132,6 +148,9 @@ export async function connectOver(messenger: Messenger, address: string, begin: 
     want: wants.want,
     dialogOpen: wants.dialogOpen,
     presses: { elsewhere: press.read, tell: (underWay) => void shell.press(underWay) },
+    saving: (underWay) => void shell.saving(underWay),
+    reload: () => void shell.reload(),
+    keyboardUp,
     toast: (toast) => void shell.toast(toast),
     dropToast: (name) => void shell.dropToast(name),
     onEntry: (said) => {
@@ -150,7 +169,7 @@ export async function connectOver(messenger: Messenger, address: string, begin: 
 /**
  * Connects the page to the shell in whose frame it is. An app calls it as its page starts, and draws nothing before
  * it has the answer, which is all that it needs to draw; `begin` has it first, before anybody sees the page. It waits
- * for as long as the shell takes. A page that somebody opened by itself gets none: it leads the browser to the same
+ * for as long as the shell takes, and without an end where the two are of versions that don't fit. A page that somebody opened by itself gets none: it leads the browser to the same
  * address under the shell.
  */
 export async function connectToShell(routes: AppRoutes, begin?: Begin): Promise<Frame> {

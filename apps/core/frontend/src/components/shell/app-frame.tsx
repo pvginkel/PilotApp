@@ -8,24 +8,36 @@
  *
  * In view or not, it hears who is signed in and how the page looks, raises toasts, has the sign-in renewed for a call
  * of its own that came too late, gets the events of the channels that it asked for, and hears how the page's stream
- * stands and whether a press that writes is under way elsewhere (presses.ts). What it wants of the page's own parts is
- * kept with the frame (use-frames.ts). All that it asked for but its toasts goes with its page.
+ * stands, whether a press that writes is under way elsewhere (presses.ts) and whether a phone's keyboard is up
+ * (keyboard.ts). What it wants of the page's own parts is kept with the frame (use-frames.ts). All that it asked for but
+ * its toasts goes with its page.
  *
- * This page looks into the app's in one thing: it listens to its keys, for those that the app has no use for (keys.ts).
+ * An app that asks for it, as for a new version of its own, is loaded again alone, in another frame at its place, once
+ * that takes nothing from the person. One whose page says things of another version than this page takes is answered
+ * nothing. It has the whole page loaded again, and where that was done for it already it counts as an app that doesn't
+ * answer (page-reload.ts).
+ *
+ * This page looks into the app's for three things (app-frames.ts): the keys that the app has no use for (keys.ts), what
+ * a reload would take, and whether somebody types there.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CallOptions, connect, ErrorCode, PenpalError, WindowMessenger, type RemoteProxy } from 'penpal';
-import { pageAt, type FrameWords, type Listening, type Person, type ShellWords } from 'pilot-core-frame';
+import { pageAt, VERSION, type FrameWords, type Listening, type Person, type Place, type ShellWords } from 'pilot-core-frame';
 import { retryDelay } from 'pilot-core-frame/retry-delay';
 import type { AppToasts } from '@/hooks/use-app-toasts';
 import type { AppFrame, Frames } from '@/hooks/use-frames';
+import { useOwedReload } from '@/hooks/use-owed-reload';
 import { browserHistory, follow, go, loadedAt, move } from '@/lib/address';
 import { signIn } from '@/lib/api/fetch-extensions';
+import { pageIn } from '@/lib/app-frames';
 import { pageStream } from '@/lib/event-stream';
+import { hearTypingOn, keyboardUp } from '@/lib/keyboard';
 import { hearKeysOf } from '@/lib/keys';
 import { LOOK } from '@/lib/look';
+import { pageReload } from '@/lib/page-reload';
 import { joinPresses } from '@/lib/presses';
+import { reloadHold } from '@/lib/reload-hold';
 import { cn } from '@/lib/utils';
 
 /** How long an app's page has until it can be seen before the page says that the app doesn't answer, in milliseconds. */
@@ -37,7 +49,7 @@ const LOADING_MS = 30_000;
 /** How long a person who presses an entry waits for its app to say where that leads. */
 const ANSWER_MS = 1000;
 
-/** An app's page, once it has connected. */
+/** An app's page, once it has connected with words of the version that this one takes. */
 type Page = Promise<RemoteProxy<FrameWords>>;
 
 /** Tells a page something once it has connected. What it no longer hears is no fault where its frame is gone. */
@@ -66,7 +78,10 @@ export function AppFrameView(props: AppFrameViewProps) {
   return <Attempt key={props.frame.attempt} {...props} />;
 }
 
-function Attempt({ frame: { app, place, standing, attempt }, shown, person, frames, toasts }: AppFrameViewProps) {
+function Attempt({ frame, shown, person, frames, toasts }: AppFrameViewProps) {
+  const { app, standing, attempt, page: connected, reloadOwed, reloadedAt } = frame;
+  // Of the place at which the app was loaded again it hears that, until somebody moves.
+  const place: Place = frame.place === reloadedAt ? { ...reloadedAt, arrival: 'reloaded' } : frame.place;
   const element = useRef<HTMLIFrameElement>(null);
   const [src] = useState(() => pageAt(app, place.href));
   const [loaded, setLoaded] = useState(false);
@@ -85,18 +100,39 @@ function Attempt({ frame: { app, place, standing, attempt }, shown, person, fram
     const unlistenAll = () => [...channels.keys()].forEach(unlisten);
     const streamStands = () => pageStream.state.read() === 'stands';
     const presses = joinPresses();
+    let fits!: () => void;
+    const fitting = new Promise<void>((resolve) => (fits = resolve));
     const methods: ShellWords = {
-      connect: () => {
+      connect: (version) => {
         const { place, shown, person, frames } = now.current;
         // Of a page that was here before, as one that was loaded again in the frame.
         unlistenAll();
         presses.tell(false);
-        hearKeysOf(element.current!.contentWindow!);
+        presses.tellWrite(false);
+        if (version !== VERSION) {
+          frames.misfit(app, pageReload.owe(app.page, String(version)));
+          return new Promise(() => {});
+        }
+        fits();
+        pageReload.settle(app.page);
+        const { contentWindow } = element.current!;
+        hearKeysOf(contentWindow!);
+        hearTypingOn(contentWindow!);
         frames.connected(app, {
           askWay: (entry) => page.then(({ wayTo }) => wayTo(entry, new CallOptions({ timeout: ANSWER_MS }))).catch(ignoreSilence),
           pressBeside: () => tell(page, ({ pressedBeside }) => pressedBeside()),
+          isSaving: presses.isSaving,
         });
-        return { place, loadedAt, shown, person, look: LOOK.read(), stream: streamStands(), press: presses.elsewhere.read() };
+        return {
+          place,
+          loadedAt,
+          shown,
+          person,
+          look: LOOK.read(),
+          stream: streamStands(),
+          press: presses.elsewhere.read(),
+          keyboard: keyboardUp.read(),
+        };
       },
       want: (wants) => now.current.frames.wants(app, wants),
       move,
@@ -113,6 +149,8 @@ function Attempt({ frame: { app, place, standing, attempt }, shown, person, fram
       dropToast: (name) => now.current.toasts.drop(app, name),
       renew: signIn.calls.renew,
       press: presses.tell,
+      saving: presses.tellWrite,
+      reload: () => now.current.frames.oweReload(app),
       strayed: (href) => {
         const { shown, frames } = now.current;
         frames.again(app, 'opening');
@@ -120,12 +158,14 @@ function Attempt({ frame: { app, place, standing, attempt }, shown, person, fram
         if (shown) browserHistory.push(href, {});
       },
     };
-    const { promise: page, destroy } = connect<FrameWords>({ messenger: new WindowMessenger({ remoteWindow: element.current!.contentWindow! }), methods });
+    const { promise, destroy } = connect<FrameWords>({ messenger: new WindowMessenger({ remoteWindow: element.current!.contentWindow! }), methods });
+    const page: Page = Promise.all([promise, fitting]).then(([words]) => words);
     words.current = page;
     const stopTelling = [
       pageStream.state.onChange(() => tell(page, ({ stream }) => stream(streamStands()))),
       LOOK.onChange(() => tell(page, ({ look }) => look(LOOK.read()))),
       presses.elsewhere.onChange(() => tell(page, ({ press }) => press(presses.elsewhere.read()))),
+      keyboardUp.onChange(() => tell(page, ({ keyboard }) => keyboard(keyboardUp.read()))),
     ];
     return () => {
       for (const stop of stopTelling) stop();
@@ -138,6 +178,13 @@ function Attempt({ frame: { app, place, standing, attempt }, shown, person, fram
   useEffect(() => tell(words.current!, ({ goTo }) => goTo(now.current.place)), [place.move]);
   useEffect(() => tell(words.current!, ({ show }) => show(shown)), [shown]);
   useEffect(() => tell(words.current!, (words) => words.person(person)), [person]);
+
+  useOwedReload({
+    of: app.name,
+    isOwed: reloadOwed,
+    hold: (returning) => reloadHold([pageIn(element.current)].filter((page) => page !== null), connected!.isSaving(), returning),
+    reload: () => frames.reload(app),
+  });
 
   useEffect(() => {
     if (standing === 'open') return undefined;

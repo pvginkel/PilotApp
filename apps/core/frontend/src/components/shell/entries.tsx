@@ -65,7 +65,12 @@ function Dot({ badge }: Pick<Entry, 'badge'>) {
   return badge && <span className="unread" role="img" aria-label={badge.dot} data-testid="shell.entries.unread" />;
 }
 
-export function PhoneEntries({ entries, current, dots, onGo }: EntriesProps) {
+interface PhoneEntriesProps extends EntriesProps {
+  /** A phone's keyboard is up, to which the line gives way. */
+  keyboardUp: boolean;
+}
+
+export function PhoneEntries({ entries, current, dots, onGo, keyboardUp }: PhoneEntriesProps) {
   // An icon is a component, which stays the same one as a dot comes or goes.
   const tabs = useMemo(
     () =>
@@ -85,7 +90,7 @@ export function PhoneEntries({ entries, current, dots, onGo }: EntriesProps) {
       tabs={tabs.map((tab, index) => ({ ...tab, dot: badgeAt(entries[index], dots)?.says }))}
       shown={current?.address ?? ''}
       onTab={go}
-      keyboardUp={false}
+      keyboardUp={keyboardUp}
       testId="shell.tabs"
     />
   );

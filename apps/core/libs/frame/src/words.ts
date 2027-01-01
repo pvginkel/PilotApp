@@ -12,12 +12,17 @@
  * What a frame wants of the shell's page holds while that frame is shown: the shell takes it away as the frame is
  * hidden and puts it back as it is shown again. A toast is no part of that, and a hidden frame can raise one. The shell
  * knows who is signed in, renews the sign-in, and has the theme and the size of the UI, which a frame sets on its own
- * page. And one press that writes is under way at a time in all of Pilot's page, the shell's own and every frame's.
+ * page. One press that writes is under way at a time in all of Pilot's page, the shell's own and every frame's.
+ *
+ * And the shell loads a page again: an app's alone, where the app asks for that, or all of Pilot's, for a newer version
+ * of its own. Either waits until it takes nothing from anybody. What is typed the shell sees by itself, and what a frame
+ * is saving the frame says. Whether a phone's keyboard is up is the shell's to say too, since the window that shrinks for
+ * one is the shell's.
  */
 
 /**
  * The version of all that is said here. A change that an older side would take wrongly has the next one, by which
- * the shell tells a frame that doesn't fit it.
+ * the shell tells a frame that doesn't fit it: such a one gets no answer, and the shell's page is loaded again.
  */
 export const VERSION = 1;
 
@@ -25,7 +30,8 @@ export const VERSION = 1;
 export type ShellWords = {
   /**
    * The first word of a frame, as its page starts: the version of what it says. The answer has all that it needs to
-   * draw. This word stays as it is in every version, since an old side has to be able to say it to a new one.
+   * draw, and never comes where that version isn't the shell's. This word stays as it is in every version, since an old
+   * side has to be able to say it to a new one.
    */
   connect: (version: number) => Welcome | Promise<Welcome>;
   /**
@@ -69,6 +75,16 @@ export type ShellWords = {
    */
   press: (underWay: boolean) => void;
   /**
+   * Whether a write is under way in the frame, one that no press made too, said as that changes: a reload that would take
+   * the frame waits for its end, and no press does.
+   */
+  saving: (underWay: boolean) => void;
+  /**
+   * The app wants its page loaded again, as for a new version of its own: the shell puts a new frame in its place, at the
+   * address where it is, once that takes nothing from the person.
+   */
+  reload: () => void;
+  /**
    * The shell's own page says that it stands in an app's frame, at this address, as after a link that no router
    * took. The shell around it goes to that address, and puts the app's page back in the frame.
    */
@@ -87,6 +103,8 @@ export type FrameWords = {
   look: (look: Look) => void;
   /** Whether a press that writes is under way elsewhere from now on, in the shell or in another frame: one in this frame does nothing then. */
   press: (elsewhere: boolean) => void;
+  /** Whether a phone's keyboard is up from now on, to which a tab line of the frame's own gives way. */
+  keyboard: (up: boolean) => void;
   /** Somebody pressed the shell's dimmed page, beside the frame's modal dialog, which does what it does at any such press. */
   pressedBeside: () => void;
   /**
@@ -117,6 +135,8 @@ export type Welcome = {
   stream: boolean;
   /** Whether a press that writes is under way elsewhere. */
   press: boolean;
+  /** Whether a phone's keyboard is up. */
+  keyboard: boolean;
 };
 
 /** Who is signed in, with all that Core says of a person to a page. Whoever gets as far as an app has a handle. */
@@ -216,7 +236,7 @@ export type Place = Entry & {
  *   until something is written there or the page is loaded at it.
  * - `moved`: by a move in Pilot.
  * - `returned`: by Back or forward.
- * - `reloaded`: the page was loaded again at it, as by F5.
+ * - `reloaded`: the page was loaded again at it, as by F5, or the app's alone for a new version of it.
  */
 export type Arrival = 'opened' | 'typed' | 'moved' | 'returned' | 'reloaded';
 

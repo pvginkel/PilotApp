@@ -4,11 +4,14 @@ import { createRoot } from 'react-dom/client';
 import { createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { connectToShell } from 'pilot-core-frame';
 import { sharePresses, startSize, startTheme } from 'pilot-ui';
+import { sayAnotherVersion } from './another-version';
 import './page.css';
 import { Page } from './page';
 import { wantsAt } from './wants';
 
 const name = window.location.pathname.split('/')[2];
+
+if (document.documentElement.dataset.answers === 'strangely') await sayAnotherVersion();
 
 const frame = await connectToShell({ address: `/${name}`, page: `/ui/${name}` }, ({ theme, size, presses, history }) => {
   startTheme(theme);

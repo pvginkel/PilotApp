@@ -204,6 +204,33 @@ test('An app says that a press of its own is under way, and hears of one elsewhe
   await vi.waitFor(() => expect(press.mock.calls).toEqual([[true], [false]]));
 });
 
+test('An app says that it is saving something and that it no longer is, and asks to be loaded again', async (context) => {
+  const said: unknown[] = [];
+  const { frame } = connected(context, { saving: (underWay) => void said.push(underWay), reload: () => void said.push('reload') });
+  const { saving, reload } = await frame;
+  saving(true);
+  saving(false);
+  reload();
+  await vi.waitFor(() => expect(said).toEqual([true, false, 'reload']));
+});
+
+test('A frame hears whether a phone’s keyboard is up, one that came up before the answer too', async (context) => {
+  const { frame, other } = connected(context, {
+    connect: async () => {
+      await (await other).keyboard(true);
+      return welcome();
+    },
+  });
+  const { keyboardUp } = await frame;
+  expect(keyboardUp.read()).toBe(true);
+
+  const heard: boolean[] = [];
+  keyboardUp.onChange(() => heard.push(keyboardUp.read()));
+  await (await other).keyboard(false);
+  await (await other).keyboard(true);
+  expect(heard).toEqual([false, true]);
+});
+
 test('A toast goes over with all that it has, and its name to take it away', async (context) => {
   const [toast, dropToast] = [vi.fn(), vi.fn()];
   const { frame } = connected(context, { toast, dropToast });

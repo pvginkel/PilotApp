@@ -202,6 +202,16 @@ for (const way of ['the worker', 'the page'] as const) {
   });
 }
 
+test('The worker’s address names its code, so that a tab never shares one with a tab of another build', { tag: ['@preview', '@build'] }, async ({ page, people, shell, apps }) => {
+  test.skip(!HAS_SHARED_WORKER, NEEDS_SHARED_WORKER);
+  await people.signIn();
+  await shell.open('/harbour');
+  await expect(apps.harbour.stream).toHaveText(STANDS);
+  const [address] = await sharedWorkers(page);
+  // The build's hash of the file, of which what it takes from elsewhere is a part.
+  expect(new URL(address).pathname).toMatch(/^\/assets\/stream-worker-[\w-]{8}\.js$/);
+});
+
 test.describe('Two tabs of a browser', () => {
   test.skip(!HAS_SHARED_WORKER, NEEDS_SHARED_WORKER);
 

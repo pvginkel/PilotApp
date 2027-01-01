@@ -10,9 +10,7 @@
 
 import { useEffect, type RefObject } from 'react';
 import { focusLost, useAnythingOpen } from 'pilot-ui';
-
-/** The app's frame that can be seen, by its looks (app-frame.tsx); none while the page's own screen shows. */
-const frameIn = (screen: HTMLElement) => screen.querySelector<HTMLIFrameElement>('.app-frame:not(.opening, .away)');
+import { shownFrame } from '@/lib/app-frames';
 
 /** `screen` holds the frames and the page's own screen, and `showing` says which of them shows, by a word of its own. */
 export function useFocusPlace(screen: RefObject<HTMLElement | null>, showing: string): void {
@@ -21,7 +19,7 @@ export function useFocusPlace(screen: RefObject<HTMLElement | null>, showing: st
     if (open) return undefined;
     let timer: ReturnType<typeof setTimeout>;
     const give = () => {
-      const frame = frameIn(screen.current!);
+      const frame = shownFrame();
       const { activeElement } = document;
       if (frame) {
         // Given a second time, a frame would take it from the field in it that has it.

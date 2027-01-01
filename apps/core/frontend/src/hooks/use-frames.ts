@@ -18,6 +18,8 @@ interface AppPage {
   askWay: (entry: string) => Promise<Way | undefined>;
   /** Tells it of a press on the page's own parts, beside its modal dialog. */
   pressBeside: () => void;
+  /** Whether it is saving something at this moment. */
+  isSaving: () => boolean;
 }
 
 export interface AppFrame {
@@ -33,6 +35,10 @@ export interface AppFrame {
   attempt: number;
   /** Whether its page has a call under way for so long that the connection counts as slow. */
   slow: boolean;
+  /** Whether its page has asked to be loaded again. */
+  reloadOwed: boolean;
+  /** The place at which it last was. */
+  reloadedAt?: Place;
 }
 
 export interface Frames {
@@ -47,12 +53,21 @@ export interface Frames {
   late: (app: ListedApp) => void;
   /** Its page says whether a call of its own is slow. */
   slow: (app: ListedApp, slow: boolean) => void;
+  /** It asks to be loaded again. */
+  oweReload: (app: ListedApp) => void;
   /** Puts a new frame in the place of an app's, which stands as it did unless `standing` says how. */
   again: (app: ListedApp, standing?: Standing) => void;
+  /** Does so for an app that asked for it, which is told of its place that it was loaded again there. */
+  reload: (app: ListedApp) => void;
+  /** Its page says things of another version, and gets no answer; `reloads` where that has the whole page loaded again. */
+  misfit: (app: ListedApp, reloads: boolean) => void;
 }
 
 /** What a page said goes with it. */
-const UNSAID = { page: undefined, wants: undefined, slow: false } satisfies Partial<AppFrame>;
+const UNSAID = { page: undefined, wants: undefined, slow: false, reloadOwed: false } satisfies Partial<AppFrame>;
+
+/** A frame in the place of this one, whose page is to open. */
+const another = ({ attempt }: AppFrame, standing: Standing) => ({ ...UNSAID, attempt: attempt + 1, standing }) satisfies Partial<AppFrame>;
 
 /** The frames, with that of the app at the page's address shown. */
 export function useFrames(): Frames {
@@ -61,7 +76,7 @@ export function useFrames(): Frames {
   const app = appAt(place.href);
   const shown = all.find((frame) => frame.app === app);
   if (app !== undefined && shown?.place !== place) {
-    setAll(shown ? all.map((frame) => (frame === shown ? { ...frame, place } : frame)) : [...all, { app, place, standing: 'opening', attempt: 1, slow: false }]);
+    setAll(shown ? all.map((frame) => (frame === shown ? { ...frame, place } : frame)) : [...all, { app, place, standing: 'opening', attempt: 1, slow: false, reloadOwed: false }]);
   }
   const change = (app: ListedApp, part: (frame: AppFrame) => Partial<AppFrame>) =>
     setAll((all) => all.map((frame) => (frame.app === app ? { ...frame, ...part(frame) } : frame)));
@@ -73,6 +88,10 @@ export function useFrames(): Frames {
     wants: (app, wants) => change(app, () => ({ standing: 'open', wants })),
     late: (app) => change(app, () => ({ standing: 'silent' })),
     slow: (app, slow) => change(app, () => ({ slow })),
-    again: (app, standing) => change(app, (frame) => ({ ...UNSAID, attempt: frame.attempt + 1, standing: standing ?? frame.standing })),
+    oweReload: (app) => change(app, () => ({ reloadOwed: true })),
+    again: (app, standing) => change(app, (frame) => another(frame, standing ?? frame.standing)),
+    reload: (app) => change(app, (frame) => ({ ...another(frame, 'opening'), reloadedAt: frame.place })),
+    // One that counts as silent already stays so, or its words would go and come at each attempt.
+    misfit: (app, reloads) => change(app, ({ standing }) => ({ ...UNSAID, standing: reloads && standing !== 'silent' ? 'opening' : 'silent' })),
   };
 }

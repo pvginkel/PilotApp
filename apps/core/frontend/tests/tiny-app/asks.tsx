@@ -1,7 +1,8 @@
 /**
  * What the tiny app has of the shell's page and what it puts there: who is signed in, the theme and the size, its title,
  * the navigation and the bar of a phone's home, a dialog under which the shell's page is dimmed, its toasts, a call that
- * waits for the shell to renew the sign-in, and presses that write, one at a time with those of all the other pages.
+ * waits for the shell to renew the sign-in, and presses that write, one at a time with those of all the other pages. It
+ * says what it is saving, by a press or by none.
  */
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -52,13 +53,19 @@ function Book({ frame: { send, timed } }: { frame: Pick<Frame, 'send' | 'timed'>
 }
 
 /** Loads crates, each a write that is under way until the crane sets it down, and counts them. */
-function Crane() {
+function Crane({ frame: { saving } }: { frame: Pick<Frame, 'saving'> }) {
   const press = usePress();
   const [crates, setCrates] = useState(0);
   const setDown = useRef(() => {});
   const lift = () => {
     setCrates((crates) => crates + 1);
-    return new Promise<void>((resolve) => (setDown.current = resolve));
+    saving(true);
+    return new Promise<void>((resolve) => {
+      setDown.current = () => {
+        saving(false);
+        resolve();
+      };
+    });
   };
   return (
     <>
@@ -107,7 +114,7 @@ export function Asks({ name, pathname, frame }: { name: string; pathname: string
         Lift
       </button>
       <Book frame={frame} />
-      <Crane />
+      <Crane frame={frame} />
       {asking && <CastOff frame={frame} onClose={close} />}
     </section>
   );

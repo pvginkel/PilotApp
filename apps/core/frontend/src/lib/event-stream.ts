@@ -1,6 +1,10 @@
 /**
  * This page's stream of Core's events, which its tabs share through a worker (src/workers/stream-worker.ts). A browser
  * without one for them, and the dev server, whose modules it can't take, have the stream in the page itself.
+ *
+ * The worker's version is its address, in which the build has a hash of its code. A browser knows a shared worker by that,
+ * and keeps an old one for as long as a tab of before is open: that tab goes on with it, and one of another build starts
+ * its own. So neither end ever hears the words of another version.
  */
 
 import { readWhoIsSignedIn } from '@/hooks/use-auth';

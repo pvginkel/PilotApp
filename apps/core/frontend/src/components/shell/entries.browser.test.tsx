@@ -90,7 +90,7 @@ test('on a phone each is its icon over its name in the tab line, the one that sh
   // 100 %, whichever step a window starts at.
   SIZE.keep(1);
   const onGo = vi.fn();
-  const screen = await render(<PhoneEntries entries={ENTRIES} current={SHIPS} dots={[]} onGo={onGo} />);
+  const screen = await render(<PhoneEntries entries={ENTRIES} current={SHIPS} dots={[]} onGo={onGo} keyboardUp={false} />);
   const [harbour, ships] = ['Harbour', 'Ships'].map((name) => screen.getByRole('tab', { name }));
   await expect.element(ships).toHaveAttribute('aria-selected', 'true');
   await expect.element(harbour).toHaveAttribute('aria-selected', 'false');
@@ -102,7 +102,7 @@ test('on a phone each is its icon over its name in the tab line, the one that sh
   await harbour.click();
   expect(onGo.mock.calls).toEqual([[HARBOUR]]);
 
-  await screen.rerender(<PhoneEntries entries={ENTRIES} current={undefined} dots={[]} onGo={onGo} />);
+  await screen.rerender(<PhoneEntries entries={ENTRIES} current={undefined} dots={[]} onGo={onGo} keyboardUp={false} />);
   for (const tab of [harbour, ships]) await expect.element(tab).toHaveAttribute('aria-selected', 'false');
 });
 
@@ -125,7 +125,7 @@ test('a dot stands on the corner of an entry’s icon while its badge is among t
 test('on a phone a tab has the dot by the same badge, and says it after its name', async () => {
   await page.viewport(390, 844);
   const entries = [SHIPS, LIGHTHOUSE];
-  const under = (...dots: string[]) => <PhoneEntries entries={entries} current={SHIPS} dots={dots} onGo={() => undefined} />;
+  const under = (...dots: string[]) => <PhoneEntries entries={entries} current={SHIPS} dots={dots} onGo={() => undefined} keyboardUp={false} />;
   const screen = await render(under('ships', 'lamp'));
   const tab = screen.getByRole('tab', { name: 'Lighthouse, a lamp out', exact: true });
   const icon = tab.css('.icon').element();

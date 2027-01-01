@@ -22,5 +22,6 @@ export const welcome = (over: Partial<Welcome> = {}): Welcome => ({
   look: { theme: 'light', size: null },
   stream: true,
   press: false,
+  keyboard: false,
   ...over,
 });
