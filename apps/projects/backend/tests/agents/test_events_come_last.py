@@ -24,7 +24,7 @@ from tests.support.environments import (
     reported_environment,
 )
 from tests.support.fake_controller import ControllerClient, ServedFakeController
-from tests.support.leases import waiting_lease
+from tests.support.leases import leased, waiting_lease
 from tests.support.supervisor import Supervise
 
 _WRITES = re.compile(r"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+([\w.\"]+)", re.I)
@@ -126,6 +126,21 @@ def _a_start_under_a_lease(container: ServiceContainer, _: Supervise) -> None:
     agents.bring_up_environment(given.environment.id, lease_id, afresh_for="1.0.0")
 
 
+def _a_create_for_a_holder(container: ServiceContainer, _: Supervise) -> None:
+    with scoped_session(container) as db:
+        lease_id = leased(db, None).id
+    agents = container.agents()
+    env_id = agents.create_for_holder(
+        lease_id, "example/Example", "shed"
+    ).environment.id
+    agents.wait_until_up(env_id)
+
+
+def _a_stop_for_a_holder(container: ServiceContainer, _: Supervise) -> None:
+    """Of one that Agents has none of yet."""
+    container.agents().stop_for_holder(ENV)
+
+
 @pytest.mark.parametrize(
     ("does", "there_is"),
     [
@@ -139,6 +154,8 @@ def _a_start_under_a_lease(container: ServiceContainer, _: Supervise) -> None:
         (_a_start_for_a_person, None),
         (_a_start_under_a_lease, "pooled"),
         (_a_start_under_a_lease, None),
+        (_a_create_for_a_holder, None),
+        (_a_stop_for_a_holder, None),
     ],
     ids=[
         "a-list",
@@ -151,6 +168,8 @@ def _a_start_under_a_lease(container: ServiceContainer, _: Supervise) -> None:
         "a-start-for-a-person",
         "a-take",
         "a-create",
+        "a-create-for-a-holder",
+        "a-stop-for-a-holder",
     ],
 )
 def test_nothing_is_saved_and_nothing_asked_behind_an_event(

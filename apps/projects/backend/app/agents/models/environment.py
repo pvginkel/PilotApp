@@ -40,6 +40,10 @@ class Environment(db.Model):  # type: ignore[name-defined]
         CheckConstraint(
             "delete_due_at IS NULL OR pooled", name="ck_environments_delete_due_at"
         ),
+        CheckConstraint(
+            "(closed_for_starts_at IS NULL) = (closed_for_starts_words IS NULL)",
+            name="ck_environments_closed_for_starts",
+        ),
         {"schema": "agents"},
     )
 
@@ -60,3 +64,10 @@ class Environment(db.Model):  # type: ignore[name-defined]
     started_for_person_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True)
     )
+    closed_for_starts_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    """Since when no start under a lease goes there, while the app that runs it works on
+    it; None while they may."""
+    closed_for_starts_words: Mapped[str | None] = mapped_column(Text)
+    """What that app has to say for it."""

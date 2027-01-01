@@ -8,8 +8,10 @@ lease's age nor a holder's silence takes one away.
 
 **Which environment a lease of the pool's has is Agents' own,** whatever a list says: the
 holder saves it behind Agents, so that a list can come in which doesn't have it yet. Only
-once that environment is being deleted or gone does Agents go by the list. For which try
-its tree was made afresh is Agents' own too, and goes with the environment.
+once that environment is being deleted or gone does Agents go by the list. So it is with one
+that was created under a lease (`LeaseActs.create`), for as long as the list has none for
+that. For which try its tree was made afresh is Agents' own too, and goes with the
+environment.
 
 **When an environment is to be stopped follows from the lists.** Its deadline is set as the
 last lease goes that keeps it running, and cleared as one comes.
@@ -87,13 +89,7 @@ def take_list(
 
     kept_running = _kept_running(db, locked)
     left_out = _write(db, holder, listed, leaving, locked)
-    keeps_running = _kept_running(db, locked)
-    for env_id, environment in locked.items():
-        if env_id in keeps_running:
-            environment.stop_due_at = None
-        elif env_id in kept_running or environment.stop_due_at is None:
-            arm(environment)
-    db.flush()
+    _set_deadlines(db, locked, kept_running, arm)
     return LeasesAnswer(
         taken=True, leases=_environments_of(db, holder), left_out=left_out
     )
@@ -122,6 +118,26 @@ def give(
     lease.fresh_for = fresh_for
     db.flush()
     return True
+
+
+def move_leases(
+    db: Session, env_id: str, to_env_id: str, arm: Callable[[Environment], None]
+) -> None:
+    """Have every lease on the environment, whoever holds it, on the other from here on,
+    `arm` as in `take_list`. A holder's next list says where its own are to be."""
+    locked = _lock(db, {env_id, to_env_id})
+    kept_running = _kept_running(db, locked)
+    for lease in db.scalars(
+        select(Lease)
+        .where(Lease.environment_id == env_id)
+        .order_by(Lease.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ):
+        lease.environment_id = to_env_id
+        lease.fresh_for = None
+    db.flush()
+    _set_deadlines(db, locked, kept_running, arm)
 
 
 def leases_on(db: Session, env_id: str) -> tuple[EnvironmentLease, ...]:
@@ -211,9 +227,10 @@ def _environment_of(
     lease: ListedLease, stands: dict[uuid.UUID, _Stands], leaving: Collection[str]
 ) -> str | None:
     """The environment that the lease is on once its list is taken, where the holder's
-    leases are as `stands` has them: one of the pool's keeps its own, unless that is of
-    those `leaving`."""
-    if lease.repo is not None and lease.id in stands:
+    leases are as `stands` has them: one of the pool's keeps its own, and so does one that
+    the list has none for, unless that is of those `leaving`."""
+    is_agents_to_say = lease.repo is not None or lease.environment_id is None
+    if is_agents_to_say and lease.id in stands:
         its_own = stands[lease.id].environment_id
         if its_own is not None and its_own not in leaving:
             return its_own
@@ -265,6 +282,24 @@ def _kept_running(db: Session, env_ids: Collection[str]) -> set[str | None]:
             )
         )
     )
+
+
+def _set_deadlines(
+    db: Session,
+    locked: dict[str, Environment],
+    kept_running: Collection[str | None],
+    arm: Callable[[Environment], None],
+) -> None:
+    """Clear the deadline of each environment that a lease keeps running now, and set that
+    of any other which one kept running before, or which has none. Those that were
+    `kept_running` are of those `locked`."""
+    keeps_running = _kept_running(db, locked)
+    for env_id, environment in locked.items():
+        if env_id in keeps_running:
+            environment.stop_due_at = None
+        elif env_id in kept_running or environment.stop_due_at is None:
+            arm(environment)
+    db.flush()
 
 
 def _environments_of(db: Session, holder: str) -> dict[uuid.UUID, str | None]:

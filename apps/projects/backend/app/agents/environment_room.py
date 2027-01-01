@@ -3,8 +3,8 @@ Pilot's, `409 admission-blocked`, one environment stopped and the bring-up
 made once more (design 6; F171.5, F143.5, F170.3; DB 649's second case).
 
 The bring-ups are the core's create, start and reset (`EnvironmentService`): a
-work item's, and the store's create at the switch. The environment stopped is,
-first, one of Pilot's pool idle under the claim, the one due soonest: one the
+start's under a lease, and those of what an app runs itself. The environment
+stopped is, first, one of Pilot's pool idle under the claim, the one due soonest: one the
 claim's stop may stop (`claim_stoppable`), that no lease waits for
 (`lease_rules.awaited`; F171.1), that KubeCoder does not
 exempt from the cap, whose stop would free no place on the node, running, and
@@ -13,7 +13,7 @@ kept for it: its take found none (`StartUse.creating_for`). Else it is one of
 the operator's that KubeCoder's timer pick would find available, by the
 controller's facts: managed by no client, running, in mode `normal`, no setup
 running, not exempt, no timer's run on it, and not held by Pilot (`pilot_holds`),
-as the store is by its lease; the one used longest
+as one that a lease keeps running is; the one used longest
 ago first, by its last use as the idle stop counts it, the later of KubeCoder's
 last use and Pilot's latest start of it for a person, of the two that are known
 (`last_use`), one with neither known before any. A window or an SSH session
@@ -32,8 +32,7 @@ once each stop a different one. The bring-up is made again once the one
 stopped reads `stopped`, its pod gone and its slot with it. Nothing to stop,
 a stop that comes to rest otherwise, or a second refusal leaves the refusal as
 it came, which a start or a reset raises in its use's words
-(`StartUse.refused`): a work item's failed start (F125), the store's update's
-error. Each
+(`StartUse.refused`): a start that failed (F125), or an app's act. Each
 stop is logged with the environment's last use, and recorded nowhere (649).
 """
 

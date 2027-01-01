@@ -3,9 +3,9 @@ managed create, the claim, the start, the settle, the stop, the reset and the
 restart, and the claim's deadline (design 2 §13.2, §13.3, §13.5; F88.1, F73.1; DB 233, 239).
 
 Pilot starts an environment knowing whether it started it, and stops only what
-it started, but the store at its update and, outside its claim, an idle one
-(`IdleStop`) or one stopped to make room at the node's cap (`EnvironmentRoom`;
-DB 649). A create, a start or a reset the node's cap refuses is made once more
+it started, but one that an app runs itself at that app's word (`LeaseActs`) and,
+outside its claim, an idle one (`IdleStop`) or one stopped to make room at the
+node's cap (`EnvironmentRoom`; DB 649). A create, a start or a reset the node's cap refuses is made once more
 after that room is made (F171.5). The claim is `server_started_at`, set when
 Pilot's create, or a start or a reset for the claim's use, scheduled the
 bring-up, and already as an environment is given to a lease that it is then
@@ -27,13 +27,12 @@ The core's create, start, reset and settle serve a use its caller brings
 (`StartUse`): the core brings the environment up, makes room at the node's
 cap by the use's rule and settles it; whether a bring-up it scheduled takes
 the claim, and what its failure says, is the use's. A start under a lease and
-the store's update bring the claim's (`ClaimedStart`), whose settled start checks
-the claim; a start for a person brings its own, which takes none
+an act of an app's on what it runs itself bring the claim's (`ClaimedStart`),
+whose settled start checks the claim; a start for a person brings its own, which takes none
 (`PersonStart`; DB 683).
 
-Nothing that is not Pilot's own is reset by Pilot's own work but the store
-`STORE_ENVIRONMENT_ID` names while the record names none, which the store's
-update stops and resets (F144.3; DB 239). A person's press of the Environments
+Nothing that is not Pilot's own is reset by Pilot's own work but what an app
+runs itself, which that app has stopped and reset (F144.3; DB 239). A person's press of the Environments
 popup's Reset resets any environment, through the acts' own call
 (`EnvironmentActs`; F143.1 as changed, F177.7).
 """
@@ -248,7 +247,7 @@ class EnvironmentService:
 
     def reset(self, env_id: str, use: StartUse) -> ControllerEnvironment:
         """Bring the environment up in a tree made anew for `use`, for a start
-        on a new conversation (§13.5) or the store's update (`StoreUpdater`),
+        on a new conversation (§13.5) or for the app that runs it (`LeaseActs`),
         and wait until it settles. KubeCoder resets a
         `stopped` environment only, and its stop takes no `wait`: one not
         `stopped` is stopped first, `error` among them, and its settled
@@ -322,8 +321,8 @@ class EnvironmentService:
         `wait=settled`, since without it the answer is the old pod's
         snapshot, the claim checked against the pod it settles on as `settle`
         checks it. The room made at the node's cap is not asked: KubeCoder
-        admits the restart of an environment exempt from the cap, as the
-        store, the one Pilot restarts, is.
+        admits the restart of an environment exempt from the cap, as one that
+        an app runs itself is.
 
         Returns:
             The environment as the wait left it, `running` on its new pod
@@ -389,11 +388,11 @@ class EnvironmentService:
 
 
 class ClaimedStart(StartUse):
-    """The use of Pilot's own work, a Session's start and the store's update:
-    a bring-up its call scheduled is Pilot's, its claim taken before its wait,
-    the claim checked against the pod the wait found (D12; DB 233); its room
-    passes over nothing but what every room does; its failure is the start's
-    (F125)."""
+    """The use of Pilot's own work, a start under a lease and an app's act on
+    what it runs itself (`LeaseActs`): a bring-up its call scheduled is Pilot's,
+    its claim taken before its wait, the claim checked against the pod the wait
+    found (D12; DB 233); its room passes over nothing but what every room does;
+    its failure is the start's (F125)."""
 
     def __init__(
         self,

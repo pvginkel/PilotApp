@@ -162,6 +162,14 @@ class EnvironmentStartFailed(ExternalServiceException):
         super().__init__(f"start environment {env_id}", cause)
 
 
+class EnvironmentClosed(EnvironmentStartFailed):
+    """The environment is closed for starts under a lease, in the words of the app that
+    closed it."""
+
+    def __init__(self, env_id: str, words: str) -> None:
+        super().__init__(env_id, words, words=words)
+
+
 class LeaseUnknown(ExternalServiceException):
     """Agents has no such lease, or none on that environment: no list has had it yet, or
     a later one left it out."""

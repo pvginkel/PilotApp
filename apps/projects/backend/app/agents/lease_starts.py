@@ -18,6 +18,9 @@ for that,** also where nothing of Pilot's has run there yet. So the shutdown tim
 as soon as its lease no longer keeps it running, whatever became of the start.
 
 An environment that a lease is on by name is never renamed or reset.
+
+One that is closed for starts (`LeaseActs.close`) is brought up under no lease, and the start
+is refused in the words that it was closed with.
 """
 
 import uuid
@@ -25,7 +28,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import select
 
-from app.agents.environment_answers import LEAVING, LeaseUnknown
+from app.agents.environment_answers import LEAVING, EnvironmentClosed, LeaseUnknown
 from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import (
     ClaimedStart,
@@ -109,6 +112,7 @@ class LeaseStarts:
 
         Raises:
             LeaseUnknown: Agents has no such lease there
+            EnvironmentClosed: It is closed for starts
             EnvironmentStartFailed: The controller refused the start or the reset, or the
                 environment came to rest otherwise than running
             ControllerProblem: The controller refused a call otherwise
@@ -121,6 +125,13 @@ class LeaseStarts:
                 lease = db.get(Lease, lease_id, populate_existing=True)
                 if lease is None or lease.environment_id != env_id:
                     raise LeaseUnknown(lease_id)
+                closed = db.scalar(
+                    select(Environment.closed_for_starts_words).where(
+                        Environment.id == env_id
+                    )
+                )
+                if closed is not None:
+                    raise EnvironmentClosed(env_id, closed)
                 # One by name is never made afresh.
                 is_owed = lease.repo is not None and afresh_for not in (
                     None,
