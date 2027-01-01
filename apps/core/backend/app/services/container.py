@@ -147,7 +147,7 @@ class ServiceContainer(containers.DeclarativeContainer):
 
     # The suites' own, behind the endpoints that testing mode alone has
     testing_service = providers.Singleton(TestingService)
-    fake_keycloak = providers.Singleton(
+    fake_keycloak = providers.ThreadSafeSingleton(
         FakeKeycloak,
         issuer=config.provided.oidc_issuer_url,
         audience=config.provided.oidc_audience,
