@@ -7,17 +7,21 @@
  */
 
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { cssPx, hasSize, SizeObserver } from 'pilot-ui';
+import { cssPx, hasSize } from 'pilot-ui';
 import { heldWidth } from '@/hooks/use-drag-line';
 import { useBrowserState } from '@/lib/browser-state';
 
 export const LIST_LEAST = 240;
 
-/** The page's root has its width in the page's pixels, so an observer of it hears of another window and of another size of the UI. */
+/** Hears of another window, and of another size of the UI, which is on the page's root (pilot-ui's zoom.ts) and fires no `resize`. */
 function subscribe(listener: () => void): () => void {
-  const sized = new SizeObserver(listener);
-  sized.observe(document.documentElement);
-  return () => sized.disconnect();
+  const sized = new MutationObserver(listener);
+  sized.observe(document.documentElement, { attributeFilter: ['style'] });
+  window.addEventListener('resize', listener);
+  return () => {
+    sized.disconnect();
+    window.removeEventListener('resize', listener);
+  };
 }
 
 let most = 0;
