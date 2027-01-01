@@ -167,10 +167,11 @@ class EnvironmentLayer(HeldLayer):
 
     def _asked_for(self, session_id: uuid.UUID, turn_id: int) -> GivenEnvironment:
         with scoped_session(self._container) as db:
-            session = db.get_one(AgentSession, session_id)
-            lease_id = _own_lease(db, session_id)
-            if not _sends(db, session, turn_id) or lease_id is None:
+            if not _sends(db, db.get_one(AgentSession, session_id), turn_id):
                 raise _MovedOn
+            lease_id = _own_lease(db, session_id)
+            # It had its list for as long as it is that start (`_leased`).
+            assert lease_id is not None
             afresh_for = _try(db, session_id)
         return self._container.agents().give_environment(
             lease_id, afresh_for=afresh_for
