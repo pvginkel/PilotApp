@@ -1,6 +1,6 @@
 /**
  * Chat's tab in the top bar off a phone (F175.1, F175.2, F175.4), against chats made through Chat's
- * own routes, their replies played on the fake: a press shows Chat as one new entry, where `#chat/`
+ * own routes, their replies played on the fake: a press shows Chat as one new entry, where `/projects/chat`
  * enters, and Back shows the screen before; with a key held, or with the middle button, the
  * browser opens its address as a link, the page staying as it is. Its dot, whose look and place are
  * screen-nav.browser.test.tsx's, stands while any chat holds a reply the person has not seen:
@@ -54,7 +54,7 @@ async function watchDot(page: Page): Promise<() => Promise<boolean>> {
 }
 
 test.describe("Chat's tab", () => {
-  test('a press shows Chat as one new entry, where `#chat/` enters, and Back shows the screen before; a press with a key held or the middle button opens its address as a link', { tag: ['@core', '@flow'] }, async ({
+  test('a press shows Chat as one new entry, where `/projects/chat` enters, and Back shows the screen before; a press with a key held or the middle button opens its address as a link', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -70,7 +70,7 @@ test.describe("Chat's tab", () => {
 
     await shell.chatTab.click();
     await expect(chatScreen.root).toBeVisible();
-    await expect(page).toHaveURL(`${projectAddress(project)}#chat/new`);
+    await expect(page).toHaveURL('/projects/chat/new');
     expect(await historyLength(page)).toBe(entries + 1);
     await expect(shell.chatTab).toHaveAttribute('aria-current', 'page');
     await expect(shell.projectsTab).not.toHaveAttribute('aria-current');
@@ -90,7 +90,7 @@ test.describe("Chat's tab", () => {
       const opened = page.context().waitForEvent('page');
       await shell.chatTab.click(press);
       const other = await opened;
-      await expect(other).toHaveURL(new RegExp(`^[^#]*${projectAddress(project)}#chat/`));
+      await expect(other).toHaveURL('/projects/chat/new');
       await other.close();
       await expect(page).toHaveURL(projectAddress(project));
       expect(await historyLength(page)).toBe(entries + 1);

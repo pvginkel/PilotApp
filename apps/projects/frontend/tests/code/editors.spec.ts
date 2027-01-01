@@ -135,7 +135,7 @@ test.describe('An editor for someone not signed in', () => {
       await page.evaluate(() => document.body.append(Object.assign(document.createElement('iframe'), { src: '/code/example-environment' })));
       await page.frameLocator('iframe').getByRole('link', { name: 'Open Pilot' }).click();
       // The home goes on to the first project there is, one of the worker's earlier specs'.
-      await expect(page).toHaveURL((url) => url.origin === frontend.url && /^\/(projects\/.+)?$/.test(url.pathname));
+      await expect(page).toHaveURL((url) => url.origin === frontend.url && /^\/projects\/.+$/.test(url.pathname));
       await expect(page.locator('iframe')).toHaveCount(0);
       await expect(shell.topBar).toBeVisible();
     } finally {

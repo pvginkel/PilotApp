@@ -13,9 +13,9 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
-import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 
 /** The tally loaded on two projects of the person's, and the chip that keeps them. */
 async function tally(people: People, projects: Projects, collection: Collection) {
@@ -23,7 +23,7 @@ async function tally(people: People, projects: Projects, collection: Collection)
   const recipeBox = await projects.make({ name: makeUnique('Recipes'), members: [me.handle!] });
   const bikeLog = await projects.make({ name: makeUnique('Bikes'), members: [me.handle!] });
   await collection.loadScenario('tally', { 'recipe-box': recipeBox, 'bike-log': bikeLog });
-  return { recipeBox, chip: `c=project:${[recipeBox, bikeLog].sort().join(',')}` };
+  return { chip: `c=project:${[recipeBox, bikeLog].sort().join(',')}` };
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
@@ -34,9 +34,6 @@ async function openPanel(dashboard: DashboardPage, name: string): Promise<void> 
   await dashboard.measure(name).menu.click();
 }
 
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
-
 test.describe('A filter on a measure', () => {
   test('on a ratio, by Filter… in its heading’s panel, joins the chips, a new entry, the By’s rows that pass kept; its words open it to change it, to mark and to remove it', { tag: ['@core', '@wire'] }, async ({
     page,
@@ -46,8 +43,8 @@ test.describe('A filter on a measure', () => {
     shell,
     dashboard,
   }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=r:per_call&${chip}&col=none`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&m=r:per_call&${chip}&col=none`));
     await expect(dashboard.labels).toHaveText([/^Bikes/, /^Recipes/]);
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18', '$0.39']);
 

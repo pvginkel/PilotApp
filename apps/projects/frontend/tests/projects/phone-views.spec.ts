@@ -224,7 +224,7 @@ test.describe('Views on a phone', () => {
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(timeline.root).toBeVisible();
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
   });
 
   test('a view’s address reached cold at the project’s id gives way to the project’s own, still a view over the Timeline over the home, so that Back lands there and then on the home', { tag: '@flow' }, async ({
@@ -250,7 +250,7 @@ test.describe('Views on a phone', () => {
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(timeline.root).toBeVisible();
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
   });
 
   test('a document’s view stands at its item’s link, which Back and Forward find it at; a reload of it lands on the Timeline tab at the item, flashed, the home under it', { tag: '@flow' }, async ({
@@ -288,7 +288,7 @@ test.describe('Views on a phone', () => {
     await expect(timeline.item(trip).root).toHaveClass(/\bflash\b/);
     await expect(overlay.root).toHaveCount(0);
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
   });
 
@@ -323,7 +323,7 @@ test.describe('Views on a phone', () => {
     await page.goBack();
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
   });
 
   test('Discuss in a view over a view takes every view off and shows the Chat tab, the quote in its composer; Back from it shows the Timeline', { tag: '@flow' }, async ({

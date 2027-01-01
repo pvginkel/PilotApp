@@ -16,9 +16,9 @@ import type { Collection } from '../support/collection';
 import { dragLine } from '../support/drag-line';
 import { makeUnique } from '../support/helpers';
 import { PageFetches } from '../support/network';
-import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 type Calls = components['schemas']['CallsResponseSchema.ac264a0'];
@@ -45,7 +45,7 @@ async function loaded({ page, backendUrl, people, projects, collection, shell, d
   const calls = ((await response.json()) as Calls).calls.map((call) => String(call.call));
   const view = `t=all&by=call&m=cost.sum&m=ctx.max&c=project:${[...ids].sort().join(',')}&col=none`;
   const open = async (state: string) => {
-    await shell.open(`${projectAddress(ids[0])}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await expect(dashboard.rows).not.toHaveCount(0);
     await dashboard.settled();
     await expect(dashboard.reader.conversation.and(page.locator('[aria-busy="true"]'))).toHaveCount(0);
@@ -55,9 +55,6 @@ async function loaded({ page, backendUrl, people, projects, collection, shell, d
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 /** Whether a place that stood at `stood` still does: to the pixel, a line's height being half of one. */
 const stands = (now: number, stood: number) => expect(Math.abs(now - stood)).toBeLessThanOrEqual(1);

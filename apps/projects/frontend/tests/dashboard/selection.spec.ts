@@ -10,15 +10,14 @@
  * projects of the spec's own.
  */
 
-import type { Page } from '@playwright/test';
 import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
 import { PageFetches } from '../support/network';
-import { dashboardAddress } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 
 /** The tally loaded on two projects of the person's: the first's id and name, the chip that keeps them, and the id of the scenario's first conversation. */
 async function tally(people: People, projects: Projects, collection: Collection) {
@@ -29,9 +28,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
   const [{ id }] = await collection.loadScenario('tally', { 'recipe-box': project, 'bike-log': beside });
   return { project, name, chip: `c=project:${[project, beside].sort().join(',')}`, conversation: id };
 }
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 const ADDRESS = '/api/projects/ui/dashboard/address';
 const ROWS = '/api/projects/ui/dashboard/rows';
@@ -44,7 +40,7 @@ const readsOf = (conversation: string) => ['calls', 'reading', 'reading/texts'].
 const pathOf = (read: string) => read.split(' ')[0];
 
 test('A selection asks the drawer’s own reads alone, over rows, a table, a series in order and one over time: its list for a row selected and its grain picked, the conversation once for one opened, a call selected and another', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
-  const { project, chip, conversation } = await tally(people, projects, collection);
+  const { chip, conversation } = await tally(people, projects, collection);
   const drawer = [
     '&d=items&sel=~',
     '&d=items&sel=~&ig=conversation',
@@ -53,7 +49,7 @@ test('A selection asks the drawer’s own reads alone, over rows, a table, a ser
     `&d=items&sel=~&it=conversation,${conversation}&call=2`,
   ];
   const fetches = new PageFetches(page);
-  await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=pturn&m=cost.sum&${chip}&col=model`)}`);
+  await shell.open(dashboardAddress(`t=all&by=pturn&m=cost.sum&${chip}&col=model`));
   const [calls, ...texts] = readsOf(conversation);
   // A table's list is the rows', and the conversation's calls are held from one opening to the next, its texts asked at each.
   for (const [presentation, lists, opened] of [
@@ -91,10 +87,10 @@ test('A selection asks the drawer’s own reads alone, over rows, a table, a ser
 
 test.describe('A change of the view', () => {
   test('to a table and back draws the rows it holds, asking none again; a color and a sort ask the rows, and no count', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { project, chip } = await tally(people, projects, collection);
+    const { chip } = await tally(people, projects, collection);
     const state = `t=all&by=call&m=cost.sum&m=calls.count&${chip}&col=none`;
     const fetches = new PageFetches(page);
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await dashboard.settled();
     await fetches.landed();
     const reads = dashboard.dashboardReads();
@@ -131,7 +127,7 @@ test.describe('A change of the view', () => {
     const rows = `t=all&by=project&m=cost.sum&${chip}&c=!source:standalone&col=none`;
     const overTime = rows.replace('&m=', '&p=time,day&m=');
     const drilled = rows.replace('by=project', 'by=pturn').replace(`&${chip}`, `&dr=project:${project}@project&${chip}`);
-    await shell.open(`${projectAddress(project)}${dashboardAddress(`${rows}${reader}`)}`);
+    await shell.open(dashboardAddress(`${rows}${reader}`));
     await expect(dashboard.rows).toHaveCount(2);
 
     /** The view at `from` with the reader on a call, then `move`, whose view is drawn at `to` with neither the item nor the call. */

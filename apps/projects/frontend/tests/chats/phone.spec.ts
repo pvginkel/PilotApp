@@ -51,7 +51,7 @@ test.describe("The home's tab line", () => {
     await expect(shell.homeProjectsTab).toHaveAttribute('aria-selected', 'true');
     const line = await box(shell.homeTabs);
     await shell.homeChatTab.click();
-    await expect(page).toHaveURL(/\/#chat\/$/);
+    await expect(page).toHaveURL('/projects/chat');
     await expect(chatScreen.list.root).toBeVisible();
     // The line stands on both where it stood.
     await expect(shell.homeChatTab).toHaveAttribute('aria-selected', 'true');
@@ -60,7 +60,7 @@ test.describe("The home's tab line", () => {
     expect(await historyLength(page)).toBe(length + 1);
 
     await shell.homeProjectsTab.click();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
     await expect(chatScreen.root).toBeHidden();
     await page.goForward();
@@ -82,7 +82,7 @@ test.describe("Chat's list on a phone", () => {
     const length = await historyLength(page);
 
     await chatScreen.list.row(chat.id).click();
-    await expect(page).toHaveURL(new RegExp(`#chat/${chat.id}$`));
+    await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await expect(chatScreen.chat.replies.last()).toContainText('The blue one.');
     expect(await box(chatScreen.conversation)).toEqual(await box(chatScreen.root));
     await expect(chatScreen.list.root).toBeHidden();
@@ -127,7 +127,7 @@ test.describe("Chat's list on a phone", () => {
 
     // A chat's view, Back taking it off.
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`#chat/${ids[6]!}$`));
+    await expect(page).toHaveURL(`/projects/chat/${ids[6]!}`);
     await expect(list.root).toBeHidden();
     await page.goBack();
     await kept();
@@ -158,11 +158,11 @@ test.describe("Chat's history on a phone", () => {
   test('a Chat address opened cold lies on the home, Back from it the home and Back there leaving the app', { tag: '@flow' }, async ({ people, chatScreen, shell, page }) => {
     await people.signIn();
     await page.goto(OUTSIDE);
-    await page.goto('/#chat/');
+    await page.goto('/projects/chat');
     await expect(chatScreen.list.root).toBeVisible();
 
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(OUTSIDE);
@@ -173,11 +173,11 @@ test.describe("Chat's history on a phone", () => {
     const { chat, session } = await standaloneChats.pilot(makeUnique('Which tent?'));
     await reply(controller, chats.store, session, 'The green one.');
     await page.goto(OUTSIDE);
-    await page.goto(`/#chat/${chat.id}`);
+    await page.goto(`/projects/chat/${chat.id}`);
     await expect(chatScreen.title).toHaveText(chat.title);
 
     await chatScreen.back.click();
-    await expect(page).toHaveURL(/\/#chat\/$/);
+    await expect(page).toHaveURL('/projects/chat');
     await expect(chatScreen.list.root).toBeVisible();
     await page.goBack();
     await expect(shell.home).toBeVisible();

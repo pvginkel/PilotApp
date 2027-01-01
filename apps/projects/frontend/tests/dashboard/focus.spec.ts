@@ -18,9 +18,9 @@ import type { Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { makeUnique } from '../support/helpers';
 import { holdAnswers } from '../support/network';
-import { dashboardAddress } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 
 type Rows = components['schemas']['RowsResponseSchema.b67cf98'];
 
@@ -43,9 +43,6 @@ async function answered(page: Page, backendUrl: string, state: string): Promise<
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
-
 const SPICES = '#2 Sort the spices';
 const CHAT = 'Project chat';
 const RIDES = '#2 Tidy the ride notes';
@@ -62,7 +59,7 @@ test.describe('A row’s ring', () => {
   }) => {
     const { recipes, names, chip } = await tally(people, projects, collection);
     const state = `t=all&by=psession&m=calls.count&m=r:per_call&${chip}&col=source&rel=1&mk=model&dw=band:off&roll=5,5&lit=work`;
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await dashboard.settled();
     const spices = String((await answered(page, backendUrl, state)).find((row) => row.label === SPICES)!.key);
     const row = dashboard.row(SPICES);
@@ -103,7 +100,7 @@ test.describe('A row’s ring', () => {
     const { recipes, chip } = await tally(people, projects, collection);
     const rest = `m=cost.sum&dr=project:${recipes}@project&${chip}&col=none`;
     const bySession = `t=all&by=psession&${rest}`;
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(bySession)}`);
+    await shell.open(dashboardAddress(bySession));
     await dashboard.settled();
     const chat = String((await answered(page, backendUrl, bySession))[1].key);
     await expect(dashboard.labels).toHaveText([SPICES, CHAT]);
@@ -148,11 +145,11 @@ test.describe('A row’s ring', () => {
   });
 
   test('where the entry’s By refuses every column the tab shows, opens on the entry’s own', { tag: '@wire' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-    const { recipes, chip } = await tally(people, projects, collection);
+    const { chip } = await tally(people, projects, collection);
     const errand = String((await answered(page, backendUrl, `t=all&by=errand&m=cost.sum&${chip}&col=none`)).find((row) => row.label!.startsWith('Sort the spices'))!.key);
     // No chip of a project keeps a unit of work by itself.
     const state = (measures: string) => `t=all&by=errand&${measures}&c=errand:${errand}&col=none`;
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(state('m=units.count'))}`);
+    await shell.open(dashboardAddress(state('m=units.count')));
     await dashboard.settled();
     const row = dashboard.rows;
     await row.hover();
@@ -182,9 +179,9 @@ test.describe('A row’s ring', () => {
     dashboard,
     dashboardBounds,
   }) => {
-    const { recipes, chip } = await tally(people, projects, collection);
+    const { chip } = await tally(people, projects, collection);
     const state = `t=all&by=psession&m=cost.sum&${chip}&col=none`;
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await dashboard.settled();
     await dashboardBounds.set({ timeout_seconds: NONE_LEFT });
     const row = dashboard.row(SPICES);

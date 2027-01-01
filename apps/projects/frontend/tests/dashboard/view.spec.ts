@@ -14,7 +14,7 @@ import { test, expect } from '../support/fixtures';
 import { TALLY } from '../support/collection';
 import { makeUnique } from '../support/helpers';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import type { Collection } from '../support/collection';
 import type { People } from '../support/people';
 import { setDesktopViewport } from '../support/screen';
@@ -25,7 +25,7 @@ async function tally(people: People, projects: Projects, collection: Collection)
   const recipeBox = await projects.make({ name: makeUnique('Recipes'), members: [me.handle!] });
   const bikeLog = await projects.make({ name: makeUnique('Bikes'), members: [me.handle!] });
   await collection.loadScenario('tally', { 'recipe-box': recipeBox, 'bike-log': bikeLog });
-  return { recipeBox, bikeLog, chip: `c=project:${[recipeBox, bikeLog].sort().join(',')}` };
+  return { bikeLog, chip: `c=project:${[recipeBox, bikeLog].sort().join(',')}` };
 }
 
 test.describe('A view', () => {
@@ -36,8 +36,8 @@ test.describe('A view', () => {
     shell,
     dashboard,
   }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&m=turns.count&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&m=turns.count&${chip}`));
 
     await expect(dashboard.rows).toHaveCount(2);
     await expect(dashboard.all).toContainText('All · 2');
@@ -57,11 +57,11 @@ test.describe('A view', () => {
   });
 
   test('opened at a state whose chip value holds an escaped & and %, reads the value whole, as the address writes it', { tag: '@wire' }, async ({ people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
+    const { chip } = await tally(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}&c=effort:x%26y%25z`;
     const reads = dashboard.addressReads();
 
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
 
     await expect(dashboard.chipWords(dashboard.chips.last())).toHaveText('Effort: x&y%z');
     await expect(dashboard.banner).toHaveCount(0);
@@ -70,8 +70,8 @@ test.describe('A view', () => {
 
   test('keeps its card’s scroll through Projects and back, nothing read again', { tag: '@flow' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, { width: 1280, height: 500 });
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
     await dashboard.main.evaluate((main) => (main.scrollTop = 150));
     const left = await dashboard.scrollTop();

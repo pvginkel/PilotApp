@@ -15,9 +15,9 @@ import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
-import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 type Series = components['schemas']['SeriesResponseSchema.7edbcdf'];
@@ -28,7 +28,7 @@ async function tally(people: People, projects: Projects, collection: Collection)
   const ids: string[] = [];
   for (const name of ['Recipes', 'Bikes']) ids.push(await projects.make({ name: makeUnique(name), members: [me.handle!] }));
   await collection.loadScenario('tally', { 'recipe-box': ids[0], 'bike-log': ids[1] });
-  return { project: ids[0], chip: `c=project:${[...ids].sort().join(',')}` };
+  return { chip: `c=project:${[...ids].sort().join(',')}` };
 }
 
 async function answered(page: Page, backendUrl: string, state: string): Promise<Series> {
@@ -38,9 +38,6 @@ async function answered(page: Page, backendUrl: string, state: string): Promise<
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 /** The spot of a series' `count` points' point `index`, 10 px over the axis, on no item's dot. */
 async function spotOf(dashboard: DashboardPage, index: number, count: number) {
@@ -57,10 +54,10 @@ test('a week sets the time to itself by the day, a day by the hour, an hour is k
   shell,
   dashboard,
 }) => {
-  const { project, chip } = await tally(people, projects, collection);
+  const { chip } = await tally(people, projects, collection);
   const rest = `m=calls.count&${chip}`;
   const state = `t=all&by=project&p=time,qweek&${rest}&col=none`;
-  await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+  await shell.open(dashboardAddress(state));
   await dashboard.settled();
   await expect(dashboard.seriesCaption).toHaveText('Quota week');
   // The running week, the tally's, which the catalogue numbers.
@@ -111,9 +108,9 @@ test('a point in order drills into its value as its row does, and an item’s do
   dashboard,
 }) => {
   await setDesktopViewport(page, { width: 1280, height: 900 });
-  const { project, chip } = await tally(people, projects, collection);
+  const { chip } = await tally(people, projects, collection);
   const state = `t=all&by=psession&p=order&m=cost.sum&${chip}&col=none`;
-  await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+  await shell.open(dashboardAddress(state));
   await dashboard.settled();
   await expect(dashboard.seriesPanels).toHaveCount(1);
   const { points } = await answered(page, backendUrl, state);

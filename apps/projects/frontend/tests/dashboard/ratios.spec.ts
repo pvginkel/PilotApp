@@ -14,9 +14,9 @@ import type { Page, Request } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
-import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 
 /** The tally loaded on two projects of the person's, and the chip that keeps them. */
 async function tally(people: People, projects: Projects, collection: Collection) {
@@ -36,9 +36,6 @@ async function openPanel(dashboard: DashboardPage, name: string): Promise<void> 
   await dashboard.measure(name).menu.click();
 }
 
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
-
 const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
 
 const isWrite = (method: string) => (request: Request) => request.method() === method && new URL(request.url()).pathname.startsWith('/api/projects/ui/dashboard/custom-ratios');
@@ -53,7 +50,7 @@ test.describe('A custom ratio', () => {
     dashboard,
   }) => {
     const { recipeBox, recipes, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`)}`);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`));
     await expect(dashboard.allValues).toHaveText(['$2.29']);
     const entries = await historyLength(page);
 
@@ -98,11 +95,11 @@ test.describe('A custom ratio', () => {
     shell,
     dashboard,
   }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
+    const { chip } = await tally(people, projects, collection);
     const note = 'What a billed call costs';
     const spend = await customRatios.make({ name: makeUnique('Spend a call'), numerator: 'cost.sum', denominator: 'calls.count', format: 'usd', note });
     const other = await customRatios.make({ name: makeUnique('Spend a turn'), numerator: 'cost.sum', denominator: 'turns.count', format: 'usd' });
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=r:${spend.key}&m=r:per_call&${chip}&col=none`)}`);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&m=r:${spend.key}&m=r:per_call&${chip}&col=none`));
     await expect(dashboard.measureHeadings).toHaveText(['Cost', spend.name, 'Cost per call']);
     await expect(dashboard.allValues).toHaveText(['$2.29', '$0.14', '$0.14']);
 
@@ -141,12 +138,12 @@ test.describe('A custom ratio', () => {
   });
 
   test('of a person’s, removed after the dialog’s question, leaves every open tab, now and as it opened', { tag: '@cache' }, async ({ page, people, projects, collection, customRatios, shell, dashboard }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
+    const { chip } = await tally(people, projects, collection);
     const spend = await customRatios.make({ name: makeUnique('Spend a call'), numerator: 'cost.sum', denominator: 'calls.count', format: 'usd' });
     const ratio = `r:${spend.key}`;
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=${ratio}&${chip}&col=none&o=desc,${encodeURIComponent(ratio)}&z=1,2`)}`);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&m=${ratio}&${chip}&col=none&o=desc,${encodeURIComponent(ratio)}&z=1,2`));
     await expect(dashboard.measureHeadings).toHaveText(['Cost', spend.name]);
-    await dashboard.follow(`#dash/t=all&by=project&m=${ratio}&${chip}&c=@rows,gt,0.1,${ratio}&col=none&z=1,2`);
+    await dashboard.follow(`#t=all&by=project&m=${ratio}&${chip}&c=@rows,gt,0.1,${ratio}&col=none&z=1,2`);
     await expect(dashboard.lineTabs).toHaveCount(2);
     await expect(dashboard.measureHeadings).toHaveText([spend.name]);
     await expect(dashboard.labels).toHaveText([/^Bikes/]);

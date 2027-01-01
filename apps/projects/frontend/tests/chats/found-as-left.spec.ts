@@ -56,7 +56,7 @@ test.describe('Chat out of sight', () => {
     await expect(shell.app).toBeVisible();
 
     await shell.chatTab.click();
-    await expect(page).toHaveURL(new RegExp(`#chat/${ids[0]!}$`));
+    await expect(page).toHaveURL(`/projects/chat/${ids[0]!}`);
     await expect(chatScreen.root).toBeVisible();
     await expect(chatScreen.root).toHaveAttribute('data-marked', 'yes');
     await expect(list.find).toHaveValue(token);
@@ -71,7 +71,7 @@ test.describe('Chat out of sight', () => {
     await shell.projectsTab.click();
     await expect(chatScreen.root).toBeHidden();
     await shell.chatTab.click();
-    await expect(page).toHaveURL(/#chat\/new$/);
+    await expect(page).toHaveURL('/projects/chat/new');
     await expect(chatScreen.linePilot).toBeVisible();
     await chatScreen.chat.expectWords('Pack the stove.');
     await list.envs.click();

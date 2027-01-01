@@ -97,13 +97,13 @@ test.describe('An item’s address on a phone', () => {
     }
 
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(link);
     await expect(item.root).toBeVisible();
     await shell.homeButton.tap();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
   });
 
@@ -204,7 +204,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(timeline.item(decision).root).toHaveClass(/\bflash\b/);
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(OUTSIDE);
@@ -243,7 +243,7 @@ test.describe('An item’s address on a phone', () => {
     await expect(timeline.item(rotating).root).toHaveClass(/\bflash\b/);
     await expect(timeline.item(rotating).root).toBeInViewport();
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await page.goBack();
     await expect(page).toHaveURL(OUTSIDE);
   });

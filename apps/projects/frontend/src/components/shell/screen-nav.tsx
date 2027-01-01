@@ -40,7 +40,7 @@ export function ScreenTabs({ screens, dot }: { screens: Screens; dot: boolean })
       {TABS.map(({ screen, label, Icon }) => (
         <a
           key={screen}
-          href={screens.href[screen]}
+          href={router.history.createHref(screens.href[screen])}
           className={screen === screens.shown ? 'active' : undefined}
           aria-current={screen === screens.shown ? 'page' : undefined}
           title={label}

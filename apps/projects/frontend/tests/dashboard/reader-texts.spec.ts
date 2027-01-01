@@ -20,7 +20,7 @@ import { waitForSseEvent } from '../support/helpers/test-events';
 import { holdAnswers, PageFetches } from '../support/network';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 type Calls = components['schemas']['CallsResponseSchema.ac264a0'];
@@ -43,10 +43,10 @@ async function tally(people: People, projects: Projects, collection: Collection)
 const view = (project: string) => `t=all&by=project&m=cost.sum&c=project:${project}&col=none&d=items`;
 
 /** The address of `project`'s items at `grain`, listed. */
-const listed = (project: string, grain: string) => `${projectAddress(project)}${dashboardAddress(`${view(project)}&ig=${grain}`)}`;
+const listed = (project: string, grain: string) => dashboardAddress(`${view(project)}&ig=${grain}`);
 
 /** The address of `conversation` read there, at `more`, the list behind it the project's alone. */
-const at = (project: string, conversation: { id: string }, more = '') => `${projectAddress(project)}${dashboardAddress(`${view(project)}&it=conversation,${conversation.id}${more}`)}`;
+const at = (project: string, conversation: { id: string }, more = '') => dashboardAddress(`${view(project)}&it=conversation,${conversation.id}${more}`);
 
 /** The invented words every text of a scenario's opens with, and some more of them. */
 const WORDS = 'Stir the pot and taste the broth';

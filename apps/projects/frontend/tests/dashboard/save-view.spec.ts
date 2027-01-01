@@ -12,7 +12,7 @@ import { test, expect } from '../support/fixtures';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 
 const SCRATCH = 't=qw&by=project&m=cost.sum&col=none';
 const BY_MODEL = 't=qw&by=model&m=cost.sum&col=none';
@@ -37,15 +37,15 @@ test.describe('Save view and Reset', () => {
     shell,
     dashboard,
   }) => {
-    const project = await aProject(people, projects);
+    await aProject(people, projects);
     const link = 'm=cost.sum&by=project&t=qw';
-    await shell.open(`${projectAddress(project)}${dashboardAddress(link, 'link')}`);
+    await shell.open(dashboardAddress(link, 'link'));
     await expect(dashboard.byHeading).toHaveText('Project');
 
     await dashboard.go(dashboardAddress(SCRATCH, 'link'));
 
     // The link's normal form, read as it opened, is the state's own: nothing more is asked.
-    await expect(page).toHaveURL(`${projectAddress(project)}#dash/link/${SCRATCH}`);
+    await expect(page).toHaveURL(dashboardAddress(SCRATCH, 'link'));
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 500)));
     await expect(dashboard.reset).toBeDisabled();
     await dashboard.go(dashboardAddress(BY_MODEL, 'link'));
@@ -61,9 +61,9 @@ test.describe('Save view and Reset', () => {
     dashboard,
     savedViews,
   }) => {
-    const project = await aProject(people, projects);
+    await aProject(people, projects);
     const name = makeUnique('Kept');
-    await shell.open(`${projectAddress(project)}${dashboardAddress(LOOKING, 'look')}`);
+    await shell.open(dashboardAddress(LOOKING, 'look'));
     await expect(dashboard.byHeading).toHaveText('Project');
     // The tab's close, the time, Reset, Save view, copy-plus.
     await expect(dashboard.toolbar.getByRole('button')).toHaveText(['', 'All time', 'Reset', 'Save view', '']);
@@ -91,7 +91,7 @@ test.describe('Save view and Reset', () => {
     await expect(dashboard.reset).toBeEnabled();
     await dashboard.reset.click();
     await expect(dashboard.byHeading).toHaveText('Project');
-    await expect(page).toHaveURL(`${projectAddress(project)}#dash/look/${saved.address.slice('#dash/'.length)}`);
+    await expect(page).toHaveURL(dashboardAddress(saved.address.slice('#dash/'.length), 'look'));
     await expect(dashboard.reset).toBeDisabled();
     expect(await historyLength(page)).toBe(entries + 2);
 
@@ -109,7 +109,7 @@ test.describe('Save view and Reset', () => {
     dashboard,
     savedViews,
   }) => {
-    const project = await aProject(people, projects);
+    await aProject(people, projects);
     const name = makeUnique('Taken');
     await savedViews.save(name, BY_MODEL);
     // Every spec of a worker shares its record: a saved view under the system view's name is this spec's alone.
@@ -118,7 +118,7 @@ test.describe('Save view and Reset', () => {
     };
     await forget();
     try {
-      await shell.open(`${projectAddress(project)}${dashboardAddress(SCRATCH)}`);
+      await shell.open(dashboardAddress(SCRATCH));
       await expect(dashboard.byHeading).toHaveText('Project');
       await dashboard.saveView.click();
       await dashboard.saveName.fill(name);
@@ -148,9 +148,9 @@ test.describe('Save view and Reset', () => {
   });
 
   test('fails a save into the banner alone, with no toast, the pane staying open', { tag: '@wire' }, async ({ page, people, projects, shell, dashboard }) => {
-    const project = await aProject(people, projects);
+    await aProject(people, projects);
     await expectConsoleError(page, /400/);
-    await shell.open(`${projectAddress(project)}${dashboardAddress('t=qw&by=projekt&m=cost.sum&col=none')}`);
+    await shell.open(dashboardAddress('t=qw&by=projekt&m=cost.sum&col=none'));
     await expect(dashboard.bannerText).toContainText('"projekt" is no dimension');
     await dashboard.closeBanner.click();
     await expect(dashboard.banner).toHaveCount(0);

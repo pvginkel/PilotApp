@@ -19,9 +19,9 @@ import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
 import { holdAnswers, PageFetches } from '../support/network';
-import { dashboardAddress } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 type Series = components['schemas']['SeriesResponseSchema.7edbcdf'];
@@ -32,13 +32,10 @@ async function tally(people: People, projects: Projects, collection: Collection)
   const ids: string[] = [];
   for (const name of ['Recipes', 'Bikes']) ids.push(await projects.make({ name: makeUnique(name), members: [me.handle!] }));
   const [spices, jars, chat, rides] = await collection.loadScenario('tally', { 'recipe-box': ids[0], 'bike-log': ids[1] });
-  return { handle: me.handle!, project: ids[0], chip: `c=project:${[...ids].sort().join(',')}`, spices, jars, chat, rides };
+  return { handle: me.handle!, chip: `c=project:${[...ids].sort().join(',')}`, spices, jars, chat, rides };
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 /** What the address says after `state`, which it opens on. */
 function after(page: Page, state: string): string {
@@ -70,11 +67,11 @@ test.describe('A conversation', () => {
     dashboard,
   }) => {
     await setDesktopViewport(page, { width: 1600, height: 420 });
-    const { project, chip, spices } = await tally(people, projects, collection);
+    const { chip, spices } = await tally(people, projects, collection);
     // The view holds one of its calls alone, the reader them all.
     const state = `${listing(chip).replace('&col', '&c=miss_cause:compaction&col')}&ig=conversation`;
     const fetches = new PageFetches(page);
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await dashboard.settled();
     await expect(dashboard.drawerNames).toHaveText([SPICES]);
     await expect(dashboard.transcriptSign(dashboard.drawerItem(SPICES))).toBeVisible();
@@ -128,10 +125,10 @@ test.describe('A conversation', () => {
   });
 
   test('is read at a call from its row by Call, asking nothing else, the items of that row behind it; a row of any other By drills', { tag: '@flow' }, async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { project, chip, rides } = await tally(people, projects, collection);
+    const { chip, rides } = await tally(people, projects, collection);
     const state = `t=all&by=call&m=cost.sum&${chip}&col=none`;
     const fetches = new PageFetches(page);
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await dashboard.settled();
     await expect(dashboard.rows).toHaveCount(16);
     await fetches.landed();
@@ -162,9 +159,9 @@ test.describe('A conversation', () => {
   });
 
   test('of a sub-agent’s names the one that started it, a press on which reads that one at the call that did; that call’s line of the agent leads back, where the agent that started it sent the first message', { tag: '@flow' }, async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { project, chip, spices, jars } = await tally(people, projects, collection);
+    const { chip, spices, jars } = await tally(people, projects, collection);
     // Opened by a link.
-    await shell.open(`${projectAddress(project)}${dashboardAddress(`${listing(chip)}&it=conversation,${jars.id}`)}`);
+    await shell.open(dashboardAddress(`${listing(chip)}&it=conversation,${jars.id}`));
     const { reader } = dashboard;
     await expect(reader.title).toHaveText(JARS);
     await expect(reader.startedBy).toHaveText(`Started by ${SPICES}`);
@@ -203,11 +200,11 @@ test('A Call’s dot in a series reads the call’s conversation at it, asked si
   dashboardBounds,
 }) => {
   await setDesktopViewport(page, { width: 1280, height: 900 });
-  const { project, chip } = await tally(people, projects, collection);
+  const { chip } = await tally(people, projects, collection);
   // The events of a call: two of the tally's hold two each.
   const state = `t=all&by=project&p=time,qweek&m=events.mean.call&${chip}&col=none`;
   const fetches = new PageFetches(page);
-  await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+  await shell.open(dashboardAddress(state));
   await dashboard.settled();
   await expect(dashboard.seriesPanels).toHaveCount(1);
   const response = await page.request.get(`${backendUrl}/api/projects/ui/dashboard/series`, { params: { state } });
@@ -295,8 +292,8 @@ test.describe('The rail', () => {
   test('and the conversation come back where they were read after another tab and a reload, a call selected; the walk’s event reads both again in place', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
     // Too low for its calls.
     await setDesktopViewport(page, { width: 1600, height: 300 });
-    const { project, chip, spices, handle } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(project)}${dashboardAddress(`${listing(chip)}&it=conversation,${spices.id}`)}`);
+    const { chip, spices, handle } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`${listing(chip)}&it=conversation,${spices.id}`));
     const { reader } = dashboard;
     await expect(reader.bars).toHaveCount(7);
     await expect(reader.title).toHaveText(SPICES);
@@ -340,10 +337,10 @@ test.describe('The rail', () => {
 
 test.describe('A conversation that cannot be read whole', () => {
   test('says that its transcript is gone, or why the collector refused it, its name, its rail and its bars standing', { tag: '@wire' }, async ({ people, projects, collection, shell, dashboard }) => {
-    const { project, chip, spices, jars, chat } = await tally(people, projects, collection);
+    const { chip, spices, jars, chat } = await tally(people, projects, collection);
     await collection.gone(jars);
     const { reader } = dashboard;
-    await shell.open(`${projectAddress(project)}${dashboardAddress(`${listing(chip)}&it=conversation,${jars.id}`)}`);
+    await shell.open(dashboardAddress(`${listing(chip)}&it=conversation,${jars.id}`));
     await expect(reader.unread).toHaveText(/^The transcript is gone from the collector’s home/);
     await expect(reader.title).toHaveText(JARS);
     await expect(reader.startedBy).toHaveText(`Started by ${SPICES}`);
@@ -371,8 +368,8 @@ test.describe('A conversation that cannot be read whole', () => {
   });
 
   test('stands in the banner with its Retry where its calls are refused, the drawer saying so', { tag: '@wire' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
-    const { project, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(project)}${dashboardAddress(listing(chip))}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(listing(chip)));
     await expect(dashboard.drawerNames).toHaveCount(4);
     await dashboard.settled();
     await expectConsoleError(page, /409/);

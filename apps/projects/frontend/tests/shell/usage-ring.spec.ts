@@ -49,7 +49,7 @@ test.describe('The usage ring', () => {
     await controller.usage({ seven_day: 0.74, five_hour: 0.1 });
     await shell.open('/profile');
     await deploymentSse.ensureConnected();
-    const other = await openAnother(page, '/#dash');
+    const other = await openAnother(page, '/projects/dashboard');
     for (const each of [usage, other]) {
       await expect(each.ring).toHaveAccessibleName(named(74));
       expect(await each.notchAt()).toBe(90);

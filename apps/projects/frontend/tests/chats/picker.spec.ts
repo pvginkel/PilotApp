@@ -38,14 +38,14 @@ test.describe("A new chat's page on a phone", () => {
     await chatScreen.chat.expectWords('Where do we camp?');
 
     await chatScreen.back.click();
-    await expect(page).toHaveURL(/#chat\/$/);
+    await expect(page).toHaveURL('/projects/chat');
     await expect(chatScreen.list.root).toBeVisible();
     await expect(chatScreen.conversation).toHaveCount(0);
     // Esc is the same way back.
     await page.goForward();
     await expect(chatScreen.title).toHaveText('New chat');
     await page.keyboard.press('Escape');
-    await expect(page).toHaveURL(/#chat\/$/);
+    await expect(page).toHaveURL('/projects/chat');
     await expect(chatScreen.conversation).toHaveCount(0);
     await page.goBack();
     await expect(page.getByTestId('home')).toBeVisible();
@@ -73,7 +73,7 @@ test.describe("A new chat's page on a phone", () => {
     await expect(modal.root).toHaveCount(0);
     await expect(chatScreen.picker.root).toHaveCount(0);
     await expect(chatScreen.title).toHaveText('New chat');
-    await expect(page).toHaveURL(/#chat\/new$/);
+    await expect(page).toHaveURL('/projects/chat/new');
 
     // Back from the new chat is the list, and from the list the home.
     await page.goBack();
@@ -90,8 +90,8 @@ test.describe("A new chat's page on a phone", () => {
     await expect(chatScreen.modal.root).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect(chatScreen.modal.root).toHaveCount(0);
-    // Its view's entry taken off, `#chat/` off a phone a new chat, beside the list.
-    await expect(page).toHaveURL(/#chat\/new$/);
+    // Its view's entry taken off, `/projects/chat` off a phone a new chat, beside the list.
+    await expect(page).toHaveURL('/projects/chat/new');
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(chatScreen.title).toBeVisible();
     await expect(chatScreen.list.root).toBeVisible();

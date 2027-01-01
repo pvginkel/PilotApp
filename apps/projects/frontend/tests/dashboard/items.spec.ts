@@ -20,9 +20,9 @@ import { dragLine } from '../support/drag-line';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
 import { PageFetches } from '../support/network';
-import { dashboardAddress } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 /** The tally loaded on two projects of the person's: the first's id and all their names, the first with the work item and the chat, the second with the job; the chip that keeps them; and a second load of it on two more, which the chip names too. */
@@ -37,9 +37,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -64,7 +61,7 @@ test.describe('The items’ drawer', () => {
     const { recipes, names, chip } = await tally(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}&col=none`;
     const fetches = new PageFetches(page);
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await dashboard.settled();
     await fetches.landed();
     const [entries, reads, wide] = [await historyLength(page), dashboard.dashboardReads(), await box(dashboard.rowsChart)];
@@ -131,7 +128,7 @@ test.describe('The list', () => {
     const state = `t=all&by=project&m=cost.sum&${chip}&col=none&d=items`;
     await setDesktopViewport(page, { width: 1280, height: 420 });
     const fetches = new PageFetches(page);
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await dashboard.settled();
     await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT, RIDES]);
     await fetches.landed();
@@ -174,10 +171,10 @@ test.describe('The list', () => {
   });
 
   test('is sorted by a heading, asking nothing, for the page alone: held over another tab, gone after a reload', { tag: '@persist' }, async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipes, chip } = await tally(people, projects, collection);
+    const { chip } = await tally(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}&col=none&d=items`;
     const fetches = new PageFetches(page);
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await dashboard.settled();
     await expect(dashboard.drawerNames).toHaveText([SPICES, JARS, CHAT, RIDES]);
     await fetches.landed();
@@ -196,8 +193,8 @@ test.describe('The list', () => {
   });
 
   test('that is refused stands in the banner with its Retry, the view drawn and the drawer saying so', { tag: '@wire' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
-    const { recipes, names, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`)}`);
+    const { names, chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`));
     await dashboard.settled();
     await expectConsoleError(page, /409/);
     await dashboardBounds.set({ timeout_seconds: NONE_LEFT });
@@ -222,9 +219,9 @@ test.describe('The list', () => {
     deploymentSse,
   }) => {
     await setDesktopViewport(page, { width: 1280, height: 420 });
-    const { recipes, names, chip, more } = await tally(people, projects, collection);
+    const { names, chip, more } = await tally(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}&col=none&d=items&ig=call`;
-    await shell.open(`${projectAddress(recipes)}${dashboardAddress(state, 'items')}`);
+    await shell.open(dashboardAddress(state, 'items'));
     await deploymentSse.ensureConnected();
     await expect(dashboard.drawerItems).toHaveCount(16);
     await dashboard.drawerList.evaluate((list) => list.scrollTo(300, 180));

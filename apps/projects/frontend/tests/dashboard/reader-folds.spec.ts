@@ -18,7 +18,7 @@ import { expectConsoleError, makeUnique } from '../support/helpers';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { DashboardReader } from '../support/page-objects/dashboard-reader';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 /** The tally loaded on two projects of the person's: its conversations, and the address of one read there. */
@@ -27,7 +27,7 @@ async function tally(people: People, projects: Projects, collection: Collection)
   const make = (name: string) => projects.make({ name: makeUnique(name), members: [me.handle!] });
   const [recipes, bikes] = [await make('Recipes'), await make('Bikes')];
   const [, , chat, rides] = await collection.loadScenario('tally', { 'recipe-box': recipes, 'bike-log': bikes });
-  const at = ({ id }: { id: string }) => `${projectAddress(bikes)}${dashboardAddress(`t=all&by=project&m=cost.sum&c=project:${bikes}&col=none&d=items&it=conversation,${id}`)}`;
+  const at = ({ id }: { id: string }) => dashboardAddress(`t=all&by=project&m=cost.sum&c=project:${bikes}&col=none&d=items&it=conversation,${id}`);
   return { chat, rides, at };
 }
 

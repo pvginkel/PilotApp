@@ -12,7 +12,6 @@ import type { Page } from '@playwright/test';
 import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
-import { projectAddress } from '../support/projects';
 
 // Invented lines in `claude`'s shapes (backend/tests/fixtures/raw/), each naming its conversation.
 const CONVERSATION = '4c1f7a92-8e3d-4b56-a0d9-2f6e8b1c7a35';
@@ -61,7 +60,7 @@ test.describe('The Projects screen behind the dashboard', () => {
 
     // Back to the dashboard by the browser, which leaves the menu open behind it.
     await page.goBack();
-    await expect(page).toHaveURL(`${projectAddress(project)}#dash`);
+    await expect(page).toHaveURL('/projects/dashboard');
     await expect(dashboard.screen).toBeVisible();
     await expect(projectHead.menu).toBeHidden();
     await expect(projectHead.menu).toHaveCount(1);

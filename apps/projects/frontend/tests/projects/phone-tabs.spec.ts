@@ -132,7 +132,7 @@ test.describe('The tabs at the bottom on a phone', () => {
     await expect(timeline.root).toBeVisible();
     await expect(page).toHaveURL(projectAddress(id));
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(projectAddress(id));
@@ -144,19 +144,19 @@ test.describe('The tabs at the bottom on a phone', () => {
     await phoneTabs.tab('timeline').tap();
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await page.goForward();
     await expect(page).toHaveURL(projectAddress(id));
 
     await phoneTabs.tab('chat').tap();
     await shell.homeButton.tap();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
     await projectList.tabName(otherName).tap();
     await expect(page).toHaveURL(projectAddress(other));
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
   });
 

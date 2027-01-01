@@ -8,7 +8,7 @@
  */
 
 import type { Permalink, Thing } from '@/hooks/use-permalink';
-import { screenOf } from '@/lib/screens';
+import { screenInBar, screenOf } from '@/lib/screens';
 
 /** A link written in text: up to a space, a bracket or a quote. */
 const LINK_IN_TEXT = /https?:\/\/[^\s<>()[\]"'`]+/g;
@@ -35,7 +35,8 @@ export const trimLink = (link: string) => link.replace(SENTENCE_STOP, '');
 /**
  * Whether `href` is a link of this stage's to a project or a thing of one, its path one the page can
  * read: a link of Pilot's own. A path whose escapes do not decode names nothing and goes nowhere in
- * the page, so it is any other link.
+ * the page, so it is any other link, and so is one to Chat or the dashboard, which are under
+ * `/projects/` too and are no project.
  */
 export function isOwn(href: string): boolean {
   let url: URL;
@@ -44,7 +45,7 @@ export function isOwn(href: string): boolean {
   } catch {
     return false;
   }
-  return url.origin === window.location.origin && /^\/projects\/[^/]+/.test(url.pathname) && decodes(url.pathname);
+  return url.origin === window.location.origin && /^\/projects\/[^/]+/.test(url.pathname) && screenInBar(url.pathname) === 'projects' && decodes(url.pathname);
 }
 
 function decodes(path: string): boolean {

@@ -18,7 +18,7 @@ import { waitForSseEvent } from '../support/helpers/test-events';
 import { holdAnswers } from '../support/network';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 /** Four projects of the person's under one chip, the tally loaded on the first two: `more()` loads it on the other two, beside it. */
@@ -28,7 +28,6 @@ async function fourProjects(people: People, projects: Projects, collection: Coll
   for (const name of ['Recipes', 'Bikes', 'Pantry', 'Rides']) ids.push(await projects.make({ name: makeUnique(name), members: [me.handle!] }));
   await collection.loadScenario('tally', { 'recipe-box': ids[0], 'bike-log': ids[1] });
   return {
-    first: ids[0],
     chip: `c=project:${ids.join(',')}`,
     more: async () => {
       await collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] });
@@ -52,8 +51,8 @@ test.describe('The dashboard kept current', () => {
     deploymentSse,
   }) => {
     await setDesktopViewport(page, { width: 1280, height: 500 });
-    const { first, chip, more } = await fourProjects(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&m=turns.count&${chip}`)}`);
+    const { chip, more } = await fourProjects(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&m=turns.count&${chip}`));
     await deploymentSse.ensureConnected();
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
     await expect(dashboard.refused).toHaveText('Call refuses Pilot turns: turns is a figure of Pilot turns, which have no call.');
@@ -89,9 +88,9 @@ test.describe('The dashboard kept current', () => {
     dashboard,
     deploymentSse,
   }) => {
-    const { first, chip, more } = await fourProjects(people, projects, collection);
+    const { chip, more } = await fourProjects(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}`;
-    await shell.open(`${projectAddress(first)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await deploymentSse.ensureConnected();
     await expect(dashboard.rows).toHaveCount(2);
     await shell.projectsTab.click();
@@ -110,8 +109,8 @@ test.describe('The dashboard kept current', () => {
   });
 
   test('lets a read under way as a walk ends land, and reads again after it', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
-    const { first, chip, more } = await fourProjects(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    const { chip, more } = await fourProjects(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await deploymentSse.ensureConnected();
     await expect(dashboard.rows).toHaveCount(2);
     const log: string[] = [];
@@ -150,11 +149,11 @@ test.describe('The dashboard kept current', () => {
     dashboardBounds,
     device,
   }) => {
-    const { first } = await fourProjects(people, projects, collection);
+    await fourProjects(people, projects, collection);
     await expectConsoleError(page, /409/);
     await dashboardBounds.set({ timeout_seconds: NONE_LEFT });
     const reads = dashboard.rowsReads();
-    await shell.open(`${projectAddress(first)}${dashboardAddress('t=all&by=project&m=cost.sum')}`);
+    await shell.open(dashboardAddress('t=all&by=project&m=cost.sum'));
     await expect(dashboard.bannerText).toContainText("its read ran past the engine's timeout");
     expect(reads()).toHaveLength(1);
 
@@ -171,10 +170,10 @@ test.describe('The dashboard kept current', () => {
   });
 
   test('asks the rows of the state without its look-only parts, so that a change of look asks nothing', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { first, chip } = await fourProjects(people, projects, collection);
+    const { chip } = await fourProjects(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}`;
     const reads = dashboard.rowsReads();
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`${state}&rel=1`)}`);
+    await shell.open(dashboardAddress(`${state}&rel=1`));
     await expect(dashboard.all).toContainText('(absolute)');
     expect(reads()).toHaveLength(1);
     expect(reads()[0]).not.toContain('rel=');
@@ -187,12 +186,12 @@ test.describe('The dashboard kept current', () => {
   });
 
   test('opened cold at a link reads the link’s state through the server’s normal form first', { tag: '@wire' }, async ({ people, projects, collection, shell, dashboard }) => {
-    const { first, chip } = await fourProjects(people, projects, collection);
+    const { chip } = await fourProjects(people, projects, collection);
     const addressReads = dashboard.addressReads();
     const reads = dashboard.rowsReads();
 
     // A figure written without its aggregate, which the catalogue gives it.
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost&${chip}`)}`);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost&${chip}`));
 
     await expect(dashboard.allValues).toHaveText(['$2.29']);
     // Under the dev server's StrictMode a first read is cancelled as its mount is undone, and sent again.
@@ -202,9 +201,9 @@ test.describe('The dashboard kept current', () => {
   });
 
   test('cancels a read a change of state supersedes, the view drawn from what it had', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { first, chip } = await fourProjects(people, projects, collection);
+    const { chip } = await fourProjects(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}`;
-    await shell.open(`${projectAddress(first)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await expect(dashboard.rows).toHaveCount(2);
     const land = await holdAnswers(page, ROWS, '*by%3Dcall*');
     const superseded = page.waitForRequest((request) => isRequestTo(ROWS)(request) && request.url().includes('by%3Dcall'));

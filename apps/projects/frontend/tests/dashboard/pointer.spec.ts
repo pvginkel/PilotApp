@@ -17,7 +17,7 @@ import { makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 type Series = components['schemas']['SeriesResponseSchema.7edbcdf'];
@@ -29,7 +29,7 @@ async function load(people: People, projects: Projects, collection: Collection, 
   for (const name of ['Recipes', 'Bikes', 'Pantry', 'Rides']) ids.push(await projects.make({ name: makeUnique(name), members: [me.handle!] }));
   await collection.loadScenario(scenario, { 'recipe-box': ids[0], 'bike-log': ids[1] });
   const chipOf = (kept: string[]) => `c=project:${[...kept].sort().join(',')}`;
-  return { project: ids[0], chip: chipOf(ids.slice(0, 2)), four: chipOf(ids), more: () => collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] }) };
+  return { chip: chipOf(ids.slice(0, 2)), four: chipOf(ids), more: () => collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] }) };
 }
 
 async function answered(page: Page, backendUrl: string, state: string): Promise<Series> {
@@ -64,9 +64,9 @@ const TALL = { width: 1280, height: 1100 };
 test.describe('Over a series', () => {
   test('the crosshair stands at the point under the pointer, and the panel beside it has the point’s figures and its events, and what a click there does; a move renders and asks nothing', { tag: ['@core', '@wire'] }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, TALL);
-    const { project, chip } = await load(people, projects, collection, 'weeks');
+    const { chip } = await load(people, projects, collection, 'weeks');
     const state = `t=all&by=project&p=time,day&m=r:overhead&m=cost.median.pturn&${chip}&col=source&dw=dots:all`;
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await dashboard.settled();
     await expect(dashboard.seriesPanels).toHaveCount(2);
     const { points } = await answered(page, backendUrl, state);
@@ -94,8 +94,8 @@ test.describe('Over a series', () => {
   });
 
   test('says the new figures under a pointer that stands still as the walk’s event reads the series again', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
-    const { project, four, more } = await load(people, projects, collection, 'tally');
-    await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,qweek&m=calls.count&${four}&col=none`)}`);
+    const { four, more } = await load(people, projects, collection, 'tally');
+    await shell.open(dashboardAddress(`t=all&by=project&p=time,qweek&m=calls.count&${four}&col=none`));
     await dashboard.settled();
     await deploymentSse.ensureConnected();
     await expect(dashboard.seriesPanels).toHaveCount(1);

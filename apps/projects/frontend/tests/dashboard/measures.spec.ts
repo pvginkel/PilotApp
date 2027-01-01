@@ -15,9 +15,9 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
-import { dashboardAddress } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 
 /** The tally loaded on two projects of the person's, and the chip that keeps them. */
 async function tally(people: People, projects: Projects, collection: Collection) {
@@ -26,13 +26,10 @@ async function tally(people: People, projects: Projects, collection: Collection)
   const recipeBox = await projects.make({ name: recipes, members: [me.handle!] });
   const bikeLog = await projects.make({ name: makeUnique('Bikes'), members: [me.handle!] });
   await collection.loadScenario('tally', { 'recipe-box': recipeBox, 'bike-log': bikeLog });
-  return { recipeBox, recipes, chip: `c=project:${[recipeBox, bikeLog].sort().join(',')}` };
+  return { recipes, chip: `c=project:${[recipeBox, bikeLog].sort().join(',')}` };
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 /** The middle of what `locator` holds, in the page. */
 async function middle(locator: Locator): Promise<{ x: number; y: number }> {
@@ -59,8 +56,8 @@ test.describe('A measure’s heading', () => {
     shell,
     dashboard,
   }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=cost.median.conversation&m=calls.count&${chip}&col=none`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&m=cost.median.conversation&m=calls.count&${chip}&col=none`));
 
     // The rows' answer labels the first two alike, "Cost".
     await expect(dashboard.measureHeadings).toHaveText(['Cost', 'Cost per conversation (median)', 'Calls']);
@@ -119,8 +116,8 @@ test.describe('A By’s sort within a tab', () => {
     shell,
     dashboard,
   }) => {
-    const { recipeBox, recipes, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&${chip}&col=none&o=asc,calls.count`)}`);
+    const { recipes, chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&m=calls.count&${chip}&col=none&o=asc,calls.count`));
     await expect(dashboard.labels.first()).toHaveText(/^Bikes/);
 
     await dashboard.row(recipes).click();

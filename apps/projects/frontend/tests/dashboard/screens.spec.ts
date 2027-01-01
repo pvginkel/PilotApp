@@ -2,9 +2,9 @@
  * The screens (F160.1 to F160.4, F175.1, D347): Projects, Chat and Dashboard, tabs in the top bar,
  * whose look is `src/components/shell/screen-nav-look.browser.test.tsx`'s; Projects and the
  * Dashboard here, Chat's own in `tests/chats/tab.spec.ts`. The screen out of sight hidden in the same box, out of the flow and inert, never rebuilt;
- * the dashboard drawn when an address first names it, its module read then; its address the app's
- * with `#dash` after it, the project behind kept matched and read, through the bare address and
- * through sign-in too; entering it a new entry of the browser's history.
+ * the dashboard drawn when an address first names it, its module read then; its address its own, the
+ * project behind kept matched and read, and sign-in comes back to it; entering it a new entry of the
+ * browser's history. The address that it had once is addresses.spec.ts's in tests/shell/.
  */
 
 import type { Locator, Page } from '@playwright/test';
@@ -12,13 +12,14 @@ import type { UiStateTestEvent } from '@/lib/test/test-events';
 import { apiPath } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { makeUnique, waitTestEvent } from '../support/helpers';
+import { dashboardAddress } from '../support/page-objects/dashboard-page';
 import { projectAddress, type Projects } from '../support/projects';
 
 const WORDS = Array.from({ length: 160 }, (_, index) => `word${index}`).join(' ');
 /** A document long enough to be a card on the timeline. */
 const card = (title: string) => `---\ntitle: ${title}\n---\n\n${WORDS}\n`;
 /** A dashboard address of a tab and its view's state, as a link names one. */
-const VIEW = '#dash/t1/t=qw&by=project&m=cost.sum&col=none';
+const VIEW = dashboardAddress('t=qw&by=project&m=cost.sum&col=none');
 
 /** A project of the person's whose timeline holds more than its screen shows. */
 async function longProject(projects: Projects, handle: string): Promise<string> {
@@ -50,12 +51,12 @@ const box = (locator: Locator) => locator.evaluate((element) => element.getBound
 test.describe('The screens’ tabs', () => {
   test('are not there at the handle step, where a dashboard address shows the handle step', { tag: '@flow' }, async ({ page, people, shell, handleStep, dashboard }) => {
     await people.firstSignIn();
-    await shell.open('/#dash');
+    await shell.open('/projects/dashboard');
 
     await expect(handleStep.root).toBeVisible();
     await expect(shell.screens).toHaveCount(0);
     await expect(dashboard.screen).toHaveCount(0);
-    await expect(page).toHaveURL(/#dash$/);
+    await expect(page).toHaveURL('/projects/dashboard');
   });
 });
 
@@ -82,7 +83,7 @@ test.describe('The dashboard beside the Projects screen', () => {
     expect(moduleReads()).toBe(0);
 
     await shell.dashboardTab.click();
-    await expect(page).toHaveURL(`${projectAddress(project)}#dash`);
+    await expect(page).toHaveURL('/projects/dashboard');
     expect(await historyLength(page)).toBe(entries + 1);
     await expect(dashboard.screen).toBeVisible();
     await expect(dashboard.screen).not.toHaveAttribute('inert');
@@ -142,12 +143,12 @@ test.describe('The dashboard beside the Projects screen', () => {
     expect(await timeline.scrollTop()).toBe(left);
 
     await page.goForward();
-    await expect(page).toHaveURL(`${projectAddress(project)}#dash`);
+    await expect(page).toHaveURL('/projects/dashboard');
     await expect(dashboard.screen).toBeVisible();
     await expect(shell.app).toBeHidden();
   });
 
-  test('opened cold at a dashboard address reads the project behind it, which Projects shows at once; Dashboard goes back to the address it was left on', { tag: '@flow' }, async ({
+  test('opened cold at a dashboard address reads the remembered project behind it, which Projects shows at once; Dashboard goes back to the address it was left on', { tag: '@flow' }, async ({
     page,
     people,
     projects,
@@ -157,36 +158,23 @@ test.describe('The dashboard beside the Projects screen', () => {
   }) => {
     const me = await people.signIn();
     const project = await longProject(projects, me.handle!);
+    await timeline.open(project);
 
     const read = timelineRead(page);
-    await shell.open(`${projectAddress(project)}${VIEW}`);
+    await shell.open(VIEW);
     await read;
     await expect(dashboard.screen).toBeVisible();
     await expect(shell.app).toBeHidden();
-    await expect(shell.dashboardTab).toHaveAttribute('href', `${projectAddress(project)}${VIEW}`);
+    await expect(shell.dashboardTab).toHaveAttribute('href', VIEW);
     const reads = projectReads(page, project);
 
     await shell.projectsTab.click();
     await expect(page).toHaveURL(projectAddress(project));
     await expect(timeline.items).not.toHaveCount(0);
     await shell.dashboardTab.click();
-    await expect(page).toHaveURL(`${projectAddress(project)}${VIEW}`);
+    await expect(page).toHaveURL(VIEW);
     await expect(dashboard.screen).toBeVisible();
     expect(reads()).toEqual([]);
-  });
-
-  test('at the bare address keeps its hash through the step to the remembered project', { tag: '@flow' }, async ({ page, people, projects, shell, timeline, dashboard }) => {
-    const me = await people.signIn();
-    const project = await longProject(projects, me.handle!);
-    await timeline.open(project);
-
-    const read = timelineRead(page);
-    await shell.open(`/${VIEW}`);
-    await expect(page).toHaveURL(`${projectAddress(project)}${VIEW}`);
-    await read;
-    await expect(dashboard.screen).toBeVisible();
-    await shell.projectsTab.click();
-    await expect(timeline.items).not.toHaveCount(0);
   });
 });
 
@@ -194,9 +182,9 @@ test.describe('A dashboard address signed out', () => {
   test('is the address sign-in comes back to, its hash with it', { tag: '@auth' }, async ({ page }) => {
     const login = page.waitForRequest((request) => request.url().includes('/api/core/ui/auth/login'));
 
-    await page.goto(`/projects/seed-swap${VIEW}`);
+    await page.goto(VIEW);
 
     const redirect = new URL((await login).url()).searchParams.get('redirect');
-    expect(redirect).toBe(`/projects/seed-swap${VIEW}`);
+    expect(redirect).toBe(VIEW);
   });
 });

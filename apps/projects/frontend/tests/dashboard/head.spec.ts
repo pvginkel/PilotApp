@@ -18,9 +18,9 @@ import { TALLY, type Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { extractSseData, waitForSseEvent } from '../support/helpers/test-events';
-import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 /** The tally loaded on two projects of the person's, and the chip that keeps them; `more()` loads it on two more of theirs, outside the chip. */
@@ -40,9 +40,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 /**
  * By's list once every entry it draws has its count: until then an entry of one value or none moves
@@ -65,8 +62,8 @@ test.describe('By', () => {
     testEvents,
     dashboardBounds,
   }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(2);
     const asked = dashboard.byCountsReads();
     await testEvents.clearEvents();
@@ -108,8 +105,8 @@ test.describe('By', () => {
   });
 
   test('picked sets the view’s By, a new entry, letting go of its sort', { tag: ['@core', '@flow'] }, async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none&o=asc,cost.sum`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none&o=asc,cost.sum`));
     await expect(dashboard.rows).toHaveCount(2);
     const entries = await historyLength(page);
 
@@ -132,8 +129,8 @@ test.describe('By', () => {
     shell,
     dashboard,
   }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&col=none`));
     const starred = () => page.waitForResponse((response) => new URL(response.url()).pathname === '/api/projects/ui/dashboard/favourites/dimensions' && response.ok());
     const favorites = (of: 'by' | 'color') => dashboard.listLabels(of, dashboard.listGroups(of).first());
     await dashboard.by.click();
@@ -171,8 +168,8 @@ test.describe('By', () => {
   });
 
   test('’s counts are not asked again by a walk while the list is open; its next opening asks them again', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { recipeBox, chip, more } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    const { chip, more } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(2);
     const asked = dashboard.byCountsReads();
     const rowsAsked = dashboard.rowsReads();
@@ -203,8 +200,8 @@ test.describe('By', () => {
     dashboard,
     dashboardBounds,
   }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(2);
     const asked = dashboard.byCountsReads();
     // The engine holds By's counts after their first statement.
@@ -238,8 +235,8 @@ test.describe('By', () => {
     dashboardBounds,
   }) => {
     await page.clock.install();
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(2);
     await dashboard.by.click();
     await expect(dashboard.entry('by', 'Conversation').count).toHaveText('4');
@@ -265,8 +262,8 @@ test.describe('By', () => {
     dashboard,
     dashboardBounds,
   }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(2);
     const cancels = dashboard.cancels();
     // The engine holds By's counts after their first statement: each count stands under way.
@@ -304,8 +301,8 @@ test.describe('By', () => {
     dashboard,
     dashboardBounds,
   }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(2);
     await dashboardBounds.set({ hold: true });
     const started = dashboard.byCountsStarted();
@@ -330,8 +327,8 @@ test.describe('By', () => {
     deploymentSse,
     outage,
   }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await deploymentSse.ensureConnected();
     await expect(dashboard.rows).toHaveCount(2);
     const asked = dashboard.byCountsReads();
@@ -362,8 +359,8 @@ test.describe('The table', () => {
     shell,
     dashboard,
   }) => {
-    const { recipeBox, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=psession&m=cost.sum&${chip}&col=none`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=psession&m=cost.sum&${chip}&col=none`));
     await expect(dashboard.values(dashboard.rows.first())).toHaveText(['$1.18 · 52%']);
     const entries = await historyLength(page);
     const [rows, forms] = [dashboard.rowsReads(), dashboard.addressReads()];
@@ -400,9 +397,9 @@ test.describe('The table', () => {
 
   test('and Rows each keep their own scroll: neither takes the other’s as the presentation changes, nor after a reload', { tag: '@persist' }, async ({ page, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, { width: 1000, height: 560 });
-    const { recipeBox, chip } = await tally(people, projects, collection);
+    const { chip } = await tally(people, projects, collection);
     const measures = 'm=cost.sum&m=tokens.sum&m=misses.sum&m=ctx.max&m=calls.count&m=cost.median.call&m=r:overhead';
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=call&${measures}&${chip}&col=psession`)}`);
+    await shell.open(dashboardAddress(`t=all&by=call&${measures}&${chip}&col=psession`));
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
     // Less than hides the card's head, which the click would scroll back to.
     await dashboard.main.evaluate((main) => (main.scrollTop = 40));
@@ -434,7 +431,7 @@ test.describe('The table', () => {
     const view = `t=all&by=call&m=cost.sum&m=tokens.sum&${chip}&col=none`;
     // The recipe box's calls alone, enough of them that the scroll left would still stand.
     const narrower = view.replace(chip, `c=project:${recipeBox}`);
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(view)}`);
+    await shell.open(dashboardAddress(view));
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
     await dashboard.settled();
     const left = 90;

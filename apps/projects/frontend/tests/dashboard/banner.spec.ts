@@ -16,7 +16,7 @@ import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique, waitTestEvent } from '../support/helpers';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 
 /** The engine's refusal of a read past its timeout, as the backend words it. */
 const TIMED_OUT = "its read ran past the engine's timeout of 1e-09 s";
@@ -28,7 +28,7 @@ async function tally(people: People, projects: Projects, collection: Collection)
   const recipeBox = await projects.make({ name: makeUnique('Recipes'), members: [me.handle!] });
   const bikeLog = await projects.make({ name: makeUnique('Bikes'), members: [me.handle!] });
   await collection.loadScenario('tally', { 'recipe-box': recipeBox, 'bike-log': bikeLog });
-  return { first: recipeBox, chip: `c=project:${recipeBox},${bikeLog}` };
+  return { chip: `c=project:${recipeBox},${bikeLog}` };
 }
 
 const declareRefusals = (page: Page) => expectConsoleError(page, /409/);
@@ -54,7 +54,7 @@ test.describe('The dashboard’s banner', () => {
     const bikeLog = await projects.make({ name: makeUnique('Bikes'), members: [me.handle!] });
     await collection.loadScenario('tally', { 'recipe-box': recipeBox, 'bike-log': bikeLog });
     const chip = `c=project:${recipeBox},${bikeLog}`;
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(2);
     await expect(dashboard.banner).toHaveCount(0);
     await expectConsoleError(page, /400/);
@@ -88,9 +88,9 @@ test.describe('The dashboard’s banner', () => {
     dashboardBounds,
     deploymentSse,
   }) => {
-    const { first, chip } = await tally(people, projects, collection);
+    const { chip } = await tally(people, projects, collection);
     const state = `t=all&by=project&m=cost.sum&${chip}`;
-    await shell.open(`${projectAddress(first)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await deploymentSse.ensureConnected();
     await expect(dashboard.rows).toHaveCount(2);
     await labelled(dashboard);
@@ -128,8 +128,8 @@ test.describe('The dashboard’s banner', () => {
     dashboardBounds,
     deploymentSse,
   }) => {
-    const { first, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     await deploymentSse.ensureConnected();
     const misses = dashboard.quickFilter('Cache misses').count;
     await expect(misses).toHaveText('2');
@@ -164,8 +164,8 @@ test.describe('The dashboard’s banner', () => {
     dashboard,
     dashboardBounds,
   }) => {
-    const { first, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await expect(dashboard.labels).toHaveText([/^Bikes/, /^Recipes/]);
     await labelled(dashboard);
     await declareRefusals(page);
@@ -194,7 +194,7 @@ test.describe('The dashboard’s banner', () => {
     dashboard,
     dashboardBounds,
   }) => {
-    const { first, chip } = await tally(people, projects, collection);
+    const { chip } = await tally(people, projects, collection);
     await declareRefusals(page);
     await dashboardBounds.set({ timeout_seconds: NONE_LEFT });
     // Each lookup by the value it searches for.
@@ -203,7 +203,7 @@ test.describe('The dashboard’s banner', () => {
       const url = new URL(request.url());
       if (url.pathname === '/api/projects/ui/dashboard/values') lookups.push(url.searchParams.get('search') ?? '');
     });
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`)}`);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`));
     await expect(dashboard.bannerText).toContainText(TIMED_OUT);
     await expect.poll(() => new Set(lookups).size).toBe(2);
 

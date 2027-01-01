@@ -295,7 +295,7 @@ export class ChatScreenPage {
   }
 
   /**
-   * Opens Chat as a person does, by its tab from the app's bare address, which enters where `#chat/`
+   * Opens Chat as a person does, by its tab from the app's bare address, which enters where `/projects/chat`
    * does: off a phone the top bar's, a new chat's page in a browser that has opened none; on a phone
    * the home's, Chat's list.
    */

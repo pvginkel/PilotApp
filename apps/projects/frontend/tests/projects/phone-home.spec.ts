@@ -53,23 +53,23 @@ test.describe('The phone’s home', () => {
     await expect(phoneTabs.tab('chat')).toHaveAttribute('aria-selected', 'true');
 
     await shell.homeButton.tap();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
     await projectList.tabName(b).tap();
     await expect(page).toHaveURL(projectAddress(bId));
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
 
     await projectList.tabName(a).tap();
     await expect(page).toHaveURL(projectAddress(aId));
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await shell.homeButton.tap();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await page.goForward();
     await expect(page).toHaveURL(projectAddress(aId));
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
   });
 
   test('a project’s address reached cold lies over the home, the home’s entry put under it, and so does the profile page, opened from the home’s avatar or reached cold', { tag: '@flow' }, async ({
@@ -87,7 +87,7 @@ test.describe('The phone’s home', () => {
     await page.goto(projectAddress(id));
     await expect(projectHead.name).toHaveText(name);
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
     await page.goForward();
     await expect(projectHead.name).toHaveText(name);
@@ -95,14 +95,14 @@ test.describe('The phone’s home', () => {
     await shell.open('/profile');
     await expect(profile.root).toBeVisible();
     await shell.homeButton.tap();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
 
     await shell.user.tap();
     await shell.profileItem.tap();
     await expect(page).toHaveURL('/profile');
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
   });
 
@@ -128,7 +128,7 @@ test.describe('The phone’s home', () => {
       const view = projectList.view(kind);
       await projectList.row(kind).root.tap();
       await expect(view.root).toBeVisible();
-      await expect(page).toHaveURL('/');
+      await expect(page).toHaveURL('/projects');
       await expect(shell.homeHead).toHaveCount(0);
       expect((await view.root.boundingBox())!).toMatchObject({ x: 0, y: 0, width: PHONE.width });
       await expect(view.root.getByRole('heading')).toHaveText(name);
@@ -189,7 +189,7 @@ test.describe('The bare address off a phone', () => {
     await expect(phoneTabs.tab('timeline')).toHaveAttribute('aria-selected', 'true');
     await expect(page).toHaveURL(projectAddress(bId));
     await page.goBack();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/projects');
     await expect(shell.home).toBeVisible();
   });
 });

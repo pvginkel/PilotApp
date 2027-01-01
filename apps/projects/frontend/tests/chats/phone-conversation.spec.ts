@@ -27,9 +27,6 @@ const box = async (locator: Locator) => (await locator.boundingBox())!;
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
-/** The hash of the page's address. */
-const hashOf = (page: Page) => page.evaluate(() => window.location.hash);
-
 /** A unique stem for a spec's environments' ids and names, lower-case. */
 const stem = () => makeUnique('env').toLowerCase();
 
@@ -86,7 +83,7 @@ test.describe("A conversation's view on a phone", () => {
     await chatScreen.gonePick.click();
     await expect(picker.root).toBeVisible();
     expect(await historyLength(page)).toBe(length + 1);
-    expect(await hashOf(page)).toBe(`#chat/${chat.id}`);
+    await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     expect(await box(picker.root)).toEqual(await box(chatScreen.root));
     await expect(chatScreen.head).toBeHidden();
     await expect(view.root).toBeHidden();
@@ -118,7 +115,7 @@ test.describe("A conversation's view on a phone", () => {
     await expect(view.box).not.toHaveClass(/\boff\b/);
     await expect(view.field).toBeFocused();
     await expect(chatScreen.lineEnv).toHaveText(`${stopped}-name`);
-    expect(await hashOf(page)).toBe(`#chat/${chat.id}`);
+    await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await page.goBack();
     await expect(chatScreen.list.root).toBeVisible();
   });

@@ -13,7 +13,7 @@
  * chats uniquely and reads the rows it made, which stand first, being the newest.
  */
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { Controller } from '../support/controller';
@@ -44,16 +44,6 @@ async function working(controller: Controller, envId: string): Promise<string> {
 /** What stands in the column, in its order, by each part's test id. */
 const parts = (lines: Locator) => lines.evaluateAll((each) => each.map((part) => part.getAttribute('data-testid')));
 
-/** The hash of the page's address. */
-const hashOf = (page: Page) => page.evaluate(() => window.location.hash);
-
-/** Where a link goes from the page's own path: what follows it, or the whole link where it leads to another. Both are read at one moment. */
-const fromHere = (link: Locator) =>
-  link.evaluate((row) => {
-    const [href, { pathname }] = [row.getAttribute('href')!, window.location];
-    return href.startsWith(pathname) ? href.slice(pathname.length) : href;
-  });
-
 test.describe("A conversation of Chat's", () => {
   test("a row opens its chat at its address, a new entry, its row selected, the head its title over where it runs; Back shows the new chat it was opened from", { tag: '@flow' }, async ({
     people,
@@ -72,18 +62,17 @@ test.describe("A conversation of Chat's", () => {
     const list = chatScreen.list;
     await expect(list.selected()).toHaveCount(0);
 
-    // The row is a link to the chat's address, on the page's path, which moves from the bare one to a project's once
-    // the projects are read; a press opens it, a new entry in the history.
-    await expect.poll(() => fromHere(list.row(mine.chat.id))).toBe(`#chat/${mine.chat.id}`);
+    // The row is a link to the chat's address; a press opens it, a new entry in the history.
+    await expect(list.row(mine.chat.id)).toHaveAttribute('href', `/projects/chat/${mine.chat.id}`);
     await list.row(mine.chat.id).click();
-    expect(await hashOf(page)).toBe(`#chat/${mine.chat.id}`);
+    await expect(page).toHaveURL(`/projects/chat/${mine.chat.id}`);
     await expect(list.selected()).toHaveAttribute('data-chat-id', mine.chat.id);
     await expect(chatScreen.title).toHaveText(mine.chat.title);
     await expect(chatScreen.line).toHaveAttribute('title', `${env}-name · Camp`);
 
     // Back is the new chat it was opened from.
     await page.goBack();
-    expect(await hashOf(page)).toBe('#chat/new');
+    await expect(page).toHaveURL('/projects/chat/new');
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(list.selected()).toHaveCount(0);
 

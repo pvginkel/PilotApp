@@ -12,9 +12,9 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
-import { dashboardAddress } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 
 /** The weeks loaded on two projects of the person's, and the chip that keeps them. */
 async function load(people: People, projects: Projects, collection: Collection) {
@@ -22,11 +22,8 @@ async function load(people: People, projects: Projects, collection: Collection) 
   const ids: string[] = [];
   for (const name of ['Recipes', 'Bikes']) ids.push(await projects.make({ name: makeUnique(name), members: [me.handle!] }));
   await collection.loadScenario('weeks', { 'recipe-box': ids[0], 'bike-log': ids[1] });
-  return { project: ids[0], chip: `c=project:${[...ids].sort().join(',')}` };
+  return { chip: `c=project:${[...ids].sort().join(',')}` };
 }
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
 
@@ -42,9 +39,9 @@ test.describe('Options', () => {
     shell,
     dashboard,
   }) => {
-    const { project, chip } = await load(people, projects, collection);
+    const { chip } = await load(people, projects, collection);
     const state = `t=all&by=pturn&p=order&m=cost.sum&${chip}&col=none`;
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await dashboard.settled();
     await expect(dashboard.seriesPanels).toHaveCount(1);
     const cost = dashboard.seriesPanel(0);

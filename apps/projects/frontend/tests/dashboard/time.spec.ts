@@ -11,7 +11,6 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { dashboardAddress } from '../support/page-objects/dashboard-page';
-import { projectAddress } from '../support/projects';
 import type { components } from '@/lib/api/generated/types';
 
 type Catalogue = components['schemas']['CatalogueResponseSchema.b67cf98'];
@@ -40,7 +39,7 @@ test.describe('The view’s time', () => {
     expect(response.status(), await response.text()).toBe(200);
     // Newest first, the running one.
     const [running] = ((await response.json()) as Catalogue).quota_weeks!;
-    await shell.open(`${projectAddress(recipeBox)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&sel=${recipeBox}`)}`);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&sel=${recipeBox}`));
     await expect(dashboard.allValues).toHaveText(['$2.29']);
     expect(page.url()).toContain(`sel=${recipeBox}`);
 

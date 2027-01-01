@@ -78,6 +78,16 @@ function Views() {
   );
 }
 
+test('a new tab’s id is none that the address bar would take for an address that Chat or the dashboard had once, `#chat/…` and `#dash/…`', async () => {
+  const screen = await mount(<Views />, { at: '/projects/camping#dash' });
+  /** What the page draws for an id to be `id`, its four characters the first after the point in base 36. */
+  const drawnFor = (id: string) => parseInt(id, 36) / 36 ** 4;
+  const draws = vi.spyOn(Math, 'random');
+  for (const id of ['chat', 'dash', 'tent']) draws.mockReturnValueOnce(drawnFor(id));
+  await screen.getByRole('button', { name: 'Start over' }).click();
+  await expect.element(screen.getByTestId('entry')).toMatchTextContent('/projects/camping#dash/tent"');
+});
+
 test('copy-plus opens another on the panel, the line showing, each tab its icon and its name; the tab showing closed gives way to the one that showed before it; Close all leaves the panel', async () => {
   const screen = await mount(<Views />, { at: '/projects/camping#dash' });
   await screen.getByRole('button', { name: 'Start over' }).click();

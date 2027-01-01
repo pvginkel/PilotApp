@@ -34,7 +34,7 @@
  */
 
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
-import { useRouterState } from '@tanstack/react-router';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronDown, MessageSquarePlus } from 'lucide-react';
 import { Avatar, cssPx, onceSized, ScrollBar, Time, useToday } from 'pilot-ui';
 import { ChatMark } from '@/components/chats/chat-mark';
@@ -176,6 +176,7 @@ interface ChatRowsProps {
 /** What the list reads, as it stands under its head: a row per chat and "<n> more", or the line in their place. */
 export function ChatRows({ list, fleet, phone, open, pane, onOpen }: ChatRowsProps) {
   const today = useToday();
+  const { history } = useRouter();
   const href = useRouterState({ select: (state) => state.location.href });
   useOpenRowInView(list, open, pane);
   const go = (event: MouseEvent, chatId: string) => {
@@ -198,7 +199,7 @@ export function ChatRows({ list, fleet, phone, open, pane, onOpen }: ChatRowsPro
           <ChatRow
             key={chat.id}
             chat={chat}
-            href={chatHref(href, chat.id)}
+            href={history.createHref(chatHref(href, chat.id))}
             open={chat.id === open}
             onOpen={(event) => go(event, chat.id)}
             phone={phone}

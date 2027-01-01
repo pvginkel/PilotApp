@@ -1,7 +1,7 @@
 /**
  * A new chat up to its first Send off a phone (F179.1 to F179.3, F178.6), against the fake: New
  * chat over an open chat opens the picker as a modal over the column, its cross and Esc leaving
- * everything as it was, and a pick opens a new chat at `#chat/new`, a new entry, with nothing in
+ * everything as it was, and a pick opens a new chat at `/projects/chat/new`, a new entry, with nothing in
  * the column, no row selected, the text typed for a new chat before cleared and the focus in its
  * field. A new chat with nothing picked is src/components/chats/chat-screen-picker.browser.test.tsx's,
  * on a phone picker.spec.ts's, and its composer disabled whole
@@ -51,9 +51,6 @@ const startAnswer = (page: Page, id: string): Promise<{ env_id: string; state: s
     .waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === `/api/projects/ui/environments/${id}/start`)
     .then((response) => response.json() as Promise<{ env_id: string; state: string }>);
 
-/** The hash of the page's address. */
-const hashOf = (page: Page) => page.evaluate(() => window.location.hash);
-
 /** The words not sent, as the browser keeps them, by their composer's key. */
 const kept = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, string>, UNSENT_KEY);
 
@@ -82,7 +79,7 @@ async function environment(controller: Controller, name: string): Promise<string
 }
 
 test.describe('New chat', () => {
-  test('over an open chat opens the modal, its cross and Esc leaving everything as it was; a pick opens a new chat at #chat/new, a new entry, the text typed for a new chat before cleared and the focus in its field', { tag: '@flow' }, async ({
+  test('over an open chat opens the modal, its cross and Esc leaving everything as it was; a pick opens a new chat at /projects/chat/new, a new entry, the text typed for a new chat before cleared and the focus in its field', { tag: '@flow' }, async ({
     people,
     controller,
     chatScreen,
@@ -107,15 +104,15 @@ test.describe('New chat', () => {
     await list.newChat.click();
     await page.keyboard.press('Escape');
     await expect(chatScreen.modal.root).toHaveCount(0);
-    expect(await hashOf(page)).toBe(`#chat/${chat.id}`);
+    await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await expect(chatScreen.title).toHaveText(chat.title);
     await expect(list.selected()).toHaveAttribute('data-chat-id', chat.id);
 
-    // A pick: a new chat at #chat/new, a new entry; its head "New chat" over Pilot, no row selected, the column empty.
+    // A pick: a new chat at /projects/chat/new, a new entry; its head "New chat" over Pilot, no row selected, the column empty.
     await list.newChat.click();
     await chatScreen.modal.pilot.click();
     await expect(chatScreen.modal.root).toHaveCount(0);
-    expect(await hashOf(page)).toBe('#chat/new');
+    await expect(page).toHaveURL('/projects/chat/new');
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(chatScreen.linePilot).toHaveText('Pilot');
     await expect(list.selected()).toHaveCount(0);
@@ -131,14 +128,14 @@ test.describe('New chat', () => {
 
     // Back is the chat it was opened from, and a row is a chat again.
     await page.goBack();
-    expect(await hashOf(page)).toBe(`#chat/${chat.id}`);
+    await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await expect(chatScreen.title).toHaveText(chat.title);
 
     // A pick again: the text typed for a new chat before cleared, the pick's line the environment and its folder.
     await list.newChat.click();
     await chatScreen.modal.env(env).click();
     await expect(chatScreen.modal.root).toHaveCount(0);
-    expect(await hashOf(page)).toBe('#chat/new');
+    await expect(page).toHaveURL('/projects/chat/new');
     await expect(chatScreen.lineEnv).toHaveText(`${env}-name`);
     await expect(chatScreen.lineFolder).toHaveText('Camp');
     await view.expectWords('');
@@ -175,7 +172,7 @@ test.describe('New chat', () => {
     await view.send.click();
     const chatId = (await started).fields!.chat as string;
     expect(await standaloneChats.get(chatId)).toMatchObject({ kind: 'pilot', title: words, model: 'sonnet', reasoning_effort: 'high' });
-    await expect.poll(() => hashOf(page)).toBe(`#chat/${chatId}`);
+    await expect(page).toHaveURL(`/projects/chat/${chatId}`);
     await expect(view.runsOn).toHaveText('Sonnet · High');
     await expect(view.menuButton).toHaveCount(0);
     await expect(view.foot.locator('button')).toHaveCount(1);
@@ -228,7 +225,7 @@ test.describe('Send on a new chat', () => {
     const chatId = (await started).fields!.chat as string;
 
     // Its address in the new chat's entry; the head its title over the environment; its row the list's first, running, selected.
-    await expect.poll(() => hashOf(page)).toBe(`#chat/${chatId}`);
+    await expect(page).toHaveURL(`/projects/chat/${chatId}`);
     await expect(chatScreen.title).toHaveText(words);
     await expect(chatScreen.lineEnv).toHaveText(`${env}-name`);
     await expect.poll(async () => (await list.ids())[0]).toBe(chatId);
@@ -258,7 +255,7 @@ test.describe('Send on a new chat', () => {
 
     // Back is the chat New chat was pressed over: the new chat's entry is the chat's.
     await page.goBack();
-    expect(await hashOf(page)).toBe(`#chat/${before.id}`);
+    await expect(page).toHaveURL(`/projects/chat/${before.id}`);
   });
 
   test('refused by the server, takes the message away and puts its words back over what was typed since, a toast in the API\'s words; nothing is made and the pick stays; a message refused in a chat that exists gives its words back too', { tag: '@wire' }, async ({
@@ -298,7 +295,7 @@ test.describe('Send on a new chat', () => {
     expect(await kept(page)).toEqual({ 'chats/new': 'Which pan?\nAnd the lid?' });
 
     // Nothing made: the address the new chat's, the pick under "New chat", the list as it was.
-    expect(await hashOf(page)).toBe('#chat/new');
+    await expect(page).toHaveURL('/projects/chat/new');
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(chatScreen.linePilot).toHaveText('Pilot');
     expect(await list.ids()).toEqual(rows);
@@ -368,7 +365,7 @@ test.describe('Send on a new chat', () => {
     const started = view.acted('start');
     await view.send.click();
     const chatId = (await started).fields!.chat as string;
-    await expect.poll(() => hashOf(page)).toBe(`#chat/${chatId}`);
+    await expect(page).toHaveURL(`/projects/chat/${chatId}`);
     await expect(view.failures).toHaveText(['The pod cannot start']);
     await expect(view.replyEnds.last()).toContainText('· Failed');
     await expect(chatScreen.list.part(chatId, 'mark')).toHaveAttribute('title', 'Stopped');

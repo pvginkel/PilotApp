@@ -2,8 +2,11 @@ import { expect, type Locator, type Page, type Request } from '@playwright/test'
 import { apiParts, apiPath, isRequestTo } from '../api-routes';
 import { DashboardReader } from './dashboard-reader';
 
-/** A dashboard address of a view tab and its view's state, after the app's path (F160.3). */
-export const dashboardAddress = (state: string, tab = 't1') => `#dash/${tab}/${state}`;
+/** The dashboard's address of a view tab and its view's state (F160.3). */
+export const dashboardAddress = (state: string, tab = 't1') => `/projects/dashboard#${tab}/${state}`;
+
+/** The state that the page's address names, its tab's id read off. */
+export const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#[^/=]+\//, ''));
 
 /**
  * The dashboard (F160), the second screen beside Projects: its screen, and the reads of its module,
@@ -685,20 +688,20 @@ export class DashboardPage {
   }
 
   /**
-   * The tab `hash` names moved to the state it names, a new entry, as the dashboard's own moves
+   * The tab `address` names moved to the state it names, a new entry, as the dashboard's own moves
    * write one (F160.4): its entry carries in the history's state the tab's id, and the saved view
    * and the state it opened with that the entry before held of the same tab.
    */
-  async go(hash: string): Promise<void> {
+  async go(address: string): Promise<void> {
     await this.page.evaluate((to) => {
-      const tab = /^#dash\/([^/=]+)\//.exec(to)?.[1];
+      const tab = /#([^/=]+)\//.exec(to)?.[1];
       const was = (history.state as { dash?: { tab: string; view: unknown; opened: unknown } } | null)?.dash;
       const kept = was !== undefined && was.tab === tab ? was : { view: null, opened: null };
       history.pushState({ dash: { tab, view: kept.view, opened: kept.opened } }, '', to);
-    }, hash);
+    }, address);
   }
 
-  /** The page's address moved to `hash`, as a link from outside the dashboard moves it: typed, or followed. */
+  /** What is behind the `#` of the dashboard's address, `hash` with its `#`, moved there as from outside the dashboard: typed, or followed. */
   async follow(hash: string): Promise<void> {
     await this.page.evaluate((to) => (location.hash = to), hash);
   }

@@ -17,9 +17,9 @@ import type { Page, Request } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
-import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 
 /** The words of the quick filters a spec makes, so that the record is left without them. */
 const MADE = 'Spec chats';
@@ -31,7 +31,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
   for (const name of ['Recipes', 'Bikes', 'Pantry', 'Rides']) ids.push(await projects.make({ name: makeUnique(name), members: [me.handle!] }));
   await collection.loadScenario('tally', { 'recipe-box': ids[0], 'bike-log': ids[1] });
   return {
-    first: ids[0],
     chip: `c=project:${[...ids].sort().join(',')}`,
     more: () => collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] }),
   };
@@ -40,9 +39,6 @@ async function tally(people: People, projects: Projects, collection: Collection)
 const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 const isMade = (request: Request) => request.method() === 'POST' && new URL(request.url()).pathname === '/api/projects/ui/dashboard/quick-filters';
 
@@ -81,8 +77,8 @@ test.describe('The quick filters', () => {
     shell,
     dashboard,
   }) => {
-    const { first, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     await expectSeeded(dashboard);
     const entries = await historyLength(page);
     const pastTtl = dashboard.quickFilter('Waits past the cache TTL');
@@ -120,8 +116,8 @@ test.describe('The quick filters', () => {
     shell,
     dashboard,
   }) => {
-    const { first, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     await expectSeeded(dashboard);
     const before = stateOf(page);
     const entries = await historyLength(page);
@@ -181,8 +177,8 @@ test.describe('The quick filters', () => {
   });
 
   test('are everyone’s: one another person made meanwhile shows as the line shows again, its count asked again', { tag: '@cache' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
-    const { first, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     await expectSeeded(dashboard);
     await dashboard.newView.click();
     // The new tab's own read of the stored filters settles before the POST: one in flight across it would be shared, by the first tab's line, as its answer after the click.
@@ -215,8 +211,8 @@ test.describe('The quick filters', () => {
     deploymentSse,
     outage,
   }) => {
-    const { first, chip } = await tally(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
+    const { chip } = await tally(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     await deploymentSse.ensureConnected();
     await expectSeeded(dashboard);
     await outage.drop();
@@ -246,11 +242,11 @@ test.describe('The quick filters', () => {
     deploymentSse,
     outage,
   }) => {
-    const { first, chip } = await tally(people, projects, collection);
+    const { chip } = await tally(people, projects, collection);
     await outage.refuse();
     const started = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/projects/ui/dashboard/counts/quick-filters');
 
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`)}`);
+    await shell.open(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`));
     await expect(dashboard.rows).toHaveCount(16);
     await started;
     await expect(dashboard.quickFilter('Cache misses').count).toHaveText('–');

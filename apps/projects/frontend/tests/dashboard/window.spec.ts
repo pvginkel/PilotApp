@@ -17,9 +17,9 @@ import { test, expect } from '../support/fixtures';
 import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
-import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 type Series = components['schemas']['SeriesResponseSchema.7edbcdf'];
@@ -36,7 +36,7 @@ async function load(people: People, projects: Projects, collection: Collection, 
   for (const name of ['Recipes', 'Bikes', 'Pantry', 'Rides']) ids.push(await projects.make({ name: makeUnique(name), members: [me.handle!] }));
   await collection.loadScenario(scenario, { 'recipe-box': ids[0], 'bike-log': ids[1] });
   const chipOf = (kept: string[]) => `c=project:${[...kept].sort().join(',')}`;
-  return { project: ids[0], chip: chipOf(ids.slice(0, 2)), four: chipOf(ids), more: () => collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] }) };
+  return { chip: chipOf(ids.slice(0, 2)), four: chipOf(ids), more: () => collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] }) };
 }
 
 async function answered(page: Page, backendUrl: string, state: string): Promise<Series> {
@@ -44,9 +44,6 @@ async function answered(page: Page, backendUrl: string, state: string): Promise<
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()) as Series;
 }
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 /** The window of the days from `first` to `last` of `points`, as the address writes it. */
 const windowOf = ({ points }: Series, first: number, last: number) => `z=${Date.parse(points[first].starts_at!) / 1000},${Date.parse(points[last].ends_at!) / 1000}`;
@@ -90,16 +87,16 @@ async function watch(page: Page): Promise<() => Promise<Seen>> {
 
 /** The weeks by the day, two projects of theirs under one chip, their cost over the median cost of a turn. */
 async function byDay(page: Page, backendUrl: string, { people, projects, collection }: { people: People; projects: Projects; collection: Collection }) {
-  const { project, chip, ...more } = await load(people, projects, collection, 'weeks');
+  const { chip, ...more } = await load(people, projects, collection, 'weeks');
   const state = `t=all&by=project&p=time,day&m=cost.sum&m=cost.median.pturn&${chip}&col=source`;
   const answer = await answered(page, backendUrl, state);
   expect(answer.points).toHaveLength(DAYS);
-  return { project, chip, state, answer, ...more };
+  return { chip, state, answer, ...more };
 }
 
 /** The view `state` open and standing where it stays. */
-async function open(shell: { open: (to: string) => Promise<unknown> }, dashboard: DashboardPage, project: string, state: string, panels = 2) {
-  await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+async function open(shell: { open: (to: string) => Promise<unknown> }, dashboard: DashboardPage, state: string, panels = 2) {
+  await shell.open(dashboardAddress(state));
   await dashboard.settled();
   await expect(dashboard.seriesPanels).toHaveCount(panels);
 }
@@ -115,8 +112,8 @@ test.describe('The window', () => {
     dashboard,
   }) => {
     await setDesktopViewport(page, TALL);
-    const { project, state, answer } = await byDay(page, backendUrl, { people, projects, collection });
-    await open(shell, dashboard, project, state);
+    const { state, answer } = await byDay(page, backendUrl, { people, projects, collection });
+    await open(shell, dashboard, state);
     await expect(dashboard.undoZoom).toHaveCount(0);
     const reads = dashboard.dashboardReads();
     const seen = await watch(page);
@@ -174,8 +171,8 @@ test.describe('The window', () => {
 
   test('stays with the tab: another tab and back brings it with its Undo, a reload brings it with none; a tab closed and opened again by Back has none', { tag: '@persist' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, TALL);
-    const { project, state, answer } = await byDay(page, backendUrl, { people, projects, collection });
-    await open(shell, dashboard, project, state);
+    const { state, answer } = await byDay(page, backendUrl, { people, projects, collection });
+    await open(shell, dashboard, state);
     await dashboard.windowTool('in').click();
     await expect(dashboard.undoZoom).toHaveCount(1);
     const zoomed = `${state}&${windowOf(answer, 5, 14)}`;
@@ -204,8 +201,8 @@ test.describe('The window', () => {
 
   test('goes with the place it lies in, at a new time, chip or grain, and stays at a new color or measure; Back brings it again', { tag: '@flow' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard }) => {
     await setDesktopViewport(page, TALL);
-    const { project, state, answer } = await byDay(page, backendUrl, { people, projects, collection });
-    await open(shell, dashboard, project, state);
+    const { state, answer } = await byDay(page, backendUrl, { people, projects, collection });
+    await open(shell, dashboard, state);
     await dashboard.windowTool('in').click();
     const zoom = windowOf(answer, 5, 14);
     await expect.poll(() => stateOf(page)).toBe(`${state}&${zoom}`);
@@ -239,8 +236,8 @@ test.describe('The window', () => {
 
   test('stands in its place on the axis as the walk’s event brings more to it, the address as it was; a gesture under way is left alone, the new figures drawn as it ends', { tag: '@live' }, async ({ page, people, projects, collection, shell, dashboard, deploymentSse }) => {
     await setDesktopViewport(page, TALL);
-    const { project, four, more } = await load(people, projects, collection, 'tally');
-    await open(shell, dashboard, project, `t=all&by=pturn&p=order&m=calls.count&${four}&col=none`, 1);
+    const { four, more } = await load(people, projects, collection, 'tally');
+    await open(shell, dashboard, `t=all&by=pturn&p=order&m=calls.count&${four}&col=none`, 1);
     await deploymentSse.ensureConnected();
     await dashboard.windowTool('in').click();
     await expect(dashboard.undoZoom).toHaveCount(1);

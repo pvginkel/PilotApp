@@ -35,7 +35,7 @@ import { linksMaterial } from '@/hooks/use-timeline';
 import { parseQuoteHref, QUOTE_SCHEME, quotesToLinks } from '@/lib/chat/quotes';
 import type { Linker } from '@/lib/links';
 import { isOwn, openLinkAtEnd, ownOf, trimLink } from '@/lib/permalinks';
-import { hashOf, screenOf } from '@/lib/screens';
+import { pathBehind, screenOf } from '@/lib/screens';
 import { cn } from '@/lib/utils';
 
 const UNLINKED = new Set(['a', 'code', 'pre']);
@@ -130,11 +130,10 @@ function DashboardLink({ href, title, className, children }: LinkProps & { href:
   const go = (event: MouseEvent) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    const at = router.history.location.href;
-    router.history.push(at.slice(0, at.length - hashOf(at).length) + href, {});
+    router.history.push(pathBehind(router.history.location.href) + href, {});
   };
   return (
-    <a href={href} title={title} className={className} onClick={go}>
+    <a href={router.history.createHref(href)} title={title} className={className} onClick={go}>
       {children}
     </a>
   );

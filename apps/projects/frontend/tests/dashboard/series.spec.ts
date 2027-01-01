@@ -20,9 +20,9 @@ import { TALLY, type Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
 import { waitForSseEvent } from '../support/helpers/test-events';
 import { holdAnswers, PageFetches } from '../support/network';
-import { dashboardAddress } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 
 type Series = components['schemas']['SeriesResponseSchema.7edbcdf'];
 
@@ -34,7 +34,6 @@ async function load(people: People, projects: Projects, collection: Collection) 
   await collection.loadScenario('tally', { 'recipe-box': ids[0], 'bike-log': ids[1] });
   const chipOf = (kept: string[]) => `c=project:${[...kept].sort().join(',')}`;
   return {
-    project: ids[0],
     chip: chipOf(ids.slice(0, 2)),
     four: chipOf(ids),
     more: () => collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] }),
@@ -42,9 +41,6 @@ async function load(people: People, projects: Projects, collection: Collection) 
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 const pressed = (buttons: Locator) => buttons.evaluateAll((all) => all.filter((button) => button.getAttribute('aria-pressed') === 'true').map((button) => button.textContent));
 
@@ -68,9 +64,9 @@ test.describe('A view over time', () => {
     dashboard,
   }) => {
     const me = await people.signIn();
-    const project = await projects.make({ name: makeUnique('Recipes'), members: [me.handle!] });
+    await projects.make({ name: makeUnique('Recipes'), members: [me.handle!] });
     const [series, rows] = [dashboard.seriesReads(), dashboard.rowsReads()];
-    await shell.open(`${projectAddress(project)}#dash`);
+    await shell.open('/projects/dashboard');
     await dashboard.view(dashboard.systemViews, 'Where the week went').getByTestId('dashboard.panel.view.open').click();
 
     await expect(dashboard.series).toBeVisible();
@@ -109,9 +105,9 @@ test('The presentation’s control turns the view in order, over time, by the we
   shell,
   dashboard,
 }) => {
-  const { project, chip } = await load(people, projects, collection);
+  const { chip } = await load(people, projects, collection);
   const rest = `m=cost.sum&m=calls.count&${chip}&col=none`;
-  await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=pturn&${rest}`)}`);
+  await shell.open(dashboardAddress(`t=all&by=pturn&${rest}`));
   await expect(dashboard.labels).toHaveCount(TALLY.turns);
   // By Calls the largest first, another order than the one by the cost they open in.
   const turns = () => dashboard.rows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-key')));
@@ -159,11 +155,11 @@ test.describe('A series’ read', () => {
     dashboard,
     deploymentSse,
   }) => {
-    const { project, four, more } = await load(people, projects, collection);
+    const { four, more } = await load(people, projects, collection);
     const state = `t=all&by=pturn&p=order&m=cost.sum&${four}&col=none`;
     const fetches = new PageFetches(page);
     const rows = dashboard.rowsReads();
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await deploymentSse.ensureConnected();
     await expect(dashboard.seriesPanels).toHaveCount(1);
     await fetches.landed();
@@ -203,9 +199,9 @@ test.describe('A series’ read', () => {
   });
 
   test('on its way leaves the table it follows drawn, as a table, until it has come', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard }) => {
-    const { project, chip } = await load(people, projects, collection);
+    const { chip } = await load(people, projects, collection);
     const state = `t=all&by=pturn&p=table&m=cost.sum&${chip}&col=none`;
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await expect(dashboard.tableRows).toHaveCount(TALLY.turns);
     const land = await holdAnswers(page, '/api/projects/ui/dashboard/series', '*');
     const asked = page.waitForRequest(isRequestTo('/api/projects/ui/dashboard/series'));

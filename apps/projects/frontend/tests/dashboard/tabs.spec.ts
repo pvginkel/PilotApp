@@ -56,12 +56,12 @@ const open = (dashboard: DashboardPage, list: Locator, name: string) => dashboar
 
 test.describe('The new tab’s panel', () => {
   test('lists the starred first in the order starred, kept for the person; a view’s tooltip is in the catalogue’s words, its note after them', { tag: '@persist' }, async ({ page, people, projects, shell, dashboard, savedViews }) => {
-    const project = await aProject(people, projects);
+    await aProject(people, projects);
     const tag = makeUnique('Star');
     const [alpha, beta] = [`${tag} alpha`, `${tag} beta`];
     await savedViews.save(alpha, 't=all&by=project&m=cost.sum&col=none');
     await savedViews.save(beta, 't=all&by=model&m=cost.sum&col=none');
-    await shell.open(`${projectAddress(project)}#dash`);
+    await shell.open('/projects/dashboard');
     await expect(dashboard.view(dashboard.systemViews, 'Projects').getByTestId('dashboard.panel.view.open')).toHaveAttribute(
       'title',
       "By Project · All time · Cost, Tokens, Cache misses, Peak context\nEach project's cost, tokens, cache misses and largest context, over all time, colored by work type",
@@ -95,12 +95,12 @@ test.describe('The new tab’s panel', () => {
     dashboard,
     savedViews,
   }) => {
-    const project = await aProject(people, projects);
+    await aProject(people, projects);
     const tag = makeUnique('Name');
     const [one, two, three] = [`${tag} one`, `${tag} two`, `${tag} three`];
     await savedViews.save(one, 't=all&by=project&m=cost.sum&col=none');
     await savedViews.save(two, 't=all&by=model&m=cost.sum&col=none');
-    await shell.open(`${projectAddress(project)}#dash`);
+    await shell.open('/projects/dashboard');
     await open(dashboard, dashboard.savedViews, one);
     await expect(dashboard.tab).toHaveText(one);
     await dashboard.newView.click();
@@ -136,10 +136,10 @@ test.describe('The new tab’s panel', () => {
     dashboard,
     savedViews,
   }) => {
-    const project = await aProject(people, projects);
+    await aProject(people, projects);
     const name = makeUnique('Gone');
     const id = await savedViews.save(name, 't=all&by=project&m=cost.sum&col=none');
-    await shell.open(`${projectAddress(project)}${dashboardAddress(SCRATCH)}`);
+    await shell.open(dashboardAddress(SCRATCH));
     await expect(dashboard.byHeading).toHaveText('Project');
     let favourites = 0;
     page.on('request', (request) => {
@@ -181,14 +181,14 @@ test.describe('The view tabs', () => {
     shell,
     dashboard,
   }) => {
-    const project = await aProject(people, projects);
-    await shell.open(`${projectAddress(project)}#dash`);
+    await aProject(people, projects);
+    await shell.open('/projects/dashboard');
     await expect(dashboard.panel).toBeVisible();
     await expect(dashboard.line).toHaveCount(0);
     await expect(dashboard.toolbar).toHaveCount(0);
     await dashboard.scratch.click();
 
-    await expect(page).toHaveURL(new RegExp(`#dash/[a-z0-9]{4}/${SCRATCH.replace(/\./g, '\\.')}$`));
+    await expect(page).toHaveURL(new RegExp(`/projects/dashboard#[a-z0-9]{4}/${SCRATCH.replace(/\./g, '\\.')}$`));
     await expect(dashboard.panel).toHaveCount(0);
     await expect(dashboard.line).toHaveCount(0);
     await expect(dashboard.tab).toHaveText('Project');
@@ -200,7 +200,7 @@ test.describe('The view tabs', () => {
     const entries = await historyLength(page);
     await dashboard.tabClose.click();
     await expect(dashboard.panel).toBeVisible();
-    await expect(page).toHaveURL(/#dash\/[a-z0-9]{4}$/);
+    await expect(page).toHaveURL(/\/projects\/dashboard#[a-z0-9]{4}$/);
     expect(await historyLength(page)).toBe(entries);
 
     await open(dashboard, dashboard.systemViews, 'Work types');
@@ -217,22 +217,22 @@ test.describe('The view tabs', () => {
     shell,
     dashboard,
   }) => {
-    const project = await aProject(people, projects);
+    await aProject(people, projects);
     const byModel = 't=qw&by=model&m=cost.sum&col=none';
-    await shell.open(`${projectAddress(project)}#dash/${SCRATCH}`);
+    await shell.open(`/projects/dashboard#${SCRATCH}`);
 
     await expect(dashboard.tab).toHaveText('Project');
     await expect(dashboard.line).toHaveCount(0);
     const [opened] = await dashboard.keptTabs();
     expect(await dashboard.keptTabs()).toEqual([{ id: opened.id, now: SCRATCH }]);
-    await expect(page).toHaveURL(`${projectAddress(project)}#dash/${opened.id}/${SCRATCH}`);
+    await expect(page).toHaveURL(dashboardAddress(SCRATCH, opened.id));
 
-    await page.goto(`${projectAddress(project)}#dash/not_one/${byModel}`);
+    await page.goto(dashboardAddress(byModel, 'not_one'));
     await expect(dashboard.lineNames).toHaveText(['Project', 'Model']);
     const tabs = await dashboard.keptTabs();
     expect(tabs).toHaveLength(2);
     expect(tabs[1]).toEqual({ id: expect.stringMatching(/^[a-z0-9]{4}$/), now: byModel });
-    await expect(page).toHaveURL(`${projectAddress(project)}#dash/${tabs[1].id}/${byModel}`);
+    await expect(page).toHaveURL(dashboardAddress(byModel, tabs[1].id));
   });
 
   test('keep their answers while another shows, never reading them; after the walk’s event the tab in view is read again, another as it is brought into view', { tag: '@cache' }, async ({
@@ -244,8 +244,8 @@ test.describe('The view tabs', () => {
     dashboard,
     deploymentSse,
   }) => {
-    const { first, chip, more } = await fourProjects(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`, 'byproj')}`);
+    const { chip, more } = await fourProjects(people, projects, collection);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`, 'byproj'));
     await deploymentSse.ensureConnected();
     await expect(dashboard.rows).toHaveCount(2);
     await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`, 'bycall'));
@@ -287,7 +287,7 @@ test.describe('The view tabs', () => {
   }) => {
     await page.clock.install();
     const { first, chip } = await fourProjects(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&d=items&sel=${first}`, 'byproj')}`);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}&d=items&sel=${first}`, 'byproj'));
     await expect(dashboard.rows).toHaveCount(2);
     await expect(dashboard.drawerItems).toHaveCount(3);
     await expect(dashboard.drawerTitle).toHaveText(/^Items of Project Recipes/);
@@ -315,7 +315,7 @@ test.describe('The view tabs', () => {
   }) => {
     await setDesktopViewport(page, { width: 1280, height: 500 });
     const { first, chip } = await fourProjects(people, projects, collection);
-    await shell.open(`${projectAddress(first)}${dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`, 'byproj')}`);
+    await shell.open(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`, 'byproj'));
     await expect(dashboard.rows).toHaveCount(2);
     await dashboard.go(dashboardAddress(`t=all&by=call&m=cost.sum&${chip}`, 'bycall'));
     await expect(dashboard.rows).toHaveCount(TALLY.calls);
@@ -336,13 +336,13 @@ test.describe('The view tabs', () => {
     await expect(dashboard.rows).toHaveCount(2);
 
     await shell.open(projectAddress(first));
-    await expect(shell.dashboardTab).toHaveAttribute('href', `${projectAddress(first)}#dash`);
+    await expect(shell.dashboardTab).toHaveAttribute('href', '/projects/dashboard');
     await shell.dashboardTab.click();
     await expect(lineTab(dashboard, 'Project')).toHaveAttribute('aria-selected', 'true');
     await expect(dashboard.rows).toHaveCount(2);
 
     const other = await page.context().newPage();
-    await other.goto(`${projectAddress(first)}#dash`);
+    await other.goto('/projects/dashboard');
     const beside = other.getByTestId('dashboard.tabs.tab.name');
     await expect(beside).toHaveText(['Project', 'Call']);
     await dashboard.newView.click();

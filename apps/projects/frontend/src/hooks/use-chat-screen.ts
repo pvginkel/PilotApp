@@ -30,12 +30,6 @@ declare module '@tanstack/react-router' {
 /** The state of a view's entry pushed over Chat's list on a phone. */
 export const OVER_LIST: HistoryState = { overList: true };
 
-/**
- * Whether the entry showing is the browser's own, an address typed into a page already open: the
- * browser holds no state for it, the app's entries and the one the page loaded at all holding one.
- */
-const typedIn = (): boolean => window.history.state === null;
-
 /** Off a phone the modal over the column: New chat's, or the picker of the chat whose environment is gone. */
 type DeskModal = 'new' | { gone: string } | null;
 
@@ -190,7 +184,7 @@ export function usePhoneHistory(phone: boolean, shown: boolean, over: boolean, {
   useLayoutEffect(() => {
     if (!phone || !shown) return;
     const { href, state } = router.history.location;
-    if (state.overHome === true || state.overList === true || typedIn()) return;
+    if (state.overHome === true || state.overList === true || state.typed === true) return;
     putHomeUnder(router.history, [{ href, state: { ...state, overHome: true } }]);
   }, [phone, shown, router]);
   // On a phone a chat's view, or a new chat's: Esc is its arrow (F98.5).

@@ -165,7 +165,7 @@ test.describe('With no project', () => {
       await expect(projectList.empty).toHaveText('No projects yet');
       await expect(shell.centre.getByTestId('projects.empty')).toBeVisible();
       await expect(projectList.tabs).toHaveCount(0);
-      await expect(page).toHaveURL('/');
+      await expect(page).toHaveURL('/projects');
     } finally {
       await projects.bringBack(archived);
     }

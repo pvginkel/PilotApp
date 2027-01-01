@@ -23,7 +23,7 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { browserState, rememberViewTabs, UNSCROLLED, type KeptScroll, type KeptViewTab, type KeptViewTabs, type Spot } from '@/lib/browser-state';
 import { placeOf } from '@/lib/dashboard/address';
 import { addressQuery, stateOf } from '@/lib/dashboard/queries';
-import { DASH, hashOf, screenOf } from '@/lib/screens';
+import { DASH, hashOf, pathBehind, screenOf } from '@/lib/screens';
 
 export type ViewTab = KeptViewTab;
 
@@ -52,6 +52,9 @@ export const SCRATCH = 't=qw&by=project&m=cost.sum&col=none';
 
 const TAB_ID = /^[A-Za-z0-9]+$/;
 
+/** No tab's id: behind the dashboard's path in the address bar, `#chat/…` and `#dash/…` are the addresses that the screens had once. */
+const OLD_ADDRESSES = ['chat', 'dash'];
+
 let kept: KeptViewTabs = browserState().viewTabs;
 const listeners = new Set<() => void>();
 
@@ -71,7 +74,7 @@ const tabOf = (id: string) => kept.tabs.find((tab) => tab.id === id) ?? null;
 function newId(): string {
   let id: string;
   do id = Math.random().toString(36).slice(2, 6);
-  while (id.length < 4 || tabOf(id) !== null);
+  while (id.length < 4 || OLD_ADDRESSES.includes(id) || tabOf(id) !== null);
   return id;
 }
 
@@ -95,9 +98,6 @@ const addressOf = (tab: ViewTab) => `${DASH}/${tab.id}${tab.now === null ? '' : 
 
 /** The history's state of an entry of `tab`'s own, with none of the app's. */
 const entryOf = (tab: ViewTab) => ({ dash: { tab: tab.id, view: tab.view, opened: tab.opened } });
-
-/** An href without its hash. */
-const pathOf = (href: string) => href.slice(0, href.length - hashOf(href).length);
 
 /** The normal form of `written`, a state as an address carries it; none where the server refuses it. */
 const normalOf = (queryClient: QueryClient, written: string) =>
@@ -143,7 +143,7 @@ export function useViewTabsAt(shown: boolean): void {
     /** The link's entry, in place, the tab's own. */
     const take = (tab: ViewTab) => {
       bring(tab.id);
-      router.history.replace(pathOf(at) + addressOf(tab), entryOf(tab));
+      router.history.replace(pathBehind(at) + addressOf(tab), entryOf(tab));
     };
     const wanted = place.state;
     if (wanted === null) {
@@ -198,7 +198,7 @@ export function viewRenamed(id: string, name: string): void {
 export function useViewTabMoves() {
   const router = useRouter();
   const go = (tab: ViewTab, replace = false) => {
-    const to = pathOf(router.history.location.href) + addressOf(tab);
+    const to = pathBehind(router.history.location.href) + addressOf(tab);
     if (replace) router.history.replace(to, entryOf(tab));
     else router.history.push(to, entryOf(tab));
   };

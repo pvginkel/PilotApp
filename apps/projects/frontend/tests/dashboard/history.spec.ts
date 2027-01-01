@@ -47,10 +47,10 @@ test.describe('The dashboard’s history', () => {
     dashboard,
     savedViews,
   }) => {
-    const project = await aProject(people, projects);
+    await aProject(people, projects);
     const name = makeUnique('Moved');
     await savedViews.save(name, SCRATCH);
-    await shell.open(`${projectAddress(project)}#dash`);
+    await shell.open('/projects/dashboard');
     await open(dashboard, dashboard.savedViews, name);
     await expect(dashboard.tab).toHaveText(name);
     const [first] = await dashboard.keptTabs();
@@ -85,10 +85,10 @@ test.describe('The dashboard’s history', () => {
     dashboard,
     savedViews,
   }) => {
-    const project = await aProject(people, projects);
+    await aProject(people, projects);
     const name = makeUnique('Closed');
     await savedViews.save(name, SCRATCH);
-    await shell.open(`${projectAddress(project)}#dash`);
+    await shell.open('/projects/dashboard');
     await open(dashboard, dashboard.savedViews, name);
     const [first] = await dashboard.keptTabs();
     await dashboard.go(dashboardAddress(BY_MODEL, first.id));
@@ -128,32 +128,32 @@ test.describe('A dashboard link', () => {
     shell,
     dashboard,
   }) => {
-    const project = await aProject(people, projects);
-    await shell.open(`${projectAddress(project)}#dash`);
+    await aProject(people, projects);
+    await shell.open('/projects/dashboard');
     await dashboard.scratch.click();
     await expect(dashboard.tab).toHaveText('Project');
     const [first] = await dashboard.keptTabs();
     const reads = dashboard.addressReads();
 
-    await dashboard.follow(`#dash/${SCRATCH_REWRITTEN}`);
-    await expect(page).toHaveURL(`${projectAddress(project)}#dash/${first.id}/${SCRATCH}`);
+    await dashboard.follow(`#${SCRATCH_REWRITTEN}`);
+    await expect(page).toHaveURL(dashboardAddress(SCRATCH, first.id));
     expect(reads()).toEqual([SCRATCH_REWRITTEN]);
     await expect(dashboard.line).toHaveCount(0);
     expect(await dashboard.keptTabs()).toEqual([{ id: first.id, now: SCRATCH }]);
 
-    await dashboard.follow(`#dash/${first.id}/${BY_MODEL}`);
+    await dashboard.follow(`#${first.id}/${BY_MODEL}`);
     await expect(dashboard.lineNames).toHaveText(['Project', 'Model']);
     await expect(lineTab(dashboard, 'Model')).toHaveAttribute('aria-selected', 'true');
     const tabs = await dashboard.keptTabs();
     expect(tabs[0]).toEqual({ id: first.id, now: SCRATCH });
     expect(tabs[1]).toEqual({ id: expect.not.stringMatching(`^${first.id}$`), now: BY_MODEL });
-    await expect(page).toHaveURL(`${projectAddress(project)}#dash/${tabs[1].id}/${BY_MODEL}`);
+    await expect(page).toHaveURL(dashboardAddress(BY_MODEL, tabs[1].id));
 
     await lineTab(dashboard, 'Project').click();
-    await dashboard.follow(`#dash/${BY_MODEL}`);
+    await dashboard.follow(`#${BY_MODEL}`);
     await expect(lineTab(dashboard, 'Model')).toHaveAttribute('aria-selected', 'true');
     await expect(dashboard.lineNames).toHaveText(['Project', 'Model']);
-    await expect(page).toHaveURL(`${projectAddress(project)}#dash/${tabs[1].id}/${BY_MODEL}`);
+    await expect(page).toHaveURL(dashboardAddress(BY_MODEL, tabs[1].id));
   });
 
   test('in a reply of Pilot’s opens on the page it is read on, a new entry in a tab of its own, the project kept behind', { tag: '@flow' }, async ({
@@ -175,7 +175,7 @@ test.describe('A dashboard link', () => {
     await controller.play(chats.store, session, [text('week', reply)]);
     await controller.finish(chats.store, session, 'success', reply);
     const link = chat.texts.getByRole('link', { name: 'the week by model' });
-    await expect(link).toHaveAttribute('href', `#dash/${BY_MODEL}`);
+    await expect(link).toHaveAttribute('href', `/projects/dashboard#${BY_MODEL}`);
     await expect(link).not.toHaveAttribute('target');
     await expect(chat.texts.getByRole('link', { name: 'the guide' })).toHaveAttribute('target', '_blank');
 
@@ -184,7 +184,7 @@ test.describe('A dashboard link', () => {
     await expect(dashboard.screen).toBeVisible();
     await expect(dashboard.tab).toHaveText('Model');
     const [tab] = await dashboard.keptTabs();
-    await expect(page).toHaveURL(`${projectAddress(project)}#dash/${tab.id}/${BY_MODEL}`);
+    await expect(page).toHaveURL(dashboardAddress(BY_MODEL, tab.id));
     expect(await historyLength(page)).toBe(entries + 1);
     expect(page.context().pages()).toHaveLength(1);
 

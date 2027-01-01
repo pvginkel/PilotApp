@@ -1,10 +1,12 @@
 /**
- * Chat's addresses off a phone (F175.2, F160.3), typed as a person types them: `#chat/` opens the
- * chat last open in this browser, else a new chat, its entry replaced by that address, and Chat's
- * tab enters there; the chat last open is kept in the browser, a new chat's page among what it can
- * be, each browser's own; an address naming a chat Pilot does not hold reads as `#chat/`, with no
- * message; a Chat address opened cold loads Chat with the Projects screen behind it, the project the
- * browser remembers at the bare address; and a reload keeps the address.
+ * Chat's addresses off a phone (F175.2, F160.3): `/projects/chat` opens the chat last open in this
+ * browser, else a new chat, its entry replaced by that address, and Chat's tab enters there; the
+ * chat last open is kept in the browser, a new chat's page among what it can be, each browser's own;
+ * an address naming a chat Pilot does not hold reads as `/projects/chat`, with no message; a Chat
+ * address opened cold loads Chat with the Projects screen behind it, the project the browser
+ * remembers; and a reload keeps the address. Into the open page they are typed as a person can type
+ * them there without loading it, `#chat/…` behind the address that it is at
+ * (tests/shell/addresses.spec.ts).
  *
  * The worker's backend holds every chat its earlier specs made, everyone's, so a spec names its
  * chats uniquely.
@@ -30,7 +32,7 @@ async function reply(controller: Controller, envId: string, session: string, wor
 const typeHash = (page: Page, hash: string) => page.evaluate((typed) => (location.hash = typed), hash);
 
 test.describe("Chat's addresses", () => {
-  test('`#chat/` opens the chat last open in this browser, else a new chat, its entry replaced; Chat’s tab enters there, after a reload too; a new chat’s page is the chat last open in its turn', { tag: '@flow' }, async ({
+  test('`/projects/chat` opens the chat last open in this browser, else a new chat, its entry replaced; Chat’s tab enters there, after a reload too; a new chat’s page is the chat last open in its turn', { tag: '@flow' }, async ({
     page,
     people,
     controller,
@@ -45,20 +47,20 @@ test.describe("Chat's addresses", () => {
     await shell.open('/');
     await expect(shell.chatTab).toBeVisible();
 
-    // None open in this browser yet: a new chat, in the entry `#chat/` made.
+    // None open in this browser yet: a new chat, in the entry of the address typed.
     let entries = await historyLength(page);
     await typeHash(page, '#chat/');
-    await expect(page).toHaveURL(/#chat\/new$/);
+    await expect(page).toHaveURL('/projects/chat/new');
     await expect(chatScreen.title).toHaveText('New chat');
     expect(await historyLength(page)).toBe(entries + 1);
 
-    // A chat opened is the chat last open: `#chat/` opens it, in its own entry.
+    // A chat opened is the chat last open: Chat's address opens it, in its own entry.
     await chatScreen.list.row(chat.id).click();
     await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
     await shell.projectsTab.click();
     entries = await historyLength(page);
     await typeHash(page, '#chat/');
-    await expect(page).toHaveURL(new RegExp(`#chat/${chat.id}$`));
+    await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await expect(chatScreen.list.selected()).toHaveAttribute('data-chat-id', chat.id);
     expect(await historyLength(page)).toBe(entries + 1);
 
@@ -66,17 +68,17 @@ test.describe("Chat's addresses", () => {
     await shell.projectsTab.click();
     await page.reload();
     await shell.chatTab.click();
-    await expect(page).toHaveURL(new RegExp(`#chat/${chat.id}$`));
+    await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
 
     // A new chat opened by New chat's pick is the chat last open in its turn.
     await chatScreen.list.newChat.click();
     await chatScreen.modal.pilot.click();
-    await expect(page).toHaveURL(/#chat\/new$/);
+    await expect(page).toHaveURL('/projects/chat/new');
     await shell.projectsTab.click();
     await page.reload();
     await shell.chatTab.click();
-    await expect(page).toHaveURL(/#chat\/new$/);
+    await expect(page).toHaveURL('/projects/chat/new');
     await expect(chatScreen.title).toHaveText('New chat');
   });
 
@@ -92,13 +94,13 @@ test.describe("Chat's addresses", () => {
     const { cookies } = await page.context().storageState();
     const other = await browser.newContext({ baseURL: frontendUrl, storageState: { cookies, origins: [] } });
     const there = await other.newPage();
-    await there.goto('/#chat/');
-    await expect(there).toHaveURL(/#chat\/new$/);
+    await there.goto('/projects/chat');
+    await expect(there).toHaveURL('/projects/chat/new');
     await expect(there.getByTestId('chats.title')).toHaveText('New chat');
     await other.close();
   });
 
-  test('an address naming a chat Pilot does not hold reads as `#chat/`, its entry replaced, with no message', { tag: '@wire' }, async ({
+  test('an address naming a chat Pilot does not hold reads as `/projects/chat`, its entry replaced, with no message', { tag: '@wire' }, async ({
     page,
     people,
     controller,
@@ -117,7 +119,7 @@ test.describe("Chat's addresses", () => {
     // None open before: a new chat.
     let entries = await historyLength(page);
     await typeHash(page, `#chat/${randomUUID()}`);
-    await expect(page).toHaveURL(/#chat\/new$/);
+    await expect(page).toHaveURL('/projects/chat/new');
     expect(await historyLength(page)).toBe(entries + 1);
     await expect(chatScreen.title).toHaveText('New chat');
     await expect(chatScreen.picker.root).toBeVisible();
@@ -129,21 +131,21 @@ test.describe("Chat's addresses", () => {
     for (const named of [randomUUID(), 'no-such-chat']) {
       entries = await historyLength(page);
       await typeHash(page, `#chat/${named}`);
-      await expect(page).toHaveURL(new RegExp(`#chat/${chat.id}$`));
+      await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
       expect(await historyLength(page)).toBe(entries + 1);
       await expect(chatScreen.list.selected()).toHaveAttribute('data-chat-id', chat.id);
       await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
     }
 
     // Opened cold, the same.
-    await shell.open(`/#chat/${randomUUID()}`);
-    await expect(page).toHaveURL(new RegExp(`#chat/${chat.id}$`));
+    await shell.open(`/projects/chat/${randomUUID()}`);
+    await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
     await expect(chatScreen.root.getByTestId('chat.failed')).toHaveCount(0);
     expect(await toastHelper.getAllToastTexts()).toEqual([]);
   });
 
-  test('a Chat address opened cold loads Chat with the Projects screen behind it, the project the browser remembers at the bare address; a reload keeps the address', { tag: ['@core', '@flow'] }, async ({
+  test('a Chat address opened cold loads Chat with the Projects screen behind it, the project the browser remembers; a reload keeps the address', { tag: ['@core', '@flow'] }, async ({
     page,
     people,
     projects,
@@ -160,15 +162,15 @@ test.describe("Chat's addresses", () => {
     await reply(controller, chats.store, session, 'The blue one.');
     await timeline.open(project);
 
-    await shell.open(`/#chat/${chat.id}`);
-    await expect(page).toHaveURL(`${projectAddress(project)}#chat/${chat.id}`);
+    await shell.open(`/projects/chat/${chat.id}`);
+    await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await expect(chatScreen.list.selected()).toHaveAttribute('data-chat-id', chat.id);
     await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
     await expect(shell.app).toBeHidden();
     await expect(shell.chatTab).toHaveAttribute('aria-current', 'page');
 
     await page.reload();
-    await expect(page).toHaveURL(`${projectAddress(project)}#chat/${chat.id}`);
+    await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
 
     await shell.projectsTab.click();

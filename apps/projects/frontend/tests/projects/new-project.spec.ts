@@ -266,7 +266,7 @@ test.describe('New project', () => {
       await expect(projectHead.name).toHaveText('New project');
       // Its head's arrow shows the home again.
       await shell.homeButton.tap();
-      await expect(page).toHaveURL('/');
+      await expect(page).toHaveURL('/projects');
       await expect(shell.home).toBeVisible();
       await projectList.newProject.tap();
       await expect(page).toHaveURL('/projects/draft-new');
@@ -300,7 +300,7 @@ test.describe('New project', () => {
 
       // The draft took the new project's entry, over the home.
       await page.goBack();
-      await expect(page).toHaveURL('/');
+      await expect(page).toHaveURL('/projects');
       await expect(shell.home).toBeVisible();
     });
   });

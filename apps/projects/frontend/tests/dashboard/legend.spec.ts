@@ -10,9 +10,9 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
-import { dashboardAddress } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 
 /** The tally loaded on two projects of the person's, and the chip that keeps them. */
 async function tally(people: People, projects: Projects, collection: Collection) {
@@ -20,13 +20,10 @@ async function tally(people: People, projects: Projects, collection: Collection)
   const ids: string[] = [];
   for (const name of ['Recipes', 'Bikes']) ids.push(await projects.make({ name: makeUnique(name), members: [me.handle!] }));
   await collection.loadScenario('tally', { 'recipe-box': ids[0], 'bike-log': ids[1] });
-  return { project: ids[0], chip: `c=project:${[...ids].sort().join(',')}` };
+  return { chip: `c=project:${[...ids].sort().join(',')}` };
 }
 
 const historyLength = (page: Page) => page.evaluate(() => history.length);
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 test('A press on a label lights its value and mutes the rest, in place of the entry, asking nothing; what is lit comes back with a reload, stays over another By and goes with the color, and a second press takes it off', { tag: ['@core', '@persist'] }, async ({
   page,
@@ -36,10 +33,10 @@ test('A press on a label lights its value and mutes the rest, in place of the en
   shell,
   dashboard,
 }) => {
-  const { project, chip } = await tally(people, projects, collection);
+  const { chip } = await tally(people, projects, collection);
   const rest = `m=cost.sum&${chip}`;
   const state = `t=all&by=project&${rest}&col=errand`;
-  await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+  await shell.open(dashboardAddress(state));
   await dashboard.settled();
   const bars = dashboard.rows.locator('rect.bseg');
   await expect(dashboard.legendValues).toHaveCount(3);

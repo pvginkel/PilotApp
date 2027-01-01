@@ -20,9 +20,9 @@ import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { getTestEventBuffer, waitForSseEvent } from '../support/helpers/test-events';
 import { slowNetwork } from '../support/network';
-import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
+import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
-import { projectAddress, type Projects } from '../support/projects';
+import type { Projects } from '../support/projects';
 import { setDesktopViewport } from '../support/screen';
 
 type Strip = components['schemas']['StripResponseSchema.7edbcdf'];
@@ -42,7 +42,7 @@ async function load(people: People, projects: Projects, collection: Collection, 
   for (const name of ['Recipes', 'Bikes', 'Pantry', 'Rides']) ids.push(await projects.make({ name: makeUnique(name), members: [me.handle!] }));
   await collection.loadScenario(scenario, { 'recipe-box': ids[0], 'bike-log': ids[1] });
   const chipOf = (kept: string[]) => `c=project:${[...kept].sort().join(',')}`;
-  return { project: ids[0], chip: chipOf(ids.slice(0, 2)), four: chipOf(ids), more: () => collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] }) };
+  return { chip: chipOf(ids.slice(0, 2)), four: chipOf(ids), more: () => collection.loadScenario('tally', { 'recipe-box': ids[2], 'bike-log': ids[3] }) };
 }
 
 async function answered(page: Page, backendUrl: string, state: string): Promise<Strip> {
@@ -50,9 +50,6 @@ async function answered(page: Page, backendUrl: string, state: string): Promise<
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()) as Strip;
 }
-
-/** The state the address names, its tab's id read off. */
-const stateOf = (page: Page) => decodeURIComponent(new URL(page.url()).hash.replace(/^#dash\/[^/=]+\//, ''));
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -88,9 +85,9 @@ test.describe('The strip under a series', () => {
     dashboard,
   }) => {
     await setDesktopViewport(page, TALL);
-    const { project, chip } = await load(people, projects, collection, 'weeks');
+    const { chip } = await load(people, projects, collection, 'weeks');
     const state = `t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`;
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await dashboard.settled();
     const { kinds, buckets } = await answered(page, backendUrl, state);
 
@@ -153,12 +150,12 @@ test.describe('The strip under a series', () => {
   }) => {
     await page.clock.install();
     await setDesktopViewport(page, TALL);
-    const { project, chip } = await load(people, projects, collection, 'weeks');
+    const { chip } = await load(people, projects, collection, 'weeks');
     const state = `t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`;
     await dashboardBounds.set({ strip: 'held' });
     const reads = asked(page);
 
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
 
     await expect(dashboard.seriesPanels).toHaveCount(1);
     await expect(dashboard.series).toHaveAttribute('aria-busy', 'true');
@@ -200,10 +197,10 @@ test.describe('The strip under a series', () => {
   });
 
   test('still on its way as the view goes to other points is cancelled, before their series has come', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
-    const { project, chip } = await load(people, projects, collection, 'weeks');
+    const { chip } = await load(people, projects, collection, 'weeks');
     await dashboardBounds.set({ strip: 'held' });
     const underWay = page.waitForRequest(isEvents);
-    await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`)}`);
+    await shell.open(dashboardAddress(`t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`));
     await underWay;
     await expect(dashboard.quickFilter('Cache misses').count).toHaveText('17');
     const log: string[] = [];
@@ -221,11 +218,11 @@ test.describe('The strip under a series', () => {
 
   test('that fails is left out, the chart drawn without it: a line under it and the banner say so, and Retry brings it', { tag: '@wire' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     await setDesktopViewport(page, TALL);
-    const { project, chip } = await load(people, projects, collection, 'weeks');
+    const { chip } = await load(people, projects, collection, 'weeks');
     await expectConsoleError(page, /409/);
     await dashboardBounds.set({ strip: 'refused' });
 
-    await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`)}`);
+    await shell.open(dashboardAddress(`t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`));
 
     await expect(dashboard.eventsFailed).toHaveText('The events did not load: the chart is drawn without them');
     await expect(dashboard.seriesPanels).toHaveCount(1);
@@ -252,8 +249,8 @@ test.describe('The events of a series', () => {
     dashboard,
   }) => {
     await setDesktopViewport(page, TALL);
-    const { project, chip } = await load(people, projects, collection, 'weeks');
-    await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`)}`);
+    const { chip } = await load(people, projects, collection, 'weeks');
+    await shell.open(dashboardAddress(`t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`));
     await dashboard.settled();
     const reads = asked(page);
     const { x, y, width } = await box(dashboard.seriesSurface);
@@ -301,8 +298,8 @@ test.describe('The events of a series', () => {
 
   test('are kept as long as their tab, past the five minutes a query no one reads is kept for: brought into view it draws them with every read refused', { tag: '@cache' }, async ({ page, people, projects, collection, shell, dashboard, dashboardBounds }) => {
     await page.clock.install();
-    const { project, chip } = await load(people, projects, collection, 'weeks');
-    await shell.open(`${projectAddress(project)}${dashboardAddress(`t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`, 'bydays')}`);
+    const { chip } = await load(people, projects, collection, 'weeks');
+    await shell.open(dashboardAddress(`t=all&by=project&p=time,day&m=cost.sum&${chip}&col=none`, 'bydays'));
     await expect(dashboard.eventStrip).toHaveCount(1);
     await dashboard.go(dashboardAddress(`t=all&by=project&m=cost.sum&${chip}`, 'byproj'));
     await expect(dashboard.rows).toHaveCount(2);
@@ -319,9 +316,9 @@ test.describe('The events of a series', () => {
 
   test('are read again in place on the walk’s event, the strip drawn until the new ones come', { tag: '@live' }, async ({ page, backendUrl, people, projects, collection, shell, dashboard, dashboardBounds, deploymentSse }) => {
     await setDesktopViewport(page, TALL);
-    const { project, four, more } = await load(people, projects, collection, 'tally');
+    const { four, more } = await load(people, projects, collection, 'tally');
     const state = `t=all&by=project&p=time,qweek&m=cost.sum&${four}&col=none`;
-    await shell.open(`${projectAddress(project)}${dashboardAddress(state)}`);
+    await shell.open(dashboardAddress(state));
     await deploymentSse.ensureConnected();
     await dashboard.settled();
     await dashboard.options.click();
