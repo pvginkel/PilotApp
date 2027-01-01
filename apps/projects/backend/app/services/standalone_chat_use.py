@@ -63,9 +63,10 @@ What the browsers are told is Chat's own (`standalone_chat_changed`), sent to
 every person's connections once the transaction commits: a chat made, a turn
 begun, a turn ended, which a move of its run's state out of the turn tells,
 a failed send among them, a run closed, a title changed, and a chat bound to
-another environment, by a pick, the bind back or the store's switch. No
-project's event names a chat. Each of them has the dot of Chat sent to Core
-again (`core_badges.py`).
+another environment, by a pick, the bind back or the store's switch. Each
+names the run it is about, where it is about one, so that a page can listen to
+a new run before its first word. No project's event names a chat. Each of them
+has the dot of Chat sent to Core again (`core_badges.py`).
 """
 
 import uuid
@@ -221,11 +222,11 @@ class StandaloneChatUse(SessionUse):
             and session.state_code not in ANSWERING
             and session.state_code is not SessionState.ENDED
         ):
-            chat_changed(self._container, run_chat_id(db, session.id), "turn_ended")
+            _turn_ended(self._container, db, session)
 
     def send_failed(self, db: Session, session: AgentSession) -> None:
         """Its chat's turn ended: the send's Turn ended with its error."""
-        chat_changed(self._container, run_chat_id(db, session.id), "turn_ended")
+        _turn_ended(self._container, db, session)
 
     def timed_close(self) -> ColumnElement[bool]:
         """Its run open (DB 675; F180.2)."""
@@ -325,7 +326,7 @@ class StandaloneChatUse(SessionUse):
             .execution_options(synchronize_session=False)
         ).all()
         for chat_id in rebound:
-            chat_changed(self._container, chat_id, "bound")
+            chat_changed(self._container, chat_id, "bound", run_id=None)
 
     def ended(self, db: Session, session: AgentSession, end: TurnEnd) -> None:
         """Its run came up (`_came_up`), and its title is read (`_title`)."""
@@ -367,11 +368,25 @@ def lock_chat(db: Session, chat_id: uuid.UUID) -> StandaloneChat | None:
 
 
 def chat_changed(
-    container: "ServiceContainer", chat_id: uuid.UUID, change: StandaloneChatChange
+    container: "ServiceContainer",
+    chat_id: uuid.UUID,
+    change: StandaloneChatChange,
+    *,
+    run_id: uuid.UUID | None,
 ) -> None:
     """Tell every person's connections, once the transaction commits, that
-    the chat moved by `change`."""
-    after_commit(_Told(container, chat_id, change))
+    the chat moved by `change`, in its run `run_id`, or in none where it is
+    about the chat itself."""
+    after_commit(_Told(container, chat_id, change, run_id))
+
+
+def _turn_ended(
+    container: "ServiceContainer", db: Session, session: AgentSession
+) -> None:
+    """Tell that a turn of the chat of the run `session` ended in it."""
+    chat_changed(
+        container, run_chat_id(db, session.id), "turn_ended", run_id=session.id
+    )
 
 
 def close_run(
@@ -382,7 +397,7 @@ def close_run(
     run = db.get_one(StandaloneChatRun, run_id)
     run.closed_at = at
     db.flush()
-    chat_changed(container, run.standalone_chat_id, "closed")
+    chat_changed(container, run.standalone_chat_id, "closed", run_id=run_id)
 
 
 def _open() -> ColumnElement[bool]:
@@ -425,7 +440,7 @@ def _bind_back(
     if ran_in is None or ran_in == chat.environment_id:
         return
     chat.environment_id = ran_in
-    chat_changed(container, chat.id, "bound")
+    chat_changed(container, chat.id, "bound", run_id=None)
 
 
 def _latest_turn(db: Session, run_id: uuid.UUID) -> Turn:
@@ -467,10 +482,13 @@ class _Told:
     container: "ServiceContainer"
     chat_id: uuid.UUID
     change: StandaloneChatChange
+    run_id: uuid.UUID | None
 
     def __call__(self) -> None:
         self.container.core_badges().changed()
-        payload = StandaloneChatChangedSchema(chat_id=self.chat_id, change=self.change)
+        payload = StandaloneChatChangedSchema(
+            chat_id=self.chat_id, change=self.change, run_id=self.run_id
+        )
         tell_every_person(
             self.container,
             payload.model_dump(mode="json"),

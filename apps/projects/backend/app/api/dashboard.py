@@ -214,10 +214,12 @@ def start_attribute_counts(
     """Start By's counts of a view, asked when By's panel opens: each
     dimension's count of values in the view's scope, under every chip, its
     own included, and before a threshold on the By's rows or the outlier
-    rows' chip. The task's events go over the stream to the caller alone:
-    each statement's counts as a progress update as they are counted, its
-    `data` an `AttributeCountsSchema`, then every dimension's as its result.
-    The task stops once cancelled, or once the stream it was asked on ends.
+    rows' chip. The task's events go to the caller alone, over the stream and
+    on Core's channel of the `request_id`: each statement's counts as a
+    progress update as they are counted, its `data` an
+    `AttributeCountsSchema`, then every dimension's as its result. The task
+    stops once cancelled, or once the stream it was asked on ends, where the
+    app holds one with that id.
 
     Returns:
         202: The task started, with the view's address, its look-only parts
@@ -227,8 +229,7 @@ def start_attribute_counts(
         401: No one is signed in
         403: The caller lacks the editor role
         409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,
-            `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`), or this process holds
-            no stream under `request_id` (`NOT_CONNECTED`)
+            `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)
     """
     return _started(counts_starter, task, query, address_service.view(query.state))
 
@@ -254,9 +255,10 @@ def start_quick_filter_counts(
     """Start the quick filters' counts and amounts of a view, asked with the
     view: each quick filter's count and its figure's sum over what it keeps,
     in the view's scope and under the quick filters that are on. The task's
-    result, a `QuickFilterCountsSchema`, goes over the stream to the caller
-    alone. The task stops once cancelled, or once the stream it was asked on
-    ends.
+    result, a `QuickFilterCountsSchema`, goes to the caller alone, over the
+    stream and on Core's channel of the `request_id`. The task stops once
+    cancelled, or once the stream it was asked on ends, where the app holds
+    one with that id.
 
     Returns:
         202: The task started, with the view's address, its look-only parts
@@ -266,8 +268,7 @@ def start_quick_filter_counts(
         401: No one is signed in
         403: The caller lacks the editor role
         409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,
-            `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`), or this process holds
-            no stream under `request_id` (`NOT_CONNECTED`)
+            `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)
     """
     return _started(counts_starter, task, query, address_service.view(query.state))
 
@@ -330,8 +331,8 @@ def _started(
     query: CountsQuerySchema,
     view: View,
 ) -> Any:
-    """The task started on the view as it stands now, for the caller, on
-    the stream the query names."""
+    """The task started on the view as it stands now, for the caller, with
+    the id the query names."""
     auth_context = get_auth_context()
     started = counts_starter.start(
         task,

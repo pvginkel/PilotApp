@@ -195,7 +195,11 @@ class TestTheReadMark:
         assert _frames(hers) == [
             {
                 "type": "standalone_chat_changed",
-                "payload": {"chat_id": str(chat.id), "change": "read"},
+                "payload": {
+                    "chat_id": str(chat.id),
+                    "change": "read",
+                    "run_id": None,
+                },
             }
         ]
         assert _frames(theirs) == []

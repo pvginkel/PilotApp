@@ -67,7 +67,7 @@ class TestTheTitle:
         _changes(connection)
 
         assert _title(titles, session, chat_id) == "Badge renders twice"
-        assert _changes(connection) == [(str(chat_id), "titled")]
+        assert _changes(connection) == [(str(chat_id), "titled", None)]
 
         assert _title(titles, session, chat_id) == "Badge renders twice"
         assert _changes(connection) == []

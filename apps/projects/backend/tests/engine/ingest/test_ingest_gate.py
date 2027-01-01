@@ -219,6 +219,11 @@ class TestIngestServiceGate:
                 " digits and hyphens",
             ),
             ("slug: tents", "front matter: `slug: tents` is taken by another project"),
+            (
+                "slug: dashboard",
+                "front matter: `slug: dashboard` is the address of one of Pilot's"
+                " own screens",
+            ),
         ],
     )
     def test_a_front_matter_reference_naming_nothing_holds_the_save(

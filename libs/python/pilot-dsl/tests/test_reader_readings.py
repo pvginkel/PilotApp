@@ -483,6 +483,7 @@ class TestValidate:
             ("Crumb", "is not lower-case letters, digits and hyphens"),
             ("crumb_app", "is not lower-case letters, digits and hyphens"),
             ("draft-7", "starts with `draft-`"),
+            ("chat", "is the address of one of Pilot's own screens"),
             ("harbour", "is taken by another project"),
         ],
     )
@@ -697,6 +698,10 @@ class TestSlugProblem:
             ("Crumb", "is not lower-case letters, digits and hyphens"),
             ("", "is not lower-case letters, digits and hyphens"),
             ("draft-7", "starts with `draft-`"),
+            ("chat", "is the address of one of Pilot's own screens"),
+            ("dashboard", "is the address of one of Pilot's own screens"),
+            ("chat-2", None),
+            ("dashboards", None),
             ("harbour", "is taken by another project"),
         ],
     )

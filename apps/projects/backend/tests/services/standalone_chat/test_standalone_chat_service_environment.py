@@ -158,8 +158,8 @@ class TestItsEnvironmentStopped:
             "cause": "environment_stopped",
         }
         assert _changes(connection) == [
-            (str(chat_id), "turn_ended"),
-            (str(chat_id), "closed"),
+            (str(chat_id), "turn_ended", str(run.id)),
+            (str(chat_id), "closed", str(run.id)),
         ]
 
     def test_its_next_message_starts_the_environment_and_resumes_the_chat(
@@ -291,7 +291,7 @@ class TestThePick:
         run_after_commit_callbacks()
 
         assert (chat.environment_id, chat.cwd) == (ENV_2, CWD)
-        assert _changes(connection) == [(str(chat_id), "bound")]
+        assert _changes(connection) == [(str(chat_id), "bound", None)]
 
     def test_the_next_message_resumes_the_conversation_there(
         self,
@@ -692,9 +692,9 @@ class TestTheBindBack:
         assert run.environment_id == ENV_2
         assert session.get_one(StandaloneChat, chat_id).environment_id == ENV
         assert _changes(connection) == [
-            (str(chat_id), "turn_ended"),
-            (str(chat_id), "closed"),
-            (str(chat_id), "bound"),
+            (str(chat_id), "turn_ended", str(run.id)),
+            (str(chat_id), "closed", str(run.id)),
+            (str(chat_id), "bound", None),
         ]
 
     def test_each_pick_that_misses_its_folder_is_undone_to_where_it_ran(
@@ -773,7 +773,7 @@ class TestTheBindBack:
         _up(services, session, turn.session_id)
 
         assert session.get_one(StandaloneChat, chat_id).environment_id == ENV
-        assert (str(chat_id), "bound") not in _changes(connection)
+        assert "bound" not in [change for _, change, _ in _changes(connection)]
 
 
 class TestItsEnvironmentsName:

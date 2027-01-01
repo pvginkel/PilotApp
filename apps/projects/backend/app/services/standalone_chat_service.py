@@ -355,7 +355,7 @@ class StandaloneChatService:
             take_off(self.db, chat_id)
         chat.last_message_at = turn.started_at
         self.db.flush()
-        chat_changed(self.container, chat.id, "turn_began")
+        chat_changed(self.container, chat.id, "turn_began", run_id=turn.session_id)
         return turn
 
     def stop(self, chat_id: uuid.UUID, person: User) -> StandaloneChat:
@@ -465,7 +465,7 @@ class StandaloneChatService:
                 PICK, f"{picked.name} is not of the chat's repository"
             )
         chat.environment_id = environment_id
-        chat_changed(self.container, chat.id, "bound")
+        chat_changed(self.container, chat.id, "bound", run_id=None)
         return chat
 
     def _unbound(self, chat_id: uuid.UUID) -> tuple[StandaloneChat, Environment]:
@@ -537,7 +537,7 @@ class StandaloneChatService:
         self.db.add(chat)
         self.db.flush()
         turn = self._run(chat, person, words, now)
-        chat_changed(self.container, chat.id, "made")
+        chat_changed(self.container, chat.id, "made", run_id=turn.session_id)
         return turn
 
     def _taking(self, chat_id: uuid.UUID) -> tuple[StandaloneChat, AgentSession | None]:

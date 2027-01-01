@@ -303,8 +303,9 @@ def _idle(
     return run
 
 
-def _changes(connection: SSEConnection) -> list[tuple[str, str]]:
-    """Chat's events the connection holds, each its chat and its change."""
+def _changes(connection: SSEConnection) -> list[tuple[str, str, str | None]]:
+    """Chat's events the connection holds, each its chat, its change and the
+    run it is about."""
     changes = []
     while True:
         try:
@@ -314,7 +315,8 @@ def _changes(connection: SSEConnection) -> list[tuple[str, str]]:
         assert frame is not None
         event = json.loads(frame.removeprefix("data: "))
         if event["type"] == EVENT_NAME:
-            changes.append((event["payload"]["chat_id"], event["payload"]["change"]))
+            told = event["payload"]
+            changes.append((told["chat_id"], told["change"], told["run_id"]))
 
 
 def _chat_id(db: DbSession, run_id: uuid.UUID) -> uuid.UUID:

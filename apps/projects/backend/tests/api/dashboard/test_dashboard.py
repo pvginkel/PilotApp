@@ -503,16 +503,21 @@ class TestStartAttributeCounts:
         assert found is not None
         assert found.status == TaskStatus.CANCELLED
 
-    def test_a_stream_this_process_does_not_hold_is_refused(
-        self, client: FlaskClient
+    def test_it_counts_with_an_id_that_no_stream_of_the_apps_has(
+        self, committed: Flask, streams: dict[str, SSEConnection]
     ) -> None:
+        """As the id of a page that has Core's stream alone."""
+        client = committed.test_client()
+        sign_in(client, "ada")
+
         response = client.post(
             ATTRIBUTE_COUNTS,
             query_string={"state": "t=all", "request_id": "elsewhere-1"},
         )
 
-        assert response.status_code == 409
-        assert response.get_json()["code"] == "NOT_CONNECTED"
+        assert response.status_code == 202
+        events = _task_events(streams["ada"], response.get_json()["task_id"])
+        assert events[-1]["event_type"] == "task_completed"
 
     def test_no_state_is_refused(self, client: FlaskClient) -> None:
         assert client.post(ATTRIBUTE_COUNTS).status_code == 400

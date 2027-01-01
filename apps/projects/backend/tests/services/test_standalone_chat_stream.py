@@ -236,7 +236,7 @@ class TestAFollowAfterItsCommit:
             with scoped_session(container) as db:
                 chat, later = _viewed(db, container.standalone_chat_streams())
                 after_commit(_Followed(container, chat.id, later.id))
-                after_commit(_Told(container, chat.id, "turn_began"))
+                after_commit(_Told(container, chat.id, "turn_began", later.id))
             _write(container, later.id)
 
             assert _runs(connection) == [str(later.id)]

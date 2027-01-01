@@ -1,8 +1,8 @@
 """The two counts as tasks (F154.6): By's counts handed on a statement at a
 time as the task's progress, then whole as its result; the quick filters'
 counts and amounts as its result; each stopped once cancelled, and cancelled,
-its running statement with it, when the stream it was asked on ends
-(F154.11). The record is `tests.support.dashboard.record`'s."""
+its running statement with it, when its page cancels it or the stream it was
+asked on ends (F154.11). The record is `tests.support.dashboard.record`'s."""
 
 import json
 import time
@@ -22,7 +22,6 @@ from app.dashboard.address import View
 from app.dashboard.bounds import POLL, Bounds
 from app.dashboard.tasks import AttributeCountsTask, QuickFilterCountsTask
 from app.database import scoped_session
-from app.exceptions import StreamNotConnectedException
 from app.models import Project, User
 from app.schemas.dashboard import AttributeCountsSchema, QuickFilterCountsSchema
 from app.schemas.task_schema import TaskStatus
@@ -335,22 +334,35 @@ class TestCountsStarter:
         assert frame is not None
         assert started.task_id in frame
 
-    def test_a_stream_this_process_does_not_hold_is_refused(
-        self, committed: Flask, streams: dict[str, SSEConnection]
+    def test_a_task_asked_with_the_id_of_no_stream_here_runs_until_it_is_cancelled(
+        self,
+        committed: Flask,
+        streams: dict[str, SSEConnection],
+        bounds: Bounds,
     ) -> None:
         container = committed.container
+        engine = engine_of(committed)
+        tasks = container.task_service()
+        view = _view(committed)
 
-        with pytest.raises(StreamNotConnectedException) as refused:
-            container.counts_starter().start(
+        with locked(engine, "calls"):
+            started = container.counts_starter().start(
                 container.quick_filter_counts_task(),
                 "ada",
                 "elsewhere-1",
-                view=_view(committed),
+                view=view,
                 now=NOW,
             )
+            running = waiting(engine)
+            for stream in streams.values():
+                container.sse_connection_manager().on_disconnect(stream)
+            time.sleep(5 * POLL)
+            assert waiting(engine) == running
 
-        assert refused.value.error_code == "NOT_CONNECTED"
-        assert refused.value.message == (
-            "Cannot start the dashboard's counts on SSE connection elsewhere-1 "
-            "because this process holds no SSE connection under that request id"
-        )
+            assert tasks.cancel_task(started.task_id)
+
+            assert ended(engine, running)
+
+        found = tasks.get_task_status(started.task_id)
+        assert found is not None
+        assert found.status == TaskStatus.CANCELLED

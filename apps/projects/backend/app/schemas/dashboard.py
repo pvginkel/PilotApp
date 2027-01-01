@@ -681,21 +681,21 @@ class EventDetailSchema(BaseModel):
 
 
 class CountsQuerySchema(StateQuerySchema):
-    """A view's state, and the stream the page asks its count on."""
+    """A view's state, and the id the page asks its count with."""
 
     request_id: str | None = Field(
         None,
         description=(
-            "The SSE stream the page asks on, its request id: the task is "
-            "cancelled when it ends. The task's events go on Core's channel "
-            "`projects/page-<request_id>/tasks` too"
+            "An id that the page drew: the task's events go on Core's channel "
+            "`projects/page-<request_id>/tasks` too. Where the app holds an SSE "
+            "stream with this request id, the task is cancelled when that ends"
         ),
     )
 
 
 class CountsStartedSchema(BaseModel):
-    """A task started that answers a view's counts over the stream the page
-    holds, to the caller alone."""
+    """A task started that answers a view's counts by its events, which go to
+    the caller alone."""
 
     task_id: str = Field(description="The task, as its events name it")
     status: TaskStatus = Field(description="The task's status as it starts")

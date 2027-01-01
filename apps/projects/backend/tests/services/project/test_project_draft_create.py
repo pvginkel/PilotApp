@@ -661,6 +661,8 @@ class TestCreateProjectRefused:
             ("camp-site", "is taken by another project"),
             ("Camp", "is not lower-case letters, digits and hyphens"),
             ("draft-2", "starts with `draft-`"),
+            ("chat", "is the address of one of Pilot's own screens"),
+            ("dashboard", "is the address of one of Pilot's own screens"),
             ("12345678-1234-5678-1234-567812345678", "reads as a project's id"),
         ],
     )

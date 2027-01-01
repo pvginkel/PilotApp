@@ -34,7 +34,10 @@ from app.services.standalone_chat_service import Offer, StandaloneChatService, _
 from app.services.standalone_chat_use import _Told
 from app.services.supervisor import LoopHandle
 from app.utils import after_commit as after_commit_module
-from app.utils.after_commit import clear_after_commit_callbacks
+from app.utils.after_commit import (
+    clear_after_commit_callbacks,
+    run_after_commit_callbacks,
+)
 from tests.services.standalone_chat.support import (
     CWD,
     ENV,
@@ -427,7 +430,7 @@ class TestACloseOnDemand:
         callbacks = list(after_commit_module._callbacks.get())
         assert callbacks.index(
             _Followed(container, chat_id, turn.session_id)
-        ) < callbacks.index(_Told(container, chat_id, "turn_began"))
+        ) < callbacks.index(_Told(container, chat_id, "turn_began", turn.session_id))
 
     def test_one_with_a_turn_in_flight_is_refused(
         self,
@@ -568,6 +571,31 @@ class TestTheResume:
         assert _last(session, run.id) == {"type": START_FAILED, "reason": REFUSED}
         assert _closed_at(session, run.id) is not None
         assert [body.get("resume") for body in fake.create_bodies] == [THREAD]
+
+    def test_the_browsers_are_told_the_run_that_its_next_message_starts(
+        self,
+        session: DbSession,
+        services: tuple[SessionStartService, RelayService],
+        chats: StandaloneChatService,
+        closes: ChatCloseService,
+        fake: _Chats,
+        person: User,
+        other: User,
+        connection: SSEConnection,
+    ) -> None:
+        """Before it has come up, so that a page can listen to all it says."""
+        first = _idle(services, chats, session, fake, person)
+        chat_id = _closed_on_the_timer(session, closes, first)
+        clear_after_commit_callbacks()
+        _changes(connection)
+
+        turn = chats.send(chat_id, other, "Picking this up.")
+        run_after_commit_callbacks()
+
+        assert turn.session_id != first.id
+        assert _changes(connection) == [
+            (str(chat_id), "turn_began", str(turn.session_id))
+        ]
 
     def test_the_transcript_stands_the_resume_and_the_close_before_it(
         self,
@@ -727,8 +755,8 @@ class TestATurnThatCannotStart:
         assert _closed_at(session, run.id) is not None
         assert len(fake.create_bodies) == 1
         assert _changes(connection) == [
-            (str(chat_id), "turn_ended"),
-            (str(chat_id), "closed"),
+            (str(chat_id), "turn_ended", str(run.id)),
+            (str(chat_id), "closed", str(run.id)),
         ]
 
     @pytest.mark.parametrize(

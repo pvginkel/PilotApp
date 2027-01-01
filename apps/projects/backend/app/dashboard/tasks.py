@@ -1,7 +1,7 @@
 """The two counts as tasks (F154.6), on the app's task form: started by a
-route that answers at once, their events going over the stream the page
-holds to the caller alone, each answering when it is done, every statement
-under the engine's timeout.
+route that answers at once, their events going to the caller alone, over the
+stream their page holds here and on Core's channel of the id it asked with,
+each answering when it is done, every statement under the engine's timeout.
 
 - **By's counts**: each statement's counts of the attributes as a
   progress update as it ends, its `data` that statement's counts alone,
@@ -9,8 +9,9 @@ under the engine's timeout.
 - **The quick filters' counts and amounts**: all of them as its result.
 
 Each runs on a session of its own thread, `BaseSessionTask`'s, and stops
-once cancelled, through `/api/projects/ui/tasks` or by the end of the stream it was
-asked on (`CountsStarter`), its running statement with it (F154.11).
+once cancelled, through `/api/projects/ui/tasks` or by the end of the stream here
+that it was asked on, where it was asked on one (`CountsStarter`), its running
+statement with it (F154.11).
 """
 
 import threading
@@ -22,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.dashboard.address import View
 from app.dashboard.counts import Count
-from app.exceptions import ReadStoppedException, StreamNotConnectedException
+from app.exceptions import ReadStoppedException
 from app.schemas.dashboard import (
     AttributeCountSchema,
     AttributeCountsSchema,
@@ -97,8 +98,8 @@ class QuickFilterCountsTask(BaseSessionTask):
 
 
 class CountsStarter:
-    """Starts a count task for its caller, and cancels it when the stream it
-    was asked on ends: nobody then listens for its answer."""
+    """Starts a count task for its caller. One asked on a stream of this
+    process is cancelled when that ends: nobody then listens for its answer."""
 
     def __init__(
         self, task_service: TaskService, sse_connection_manager: SSEConnectionManager
@@ -110,32 +111,27 @@ class CountsStarter:
         sse_connection_manager.register_on_disconnect(self._ended)
 
     def start(
-        self, task: BaseTask, subject: str | None, stream: str | None, **kwargs: Any
+        self,
+        task: BaseTask,
+        subject: str | None,
+        request_id: str | None,
+        **kwargs: Any,
     ) -> TaskStartResponse:
-        """`task` started for the caller `subject` with `kwargs`, and
-        cancelled when the stream `stream` ends, where one is named. Its
-        events have that name with them.
-
-        Raises:
-            StreamNotConnectedException: this process holds no stream
-                `stream`
-        """
-        if stream is None:
-            return self._tasks.start_task(task, caller_subject=subject, **kwargs)
+        """`task` started for the caller `subject` with `kwargs`, its events
+        on the channel of the id `request_id` that their page gave, where it
+        gave one. Where this process holds a stream with that id, the task is
+        cancelled when the stream ends."""
         # Under the lock the stream's end takes: a stream that ends after
         # the check finds its task asked.
         with self._lock:
-            if not self._streams.has_connection(stream):
-                raise StreamNotConnectedException(
-                    f"start the dashboard's counts on SSE connection {stream}"
-                )
             started = self._tasks.start_task(
-                task, caller_subject=subject, request_id=stream, **kwargs
+                task, caller_subject=subject, request_id=request_id, **kwargs
             )
-            self._asked[stream] = {
-                *self._running(self._asked.get(stream, set())),
-                started.task_id,
-            }
+            if request_id is not None and self._streams.has_connection(request_id):
+                self._asked[request_id] = {
+                    *self._running(self._asked.get(request_id, set())),
+                    started.task_id,
+                }
         return started
 
     def _running(self, asked: set[str]) -> set[str]:

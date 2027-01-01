@@ -28,6 +28,13 @@ class StandaloneChatChangedSchema(BaseModel):
 
     chat_id: uuid.UUID = Field(description="The chat's id, its address")
     change: StandaloneChatChange = Field(description="What moved")
+    run_id: uuid.UUID | None = Field(
+        description=(
+            "The id of the run that it is about, its Session's: the one that a turn "
+            "began or ended in, a made chat's first, the one closed. None for a move of "
+            "the chat itself, its title, its environment or a read mark"
+        )
+    )
 
 
 def _says_something(words: str) -> str:

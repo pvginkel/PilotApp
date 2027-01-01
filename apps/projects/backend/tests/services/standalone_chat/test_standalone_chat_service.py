@@ -740,9 +740,9 @@ class TestChatsEvents:
 
             for connection in connections:
                 assert _changes(connection) == [
-                    (str(chat_id), "made"),
-                    (str(chat_id), "turn_ended"),
-                    (str(chat_id), "turn_began"),
+                    (str(chat_id), "made", str(first.session_id)),
+                    (str(chat_id), "turn_ended", str(first.session_id)),
+                    (str(chat_id), "turn_began", str(first.session_id)),
                 ]
             assert engine_events == []
         finally:

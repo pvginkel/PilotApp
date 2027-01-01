@@ -17,7 +17,7 @@ import app
 from app import models
 from app.database import scoped_session
 from app.engine.bus import ProjectChanged, WorkMoved
-from app.models import Project, StandaloneChat, User
+from app.models import Project, StandaloneChatRun, User
 from app.models.reference import StandaloneChatKind, UserKind
 from app.services.container import ServiceContainer
 from app.services.sse_connection_manager import SSEConnection
@@ -122,7 +122,8 @@ class TestEachEvent:
         with scoped_session(container) as db:
             ada = db.scalars(select(User).where(User.handle == "ada")).one()
             work = _work(db.scalars(select(models.Session)).all())
-            chat = db.scalars(select(StandaloneChat)).one()
+            run = db.scalars(select(StandaloneChatRun)).one()
+        chat_id = run.standalone_chat_id
         project_id = work.project_id
         assert project_id is not None
 
@@ -148,13 +149,17 @@ class TestEachEvent:
             (
                 "projects/chats",
                 "standalone_chat_changed",
-                committed(lambda: chat_changed(container, chat.id, "titled")),
+                committed(
+                    lambda: chat_changed(
+                        container, chat_id, "turn_began", run_id=run.id
+                    )
+                ),
             ),
             (
                 "projects/chats/ada",
                 "standalone_chat_changed",
                 committed(
-                    lambda: container.standalone_chat_read_service().read(chat.id, ada)
+                    lambda: container.standalone_chat_read_service().read(chat_id, ada)
                 ),
             ),
             ("projects/usage", "usage_changed", container.week_usage_service().tell),
@@ -211,6 +216,25 @@ class TestEachEvent:
         assert {event["payload"]["task_id"] for event in todays} == {started}
         assert len(todays) > 3
 
+    def test_of_a_count_is_there_too_where_the_app_holds_no_stream_with_the_id(
+        self, sending: SendingApp, own_core: OwnCore
+    ) -> None:
+        """As for a page that has Core's stream alone."""
+        core = own_core.start(own_core.database())
+        sending.wait_until_open()
+
+        with page_of_core(core, "projects/page-elsewhere/tasks") as page:
+            started = _count(sending, "elsewhere")
+            events = [page.event()]
+            while events[-1]["payload"]["event_type"] != "task_completed":
+                events.append(page.event())
+
+        assert events[0]["payload"]["event_type"] == "task_started"
+        assert {event["payload"]["event_type"] for event in events[1:-1]} == {
+            "progress_update"
+        }
+        assert {event["payload"]["task_id"] for event in events} == {started}
+
     def test_of_a_task_that_was_asked_for_without_an_id_is_on_none(
         self, sending: SendingApp, adas_stream: SSEConnection
     ) -> None:
@@ -232,7 +256,7 @@ class TestEachEvent:
         with page_of_core(core, "projects/projects", "projects/chats", MARK) as page:
             with pytest.raises(RuntimeError), scoped_session(container):
                 container.engine_bus().emit(ProjectChanged(project_id))
-                chat_changed(container, project_id, "titled")
+                chat_changed(container, project_id, "titled", run_id=None)
                 raise RuntimeError
 
             mark = _mark(sending, 1)

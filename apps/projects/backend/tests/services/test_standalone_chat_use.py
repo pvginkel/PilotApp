@@ -156,9 +156,10 @@ def _use(container: ServiceContainer) -> StandaloneChatUse:
     return use
 
 
-def _told() -> list[tuple[uuid.UUID, str]]:
+def _told() -> list[tuple[uuid.UUID, str, uuid.UUID | None]]:
+    """What the browsers are to be told: the chat, its change and the run."""
     return [
-        (callback.chat_id, callback.change)
+        (callback.chat_id, callback.change, callback.run_id)
         for callback in after_commit_module._callbacks.get()
         if isinstance(callback, _Told)
     ]
@@ -324,7 +325,7 @@ class TestWhatItTells:
 
         _use(container).moved(session, run, state=True)
 
-        assert _told() == [(_chat(session, run).id, "turn_ended")]
+        assert _told() == [(_chat(session, run).id, "turn_ended", run.id)]
         assert engine_events == []
 
     @pytest.mark.parametrize(
@@ -349,7 +350,7 @@ class TestWhatItTells:
 
         _use(container).send_failed(session, run)
 
-        assert _told() == [(_chat(session, run).id, "turn_ended")]
+        assert _told() == [(_chat(session, run).id, "turn_ended", run.id)]
 
     def test_its_session_ended_at_a_close_tells_no_turn_ended(
         self, container: ServiceContainer, session: DbSession
@@ -388,7 +389,7 @@ class TestAFailedStart:
         assert follows is None
         assert turn.error == POD_FAILED
         assert _closed_at(session, run) == turn.ended_at
-        assert _told() == [(_chat(session, run).id, "closed")]
+        assert _told() == [(_chat(session, run).id, "closed", run.id)]
 
     def test_a_turn_whose_send_failed_keeps_its_own_error(
         self, container: ServiceContainer, session: DbSession
@@ -457,7 +458,7 @@ class TestItsClose:
 
         assert _closed_at(session, run) == at
         assert _chat(session, run).conversation_id == "thread-1"
-        assert _told() == [(chat.id, "closed")]
+        assert _told() == [(chat.id, "closed", run.id)]
 
     def test_its_cause_is_its_close_records_once_its_run_is_closed(
         self, container: ServiceContainer, session: DbSession
@@ -549,7 +550,7 @@ class TestTheStoresUpdate:
         )
         assert _closed_at(session, closed) == earlier
         assert sorted(_told()) == sorted(
-            [(_chat(session, idle).id, "closed"), (_chat(session, pilot).id, "closed")]
+            (_chat(session, run).id, "closed", run.id) for run in (idle, pilot)
         )
         assert engine_events == []
 
@@ -602,7 +603,7 @@ class TestTheSwitch:
             "/work/Camp",
         )
         assert _chat(session, elsewhere).environment_id == "example-other-1"
-        assert _told() == [(moved.id, "bound")]
+        assert _told() == [(moved.id, "bound", None)]
         assert engine_events == []
 
 

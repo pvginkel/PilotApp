@@ -3883,7 +3883,7 @@
         "type": "object"
       },
       "CountsQuerySchema.b67cf98": {
-        "description": "A view's state, and the stream the page asks its count on.",
+        "description": "A view's state, and the id the page asks its count with.",
         "properties": {
           "request_id": {
             "anyOf": [
@@ -3895,7 +3895,7 @@
               }
             ],
             "default": null,
-            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends. The task's events go on Core's channel `projects/page-<request_id>/tasks` too",
+            "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks` too. Where the app holds an SSE stream with this request id, the task is cancelled when that ends",
             "title": "Request Id"
           },
           "state": {
@@ -3914,7 +3914,7 @@
         "type": "object"
       },
       "CountsStartedSchema.b67cf98": {
-        "description": "A task started that answers a view's counts over the stream the page\nholds, to the caller alone.",
+        "description": "A task started that answers a view's counts by its events, which go to\nthe caller alone.",
         "properties": {
           "address": {
             "description": "The view's address, its state in its normal form after `#dash/`",
@@ -45618,7 +45618,7 @@
     },
     "/api/projects/ui/dashboard/counts/attributes": {
       "post": {
-        "description": "Returns:     202: The task started, with the view's address, its look-only parts         and a note for each part dropped     400: The state has faults: the error names every one, and ends on a         correct example of each kind of part refused     401: No one is signed in     403: The caller lacks the editor role     409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,         `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`), or this process holds         no stream under `request_id` (`NOT_CONNECTED`)",
+        "description": "Returns:     202: The task started, with the view's address, its look-only parts         and a note for each part dropped     400: The state has faults: the error names every one, and ends on a         correct example of each kind of part refused     401: No one is signed in     403: The caller lacks the editor role     409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,         `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)",
         "operationId": "post__api_projects_ui_dashboard_counts_attributes",
         "parameters": [
           {
@@ -45636,7 +45636,7 @@
             }
           },
           {
-            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends. The task's events go on Core's channel `projects/page-<request_id>/tasks` too",
+            "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks` too. Where the app holds an SSE stream with this request id, the task is cancelled when that ends",
             "in": "query",
             "name": "request_id",
             "required": false,
@@ -45650,7 +45650,7 @@
                 }
               ],
               "default": null,
-              "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends. The task's events go on Core's channel `projects/page-<request_id>/tasks` too",
+              "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks` too. Where the app holds an SSE stream with this request id, the task is cancelled when that ends",
               "title": "Request Id"
             }
           }
@@ -45712,14 +45712,14 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Start By's counts of a view, asked when By's panel opens: each dimension's count of values in the view's scope, under every chip, its own included, and before a threshold on the By's rows or the outlier rows' chip. The task's events go over the stream to the caller alone: each statement's counts as a progress update as they are counted, its `data` an `AttributeCountsSchema`, then every dimension's as its result. The task stops once cancelled, or once the stream it was asked on ends.",
+        "summary": "Start By's counts of a view, asked when By's panel opens: each dimension's count of values in the view's scope, under every chip, its own included, and before a threshold on the By's rows or the outlier rows' chip. The task's events go to the caller alone, over the stream and on Core's channel of the `request_id`: each statement's counts as a progress update as they are counted, its `data` an `AttributeCountsSchema`, then every dimension's as its result. The task stops once cancelled, or once the stream it was asked on ends, where the app holds one with that id.",
         "tags": [],
         "x-required-role": "editor"
       }
     },
     "/api/projects/ui/dashboard/counts/quick-filters": {
       "post": {
-        "description": "Returns:     202: The task started, with the view's address, its look-only parts         and a note for each part dropped     400: The state has faults: the error names every one, and ends on a         correct example of each kind of part refused     401: No one is signed in     403: The caller lacks the editor role     409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,         `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`), or this process holds         no stream under `request_id` (`NOT_CONNECTED`)",
+        "description": "Returns:     202: The task started, with the view's address, its look-only parts         and a note for each part dropped     400: The state has faults: the error names every one, and ends on a         correct example of each kind of part refused     401: No one is signed in     403: The caller lacks the editor role     409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,         `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)",
         "operationId": "post__api_projects_ui_dashboard_counts_quick-filters",
         "parameters": [
           {
@@ -45737,7 +45737,7 @@
             }
           },
           {
-            "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends. The task's events go on Core's channel `projects/page-<request_id>/tasks` too",
+            "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks` too. Where the app holds an SSE stream with this request id, the task is cancelled when that ends",
             "in": "query",
             "name": "request_id",
             "required": false,
@@ -45751,7 +45751,7 @@
                 }
               ],
               "default": null,
-              "description": "The SSE stream the page asks on, its request id: the task is cancelled when it ends. The task's events go on Core's channel `projects/page-<request_id>/tasks` too",
+              "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks` too. Where the app holds an SSE stream with this request id, the task is cancelled when that ends",
               "title": "Request Id"
             }
           }
@@ -45813,7 +45813,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Start the quick filters' counts and amounts of a view, asked with the view: each quick filter's count and its figure's sum over what it keeps, in the view's scope and under the quick filters that are on. The task's result, a `QuickFilterCountsSchema`, goes over the stream to the caller alone. The task stops once cancelled, or once the stream it was asked on ends.",
+        "summary": "Start the quick filters' counts and amounts of a view, asked with the view: each quick filter's count and its figure's sum over what it keeps, in the view's scope and under the quick filters that are on. The task's result, a `QuickFilterCountsSchema`, goes to the caller alone, over the stream and on Core's channel of the `request_id`. The task stops once cancelled, or once the stream it was asked on ends, where the app holds one with that id.",
         "tags": [],
         "x-required-role": "editor"
       }

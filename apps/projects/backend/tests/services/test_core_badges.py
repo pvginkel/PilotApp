@@ -97,11 +97,11 @@ class ChattingApp:
                     )
                 )
             if told:
-                chat_changed(self.container, chat_id, "turn_ended")
+                chat_changed(self.container, chat_id, "turn_ended", run_id=run_id)
 
     def change_title(self, chat_id: uuid.UUID) -> None:
         with scoped_session(self.container):
-            chat_changed(self.container, chat_id, "titled")
+            chat_changed(self.container, chat_id, "titled", run_id=None)
 
     def read(self, chat_id: uuid.UUID, handle: str) -> None:
         with scoped_session(self.container) as db:

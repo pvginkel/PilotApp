@@ -79,6 +79,7 @@ _TIME = re.compile(
     r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?"
 )
 _SLUG = re.compile(r"[a-z0-9-]+")
+_SCREENS = frozenset({"chat", "dashboard"})
 _BLOCK_SCALAR_HEADER = re.compile(r"[|>][-+0-9]*")
 
 
@@ -468,11 +469,14 @@ def _record_faults(block: Block, facts: Facts) -> list[Fault]:
 def slug_problem(slug: str, taken: AbstractSet[str]) -> str | None:
     """What is wrong with `slug` as a project's slug, none when it is one: the
     record's check (lower-case letters, digits and hyphens, never starting
-    `draft-`) and no slug of `taken`, the other projects'."""
+    `draft-`), no slug of `taken`, the other projects', and neither `chat` nor
+    `dashboard`, whose addresses beside the projects' are screens of Pilot's."""
     if _SLUG.fullmatch(slug) is None:
         return "is not lower-case letters, digits and hyphens"
     if slug.startswith("draft-"):
         return "starts with `draft-`"
+    if slug in _SCREENS:
+        return "is the address of one of Pilot's own screens"
     if slug in taken:
         return "is taken by another project"
     return None

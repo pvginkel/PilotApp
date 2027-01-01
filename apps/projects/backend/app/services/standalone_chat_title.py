@@ -106,7 +106,7 @@ class StandaloneChatTitles:
             if title is None or title == chat.title:
                 return
             chat.title = title
-            chat_changed(self._container, chat_id, "titled")
+            chat_changed(self._container, chat_id, "titled", run_id=None)
             logger.info("Chat %s titled from its session %s", chat_id, titled.name)
 
     def _client(self) -> ControllerSessions:

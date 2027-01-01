@@ -404,7 +404,9 @@ class _ReadMoved:
 
     def __call__(self) -> None:
         self.container.core_badges().changed(self.person_id)
-        payload = StandaloneChatChangedSchema(chat_id=self.chat_id, change="read")
+        payload = StandaloneChatChangedSchema(
+            chat_id=self.chat_id, change="read", run_id=None
+        )
         self.container.page_events().send(
             [Target.subject(self.subject)],
             payload.model_dump(mode="json"),
