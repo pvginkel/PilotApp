@@ -5,7 +5,7 @@ transactions."""
 
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from flask import Flask
@@ -39,6 +39,7 @@ from tests.services.session_start.support_ways import (
     _takes_a_free_one,
 )
 from tests.support.agents import behind, no_answer, unanswered
+from tests.support.environments import store_environment
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
 from tests.support.leases import KEPT_RUNNING, lease_of, leased_as, send_leases
 from tests.support.supervisor import Supervise
@@ -267,6 +268,28 @@ class TestBetweenItsAnswerAndItsSave:
         assert starts.fake.created == [env_id]
         assert starts.fake.environment(env_id).resets == 0
 
+    @no_answer
+    def test_where_agents_does_not_answer_the_timer_has_the_one_that_was_created(
+        self, starts: _Starts, arrived: bool
+    ) -> None:
+        run_id = starts.written(_has_one_made)
+
+        with (
+            behind(
+                starts.container, "give_environment", lambda: _stopped(starts, run_id)
+            ),
+            unanswered(starts.container, "leave_environment", arrived=arrived) as lost,
+        ):
+            starts.run(run_id)
+
+        [env_id] = starts.fake.created
+        assert lost == [(env_id, None)]
+        assert starts.state(run_id) == SessionState.STOPPED
+        with scoped_session(starts.container) as db:
+            is_due = _row(db, env_id).stop_due_at is not None
+        assert is_due is not arrived
+        assert (starts.fake.environment(env_id).status == "stopped") is arrived
+
 
 class TestTwoAtOnce:
     def test_each_start_gets_an_environment_of_its_own(self, starts: _Starts) -> None:
@@ -312,6 +335,22 @@ class TestItsTry:
         paused = self._try_of(starts, run_id)
         assert len({first, resumed, paused}) == 3
 
+    def test_one_that_lost_its_session_before_its_first_turn_is_reset_again(
+        self, starts: _Starts
+    ) -> None:
+        run_id = starts.written(_takes_a_free_one)
+        starts.fake.during_snapshot = starts.fake.outage
+        starts.run(run_id)
+        assert _committed(starts.container, run_id).controller_session is not None
+        starts.fake.outage(on=False)
+        # Somebody stopped it, and its session went with it.
+        starts.fake.set_status(FREE, "stopped")
+
+        _goes_on_behind_it(starts, run_id)
+
+        assert _committed_env(starts.container, run_id) == FREE
+        assert starts.fake.environment(FREE).resets == 2
+
     @staticmethod
     def _try_of(starts: _Starts, run_id: uuid.UUID) -> str:
         with scoped_session(starts.container) as db:
@@ -341,6 +380,43 @@ class TestWhereItsLeaseIsNotThere:
 
         assert starts.state(run_id) == SessionState.RUNNING
         assert _committed_env(starts.container, run_id) == FREE
+
+
+class TestInWhatWasTheStoreOnce:
+    """A chat that its store's successor left where it was has no lease of any kind."""
+
+    @pytest.fixture
+    def run_id(self, starts: _Starts) -> uuid.UUID:
+        run_id = starts.written(_in_the_store)
+        with scoped_session(starts.container) as db:
+            store_environment(db, "example-new-store", ago=timedelta(0))
+        return run_id
+
+    def test_it_is_brought_up_as_before(
+        self, starts: _Starts, run_id: uuid.UUID
+    ) -> None:
+        starts.fake.set_status(STORE_ENVIRONMENT_ID, "stopped")
+
+        starts.run(run_id)
+
+        assert starts.state(run_id) == SessionState.RUNNING
+        assert _committed_env(starts.container, run_id) == STORE_ENVIRONMENT_ID
+        with scoped_session(starts.container) as db:
+            assert leased_as(db, STORE_ENVIRONMENT_ID) == []
+
+    def test_one_that_is_gone_fails_in_kubecoders_words(
+        self, starts: _Starts, run_id: uuid.UUID
+    ) -> None:
+        starts.fake.remove_environment(STORE_ENVIRONMENT_ID)
+
+        starts.run(run_id)
+
+        assert starts.state(run_id) == SessionState.FAILED
+        assert _committed(starts.container, run_id).error == (
+            f"Cannot start environment {STORE_ENVIRONMENT_ID} because external service"
+            " failed: the controller answered 404 not-found: no environment"
+            f" {STORE_ENVIRONMENT_ID}"
+        )
 
 
 class TestWhatItSays:
