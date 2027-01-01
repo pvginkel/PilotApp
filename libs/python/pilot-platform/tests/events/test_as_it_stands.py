@@ -298,8 +298,11 @@ class TestAnAppThatBeginsWithIt:
         # Nothing of it is saved.
         assert (board.last_event, board.lamps, board.acts) == (None, {}, [])
 
-        # It is another one by then.
+        # It is another one by then. The next one to be counted can have been read before
+        # that, and the one behind it can't.
         lamps.turn("hall", "off")
+        asked_by_then = asked
+        until(lambda: asked > asked_by_then + 1)
         board.cannot.clear()
 
         until(lambda: board.is_at(2))

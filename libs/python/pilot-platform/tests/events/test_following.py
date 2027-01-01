@@ -153,8 +153,11 @@ class TestHowItStarts:
         # Nothing of it is saved.
         assert (board.last_event, board.lamps, board.acts) == (None, {}, [])
 
-        # It is another one by then.
+        # It is another one by then. The last one asked for can have been read before that,
+        # and the next one can't.
         lamps.turn("hall", "off")
+        asked_by_then = lamps.asked.count("all")
+        until(lambda: lamps.asked.count("all") > asked_by_then)
         board.cannot.clear()
 
         until(lambda: board.is_at(2))
