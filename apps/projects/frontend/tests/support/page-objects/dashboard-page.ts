@@ -699,6 +699,7 @@ export class DashboardPage {
    * and the state it opened with that the entry before held of the same tab.
    */
   async go(address: string): Promise<void> {
+    await this.pathStands();
     await this.page.evaluate((to) => {
       const { history } = (window as unknown as { __TSR_ROUTER__: RegisteredRouter }).__TSR_ROUTER__;
       const [, tab, view] = /#([^/=]+)\/(.*)$/.exec(to)!;
@@ -707,6 +708,17 @@ export class DashboardPage {
       // In the app's own form (src/lib/screens.ts), at the path that is behind the dashboard.
       history.push(`${history.location.href.replace(/#.*$/, '')}#dash/${tab}/${view}`, { dash: { tab, view: kept.view, opened: kept.opened } });
     }, address);
+  }
+
+  /**
+   * Resolves once the path behind the dashboard stands. An address opened cold has the home there, which gives way to a
+   * project's as the project list is read, in the place of the entry showing and with nothing of what that kept.
+   */
+  private async pathStands(): Promise<void> {
+    await this.page.waitForFunction(() => {
+      const { history } = (window as unknown as { __TSR_ROUTER__: RegisteredRouter }).__TSR_ROUTER__;
+      return history.location.pathname !== '/' || document.querySelector('[data-testid="projects.empty"]') !== null;
+    });
   }
 
   /** What is behind the `#` of the dashboard's address, `hash` with its `#`, moved there as from outside the dashboard: typed, or followed. */
