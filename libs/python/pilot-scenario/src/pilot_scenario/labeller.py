@@ -18,12 +18,14 @@ Its lists, its units and its file classes are the invented scenario's (F122.2,
 F122.4), with no word of the workflow, and so are its rules: each a few lines
 over what a transcript's file, the run records and what Pilot handed say.
 
-    python3 -B labeller.py [--version V] [--speaks N] [--pause S] [--unpaused N] [--calls F] <verb>
+    python3 -B labeller.py [--version V] [--speaks N] [--pause S] [--unpaused N] [--held F] [--calls F] <verb>
 
 `--version` is the labeller's own version it answers under, `--speaks` the
 contract it speaks, `--pause` the seconds it takes before each transcript's
 line of a `label` answer, `--unpaused` the lines it gives first without that
-pause, `--calls` a file it appends a line to as a call
+pause, `--held` a file a `label` call waits for before its lines, for at most
+30 seconds, so that a suite holds the call running until it writes the file,
+`--calls` a file it appends a line to as a call
 begins, its process's id, the verb and the time, and another as it ends, its
 id and the time, so that a suite sees when its calls ran.
 
@@ -74,6 +76,9 @@ from pilot_scenario.labeller_records import (
 )
 
 VERBS = ("info", "vocabularies", "stamps", "label", "classes")
+
+HELD_SECONDS = 30
+"""How long a `label` call waits for the file `--held` names."""
 
 
 class Refusal(Exception):
@@ -250,6 +255,7 @@ def main(
         "--speaks": str(CONTRACT),
         "--pause": "0",
         "--unpaused": "0",
+        "--held": "",
         "--calls": "",
     }
     while len(given) > 1 and given[0] in options:
@@ -276,6 +282,14 @@ def _called(calls: Path, **noted: Any) -> None:
     process's id."""
     with calls.open("a", encoding="utf-8") as file:
         file.write(json.dumps({"pid": os.getpid()} | noted) + "\n")
+
+
+def _held(until: Path) -> None:
+    """Wait for the file `--held` names, for at most `HELD_SECONDS`, so that a
+    call nobody releases still ends."""
+    given_up = time.monotonic() + HELD_SECONDS
+    while not until.exists() and time.monotonic() < given_up:
+        time.sleep(0.05)
 
 
 def _answer(
@@ -310,6 +324,8 @@ def _answer(
                 "contract", f"contract {contract!r} is not spoken here", speaks=[speaks]
             )
         pause, unpaused = float(options["--pause"]), int(options["--unpaused"])
+        if verb == "label" and options["--held"]:
+            _held(Path(options["--held"]))
         _answered(verb, request, version, pause, unpaused, answer)
     except Refusal as refusal:
         answer(refusal.answer())

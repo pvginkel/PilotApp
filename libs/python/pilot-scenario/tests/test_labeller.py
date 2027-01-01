@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -732,6 +733,25 @@ class TestALabelAnswer:
         assert _run("label", _request(home), "--pause", "0.25")[0] == 0
 
         assert time.monotonic() - started >= 0.75
+
+    def test_a_held_call_answers_once_its_file_is_written(
+        self, home: Path, tmp_path_factory: pytest.TempPathFactory
+    ) -> None:
+        held = tmp_path_factory.mktemp("held") / "released"
+        answered: list[int] = []
+        calling = threading.Thread(
+            target=lambda: answered.append(
+                _run("label", _request(home), "--held", str(held))[0]
+            )
+        )
+
+        calling.start()
+        calling.join(0.5)
+        waited = calling.is_alive()
+        held.touch()
+        calling.join()
+
+        assert (waited, answered) == (True, [0])
 
 
 class TestTheClasses:

@@ -371,6 +371,27 @@ def _noting(
     return noted
 
 
+def _holding(
+    monkeypatch: pytest.MonkeyPatch, folder: Path, call: int
+) -> Callable[[], None]:
+    """Have the stub hold the `label` call of that number from here on,
+    counted from 1, until what is returned is called."""
+    released = folder / "released"
+    calls = 0
+    run = running.subprocess.run
+
+    def called(command: list[str], **given: Any) -> Any:
+        nonlocal calls
+        if command[-1] == "label":
+            calls += 1
+            if calls == call:
+                command = [*command[:-1], "--held", str(released), command[-1]]
+        return run(command, **given)
+
+    monkeypatch.setattr(running.subprocess, "run", called)
+    return released.touch
+
+
 type Span = tuple[str, float, float | None]
 
 
@@ -617,13 +638,12 @@ class TestTheBatchReadAhead:
         monkeypatch: pytest.MonkeyPatch,
         tmp_path_factory: pytest.TempPathFactory,
     ) -> None:
-        """The stub pausing two seconds before each line, and the walk told
-        to stop during the first publication while the second batch's
-        `label` call runs: the walk publishes no further and has ended
+        """The stub holding the second batch's `label` call until the test
+        releases it, and the walk told to stop during the first publication
+        while that call runs: the walk publishes no further and has ended
         before that call does."""
-        noted = _noting(
-            walker, monkeypatch, tmp_path_factory.mktemp("noted"), "--pause", "2"
-        )
+        noted = _noting(walker, monkeypatch, tmp_path_factory.mktemp("noted"))
+        release = _holding(monkeypatch, noted.parent, call=2)
 
         def stopped(at: int) -> None:
             if at == 0:
@@ -635,6 +655,7 @@ class TestTheBatchReadAhead:
         walked = walker.walk()
 
         ends = [ended for _, _, ended in _labels_calls(noted)]
+        release()
         assert (walked.published, walked.labelled, walked.ended) == (1, 1, False)
         assert len(timed) == 1
         assert len(_held(committed_app)) == 1
