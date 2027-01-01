@@ -129,7 +129,12 @@ test of a caller is on `committed_app`, whose sessions are real. The tests of Ag
 - **An app that ends between two transactions**: the fixture `app_runs` (`app_runs.py`) starts whole apps
   one after the other on one database. `run.ended(behind="<table>")` ends one behind the commit that wrote
   the table, `before=` right before that, and `run.ended_at(…)` at a call. Two that run side by side are two
-  processes. `first="timers"` or `first="loops"` says what the next one begins with.
+  processes. `first="timers"` or `first="loops"` says what the next one begins with. The test's fake
+  KubeCoder, the fixture `fake_controller` or a `fake` of its own, serves until the apps have stopped.
+- **What is there before such an app**: `app_runs.on_its_own()` gives a session on the database while no app
+  runs, and refuses beside one that does. An environment of the fleet is inserted so: an app on the fleet
+  makes Agents' row of each by itself, and a test that inserts one beside it meets the same key. Beside a
+  running app a test has the app make the rows, by `EnvironmentCopies.touch`.
 - **The rows**: `environments.py` makes an environment with both rows, or with one of them alone, and
   `brought` brings a copy up to date on the fixture `session`, where nobody follows the events.
 - **The leases**: `leases.py` makes them, and `send_leases(container)` sends the list, which on `session`

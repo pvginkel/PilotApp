@@ -263,8 +263,9 @@ own](#agents-tables). No key leads from a table of one to one of the other, and 
   `session`, `kind_code`, its Hold Kind (`week_halt`, `five_hour_halt`, `pause`, `store_update`,
   `outage`, `slot`, `queue`, `conversation`), `started_at`, and `ended_at`, none while it holds and
   never before its start (`ck_holds_period`). A Session has one open at a time
-  (`uq_holds_open_session_id`). Written by the server alone. A held start's open one decides
-  whether its environment is kept up for it, and nothing else is decided from one
+  (`uq_holds_open_session_id`). Written by the server alone. What becomes of a start's environment is
+  decided from them: from a held one's open one whether it is kept up, and from the last one of a
+  pause or a usage halt, an ended one too, whether its tree is made afresh once more
   ([`sessions.md`](sessions.md#the-holds)).
 - `chats`: a project's chat, sharing its id with its Session, one of kind `chat` of the same project
   (`session_kind_code`, held `chat`): its kind, `definition` or `project`, and its close,
@@ -730,15 +731,19 @@ keeps the environment it was placed in by name.
 - **The suite holds the models to the revisions.** Every test database is built by the revisions;
   `test_models_match_revisions` (`backend/tests/test_database_schema.py`) fails on any difference
   between the models and them, in every schema. Autogenerate compares no enum type, so `TestEnumTypes`
-  (`backend/tests/models/test_reference.py`) holds the module's `ENUM_TYPES` to the database's:
-  a value a revision adds goes into the `StrEnum` with it.
+  (`backend/tests/models/test_reference.py`) holds the `ENUM_TYPES` of `app.models.reference` to those
+  of the schema `public`: a value a revision adds goes into the `StrEnum` with it. It sees no type of
+  Agents', so the test of the model that declares one holds its values (`TestLease`,
+  `backend/tests/agents/models/test_lease.py`).
 - **A table of Agents' is made in the schema `agents`**, which the revisions themselves make, as the app's own
   role: production's read-only role reads what that role creates
   ([`deployment.md`](../../../docs/deployment.md#the-databases)). Its class is in
   `backend/app/agents/models/`, which `backend/app/models/__init__.py` imports whole and hands nothing of on.
 - **An enum type is created once.** The revision that first needs it creates it, and every column,
   in that revision or a later one, references it with `postgresql.ENUM(name=…, create_type=False)`;
-  a model uses `app.models.reference`'s type.
+  a model uses `app.models.reference`'s type. One of Agents' can't, since [Agents' side imports nothing
+  of the rest](change-rules.md#agents-side-and-the-rest-import-nothing-of-each-other): it declares its
+  own, in the schema `agents` (`backend/app/agents/models/lease.py`), which the revision names too.
 - **Names.** `db.metadata` has no naming convention, so every check constraint and index is named
   (`ck_<table>_…`, `ix_<table>_…`, `uq_<table>_…`); primary, foreign and unique key constraints
   take PostgreSQL's names. A reference value's column is `<attr>_code`, a reference to a row's

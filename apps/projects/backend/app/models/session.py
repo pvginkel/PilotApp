@@ -190,7 +190,8 @@ class Hold(db.Model):  # type: ignore[name-defined]
     settle leaves it owed no nudge, a Finish or an Archive means the nudge goes
     out no more, or the release finds it owed none. A held start's open one
     decides whether its environment is kept up for it (`lease_registrations`),
-    and nothing else is decided from one."""
+    and a start's last one of a pause or a usage halt, an ended one too,
+    whether its tree is made afresh once more (`session_start_environment`)."""
 
     __tablename__ = "holds"
     __table_args__ = (

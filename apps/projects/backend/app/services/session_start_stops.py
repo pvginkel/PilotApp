@@ -218,11 +218,12 @@ class StopsLayer(StartLoopLayer):
         `reason` its Work's `done_note` (`RecordService.close_work`). The
         Session stays as it stands, `stopped` or `failed`, or `idle` or
         `ended` where its turn had ended, owed its nudge no more, its Hold
-        ended, and holds its environment no more (`lease_registrations`). A
-        Block its run held until this close is handed to the person at it
-        (`hand_over`), but through the job after its turn while that is to
-        come or in flight. The documents an open one registered are read once
-        this commits, or once its stopped turn has ended
+        ended, and keeps its environment only while a document that it
+        registered there is open (`lease_registrations`). A Block its run held
+        until this close is handed to the person at it (`hand_over`), but
+        through the job after its turn while that is to come or in flight.
+        The documents an open one registered are read once this commits, or
+        once its stopped turn has ended
         (`TurnEndReadService.run_closed`); one whose turn had ended had its
         read, the job after its turn and its debrief's notice from that end,
         and the close makes none of them again (DB 651).

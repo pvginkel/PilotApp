@@ -666,11 +666,11 @@ run of its conversation, while a registered document of that conversation is ope
 Session's state. Its item is done `cancelled` by them at the close, with no Undo and no note, a
 waiting one's done written anew (`RecordService.close_work`, [`engine.md`](engine.md)). The Session
 stays as it stands, `stopped` or `failed`, its stop or its error as it was written, or `idle` or
-`ended`, owed its nudge no more, its Hold ended, and holds its environment no more
-([`controller.md`](controller.md)); it takes no Resume again. Nothing continues its conversation.
-The documents an open one registered are read once the close commits, or once its stopped turn has
-ended ([`round-trip.md`](round-trip.md)); a waiting one's were read at its turn's end, and the close
-reads none and places no job. A block its run holds goes to the person at the close, but through the
+`ended`, owed its nudge no more, its Hold ended, and keeps its environment only while a document that
+it registered there is open ([`leases.md`](leases.md#what-has-a-lease)); it takes no Resume again.
+Nothing continues its conversation. The documents an open one registered are read once the close
+commits, or once its stopped turn has ended ([`round-trip.md`](round-trip.md)); a waiting one's were
+read at its turn's end, and the close reads none and places no job. A block its run holds goes to the person at the close, but through the
 job after its turn while that is to come or in flight. The project's row is locked exclusively, as
 an item's close locks it, so that the close never interleaves with a Resume, an Archive or the close
 of a document of its run. It answers `200` the work item's status. It is a `409` for a caller with no
@@ -724,9 +724,14 @@ for one reason outside it, of that reason's Hold Kind: the gate's reasons, one t
 waiting behind its project's job before it and a work item waiting for the other run on its
 conversation among them (D230). A pause that holds three Sessions is three Holds. The gate and the
 nudges decide from what they read themselves, never from a Hold, and a held line reads the gate's
-reason at display. A held start's open Hold decides one thing, whether its environment is kept up for
-it: under `week_halt`, `five_hour_halt` and `pause` it is not, and under any other kind it is
-([`leases.md`](leases.md#kept-up-for-a-lease-that-waits)).
+reason at display. What a Session's Holds do decide is what becomes of its start's environment:
+
+- **The open one of a held start, whether it is kept up**: under `week_halt`, `five_hour_halt` and
+  `pause` it is not, and under any other kind it is
+  ([`leases.md`](leases.md#kept-up-for-a-lease-that-waits)).
+- **The last one of these three kinds, an ended one too, whether the tree is made afresh once more**:
+  it is a part of the start's try ([`leases.md`](leases.md#a-start)). So ended Holds aren't history
+  alone. Clearing them away would make another try of a start that is under way.
 
 `turn_hold(db, session, held, at)` (`holds.py`) is its one writer, under the Session's lock, in the
 transaction that moves the Session, reads the gate for it or reads what keeps it at rest: it keeps

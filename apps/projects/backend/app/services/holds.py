@@ -12,9 +12,11 @@ so does a held start taking a rest's place. Each is written in the transaction
 that moves its Session, reads the gate for it or reads what keeps it at rest,
 under the Session's lock, by whichever process does. The gate and the nudge
 decide from what they read themselves, never from a Hold, and a screen reads
-the gate's reason at display (decision 53). A held start's open Hold decides
-one thing: whether the start's environment is kept up for it
-(`KEEPS_NOTHING_UP`; `lease_registrations`; F171.1).
+the gate's reason at display (decision 53). What Holds do decide is what
+becomes of a start's environment. A held start's open one decides whether it
+is kept up (`KEEPS_NOTHING_UP`; `lease_registrations`; F171.1). The last one
+of a pause or a usage halt, an ended one too, is a part of the start's try, by
+which its tree is made afresh once more (`session_start_environment`).
 """
 
 from datetime import datetime

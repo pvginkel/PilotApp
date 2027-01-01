@@ -535,9 +535,10 @@ never an operator's environment of the same repository, nor the store.
 something is done by it, and no column holds it. What has a lease, and for how long, is in
 [`leases.md`](leases.md#what-has-a-lease): a work item that shows Resume keeps its environment for as
 long as it does, with no expiry, its project's Archive included, since Bring back offers the Resume
-again (D042), and so does a run with a document still open. A done work item holds it no more,
-whatever its Session's state: one closed for good ([`work.md`](work.md)), and one Finish closed, so
-that a finished project's stopped work items free theirs.
+again (D042). A done one keeps it only while its Session is still `running`, `starting` or `held`, or a
+document that it registered there is open. So one closed for good ([`work.md`](work.md)) keeps it until
+the last of its documents is closed, and a finished project's stopped work items free theirs, since
+Finish closes the documents too.
 
 - `take(db, repo, lease_id)` gives a lease a free environment of the repository, in a transaction that
   commits before any controller call: of those that are `stopped`, `stopping`, or `running` under

@@ -14,7 +14,7 @@ has the copy (`agents.leases`), by lists alone: [`record.md`](record.md) has the
 |---|---|---|
 | A work item, a clarification run too, and a job once it is in the store | its Session is `starting` or `running`, or `held` by anything but a pause or a usage halt | `kept_running` |
 | The same, in an environment | a pause or a usage halt holds its start. Before it has an environment it has no lease then, since either can last for days (D362) | `kept_idle` |
-| The same, in an environment | nothing runs and it may still go on there: its Session `stopped`, `failed` or owed its nudge with its item open, or a document open that it registered there | `reserved` |
+| The same, in an environment | nothing runs there: its Session is `stopped`, `failed` or owed its nudge with its item open, or a document is open that it registered there, one closed for good too | `reserved` |
 | A chat on no project, in an environment that isn't the store | Claude is answering, and [before that](#a-message-to-a-chats-open-run) while a message to it is on its way | `kept_running` |
 | The store, and the environment that `STORE_ENVIRONMENT_ID` names | always | `kept_running` |
 | The store that an update is to create | from the update on, with no environment until the record names that | `kept_running` |

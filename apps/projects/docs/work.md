@@ -220,11 +220,12 @@ way the item is done `cancelled` at the close, by the person or Pilot, a waiting
 turn's end written anew, with no Undo, and leaves the badge; its quiet line leads with the
 cancelled mark and, where Pilot closed it, carries the reason under its title (`work.note`,
 [`timeline.md`](timeline.md)). Its Session stays as it stands, `stopped` or `failed`, a failed
-one's error kept, or `idle` or `ended` where its turn had ended, owed its nudge no more, and holds
-its environment no more; a Resume of it is refused, "it is closed for good". Nothing continues its
-conversation: the documents its run put to a person stay open, and their answers continue nothing.
-Those an open one registered and that await their read are read once the close commits, or once its
-stopped turn has ended, and are then the person's, and no job follows the close
+one's error kept, or `idle` or `ended` where its turn had ended, owed its nudge no more; a Resume of
+it is refused, "it is closed for good". Nothing continues its conversation: the documents its run put
+to a person stay open, and their answers continue nothing. The run keeps its environment only while
+one of them is open ([`leases.md`](leases.md#what-has-a-lease)). The documents that an open one
+registered and that await their read are read once the close commits, or once its stopped turn has
+ended, and are then the person's, and no job follows the close
 ([`round-trip.md`](round-trip.md)). A waiting one's had their read at its turn's end, and the close
 reads none, places no job and no debrief's notice: a read still owed runs, and the job after its
 turn follows its last read, the pass's end placing the notice and no clarification run. The blocks
