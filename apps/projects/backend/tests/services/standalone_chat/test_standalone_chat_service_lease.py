@@ -441,14 +441,6 @@ class TestInARequest:
         assert chat.is_marked() == [False]
 
 
-@pytest.fixture
-def whole_apps(fake: _Chats, app_runs: AppRuns) -> AppRuns:
-    """`app_runs`, whose apps stop while `fake` still serves: asked for behind it, they
-    are torn down before it. A stream that the controller ends as its app closes it can
-    have that close raise, and the app's later loops are then never told to stop."""
-    return app_runs
-
-
 class TestWholeApps:
     """With their loops, which send a list where one is asked for."""
 
@@ -456,9 +448,9 @@ class TestWholeApps:
         "refusal", [(409, "session-busy"), (502, "worker-unreachable")]
     )
     def test_the_lease_of_one_that_does_not_go_goes_by_itself(
-        self, whole_apps: AppRuns, fake: _Chats, refusal: tuple[int, str]
+        self, app_runs: AppRuns, fake: _Chats, refusal: tuple[int, str]
     ) -> None:
-        chat = _Chat(_app(whole_apps, fake).container, fake)
+        chat = _Chat(_app(app_runs, fake).container, fake)
         fake.during_send = _refusal(*refusal)
 
         with scoped_session(chat.container) as db:
@@ -472,10 +464,10 @@ class TestWholeApps:
         assert held_here(chat.container) == {}
 
     def test_of_a_run_that_closes_on_the_way_the_next_one_takes_the_message(
-        self, whole_apps: AppRuns, fake: _Chats
+        self, app_runs: AppRuns, fake: _Chats
     ) -> None:
         """Its lease is its start's from there on."""
-        chat = _Chat(_app(whole_apps, fake).container, fake)
+        chat = _Chat(_app(app_runs, fake).container, fake)
         fake.put_file(ENV, "/work/Example/README.md", b"# Example\n")
 
         def close() -> None:
@@ -506,7 +498,7 @@ class TestWholeApps:
     )
     def test_where_the_app_ends_on_the_way_the_next_one_takes_the_mark_off(
         self,
-        whole_apps: AppRuns,
+        app_runs: AppRuns,
         fake: _Chats,
         end: dict[str, Any],
         at_agents: set[str],
@@ -514,7 +506,7 @@ class TestWholeApps:
     ) -> None:
         """The lease stands until then. The record knows nothing of a message that
         KubeCoder had taken already, and the environment is as free as it says."""
-        run = _app(whole_apps, fake)
+        run = _app(app_runs, fake)
         chat = _Chat(run.container, fake)
         fake.during_send = None
         with run.ended(**end):
@@ -528,21 +520,21 @@ class TestWholeApps:
             # Long ago, it is as much on its way as before.
             left.ahead_since = datetime(2021, 3, 4, tzinfo=UTC)
 
-        container = _app(whole_apps, fake).container
+        container = _app(app_runs, fake).container
 
         wait_until(lambda: held_here(container) == {}, "the registration gone")
         wait_until(lambda: held_at_agents(container) == {}, "the lease gone")
 
     def test_the_mark_of_a_message_on_its_way_stays_at_another_apps_start(
-        self, whole_apps: AppRuns, fake: _Chats
+        self, app_runs: AppRuns, fake: _Chats
     ) -> None:
         """Two run beside each other for a while, and the new one looks for left marks as
         it starts."""
-        chat = _Chat(_app(whole_apps, fake).container, fake)
+        chat = _Chat(_app(app_runs, fake).container, fake)
 
         def start() -> None:
             before = last_list(chat.container)
-            _app(whole_apps, fake)
+            _app(app_runs, fake)
             wait_until(
                 lambda: last_list(chat.container) > before, "the new app's first list"
             )

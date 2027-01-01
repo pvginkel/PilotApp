@@ -316,12 +316,22 @@ def app_of_own_core(
 
 @pytest.fixture
 def app_runs(
+    request: pytest.FixtureRequest,
     worker_database: WorkerDatabase,
     test_settings: Settings,
     test_app_settings: AppSettings,
 ) -> Generator[AppRuns]:
     """Whole apps that a test starts, one after the other, on a database as
-    ``committed_app``'s is, and ends between two of their transactions."""
+    ``committed_app``'s is, and ends between two of their transactions.
+
+    The test's fake controller, ``fake_controller`` or a ``fake`` of its own, still
+    serves as the apps stop, in whichever order the test asks for the two. A stream
+    that the controller ends as its app closes it can have that close raise, and the
+    app's later loops are then never told to stop."""
+    for fake in ("fake_controller", "fake"):
+        if fake in request.fixturenames:
+            # What is there before this fixture is torn down behind it.
+            request.getfixturevalue(fake)
     with worker_database.lend() as url, ends_of_threads_let_be():
         runs = AppRuns(_create_test_app, url, test_settings, test_app_settings)
         try:
