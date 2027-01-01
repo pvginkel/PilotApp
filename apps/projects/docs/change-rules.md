@@ -138,7 +138,11 @@ health service, the settings and what the app reaches its database by. The two c
   or a read of KubeCoder alone, may stand in a transaction.
 - **One transaction stays open around calls, the turn of the store's act** (`StoreUpdater._act`), by
   which two processes never act on the store at once. It holds its one advisory lock and touches no
-  table, and Agents never takes that lock.
+  table, and Agents never takes that lock. What the act reads and writes is in transactions of their
+  own inside it, and none of those is open across a call either.
+- **The store is an environment like any other to Agents.** What the store's update does with it goes by
+  the calls that Agents has for an app that runs an environment itself (`create_for_holder` and those
+  behind it in `calls.py`). Nothing else uses them, and a start in the store goes by its lease.
 - **No foreign key leads from a table of one side to one of the other, and no query goes across**:
   none reads tables of both, no transaction touches both, and neither side reads or writes the
   other's. Agents' tables are those in the schema `agents`, whose classes are in
@@ -156,11 +160,11 @@ What holds each of these:
 - **The list says whose each module is, as the dashboard's does**: Agents', shared by both, wiring, or
   outside, which it is where the list names it nowhere. A new module that both use is named there in
   the same change. Shared code imports nothing of Agents' side.
-- **Its list of exceptions only gets shorter.** It names the imports across the line that there still
-  are, one by one, and the change that settles one takes its line out. The queries that there still are
-  stand there by the same rule, under `[queries]`: a module with the table that a text of it names, and
-  the function that sends a statement across, or the last one that has a hand in both statements of a
-  transaction.
+- **Nothing about environments or files is among its exceptions, and no line is added.** One import is
+  left, of the shape in which the fleet's stream carries the usage reading, and it goes once Agents has
+  the usage. The queries have no exception. Lint names a crossing by the importer and the module, or by
+  the module and the table that a text of it names. The line guard names the function that sends a
+  statement across, or the last one that has a hand in both statements of a transaction.
 - **What a module takes off the container is no import, so the check does not see it.** The rule is the
   same for it: outside, `container.controller_environments()` is a crossing as much as the import of
   its class.

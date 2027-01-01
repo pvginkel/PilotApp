@@ -11,7 +11,12 @@ from functools import partial
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.calls import FAILED, EnvironmentStartFailed, PersonStartFailed
+from app.agents.calls import (
+    FAILED,
+    EnvironmentClosed,
+    EnvironmentStartFailed,
+    PersonStartFailed,
+)
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.models import Document, Item, Turn
@@ -42,6 +47,7 @@ from app.services.session_start_held import (
     _starting,
 )
 from app.services.session_use import MissingFolder
+from app.services.store_update_service import unlifted
 from app.services.supervisor import LoopHandle
 from app.services.write_back_service import WRITE_BACK_REFUSED
 
@@ -146,9 +152,12 @@ class StartLoopLayer(EnvironmentLayer):
         self, session_id: uuid.UUID, turn_id: int, error: ExternalServiceException
     ) -> None:
         """What a call that raised `error` makes of the start: `held` where it had no
-        answer, and else failed."""
+        answer, and where the store is closed for it by an update that was made since it
+        passed the gate, which holds it now; and else failed."""
         with scoped_session(self._container) as db:
-            if isinstance(error, ControllerUnreachable):
+            if isinstance(error, ControllerUnreachable) or (
+                isinstance(error, EnvironmentClosed) and unlifted(db) is not None
+            ):
                 self._hold(db, session_id, error)
                 return
             self._fail(

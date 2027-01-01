@@ -67,7 +67,8 @@ class LeaseRegistration(db.Model):  # type: ignore[name-defined]
         ForeignKey("standalone_chats.id")
     )
     environment_id: Mapped[str | None] = mapped_column(ForeignKey("environments.id"))
-    """None until its start has saved the environment."""
+    """None until its start has saved the environment, and for a store until the record
+    names it."""
     reason: Mapped[str] = mapped_column(Text)
     """A line for a person: a work item's title."""
     strength: Mapped[LeaseStrength] = mapped_column(LEASE_STRENGTH)

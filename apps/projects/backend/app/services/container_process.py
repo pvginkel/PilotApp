@@ -24,6 +24,7 @@ from app.agents.environment_upkeep import EnvironmentUpkeep
 from app.agents.events import AgentsEventCleanUp, AgentsEventStream
 from app.agents.fleet_consumer import FleetConsumer
 from app.agents.fleet_view import FleetView
+from app.agents.lease_acts import LeaseActs
 from app.agents.lease_starts import LeaseStarts
 from app.agents.repository_index_service import RepositoryIndexService
 from app.app_config import AppSettings
@@ -552,6 +553,12 @@ class ProcessLayer(containers.DeclarativeContainer):
         environment_service=environment_service,
         environment_pool=environment_pool,
     )
+    # What an app asks for an environment that it runs itself, as this one the store
+    lease_acts = providers.Singleton(
+        LeaseActs,
+        container=__self__,
+        environment_service=environment_service,
+    )
     # The store, the record's or, while it names none, the setting's (F170.2).
     environment_store = providers.Singleton(
         EnvironmentStore,
@@ -760,19 +767,20 @@ class ProcessLayer(containers.DeclarativeContainer):
         StoreUpdater,
         container=__self__,
         supervisor=supervisor,
-        environment_service=environment_service,
         session_start_service=session_start_service,
         environment_store=environment_store,
         environment_copies=environment_copies,
+        lease_sender=lease_sender,
     )
     register_for_background_startup(lambda c: c.store_updater())
-    # The store's refresh (F172), the upkeep sweep's rule for the store.
+    # The store's refresh (F172), whose timer registers when built.
     environment_store_refresh = providers.Singleton(
         StoreRefresh,
         container=__self__,
-        upkeep=environment_upkeep,
+        supervisor=supervisor,
         environment_store=environment_store,
         store_updater=store_updater,
+        agents=agents,
     )
     register_for_background_startup(lambda c: c.environment_store_refresh())
 

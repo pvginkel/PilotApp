@@ -470,13 +470,15 @@ class TestResetCallers:
     ) -> None:
         """A start under a lease from the pool resets the environment that the
         lease was given, Pilot's own, and never one that it is on by name; the
-        store's update
-        resets the store, by its setting's id; a person's press of the
-        popup's Reset passes through the popup's and the acts' own `reset`, on
-        any environment (F143.1 as changed, F177.7)."""
+        store's update resets the store, by the one call that an app has for
+        what it runs itself; a person's press of the popup's Reset passes
+        through the popup's and the acts' own `reset`, on any environment
+        (F143.1 as changed, F177.7)."""
         assert _callers("reset") == {
             ("agents/calls.py", "reset_environment"),
+            ("agents/calls.py", "reset_for_holder"),
+            ("agents/lease_acts.py", "reset"),
             ("agents/lease_starts.py", "bring_up"),
             ("api/environments.py", "reset_environment"),
-            ("services/store_updater.py", "_reset"),
         }
+        assert _callers("reset_for_holder") == {("services/store_updater.py", "_reset")}

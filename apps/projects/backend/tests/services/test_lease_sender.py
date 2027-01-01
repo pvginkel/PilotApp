@@ -15,14 +15,14 @@ from app.agents.calls import LeasesAnswer
 from app.database import scoped_session
 from app.models import Item, LeaseRegistration, Project
 from app.models import Session as AgentSession
-from app.models.reference import SessionState
+from app.models.reference import SessionState, StoreUpdateAct
 from app.services.container import ServiceContainer
 from app.services.controller_problems import ControllerUnreachable
 from app.services.lease_sender import EVERY_SECONDS, LEASES, LeaseSender
 from app.services.standalone_chat_use import run_chat
 from tests.support.agents import no_answer, unanswered
 from tests.support.app_runs import AppRuns
-from tests.support.environments import invented_project
+from tests.support.environments import invented_project, store_environment
 from tests.support.leases import (
     KEPT_RUNNING,
     RESERVED,
@@ -34,6 +34,7 @@ from tests.support.leases import (
     leases,
     registered,
 )
+from tests.support.store_updates import hold
 from tests.support.supervisor import (
     WAIT_SECONDS,
     Supervise,
@@ -297,6 +298,34 @@ class TestSend:
         assert kept == first
         with scoped_session(container) as db:
             assert [lease.since for lease in leases(db)] == [LONG_AGO]
+
+
+class TestTheLeaseOfAStoreToBe:
+    @pytest.fixture
+    def container(self, committed_app: Flask) -> ServiceContainer:
+        container: ServiceContainer = committed_app.container
+        return container
+
+    def test_agents_has_it_and_the_same_one_is_given_again(
+        self, container: ServiceContainer
+    ) -> None:
+        with scoped_session(container) as db:
+            hold(db, StoreUpdateAct.CREATE)
+
+        lease_id = container.lease_sender().have_lease_for_a_store()
+
+        with scoped_session(container) as db:
+            [lease] = leases(db)
+            assert (lease.id, lease.environment_id) == (lease_id, None)
+        assert container.lease_sender().have_lease_for_a_store() == lease_id
+
+    def test_with_no_store_to_create_there_is_none(
+        self, container: ServiceContainer
+    ) -> None:
+        with scoped_session(container) as db:
+            store_environment(db)
+
+        assert container.lease_sender().have_lease_for_a_store() is None
 
 
 class TestWhatIsMadeGood:

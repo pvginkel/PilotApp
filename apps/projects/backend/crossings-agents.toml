@@ -57,14 +57,11 @@ wiring = [
     "app.startup",
 ]
 
-# Each line is an importer and the module it imports, sorted.
+# Each line is an importer and the module it imports, sorted. None is about environments
+# or files: the one that is left is the shape of the usage reading, which Agents is to have
+# with the usage.
 [exceptions]
 outside_imports_agents = [
-    "app.services.environment_store_refresh -> app.agents.controller_environments",
-    "app.services.environment_store_refresh -> app.agents.environment_upkeep",
-    "app.services.store_updater -> app.agents.controller_environments",
-    "app.services.store_updater -> app.agents.controller_shapes",
-    "app.services.store_updater -> app.agents.environment_service",
     "app.services.usage_service -> app.agents.controller_shapes",
 ]
 
@@ -72,9 +69,8 @@ agents_imports_outside = []
 
 shared_imports_agents = []
 
-# The queries across the line that there still are, sorted: a statement with tables
-# of both sides, or a transaction that has touched both. They get fewer as the
-# imports do.
+# The queries that may cross the line all the same, and there is none: a statement with
+# tables of both sides, or a transaction that has touched both.
 [queries]
 
 # A module and the table that its SQL, or a key given as text, names. The check of
@@ -83,7 +79,4 @@ in_the_code = []
 
 # A function, `<path>:<its qualified name>`, that sends such a statement or holds
 # such a transaction, as the line guard names it (app/utils/line_guard.py).
-as_sent = [
-    "app/services/store_updater.py:StoreUpdater._create",
-    "app/services/store_updater.py:StoreUpdater._switch",
-]
+as_sent = []

@@ -15,7 +15,7 @@ from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.models import Item, Project, StandaloneChatRun, StoreUpdate
 from app.models import Session as AgentSession
-from app.models.reference import ProjectState, SessionState
+from app.models.reference import ProjectState, SessionState, StoreUpdateAct
 from app.services.container import ServiceContainer
 from app.services.lease_registrations import STEP_LOCK, STORES_REASON
 from app.services.leases_ahead import stands_ahead, take_off
@@ -43,6 +43,7 @@ from tests.support.leases import (
     send_leases,
 )
 from tests.support.locks import in_thread, lock_waits
+from tests.support.store_updates import hold, lift
 from tests.support.supervisor import wait_until
 
 LONG_AGO = datetime(2021, 3, 4, 5, 6, tzinfo=UTC)
@@ -342,6 +343,70 @@ class TestBringInLine:
             "example-store-2",
         )
         assert old.id != new.id
+
+
+class TestAStoreThatIsToBeCreated:
+    def test_it_has_its_lease_from_the_update_on_on_no_environment(
+        self, session: Session, container: ServiceContainer
+    ) -> None:
+        update = hold(session, StoreUpdateAct.CREATE)
+
+        [need] = container.lease_registrations().needs(session)
+
+        assert (need.environment_id, need.repo, need.environment_name) == (
+            None,
+            None,
+            None,
+        )
+        assert (need.strength, need.reason) == (KEPT_RUNNING, STORES_REASON)
+        assert need.since == update.made_at
+        lift(session, update)
+        assert container.lease_registrations().needs(session) == []
+
+    @pytest.mark.parametrize("act", [StoreUpdateAct.RESET, StoreUpdateAct.RESTART])
+    def test_no_other_act_has_one(
+        self, session: Session, container: ServiceContainer, act: StoreUpdateAct
+    ) -> None:
+        hold(session, act)
+
+        assert container.lease_registrations().needs(session) == []
+
+    def test_once_the_record_names_it_it_has_the_same_one(
+        self, session: Session, container: ServiceContainer
+    ) -> None:
+        """Beside that of the setting's store, which keeps its own."""
+        store_elsewhere(container, session, "hand-made")
+        update = hold(session, StoreUpdateAct.CREATE)
+        lines = container.lease_registrations()
+        before = {
+            lease.environment_id: lease.id for lease in lines.bring_in_line().leases
+        }
+        assert before.keys() == {None, HAND_MADE_STORE}
+
+        store = store_environment(session, by=update).id
+
+        after = {
+            lease.environment_id: lease.id for lease in lines.bring_in_line().leases
+        }
+        assert after == {
+            store: before[None],
+            HAND_MADE_STORE: before[HAND_MADE_STORE],
+        }
+
+    def test_one_that_was_lost_before_it_came_up_leaves_another_to_create(
+        self, session: Session, container: ServiceContainer
+    ) -> None:
+        update = hold(session, StoreUpdateAct.CREATE)
+        store = store_environment(session, by=update)
+        lines = container.lease_registrations()
+        [lost] = lines.bring_in_line().leases
+        store.last_state = GONE
+        session.flush()
+
+        [next_one] = lines.bring_in_line().leases
+
+        assert (lost.environment_id, next_one.environment_id) == (store.id, None)
+        assert next_one.id != lost.id
 
 
 class TestAheadOfAMessage:

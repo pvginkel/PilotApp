@@ -68,7 +68,7 @@ from tests.services.store_updater.support import (
 from tests.support.environments import environment_rows, names_the_store, told
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
-from tests.support.store_updates import hold, lift, stopped_job
+from tests.support.store_updates import hold, stopped_job
 from tests.support.supervisor import Supervise
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -589,9 +589,10 @@ class TestChatsInTheStore:
         updater, starts, _ = _built(container, supervise, turn_wait=0.1)
         bound = _chat_run(session, SessionState.ENDED, closed=True)
         pilot = _chat_run(session, SessionState.ENDED, pilot=True, closed=True)
-        update = hold(session, StoreUpdateAct.CREATE)
+        hold(session, StoreUpdateAct.CREATE)
         _run(updater)
-        lift(session, _update(session, update.id))
+        container.store_update_service().request_lift()
+        _run(updater)
         new = _created(session).id
         fake.put_file(new, f"{STORE_REPO}/CLAUDE.md", b"# Pilot\n")
         person = session.get_one(User, camp.created_by_user_id)

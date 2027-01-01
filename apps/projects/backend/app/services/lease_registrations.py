@@ -12,7 +12,8 @@ them:
 - a chat's run in an environment that isn't the store, while Claude is answering, and
   before that while a message to it is on its way (`leases_ahead`);
 - the store, and the environment that the deployment names as the store even once
-  another one is, always.
+  another one is, always; and a store that an update is to create, from the update on, on no
+  environment until the record names that.
 
 Whatever else runs in the store is kept by the store's own.
 
@@ -65,10 +66,11 @@ from app.models import (
     Project,
     StandaloneChat,
     StandaloneChatRun,
+    StoreUpdate,
     Work,
 )
 from app.models import Session as AgentSession
-from app.models.reference import LEASE_STRENGTH, SessionState
+from app.models.reference import LEASE_STRENGTH, SessionState, StoreUpdateAct
 from app.services.environment_store import EnvironmentStore, the_recorded_store
 from app.services.holds import KEEPS_NOTHING_UP
 from app.services.leases_ahead import mark, take_left_off
@@ -260,6 +262,25 @@ def _of_the_store(store: CTE) -> Select[*tuple[Any, ...]]:
     )
 
 
+def _of_a_store_to_be(store: CTE) -> Select[*tuple[Any, ...]]:
+    """The need of the store that an update is to create while the record names none. It is
+    created under that lease, and once the record names it, it has the same one."""
+    return select(
+        null(),
+        null(),
+        null(),
+        literal(STORES_REASON, Text),
+        _strength(LeaseStrength.KEPT_RUNNING),
+        StoreUpdate.made_at,
+        null(),
+        null(),
+    ).where(
+        StoreUpdate.lifted_at.is_(None),
+        StoreUpdate.act_code == StoreUpdateAct.CREATE,
+        ~exists().where(store.c.id.is_not(None)),
+    )
+
+
 def _all_of_them() -> CompoundSelect[*tuple[Any, ...]]:
     store = the_recorded_store().cte("store")
     chats = _chats_answering(store).cte("chats")
@@ -268,6 +289,7 @@ def _all_of_them() -> CompoundSelect[*tuple[Any, ...]]:
         _of_the_chats(chats),
         _of_the_messages(chats),
         _of_the_store(store),
+        _of_a_store_to_be(store),
     )
 
 
@@ -278,7 +300,7 @@ def _strength(strength: LeaseStrength) -> ColumnElement[LeaseStrength]:
 _NAMED = "store_by_the_setting"
 """The parameter of `NEEDS` with the store that the deployment names."""
 
-NEEDS = _all_of_them().execution_options(max_statement_length=4_000)
+NEEDS = _all_of_them().execution_options(max_statement_length=4_500)
 """What needs a lease: the columns are `Need`'s. It is one statement, and so a long one,
 since two would read the record at two moments."""
 
@@ -290,7 +312,8 @@ class Need:
     work_id: uuid.UUID | None
     standalone_chat_id: uuid.UUID | None
     environment_id: str | None
-    """None for what still waits for one of the pool."""
+    """None for what still waits for one of the pool, and for a store that is to be
+    created."""
     reason: str
     strength: LeaseStrength
     since: datetime | None
@@ -402,8 +425,11 @@ class LeaseRegistrations:
         need: Need,
         now: datetime,
     ) -> LeaseRegistration:
-        """The registration for the need, taken out of `rows` where it is there."""
+        """The registration for the need, taken out of `rows` where it is there. A store
+        that was created has the one that was there for it before."""
         row = rows.pop(_held_for(need), None)
+        if row is None and _is_a_stores(need):
+            row = rows.pop(None, None)
         if row is None:
             row = LeaseRegistration(
                 id=uuid.uuid4(),
@@ -411,8 +437,7 @@ class LeaseRegistrations:
                 standalone_chat_id=need.standalone_chat_id,
                 since=now,
             )
-            if _is_a_stores(need):
-                assert need.environment_id is not None
+            if _is_a_stores(need) and need.environment_id is not None:
                 self._copies.mention(db, need.environment_id)
             db.add(row)
         row.environment_id = need.environment_id
@@ -439,8 +464,8 @@ def work_held_for(held_for: str) -> uuid.UUID | None:
 
 
 def _held_for(of: Need | LeaseRegistration) -> uuid.UUID | str | None:
-    """What tells a registration from every other: its Work, its chat, or for the store its
-    environment."""
+    """What tells a registration from every other: its Work, its chat, or for a store its
+    environment, None for the one that is to be created."""
     return of.work_id or of.standalone_chat_id or of.environment_id
 
 

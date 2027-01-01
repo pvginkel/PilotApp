@@ -22,7 +22,7 @@ from app.models import Session as AgentSession
 from app.models.reference import RecordKind, SessionState
 from app.schemas.timeline_work import HeldReason
 from app.services.controller_outage import ControllerOutage
-from app.services.controller_problems import ControllerProblem, ControllerUnreachable
+from app.services.controller_problems import ControllerProblem
 from app.services.controller_sessions import ControllerSessions
 from app.services.current_line import while_starting
 from app.services.environment_copies import EnvironmentCopies
@@ -376,12 +376,12 @@ class HeldLayer:
             session.environment_id = None
 
     def _hold(
-        self, db: Session, session_id: uuid.UUID, error: ControllerUnreachable
+        self, db: Session, session_id: uuid.UUID, error: ExternalServiceException
     ) -> None:
-        """The Session back to `held` where its rows stand, the outage on,
-        while it is still `starting` (DB 230), its Hold opened for the
-        gate's reason as it reads now, which a halt, the pause or a Store
-        Update comes before the outage in."""
+        """The Session back to `held` where its rows stand, the outage on or the
+        store closed for its update, while it is still `starting` (DB 230), its
+        Hold opened for the gate's reason as it reads now, which a halt, the
+        pause or a Store Update comes before the outage in."""
         session = self._records(db).lock_session(session_id)
         if session.state_code != SessionState.STARTING:
             return

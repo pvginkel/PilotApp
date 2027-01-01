@@ -1,5 +1,5 @@
-"""The store's refresh, the upkeep sweep's rule for the store (design 6
-decision 8; F172.1, F172.2; DB 648): its image drift read hourly, and a Store
+"""The store's refresh (design 6 decision 8; F172.1, F172.2; DB 648): its image
+drift read hourly, by a timer of its own, and a Store
 Update of act `restart` made when an image is stale and the store at rest.
 The sequence the update then runs is `store_updater/`'s."""
 
@@ -8,11 +8,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.orm import Session
 
-from app.agents.environment_upkeep import EnvironmentUpkeep
 from app.models import Project, StoreUpdate, User
 from app.models import Session as AgentSession
 from app.models.reference import ProjectState, SessionState, StoreUpdateAct, UserKind
 from app.services.container import ServiceContainer
+from app.services.controller_problems import ControllerProblem
 from app.services.environment_store_refresh import (
     OWED_TOO_LONG,
     REFRESH_EVERY,
@@ -20,6 +20,7 @@ from app.services.environment_store_refresh import (
 )
 from app.services.fake_controller_records import ComposedImage
 from app.services.store_update_service import unlifted
+from app.services.supervisor import Supervisor
 from tests.support.environments import names_the_store
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
@@ -41,7 +42,7 @@ REFRESH_LOGGER = "app.services.environment_store_refresh"
 
 
 class _Clock:
-    """The time the rule reads, moved by the test."""
+    """The time a refresh is owed since, moved by the test."""
 
     def __init__(self) -> None:
         self.now = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
@@ -51,7 +52,7 @@ class _Clock:
 
 
 class _Seconds:
-    """The sweep's clock, moved by the test."""
+    """The clock that the hour is read on, moved by the test."""
 
     def __init__(self) -> None:
         self.now = 0.0
@@ -64,7 +65,7 @@ class _Seconds:
 def made(
     container: ServiceContainer, monkeypatch: pytest.MonkeyPatch
 ) -> list[StoreUpdate]:
-    """Each update the rule hands the store's update to run."""
+    """Each update the refresh hands the store's update to run."""
     handed: list[StoreUpdate] = []
     monkeypatch.setattr(container.store_updater(), "made", handed.append)
     return handed
@@ -75,18 +76,21 @@ def clock() -> _Clock:
     return _Clock()
 
 
-def _rule(
+def _refresh(
     container: ServiceContainer,
-    upkeep: EnvironmentUpkeep,
+    supervisor: Supervisor,
     clock: _Clock | None = None,
+    seconds: _Seconds | None = None,
 ) -> StoreRefresh:
-    """The rule on `upkeep`, the container's store its store."""
+    """The refresh on `supervisor`, the container's store its store."""
     return StoreRefresh(
         container=container,
-        upkeep=upkeep,
+        supervisor=supervisor,
         environment_store=container.environment_store(),
         store_updater=container.store_updater(),
-        clock=clock or _Clock(),
+        agents=container.agents(),
+        now=clock or _Clock(),
+        clock=seconds or _Seconds(),
     )
 
 
@@ -98,7 +102,7 @@ def refresh(
     made: list[StoreUpdate],
     clock: _Clock,
 ) -> StoreRefresh:
-    return _rule(container, EnvironmentUpkeep(supervise(container)[0]), clock)
+    return _refresh(container, supervise(container)[0], clock)
 
 
 def _store(fake: ServedFakeController, env_id: str = STORE_ENVIRONMENT_ID) -> None:
@@ -232,11 +236,11 @@ class TestStoreRefresh:
         made: list[StoreUpdate],
     ) -> None:
         names_the_store(container, "env-hand-made")
-        rule = _rule(container, EnvironmentUpkeep(supervise(container)[0]))
+        refresh = _refresh(container, supervise(container)[0])
         _store(fake_controller, "env-hand-made")
         fake_controller.image_drift("env-hand-made", stale=[HOME_LOCAL])
 
-        rule.run(session)
+        refresh.run(session)
 
         assert fake_controller.calls == ["GET /environments/env-hand-made/image-drift"]
         assert [update.act_code for update in made] == [StoreUpdateAct.RESTART]
@@ -251,9 +255,9 @@ class TestStoreRefresh:
         made: list[StoreUpdate],
     ) -> None:
         names_the_store(container, "")
-        rule = _rule(container, EnvironmentUpkeep(supervise(container)[0]))
+        refresh = _refresh(container, supervise(container)[0])
 
-        rule.run(session)
+        refresh.run(session)
 
         assert (fake_controller.calls, updates(session), made) == ([], [], [])
 
@@ -308,9 +312,9 @@ class TestStoreRefresh:
         assert log.matching(r".* is owed since .*") == []
 
 
-class TestOnTheSweep:
+class TestOnItsTimer:
     @pytest.mark.usefixtures("store")
-    def test_it_reads_the_drift_at_the_first_round_then_once_an_hour(
+    def test_it_reads_the_drift_at_the_first_tick_then_once_an_hour(
         self,
         container: ServiceContainer,
         controller_client: ControllerClient,
@@ -320,16 +324,37 @@ class TestOnTheSweep:
     ) -> None:
         assert REFRESH_EVERY == timedelta(hours=1)
         seconds = _Seconds()
-        upkeep = EnvironmentUpkeep(supervise(container)[0], clock=seconds)
-        _rule(container, upkeep)
+        refresh = _refresh(container, supervise(container)[0], seconds=seconds)
         _store(fake_controller)
         _under_way(session, "job", SessionState.RUNNING)
 
-        upkeep.run(session)
+        refresh.run_timer(session)
         seconds.now += REFRESH_EVERY.total_seconds() - 1
-        upkeep.run(session)
+        refresh.run_timer(session)
         assert fake_controller.calls == [DRIFT]
         seconds.now += 1
-        upkeep.run(session)
+        refresh.run_timer(session)
 
         assert fake_controller.calls == [DRIFT, DRIFT]
+
+    def test_a_read_that_raised_is_made_again_an_hour_later(
+        self,
+        container: ServiceContainer,
+        controller_client: ControllerClient,
+        fake_controller: ServedFakeController,
+        supervise: Supervise,
+        session: Session,
+    ) -> None:
+        """A store that KubeCoder has none of."""
+        names_the_store(container, "env-hand-made")
+        seconds = _Seconds()
+        refresh = _refresh(container, supervise(container)[0], seconds=seconds)
+
+        with pytest.raises(ControllerProblem):
+            refresh.run_timer(session)
+        refresh.run_timer(session)
+        assert len(fake_controller.calls) == 1
+        seconds.now += REFRESH_EVERY.total_seconds()
+
+        with pytest.raises(ControllerProblem):
+            refresh.run_timer(session)

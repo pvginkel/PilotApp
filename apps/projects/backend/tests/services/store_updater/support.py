@@ -10,7 +10,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.environment_service import EnvironmentService
 from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.models import (
@@ -83,10 +82,6 @@ def _built(
     """The update and the services it drives on a supervisor of their own,
     as a process of its own has them, the container's from now on."""
     supervisor, coordinator = supervise(container, tick=tick)
-    environments = EnvironmentService(
-        container=container,
-        stop_after_seconds=1800,
-    )
     slots = WorkSlots(work_max=3, project_max=3)
     pilot_server = PilotServer(None)
     container.turn_end_read_service.override(
@@ -130,8 +125,8 @@ def _built(
     updater = StoreUpdater(
         container=container,
         environment_copies=container.environment_copies(),
+        lease_sender=container.lease_sender(),
         supervisor=supervisor,
-        environment_service=environments,
         session_start_service=starts,
         environment_store=container.environment_store(),
         turn_wait_seconds=turn_wait,

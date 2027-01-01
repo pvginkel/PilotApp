@@ -118,6 +118,18 @@ class EnvironmentStore:
         setting's; None with neither."""
         return recorded_store(db) or self._setting or None
 
+    def every_one(self, db: Session) -> list[str]:
+        """Every environment that an update has had for the store, and the one the setting
+        names."""
+        named = set(
+            db.scalars(
+                select(StoreUpdate.environment_id)
+                .where(StoreUpdate.environment_id.is_not(None))
+                .distinct()
+            )
+        )
+        return sorted({env_id for env_id in (*named, self._setting) if env_id})
+
     def replaced(self, created_id: str) -> str | None:
         """The store a `create` of the store `created_id` replaces: the one
         the setting names, unless it names that one; None when it names

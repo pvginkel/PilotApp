@@ -9,9 +9,10 @@ time.
 
 A change only asks for a list, and never waits for it. **What needs its lease before it goes
 on sends the list by itself** and has the answer: the start of a Session (`have_lease_on`),
-and a message to a chat's open run (`have_lease_ahead`). So does what tells a person what the
-leases are for (`EnvironmentWarnings`). Two lists can then be on their way at once, and
-Agents takes no older one behind a newer.
+a message to a chat's open run (`have_lease_ahead`), and the create of a store
+(`have_lease_for_a_store`). So does what tells a person what the leases are for
+(`EnvironmentWarnings`). Two lists can then be on their way at once, and Agents takes no older
+one behind a newer.
 
 **A lease that Agents left out**, since it has none of the environment, ends the wait too.
 The environment is then asked for, and where KubeCoder has it, it is Agents' from there on
@@ -30,6 +31,7 @@ from app.agents.calls import Agents, LeasesAnswer, ListedLease
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.lease_changes import notice_changes
 from app.services.lease_registrations import (
+    STORE,
     LeaseList,
     LeaseRegistrations,
     for_a_chat,
@@ -136,6 +138,25 @@ class LeaseSender:
         if lease is not None and self._is_there_now(answer, lease.environment_id):
             lease, _ = self._sent_ahead(db, chat_id)
         return None if lease is None else lease.id
+
+    def have_lease_for_a_store(self) -> uuid.UUID | None:
+        """Return once Agents has answered a list with the lease that a store is to be
+        created under: its id, or None where no update is to create one. Whoever calls it has
+        no transaction open.
+
+        Raises:
+            ControllerUnreachable: Agents did not answer
+        """
+        listed = self._registrations.bring_in_line()
+        self._sent(listed)
+        return next(
+            (
+                lease.id
+                for lease in listed.leases
+                if lease.held_for == STORE and lease.environment_id is None
+            ),
+            None,
+        )
 
     def _sent_ahead(
         self, db: Session, chat_id: uuid.UUID

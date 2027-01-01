@@ -18,31 +18,37 @@ is asked (`lift_requested_at`):
    store then (`SessionUse.store_stopped`): a run of Chat's not held closes
    (DB 280).
 2. `acted_at`, once the update's act has returned the store running, the
-   act its row's:
-   - `reset`: the store stopped, reset and started by
-     `EnvironmentService.reset`, the store as it stands then
-     (`EnvironmentStore`), its Environment row made first when it has none
-     and named on the update (`environment_id`).
+   act its row's, each by the calls that Agents has for whoever runs an
+   environment itself (`Agents.create_for_holder`):
+   - `reset`: the store stopped, reset and started, the store as it stands
+     then (`EnvironmentStore`), its copy made first when it has none and named
+     on the update (`environment_id`).
    - `create`: the store it replaces, the one the setting names, stopped,
      and the turns its stop ends waited for; then `pilot-store` created from
-     the store's repository, and recorded as the store, by its name on the
-     update, in the transaction that takes the create's `202`, which moves
-     every Session of the store it replaces to it, clearing the
-     `controller_session` of each not `ended`, binds what of each use's own
-     named that store to the new one, Chat's chats, and deletes the Save
-     Errors that store holds (`_switch`); then the new store's bring-up
-     awaited. The store it replaced is never started, reset or stopped again.
-     A `create` resumed after its `202` waits on the store it recorded and
-     creates nothing more. With no store to replace, it replaces none.
+     the store's repository, in two transactions. **Agents' comes first:** it
+     creates the store under a lease that this app has saved before
+     (`LeaseSender.have_lease_for_a_store`), the store's own from then on. So
+     a `create` cut behind that goes on with the store the lease has, and
+     creates no second one. **Then this app's** (`_switch`) names it on the
+     update, by which it is the store, moves every Session of the store it
+     replaces to it, clearing the `controller_session` of each not `ended`,
+     binds what of each use's own named that store to the new one, Chat's
+     chats, and deletes the Save Errors that store holds. Then the new store's
+     bring-up is awaited. The store it replaced is never started, reset or
+     stopped again. A `create` resumed behind the switch waits on the store it
+     recorded and creates and stops nothing more. With no store to replace, it
+     replaces none.
    - `restart`, which the server makes when the store's images drift
      (`StoreRefresh`) and which stops nothing: first, under the row's lock,
      the store's work read again (`under_way`), a Session in the store
      `running` or `starting` lifting the update there with no act, since a
      start begun just before the update is `starting`, not `held`; else the
-     store named on the update and restarted onto a new pod with
-     `wait=settled` (`EnvironmentService.restart`), then `acted_at`, and a
-     `manifest` event at its commit asking the store's sidecar for a
-     reconcile.
+     store named on the update and restarted onto a new pod, whose settle is
+     awaited, then `acted_at`, and a `manifest` event at its commit asking the
+     store's sidecar for a reconcile.
+   As it acts, it closes the store for starts at Agents (`_close`), which the
+   lift opens. The gate holds every start there from the update's commit on, so
+   what meets the closed store is a start that read the gate before that.
    The step takes a turn across processes (`advisory_turn`): a second
    process's waits for the first's and then finds `acted_at` written, rather
    than stopping the store the first is bringing up or creating a second. A
@@ -63,6 +69,8 @@ is asked (`lift_requested_at`):
    rolled back, what the Retry wrote and the events it queued with it, then
    the refusal logged and the job's Retry left to a person. A stopped turn
    still ending, which that Retry refuses too, holds the lift to a later run.
+   Then the store is opened for starts, and `lifted_at` written behind Agents'
+   answer to that: so without one, or cut in between, the lift is made again.
    Once `lifted_at` commits, the held starts are released, the nudges sent,
    the conditions told, and each project of a job left to a person's Retry
    changed, its pass's documents the person's, the debrief's notice of the
@@ -101,9 +109,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
-from app.agents.controller_environments import ControllerEnvironments
-from app.agents.controller_shapes import ControllerEnvironment
-from app.agents.environment_service import ClaimedStart, EnvironmentService
+from app.agents.calls import Agents, EnvironmentAnswer
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.engine.bus import ManifestChanged, ProjectChanged
@@ -112,11 +118,7 @@ from app.models import Item, Project, SaveError, StoreUpdate, User, Work
 from app.models import Session as AgentSession
 from app.models.reference import SessionState, StoreUpdateAct, UserKind
 from app.services.advisory_turn import advisory_turn
-from app.services.controller_problems import (
-    ControllerProblem,
-    ControllerProblemType,
-    ControllerUnreachable,
-)
+from app.services.controller_problems import ControllerUnreachable
 from app.services.environment_copies import EnvironmentCopies
 from app.services.environment_store import (
     NO_STORE,
@@ -128,6 +130,7 @@ from app.services.environment_store import (
 )
 from app.services.handing import hand_over, sides
 from app.services.job_service import TURN_ENDING
+from app.services.lease_sender import LeaseSender
 from app.services.session_start_service import SessionStartService
 from app.services.session_use import SessionUse
 from app.services.store_update_service import stopped_by, under_way, unlifted
@@ -153,6 +156,9 @@ TURN_POLL_SECONDS = 0.5
 ACT_LOCK = 279
 """The first key of the act's turn (`advisory_turn`), its second 0."""
 
+CLOSED_FOR = "Pilot is updating its store"
+"""What a start meets in the store while its update works on it."""
+
 
 class _Phase(Enum):
     STOP = auto()
@@ -169,10 +175,10 @@ class StoreUpdater:
         self,
         container: "ServiceContainer",
         supervisor: Supervisor,
-        environment_service: EnvironmentService,
         session_start_service: SessionStartService,
         environment_store: EnvironmentStore,
         environment_copies: EnvironmentCopies,
+        lease_sender: LeaseSender,
         turn_wait_seconds: float = TURN_WAIT_SECONDS,
         turn_poll_seconds: float = TURN_POLL_SECONDS,
     ) -> None:
@@ -180,26 +186,24 @@ class StoreUpdater:
         and whose reconcile runs it at STARTUP, and its timer.
 
         Args:
-            container: Gives each phase its database session, and the
-                conditions
+            container: Gives each phase its database session, Agents, which
+                has the store's environment, and the conditions
             supervisor: Runs the loop and the timer
-            environment_service: Resets the store, and creates it and awaits
-                its bring-up, for the claim's use
             session_start_service: Stops the store's sessions, and releases
                 the held starts and sends the nudges at the lift
             environment_store: The store, the one environment the update
                 resets, and the one a create replaces
             environment_copies: Makes the copy of the store
+            lease_sender: Has the lease that a store is created under
             turn_wait_seconds: The bound of the wait for the stopped turns
             turn_poll_seconds: The wait between two reads of them
         """
         self._container = container
         self._supervisor = supervisor
-        self._environments = environment_service
-        self._claimed = ClaimedStart(environment_service)
         self._starts = session_start_service
         self._stores = environment_store
         self._copies = environment_copies
+        self._leases = lease_sender
         self._turn_wait = turn_wait_seconds
         self._turn_poll = turn_poll_seconds
         self._lock = threading.Lock()
@@ -249,13 +253,17 @@ class StoreUpdater:
 
     def run(self, handle: LoopHandle) -> None:
         """The loop's run: the unlifted update's next phase, as its row has
-        it, until it waits for the sync or is lifted."""
+        it, until it waits for the sync or is lifted. Where none is unlifted, the
+        store is opened for starts once more: another process can have lifted
+        the update as this one closed it."""
         while not handle.stopping:
             with scoped_session(self._container) as db:
                 update = unlifted(db)
-                if update is None:
-                    return
-                update_id, phase = update.id, _phase(update)
+                standing = None if update is None else (update.id, _phase(update))
+            if standing is None:
+                self._open()
+                return
+            update_id, phase = standing
             match phase:
                 case _Phase.STOP:
                     self._stop(handle, update_id)
@@ -335,17 +343,12 @@ class StoreUpdater:
                     return
                 update.error = None
                 act = update.act_code
-                if act is StoreUpdateAct.RESTART and db.scalar(
+                at_work = act is StoreUpdateAct.RESTART and db.scalar(
                     select(under_way(self._in_store()))
-                ):
-                    update.lifted_at = datetime.now(UTC)
-                    after_commit(self._lifted)
-                    logger.info(
-                        "The store's update %s: lifted with no restart, the "
-                        "store's work under way",
-                        update_id,
-                    )
-                    return
+                )
+            if at_work:
+                self._lift_with_no_act(update_id)
+                return
             try:
                 match act:
                     case StoreUpdateAct.RESET:
@@ -374,10 +377,26 @@ class StoreUpdater:
                         # `acted_at`.
                         self._container.engine_bus().emit(ManifestChanged())
 
+    def _lift_with_no_act(self, update_id: int) -> None:
+        """A `restart` that found the store's work under way lifted, the store
+        opened first, which an attempt before this one may have closed."""
+        self._open()
+        with scoped_session(self._container) as db:
+            update = _locked(db, update_id)
+            if not _acting(update):
+                return
+            update.lifted_at = datetime.now(UTC)
+            after_commit(self._lifted)
+            logger.info(
+                "The store's update %s: lifted with no restart, the store's work "
+                "under way",
+                update_id,
+            )
+
     def _reset(self, update_id: int) -> None:
         """The act `reset`: the store as it stands now reset."""
         store = self._acting_on(update_id, "reset the store")
-        self._environments.reset(store, self._claimed)
+        self._heard(self._agents().reset_for_holder(store))
         logger.info("The store's update %s: reset the store %s", update_id, store)
 
     def _restart(self, update_id: int) -> None:
@@ -386,12 +405,12 @@ class StoreUpdater:
         controller sessions, and an open chat's or conversation's next message
         re-creates its own (`RelayService.send`)."""
         store = self._acting_on(update_id, "restart the store")
-        self._environments.restart(store)
+        self._heard(self._agents().restart_for_holder(store))
         logger.info("The store's update %s: restarted the store %s", update_id, store)
 
     def _acting_on(self, update_id: int, operation: str) -> str:
         """The store as it stands now, its copy made first when it has none,
-        and named on the update that is about to act on it.
+        named on the update that is about to act on it, and closed for starts.
 
         Raises:
             ExternalServiceException: `operation` has no store to act on
@@ -403,16 +422,19 @@ class StoreUpdater:
         self._copies.touch(store)
         with scoped_session(self._container) as db:
             _locked(db, update_id).environment_id = store
+        self._close(store)
         return store
 
     def _create(self, handle: LoopHandle, update_id: int) -> bool:
         """The act `create` (F170.3; DB 647): the store it replaces stopped
         (`_retire`) and the turns its stop ends waited for, so that no Session
         moves with a turn in flight, which its relay could end no more; then
-        `pilot-store` created and recorded as the store (`_switch`), and its
-        bring-up awaited. Resumed after its `202`, it awaits the store that
-        `202` recorded, and creates and stops nothing. Returns False when the
-        loop is told to stop, or a lift is asked, during the wait."""
+        `pilot-store` created under the lease that this app has for it, and
+        recorded as the store (`_switch`), and its bring-up awaited. Resumed
+        between the two, it has the store of the lease; resumed behind the
+        switch, it awaits the one recorded, and creates and stops nothing.
+        Returns False when the loop is told to stop, or a lift is asked, during
+        the wait, or where nothing is to be created any more."""
         with scoped_session(self._container) as db:
             store = recorded_store(db)
             replacing = None if store is not None else self._stores.store_id(db)
@@ -421,13 +443,16 @@ class StoreUpdater:
                 self._retire(replacing)
                 if not self._turns_ended(handle, update_id):
                     return False
-            created = self._environments.create(
-                STORE_REPOSITORY, STORE_NAME, self._claimed
+            lease_id = self._leases.have_lease_for_a_store()
+            if lease_id is None:
+                return False
+            created = self._agents().create_for_holder(
+                lease_id, STORE_REPOSITORY, STORE_NAME
             )
-            with scoped_session(self._container) as db:
-                self._switch(db, update_id, created)
-            store = created.env_id
-        self._environments.settle(store, self._claimed)
+            self._switch(update_id, created)
+            store = created.environment.id
+        self._close(store)
+        self._heard(self._agents().wait_until_up(store))
         logger.info(
             "The store's update %s: created the store %s, in place of %s",
             update_id,
@@ -452,13 +477,27 @@ class StoreUpdater:
             if handle.wait(self._turn_poll):
                 return False
 
-    def _switch(
-        self, db: Session, update_id: int, created: ControllerEnvironment
+    def _switch(self, update_id: int, created: EnvironmentAnswer) -> None:
+        """The store that was `created` takes the place of the one it replaces:
+        what Agents has bound to that one moves first, the leases, and then, in
+        one transaction, what this app has (`_take_place`)."""
+        replaced = self._stores.replaced(created.environment.id)
+        if replaced is not None:
+            self._agents().move_everything(replaced, created.environment.id)
+        with scoped_session(self._container) as db:
+            self._take_place(db, update_id, created, replaced)
+
+    def _take_place(
+        self,
+        db: Session,
+        update_id: int,
+        created: EnvironmentAnswer,
+        replaced: str | None,
     ) -> None:
-        """The transaction that takes the create's `202`, holding the store's
+        """The transaction that makes `created` the store, holding the store's
         turn alone, so that no sync call of the store it replaces is under
-        way (`store_turn`): the new store recorded, its row and its copy made
-        and it named on the update, by which it is the store; what of each use's own
+        way (`store_turn`): its copy made and it named on the update, by which
+        it is the store; what of each use's own
         names the store it replaces bound to the new one, before the Sessions
         move, Chat's chats (`SessionUse.follow_store`); every Session of the
         store it replaces moved to it, the `controller_session` of each not
@@ -466,28 +505,21 @@ class StoreUpdater:
         (`SessionUse.switched`); and the Save Errors that store holds deleted
         (DB 647; decision 89, point 8). A moved chat's or conversation's next
         message resumes its conversation in the new store."""
+        store = created.environment.id
         store_turn(db, switch=True)
-        self._copies.take(
-            db,
-            self._environments.record_created(
-                db, created, STORE_REPOSITORY, pooled=False
-            ),
-        )
-        _locked(db, update_id).environment_id = created.env_id
-        logger.info(
-            "Created environment %s from %s, store", created.env_id, STORE_REPOSITORY
-        )
-        replaced = self._stores.replaced(created.env_id)
+        self._copies.take(db, created)
+        _locked(db, update_id).environment_id = store
+        logger.info("Created environment %s from %s, store", store, STORE_REPOSITORY)
         if replaced is None:
             return
         uses = self._container.session_uses()
         for use in uses:
-            use.follow_store(db, replaced, created.env_id)
+            use.follow_store(db, replaced, store)
         moved = db.scalars(
             update(AgentSession)
             .where(AgentSession.environment_id == replaced)
             .values(
-                environment_id=created.env_id,
+                environment_id=store,
                 controller_session=case(
                     (
                         AgentSession.state_code == SessionState.ENDED,
@@ -512,38 +544,53 @@ class StoreUpdater:
             use.switched(db, sessions)
         logger.info(
             "The store's update: recorded the store %s, moved %d sessions from %s",
-            created.env_id,
+            store,
             len(moved),
             replaced,
         )
 
     def _retire(self, env_id: str) -> None:
-        """The store a `create` replaces stopped before the create, and
-        Pilot's claim there ended, so that nothing of Pilot's stops it again
-        once the switch has replaced it (DB 233, 647); one the controller no
-        longer has is stopped already."""
-        try:
-            self._client().stop_environment(env_id)
-        except ControllerProblem as problem:
-            if problem.problem_type is not ControllerProblemType.NOT_FOUND:
-                raise
+        """The store a `create` replaces closed for starts and stopped before the
+        create, and Pilot's claim there ended, so that nothing of Pilot's stops
+        it again once the switch has replaced it (DB 233, 647); one the
+        controller no longer has is stopped already."""
+        self._close(env_id)
+        stopped = self._agents().stop_for_holder(env_id)
+        if stopped is None:
             logger.info("The store %s a create replaces is gone already", env_id)
-        else:
-            logger.info("Stopped %s, the store a create replaces", env_id)
-        self._environments.drop_claim(env_id)
+            return
+        self._heard(stopped)
+        logger.info("Stopped %s, the store a create replaces", env_id)
+
+    def _close(self, env_id: str) -> None:
+        """Agents has every start in the store refused from here on."""
+        self._agents().close_for_starts(env_id, CLOSED_FOR)
+
+    def _open(self) -> None:
+        """Agents lets starts in again, in every environment that was ever the
+        store to an update: it can have had another one at an earlier attempt."""
+        with scoped_session(self._container) as db:
+            stores = self._stores.every_one(db)
+        for env_id in stores:
+            self._agents().open_for_starts(env_id)
+
+    def _heard(self, answer: EnvironmentAnswer) -> None:
+        """The copy of the store as Agents answered."""
+        with scoped_session(self._container) as db:
+            self._copies.heard(db, answer)
 
     def _in_store(self) -> ColumnElement[bool]:
         """Whether a Session is in the store (`EnvironmentStore.in_store`)."""
         return self._stores.in_store(self._container.session_uses())
 
-    def _client(self) -> ControllerEnvironments:
-        client: ControllerEnvironments = self._container.controller_environments()
-        return client
+    def _agents(self) -> Agents:
+        agents: Agents = self._container.agents()
+        return agents
 
     def _lift(self, update_id: int) -> None:
-        """Phase 4: the jobs the update stopped retried, then `lifted_at`, and
-        once it commits the gate opened; nothing more while a stopped turn is
-        still ending."""
+        """Phase 4: the jobs the update stopped retried, the store opened for
+        starts, then `lifted_at`, and once it commits the gate opened; nothing
+        more while a stopped turn is still ending."""
         with scoped_session(self._container) as db:
             update = db.get_one(StoreUpdate, update_id, populate_existing=True)
             if update.lifted_at is not None:
@@ -570,6 +617,8 @@ class StoreUpdater:
                     job_id,
                     refused.message,
                 )
+        # Before the lift's commit, which releases the starts that it held.
+        self._open()
         with scoped_session(self._container) as db:
             update = _locked(db, update_id)
             if update.lifted_at is not None:
