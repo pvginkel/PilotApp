@@ -136,6 +136,8 @@ test.describe('While Keycloak doesn’t answer', () => {
       expect(seen.to(RENEWAL)).toEqual([]);
       expect(seen.loads()).toBe(1);
     } finally {
+      // Before the page's stream breaks.
+      await page.goto('about:blank');
       await second.dispose();
     }
   });
