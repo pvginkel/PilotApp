@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     from app.agents.environment_acts import EnvironmentActs
     from app.agents.environment_folders import EnvironmentFolders
     from app.agents.environment_person_start import PersonStart
+    from app.agents.environment_service import EnvironmentService
     from app.agents.events import AgentsEventStream
     from app.agents.fleet_consumer import FleetConsumer
     from app.agents.fleet_view import FleetView
@@ -298,9 +299,13 @@ class Agents:
         for a lease.
 
         `number` is above that of each earlier list of the holder's. One that isn't
-        changes nothing, and the answer says so: a newer one was taken meanwhile."""
+        changes nothing, and the answer says so: a newer one was taken meanwhile.
+
+        A lease of the pool's keeps the environment that Agents gave it, whatever the
+        list says of that."""
+        environments: EnvironmentService = self._container.environment_service()
         with self._transaction() as db:
-            return take_list(db, holder, number, leases)
+            return take_list(db, holder, number, leases, environments.arm)
 
     def put_environment(
         self, env_id: str, name: str, *, own_from: str | None = None

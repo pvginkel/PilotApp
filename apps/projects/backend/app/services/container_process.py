@@ -566,18 +566,12 @@ class ProcessLayer(containers.DeclarativeContainer):
         IdleStop,
         container=__self__,
         upkeep=environment_upkeep,
-        environment_store=environment_store,
         idle_after_seconds=app_config.provided.environment_idle_stop_after_seconds,
     )
     register_for_background_startup(lambda c: c.environment_idle_stop())
     # The room made at the node's cap (F171.5), which the core's create, start
     # and reset ask for at its refusal.
-    environment_room = providers.Singleton(
-        EnvironmentRoom,
-        container=__self__,
-        environment_service=environment_service,
-        environment_store=environment_store,
-    )
+    environment_room = providers.Singleton(EnvironmentRoom, container=__self__)
 
     # Temp file manager
     temp_file_manager = providers.Singleton(
@@ -711,7 +705,6 @@ class ProcessLayer(containers.DeclarativeContainer):
         container=__self__,
         supervisor=supervisor,
         session_streams=session_stream_service,
-        environment_service=environment_service,
         work_slots=work_slots,
         pilot_server=pilot_server,
         chat_closes=chat_close_service,

@@ -6,10 +6,9 @@ F171.3, F183.7; DB 649).
 Every few minutes it reads the fleet's list, whose last use is as of the read,
 where a stream frame's moves only when use starts or ends. Of each environment
 `running` there it stops the one that no other client manages, that KubeCoder
-does not exempt, that is neither the store nor the one a `create` replaced
-(`EnvironmentStore`), and that Pilot does not hold: no claim of Pilot's on it,
-no Session `running`, `starting` or `held` there, read again under its row's
-lock where Pilot has a row. Its last use, the later of KubeCoder's and Pilot's
+does not exempt, and that Pilot does not hold: no claim of Pilot's on it, and no
+lease that keeps it from others (`lease_rules`), read under its row's lock where
+Pilot has a row. Its last use, the later of KubeCoder's and Pilot's
 latest start of it for a person, of the two that are known (`last_use`), must
 be known, one with both `null` passed over, and the threshold old or more, and
 so must its pod's start where the list gives one: a start outside Pilot, which
@@ -41,7 +40,6 @@ from app.agents.environment_service import (
 from app.agents.environment_upkeep import EnvironmentUpkeep
 from app.agents.models import Environment
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
-from app.services.environment_store import EnvironmentStore
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -66,7 +64,6 @@ class IdleStop:
         self,
         container: "ServiceContainer",
         upkeep: EnvironmentUpkeep,
-        environment_store: EnvironmentStore,
         idle_after_seconds: float | None,
     ) -> None:
         """Register the rule on the sweep, every few minutes, unless it is off.
@@ -74,12 +71,10 @@ class IdleStop:
         Args:
             container: Gives the rule the client
             upkeep: The sweep the rule runs in
-            environment_store: Names the store, never stopped
             idle_after_seconds: How long an environment stands unused before
                 the rule stops it; None for the rule off
         """
         self._container = container
-        self._store = environment_store
         if idle_after_seconds is None:
             logger.info(
                 "The idle stop is off: ENVIRONMENT_IDLE_STOP_AFTER_SECONDS is unset"
@@ -100,7 +95,6 @@ class IdleStop:
                 environment.status != "running"
                 or environment.exempt
                 or self._idle(environment, started.get(env_id), read_at) is None
-                or self._store.is_a_store(db, env_id)
             ):
                 continue
             if self._in_reach(db, environment):

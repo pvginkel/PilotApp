@@ -10,8 +10,7 @@ from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
 
 from app.agents.calls import GONE
-from app.agents.environment_free import awaited, awaited_by_new_work, free
-from app.agents.environment_service import end_claim, holding_there, starting_there
+from app.agents.lease_rules import awaited, free
 from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.models import Item, Project, StandaloneChatRun, StoreUpdate
@@ -33,7 +32,6 @@ from tests.support.environments import (
     store_environment,
 )
 from tests.support.leases import (
-    KEPT_IDLE,
     KEPT_RUNNING,
     RESERVED,
     WAITING_REPO,
@@ -42,7 +40,7 @@ from tests.support.leases import (
     by_reason,
     record_of_every_kind,
     registered,
-    strongest,
+    send_leases,
 )
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import wait_until
@@ -166,86 +164,43 @@ def _stores(session: Session, container: ServiceContainer) -> set[str | None]:
     }
 
 
-class TestTheRuleThatStillDecides:
-    """Which environments are free, and which may be stopped, is still decided by the
-    sessions, the work items and the documents. The leases have to say the same."""
+class TestWhatFollowsAtAgents:
+    """What the needs of the whole record come to, once Agents has their leases."""
 
-    def test_what_is_free_has_no_lease_and_each_stop_allows_what_the_strength_does(
+    def test_what_needs_nothing_alone_is_free(
         self, session: Session, container: ServiceContainer, project: Project
     ) -> None:
         record = record_of_every_kind(session, container, project)
-        needs = container.lease_registrations().needs(session)
-        environments = container.environment_service()
+        send_leases(container)
+        leased = {env_id for env_id, _ in record.leases.values()}
 
-        for env_id in record.pooled:
-            strength = strongest(
-                need.strength for need in needs if need.environment_id == env_id
-            )
-            row = _row(session, env_id)
-            # Given to another start, renamed and deleted.
-            assert free(session, row) == (strength is None and row.last_state != GONE)
-            # At its deadline, and for a start of Pilot's.
-            assert (
-                environments.claim_stoppable(session, row) and not awaited(session, row)
-            ) == (strength is not KEPT_RUNNING), env_id
-            # As idle, and to make room as one of the operator's, where Pilot has no
-            # claim; and for a person's start.
-            holds = bool(session.scalar(select(holding_there(env_id))))
-            assert holds == (strength in (KEPT_RUNNING, KEPT_IDLE)), env_id
-            # A claim with no pod yet, on one that isn't Pilot's own.
-            if strength is not KEPT_RUNNING:
-                starts = bool(session.scalar(select(starting_there(env_id))))
-                assert starts == (strength is KEPT_IDLE), env_id
+        is_free = {
+            env_id for env_id in record.pooled if free(session, _row(session, env_id))
+        }
 
-    def test_as_many_stay_up_for_waiting_work_as_there_are_leases_with_no_environment(
+        assert is_free == {
+            env_id
+            for env_id in record.pooled
+            if env_id not in leased and _row(session, env_id).last_state != GONE
+        }
+        assert {"free", "stopped, done", "chat idle"} <= is_free
+
+    def test_as_many_stay_up_as_there_is_work_that_waits_for_one(
         self, session: Session, container: ServiceContainer, project: Project
     ) -> None:
         record_of_every_kind(session, container, project)
-        waiting = [
-            need
-            for need in container.lease_registrations().needs(session)
-            if need.environment_id is None
-        ]
-        ups = [f"up-{number}" for number in range(len(waiting) + 2)]
+        send_leases(container)
+        ups = [f"up-{number}" for number in range(6)]
         for env_id in ups:
             pool_environment(
                 session, env_id, state="running", repo=WAITING_REPO, claimed=True
             )
 
-        kept = [
-            env_id
-            for env_id in ups
-            if awaited_by_new_work(session, _row(session, env_id))
-        ]
+        kept = [env_id for env_id in ups if awaited(session, _row(session, env_id))]
 
-        assert {need.repo for need in waiting} == {WAITING_REPO}
-        assert len(kept) == len(waiting) == 4
-
-    def test_a_chats_message_on_its_way_alone_has_a_lease_on_what_is_free(
-        self, session: Session, record: Record
-    ) -> None:
-        """The record has the chat at rest until the message has gone out."""
-        chat = _on_its_way(record, "badge")
-
-        listed = record.container.lease_registrations().bring_in_line()
-
-        assert by_reason(listed.leases) == {"badge": ("badge", KEPT_RUNNING)}
-        assert run_chat(session, chat.id).last_message_at < listed.leases[0].since
-        assert free(session, _row(session, "badge"))
-
-    def test_the_store_and_the_one_that_the_setting_names_are_never_stopped(
-        self, session: Session, container: ServiceContainer
-    ) -> None:
-        store_elsewhere(container, session, "hand-made")
-        store = store_environment(session)
-        assert _stores(session, container) == {HAND_MADE_STORE, store.id}
-
-        for env_id in (HAND_MADE_STORE, store.id):
-            row = _row(session, env_id)
-            row.server_started_at = datetime.now(UTC)
-            session.flush()
-            assert not container.environment_service().claim_stoppable(session, row)
-            end_claim(row)
+        # One on its way, and three that a slot, the outage and another run hold; none for
+        # what a pause or a halt holds.
+        assert len(kept) == 4
 
 
 def _row(session: Session, env_id: str) -> AgentsEnvironment:

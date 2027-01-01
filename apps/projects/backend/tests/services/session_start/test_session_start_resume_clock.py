@@ -13,8 +13,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app import models
-from app.agents.environment_free import freedom
-from app.agents.models import Environment as AgentsEnvironment
 from app.models import Hold, Project, User
 from app.models.reference import SessionState, TransitionKind, TurnCause
 from app.services import nudge_clock
@@ -43,6 +41,7 @@ from tests.services.session_start.support_runs import (
     _transition,
     _turn_ends,
 )
+from tests.support.leases import RESERVED, leased_as, send_leases
 from tests.support.supervisor import Supervise
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -331,10 +330,8 @@ class TestHowItStands:
 
         assert _done(session, run.id)[0] is False
         assert slotted._slots.filled(session, [project.id]) == {}
-        env_id = _env(session, run.id)
-        assert env_id not in session.scalars(
-            select(AgentsEnvironment.id).where(*freedom())
-        )
+        send_leases(slotted._container)
+        assert leased_as(session, _env(session, run.id)) == [RESERVED]
         assert (
             session.scalars(select(Hold).where(Hold.session_id == run.id)).all() == []
         )

@@ -29,8 +29,8 @@ its own (`ForPerson`). It takes no claim, so it sets none of
 `server_started_at`, `stop_due_at` and `started_pod_at` (DB 233), and it takes
 no slot and passes no gate (F183.2). The room it makes at the node's cap is
 every room's, but it also passes over an environment a person is in now and
-one a Session of Pilot's holds, `running`, `starting` or `held` there: a turn
-in flight or a held start (F183.5).
+one that a lease keeps from others, as a turn in flight and a held start have it
+(`lease_rules`; F183.5).
 
 A start fails in the controller's words alone (F183.4):
 
@@ -68,10 +68,10 @@ from app.agents.environment_answers import (
 from app.agents.environment_service import (
     EnvironmentService,
     StartUse,
-    holding_there,
     in_use_now,
     newest_error,
 )
+from app.agents.lease_rules import kept_from_others
 from app.agents.models import Environment
 from app.core_exceptions import ExternalServiceException
 from app.services.controller_outage import ControllerOutage
@@ -150,7 +150,7 @@ class StartUnderWay:
 class ForPerson(StartUse):
     """The use of a start for a person: its bring-up accepts the start under
     way and takes no claim; its room keeps an environment a person is in now
-    and one a Session of Pilot's holds; its failure is worded as the
+    and one that a lease keeps from others; its failure is worded as the
     controller's (F183.4)."""
 
     def __init__(self, start: StartUnderWay) -> None:
@@ -173,7 +173,7 @@ class ForPerson(StartUse):
         self, db: Session, environment: ReportedEnvironment, read_at: datetime
     ) -> bool:
         return in_use_now(environment, read_at) or bool(
-            db.scalar(select(holding_there(environment.env_id)))
+            db.scalar(select(kept_from_others(environment.env_id)))
         )
 
     def refused(self, env_id: str, problem: ControllerProblem) -> Exception:

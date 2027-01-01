@@ -35,6 +35,7 @@ from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
 from app.services.fake_controller_records import CLIENT_NAME, FakeControllerProblem
+from app.services.lease_sender import LeaseSender
 from app.services.pilot_server import PilotServer
 from app.services.relay_send import STARTING
 from app.services.relay_service import RelayService
@@ -223,12 +224,14 @@ def _services(
     their own of `work_max` and `project_max`, as a process of its own has;
     their creates hand Pilot's MCP server at `mcp_url`, none when it is None.
     The start is the container's, which the job after a worker's turn starts
-    through."""
+    through, and so are the environments', which a list of the leases arms and
+    clears the deadlines by."""
     supervisor, coordinator = supervise(container)
     environments = EnvironmentService(
         container=container,
         stop_after_seconds=stop_after.total_seconds(),
     )
+    container.environment_service.override(providers.Object(environments))
     ClaimStop(
         container=container,
         upkeep=EnvironmentUpkeep(supervisor),
@@ -255,7 +258,6 @@ def _services(
         container=container,
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
-        environment_service=environments,
         work_slots=slots,
         pilot_server=pilot_server,
         chat_closes=ChatCloseService(
@@ -283,6 +285,15 @@ def _services(
     )
     container.session_start_service.override(providers.Object(starts))
     return starts, environments, pool, coordinator
+
+
+def _sends_its_leases(starts: SessionStartService) -> None:
+    """Agents gets the leases behind each commit from here on, as a running app has it:
+    the start's own supervisor, still to be started, runs what sends them."""
+    container = starts._container
+    LeaseSender(
+        starts._supervisor, container.lease_registrations(), container.agents()
+    ).follow(container.session_maker())
 
 
 def _start_work(

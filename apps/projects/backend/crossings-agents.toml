@@ -62,7 +62,6 @@ wiring = [
 outside_imports_agents = [
     "app.services.environment_store_refresh -> app.agents.controller_environments",
     "app.services.environment_store_refresh -> app.agents.environment_upkeep",
-    "app.services.relay_send -> app.agents.environment_service",
     "app.services.session_start_held -> app.agents.environment_pool",
     "app.services.session_start_held -> app.agents.environment_service",
     "app.services.session_start_loop -> app.agents.controller_shapes",
@@ -73,20 +72,7 @@ outside_imports_agents = [
     "app.services.usage_service -> app.agents.controller_shapes",
 ]
 
-agents_imports_outside = [
-    "app.agents.environment_free -> app.models.document",
-    "app.agents.environment_free -> app.models.item",
-    "app.agents.environment_free -> app.models.reference",
-    "app.agents.environment_free -> app.models.session",
-    "app.agents.environment_free -> app.models.work",
-    "app.agents.environment_free -> app.services.holds",
-    "app.agents.environment_idle_stop -> app.services.environment_store",
-    "app.agents.environment_room -> app.services.environment_store",
-    "app.agents.environment_service -> app.models.environment",
-    "app.agents.environment_service -> app.models.reference",
-    "app.agents.environment_service -> app.models.session",
-    "app.agents.environment_service -> app.services.environment_store",
-]
+agents_imports_outside = []
 
 shared_imports_agents = []
 
@@ -102,24 +88,8 @@ in_the_code = []
 # A function, `<path>:<its qualified name>`, that sends such a statement or holds
 # such a transaction, as the line guard names it (app/utils/line_guard.py).
 as_sent = [
-    "app/agents/environment_claim_stop.py:ClaimStop._stop_if_overdue",
-    "app/agents/environment_claim_stop.py:ClaimStop.run",
-    "app/agents/environment_free.py:awaited_by_new_work",
-    "app/agents/environment_free.py:free",
-    "app/agents/environment_idle_stop.py:IdleStop.run",
-    "app/agents/environment_pool.py:EnvironmentPool.run_delete_timer",
-    "app/agents/environment_pool.py:EnvironmentPool.stop_untaken",
-    "app/agents/environment_pool.py:EnvironmentPool.take",
-    "app/agents/environment_room.py:EnvironmentRoom._made",
-    "app/agents/environment_room.py:EnvironmentRoom._operators",
-    "app/agents/environment_room.py:EnvironmentRoom._pools",
     "app/agents/environment_rows.py:_tell",
-    "app/agents/environment_service.py:EnvironmentService.arm_shutdown_timer",
-    "app/agents/environment_service.py:EnvironmentService.arm_unarmed",
-    "app/agents/environment_service.py:EnvironmentService.check_claim",
     "app/agents/environment_service.py:lock_environment",
-    "app/agents/environment_service.py:pilot_holds",
-    "app/agents/environment_service.py:try_lock_environment",
     "app/api/project_conversations.py:stop_project_conversation",
     "app/api/projects.py:add_transition",
     "app/api/sessions.py:resume_session",
@@ -134,11 +104,6 @@ as_sent = [
     "app/services/pilot_store_asks.py:AsksLayer.stop_work",
     "app/services/project_standing.py:StandingLayer._transition",
     "app/services/project_uses.py:timeline_row_moved",
-    "app/services/relay_send.py:SendLayer._accepted",
-    "app/services/relay_service.py:RelayService._end_stopped",
-    "app/services/relay_service.py:RelayService._end_turn",
-    "app/services/relay_service.py:RelayService._stop_elsewhere",
-    "app/services/relay_service.py:RelayService._stopped_elsewhere",
     "app/services/session_start_held.py:HeldLayer._begin",
     "app/services/session_start_held.py:HeldLayer._fail",
     "app/services/session_start_held.py:HeldLayer._hand_to_timer",

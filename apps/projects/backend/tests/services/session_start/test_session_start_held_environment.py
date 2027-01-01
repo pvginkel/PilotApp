@@ -1,7 +1,7 @@
 """The environment of a held start: kept up for it while it waits for a slot
 or the controller, and under the shutdown timer while its project's pause or
 a usage halt holds it, from which its start goes on in a tree made anew (F88.1,
-F171.1)."""
+F171.1). Agents gets the leases behind what changed, as in a running app."""
 
 import uuid
 from collections.abc import Callable
@@ -53,7 +53,8 @@ from tests.services.session_start.support_runs import (
     _stopped_item,
     _turn_ends,
 )
-from tests.support.environments import claim_stop, past_due
+from tests.support.environments import STOP_AFTER, claim_stop, past_due
+from tests.support.leases import send_leases
 from tests.support.supervisor import Supervise
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -96,9 +97,16 @@ def _slot_freed(db: DbSession, project: Project) -> None:
     db.flush()
 
 
-def _due(db: DbSession, env_id: str) -> datetime:
-    """The environment's shutdown deadline made a minute gone, once it has
-    one."""
+def _round(claims: ClaimStop, db: DbSession) -> None:
+    """A round of the claim's stop, behind the list of what changed."""
+    send_leases(claims._container)
+    claims.run(db)
+
+
+def _due(claims: ClaimStop, db: DbSession, env_id: str) -> datetime:
+    """The environment's shutdown deadline made a minute gone, once the list of what
+    changed gave it one."""
+    send_leases(claims._container)
     row = _row(db, env_id)
     assert row.server_started_at is not None and row.stop_due_at is not None
     row.stop_due_at = past_due()
@@ -172,14 +180,15 @@ class TestClaimCleared:
         clear_after_commit_callbacks()
 
         assert run.state_code == SessionState.HELD
+        send_leases(starts._container)
         claimed, pod, due = _claim(_row(session, env_id))
         assert claimed is not None and pod is None
         assert due is not None and due > datetime.now(UTC)
-        claims.run(session)
+        _round(claims, session)
         assert fake.environment(env_id).status == "running"
-        _due(session, env_id)
+        _due(claims, session, env_id)
         if stopped:
-            claims.run(session)
+            _round(claims, session)
             assert fake.environment(env_id).status == "stopped"
             assert _claim(_row(session, env_id)) == (None, None, None)
 
@@ -211,16 +220,16 @@ class TestClaimCleared:
             container, starts, fake, session, project, monkeypatch
         )
         # Waiting for the controller alone, its environment is left to it.
-        claims.run(session)
+        _round(claims, session)
         assert _claim(_row(session, FREE)) == (None, None, None)
 
         _holds(session, project, by)
         _release(starts)
 
         assert _row(session, FREE).server_started_at is not None
-        _due(session, FREE)
+        _due(claims, session, FREE)
         if stopped:
-            claims.run(session)
+            _round(claims, session)
             assert fake.environment(FREE).status == "stopped"
 
         _holds(session, project, by, on=False)
@@ -256,6 +265,7 @@ class TestClaimCleared:
         _run(starts, run)
 
         assert _kinds(session, run.id) == [(HoldKind.PAUSE, True)]
+        send_leases(container)
         row = _row(session, FREE)
         assert row.server_started_at is not None and row.stop_due_at is not None
 
@@ -272,7 +282,7 @@ class TestClaimCleared:
         env_id = _env(session, failed.id)
         _holds(session, project, "pause")
         run = starts.resume(session, failed.id)
-        _due(session, env_id)
+        _due(claims, session, env_id)
         _occupying(session, project, 1)
 
         _holds(session, project, "pause", on=False)
@@ -282,7 +292,7 @@ class TestClaimCleared:
             (HoldKind.PAUSE, False),
             (HoldKind.SLOT, True),
         ]
-        claims.run(session)
+        _round(claims, session)
         assert fake.environment(env_id).status == "running"
 
         _slot_freed(session, project)
@@ -302,8 +312,8 @@ class TestClaimCleared:
         env_id = _env(session, failed.id)
         _holds(session, project, "pause")
         starts.resume(session, failed.id)
-        _due(session, env_id)
-        claims.run(session)
+        _due(claims, session, env_id)
+        _round(claims, session)
 
         _release(starts)
 
@@ -403,8 +413,8 @@ class TestHeldAtItsFirstSend:
     ) -> None:
         run = self._held_there(starts, fake, session, project, controller_outage)
         env_id, token = _env(session, run.id), run.token_hash
-        _due(session, env_id)
-        claims.run(session)
+        _due(claims, session, env_id)
+        _round(claims, session)
         assert fake.environment(env_id).status == "stopped"
 
         _holds(session, project, "pause", on=False)
@@ -461,8 +471,8 @@ class TestHeldAtItsFirstSend:
         if claim == "its-own":
             fake.set_status(env_id, "stopped")
         else:
-            _due(session, env_id)
-            claims.run(session)
+            _due(claims, session, env_id)
+            _round(claims, session)
             _occupying(session, project, 1)
             for paused in (False, True):
                 _holds(session, project, "pause", on=paused)
@@ -501,8 +511,8 @@ class TestHeldAtItsFirstSend:
 
 
 class TestKept:
-    """An environment a start waits in for a slot stays up past its deadline,
-    and goes back to its timer once nothing waits there."""
+    """An environment a start waits in for a slot stays up, with no deadline, and
+    goes back to its timer once nothing waits there."""
 
     def _waiting(
         self,
@@ -512,14 +522,19 @@ class TestKept:
         project: Project,
         person: User,
     ) -> models.Session:
-        """A stopped work item's Resume, held for a slot, its environment's
-        deadline passed."""
+        """A stopped work item's Resume, held for a slot, its environment up under
+        Pilot's claim, which the stop had armed."""
         stopped = _stopped_item(starts, fake, db, project, person)
+        env_id = _env(db, stopped.id)
+        send_leases(starts._container)
+        assert _row(db, env_id).stop_due_at is not None
         _occupying(db, project, 1)
         run = starts.resume(db, stopped.id)
         clear_after_commit_callbacks()
         assert _kinds(db, run.id) == [(HoldKind.SLOT, True)]
-        _due(db, _env(db, run.id))
+        send_leases(starts._container)
+        assert _claim(_row(db, env_id))[0] is not None
+        assert _row(db, env_id).stop_due_at is None
         return run
 
     def test_it_goes_on_there_with_no_start_of_the_environment(
@@ -534,14 +549,14 @@ class TestKept:
         run = self._waiting(one_slot, fake, session, project, person)
         env_id = _env(session, run.id)
 
-        claims.run(session)
+        _round(claims, session)
         _slot_freed(session, project)
         _goes_on(one_slot, session, run.id)
 
         assert _verbs(fake, env_id) == []
         assert _row(session, env_id).stop_due_at is None
 
-    def test_once_its_start_is_stopped_the_passed_deadline_stops_it_at_the_next_round(
+    def test_once_its_start_is_stopped_its_deadline_counts_from_then(
         self,
         one_slot: SessionStartService,
         claims: ClaimStop,
@@ -552,15 +567,19 @@ class TestKept:
     ) -> None:
         run = self._waiting(one_slot, fake, session, project, person)
         env_id = _env(session, run.id)
-        due = _row(session, env_id).stop_due_at
-        claims.run(session)
+        _round(claims, session)
         assert _verbs(fake, env_id) == []
+        before = datetime.now(UTC)
 
         one_slot.stop(session, run.id, person)
         clear_after_commit_callbacks()
+        _round(claims, session)
 
-        assert _row(session, env_id).stop_due_at == due
-        claims.run(session)
+        due = _row(session, env_id).stop_due_at
+        assert due is not None and due >= before + STOP_AFTER
+        assert _verbs(fake, env_id) == []
+        _due(claims, session, env_id)
+        _round(claims, session)
         assert fake.environment(env_id).status == "stopped"
 
     def test_once_the_project_is_paused_it_is_stopped_and_starts_again_when_it_goes_on(
@@ -577,7 +596,8 @@ class TestKept:
 
         _holds(session, project, "pause")
         _release(one_slot)
-        claims.run(session)
+        _due(claims, session, env_id)
+        _round(claims, session)
 
         assert fake.environment(env_id).status == "stopped"
 
@@ -608,9 +628,9 @@ class TestKept:
         starts._outage.probe_answered()
         _holds(session, project, "pause")
         _release(starts)
-        _due(session, NAMED)
+        _due(claims, session, NAMED)
 
-        claims.run(session)
+        _round(claims, session)
         assert fake.environment(NAMED).status == "stopped"
         _holds(session, project, "pause", on=False)
         _goes_on(starts, session, run.id)
@@ -625,6 +645,7 @@ class TestNewWork:
     @pytest.fixture
     def freed(
         self,
+        claims: ClaimStop,
         one_slot: SessionStartService,
         fake: _Recording,
         session: DbSession,
@@ -643,7 +664,7 @@ class TestNewWork:
             env_id = _env(session, run.id)
             _row(session, env_id).last_state = "running"
             session.flush()
-            _due(session, env_id)
+            _due(claims, session, env_id)
             return env_id
 
         return run_to_its_end
@@ -663,7 +684,7 @@ class TestNewWork:
         _occupying(session, project, 1)
         run = _held(one_slot, session, project)
 
-        claims.run(session)
+        _round(claims, session)
         assert _verbs(fake, env_id) == []
         _slot_freed(session, project)
         _goes_on(one_slot, session, run.id)
@@ -687,7 +708,7 @@ class TestNewWork:
         env_id = freed()
         _occupying(session, project, 1)
         run = _held(one_slot, session, project)
-        claims.run(session)
+        _round(claims, session)
         assert _verbs(fake, env_id) == []
 
         if ended_by == "stop":
@@ -696,6 +717,6 @@ class TestNewWork:
         else:
             _holds(session, project, "pause")
             _release(one_slot)
-        claims.run(session)
+        _round(claims, session)
 
         assert fake.environment(env_id).status == "stopped"

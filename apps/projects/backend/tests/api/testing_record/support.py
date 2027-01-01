@@ -268,7 +268,6 @@ def _starts(
             container=container,
             supervisor=supervisor,
             session_streams=container.session_stream_service(),
-            environment_service=environments,
             work_slots=slots,
             pilot_server=container.pilot_server(),
             chat_closes=ChatCloseService(

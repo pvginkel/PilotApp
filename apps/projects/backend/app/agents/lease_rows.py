@@ -6,82 +6,107 @@ it, and nothing else of that holder's, all in one transaction. So one lease take
 of another with no moment in between. There is no other call for a lease, and neither a
 lease's age nor a holder's silence takes one away.
 
+**Which environment a lease of the pool's has is Agents' own,** whatever a list says: the
+holder saves it behind Agents, so that a list can come in which doesn't have it yet. Only
+once that environment is being deleted or gone does Agents go by the list.
+
+**When an environment is to be stopped follows from the lists.** Its deadline is set as the
+last lease goes that keeps it running, and cleared as one comes.
+
 **Each list has a number, and none is taken that isn't above the last.** Two processes of
 the holder's can have a list under way at once, and the older one may come in last.
 
 **What is locked, and in what order:** the holder, by which its lists follow each other;
-then the environments that a lease comes to be on, by their ids; then the holder's leases,
-by theirs. Whoever puts a lease on an environment, or decides by the leases on it, locks in
-this order too. The key from a lease to its environment has a list wait for whoever has that
-environment's row.
+then the environments that a lease comes to or leaves, or is of another strength on, by
+their ids; then the holder's leases, by theirs. Whoever gives a lease its environment, or
+decides by the leases on one (`lease_rules`), locks in this order too. So a list waits for
+whoever has such an environment's row, and who finds one locked passes over it.
 """
 
 import logging
 import uuid
-from collections.abc import Collection
+from collections.abc import Callable, Collection
+from typing import NamedTuple
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.agents.lease_answers import EnvironmentLease, LeasesAnswer, ListedLease
+from app.agents.environment_answers import LEAVING
+from app.agents.lease_answers import (
+    EnvironmentLease,
+    LeasesAnswer,
+    LeaseStrength,
+    ListedLease,
+)
 from app.agents.models import Environment, Lease, LeaseHolder
 
 logger = logging.getLogger(__name__)
 
 
+class _Stands(NamedTuple):
+    """Where a lease is, and how strong."""
+
+    environment_id: str | None
+    strength: LeaseStrength
+
+
 def take_list(
-    db: Session, holder: str, number: int, listed: Collection[ListedLease]
+    db: Session,
+    holder: str,
+    number: int,
+    listed: Collection[ListedLease],
+    arm: Callable[[Environment], None],
 ) -> LeasesAnswer:
     """Have the holder's leases be those of its list `number`, unless a newer one was
     taken. A lease on an environment that Agents has none of is left out, and one that was
-    there under its id goes."""
+    there under its id goes. `arm` sets the deadline of an environment, its row locked, that
+    no lease keeps running."""
     if not _is_the_newest(db, holder, number):
         logger.info(
             "A newer list of the leases of %s than %d was taken already", holder, number
         )
         return LeasesAnswer(taken=False, leases=_environments_of(db, holder))
 
-    there = _lock_newly_named(db, holder, listed)
-    left_out = {
-        lease.id: lease.environment_id
+    before = _standing(db, holder)
+    leaving = _leaving(db, before)
+    after = {
+        lease.id: _Stands(_environment_of(lease, before, leaving), lease.strength)
         for lease in listed
-        if lease.environment_id is not None and lease.environment_id not in there
     }
-    for lease_id, env_id in left_out.items():
-        logger.info(
-            "The lease %s of %s is left out: Agents has no environment %s",
-            lease_id,
-            holder,
-            env_id,
-        )
+    locked = _lock(
+        db,
+        {
+            stands.environment_id
+            for _, stands in before.items() ^ after.items()
+            if stands.environment_id is not None
+        },
+    )
 
-    rows = {
-        row.id: row
-        for row in db.scalars(
-            select(Lease)
-            .where(Lease.holder == holder)
-            .order_by(Lease.id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-    }
-    taken = [lease for lease in listed if lease.id not in left_out]
-    for lease in taken:
-        row = rows.pop(lease.id, None)
-        if row is None:
-            row = Lease(id=lease.id, holder=holder)
-            db.add(row)
-        for column, value in lease._asdict().items():
-            setattr(row, column, value)
-    for row in rows.values():
-        db.delete(row)
+    kept_running = _kept_running(db, locked)
+    left_out = _write(db, holder, listed, leaving, locked)
+    keeps_running = _kept_running(db, locked)
+    for env_id, environment in locked.items():
+        if env_id in keeps_running:
+            environment.stop_due_at = None
+        elif env_id in kept_running or environment.stop_due_at is None:
+            arm(environment)
     db.flush()
     return LeasesAnswer(
-        taken=True,
-        leases={lease.id: lease.environment_id for lease in taken},
-        left_out=frozenset(left_out),
+        taken=True, leases=_environments_of(db, holder), left_out=left_out
     )
+
+
+def give(db: Session, lease_id: uuid.UUID, row: Environment) -> None:
+    """Give the lease the environment, whose row is locked."""
+    lease = db.scalars(
+        select(Lease)
+        .where(Lease.id == lease_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one()
+    lease.environment_id = row.id
+    db.flush()
 
 
 def leases_on(db: Session, env_id: str) -> tuple[EnvironmentLease, ...]:
@@ -117,20 +142,110 @@ def _is_the_newest(db: Session, holder: str, number: int) -> bool:
     return True
 
 
-def _lock_newly_named(
-    db: Session, holder: str, listed: Collection[ListedLease]
-) -> set[str]:
-    """The environments of the list that Agents has, those that a lease comes to be on
-    locked as its key locks them. One that a lease of the holder's is on already is there,
-    since Agents keeps the row of an environment that is gone."""
-    known = {env_id for env_id in _environments_of(db, holder).values() if env_id}
-    named = {lease.environment_id for lease in listed if lease.environment_id}
-    return (named & known) | set(
+def _write(
+    db: Session,
+    holder: str,
+    listed: Collection[ListedLease],
+    leaving: Collection[str],
+    locked: Collection[str],
+) -> frozenset[uuid.UUID]:
+    """Have a row for each lease that is listed and no other of the holder's, and say which
+    are left out. The environments that any of them comes to are among those `locked`."""
+    rows = {
+        row.id: row
+        for row in db.scalars(
+            select(Lease)
+            .where(Lease.holder == holder)
+            .order_by(Lease.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    }
+    # One may have been given its environment while the list waited for a lock.
+    stands = {
+        row.id: _Stands(row.environment_id, row.strength) for row in rows.values()
+    }
+    there = {*locked, *(its.environment_id for its in stands.values())}
+    left_out = set()
+    for lease in listed:
+        env_id = _environment_of(lease, stands, leaving)
+        if env_id is not None and env_id not in there:
+            logger.info(
+                "The lease %s of %s is left out: Agents has no environment %s",
+                lease.id,
+                holder,
+                env_id,
+            )
+            left_out.add(lease.id)
+            continue
+        row = rows.pop(lease.id, None)
+        if row is None:
+            row = Lease(id=lease.id, holder=holder)
+            db.add(row)
+        for column, value in lease._replace(environment_id=env_id)._asdict().items():
+            setattr(row, column, value)
+    for row in rows.values():
+        db.delete(row)
+    db.flush()
+    return frozenset(left_out)
+
+
+def _environment_of(
+    lease: ListedLease, stands: dict[uuid.UUID, _Stands], leaving: Collection[str]
+) -> str | None:
+    """The environment that the lease is on once its list is taken, where the holder's
+    leases are as `stands` has them: one of the pool's keeps its own, unless that is of
+    those `leaving`."""
+    if lease.repo is not None and lease.id in stands:
+        its_own = stands[lease.id].environment_id
+        if its_own is not None and its_own not in leaving:
+            return its_own
+    return lease.environment_id
+
+
+def _standing(db: Session, holder: str) -> dict[uuid.UUID, _Stands]:
+    """Where each lease of the holder's is now, none of them locked."""
+    leases = select(Lease.id, Lease.environment_id, Lease.strength).where(
+        Lease.holder == holder
+    )
+    return {
+        lease_id: _Stands(env_id, strength)
+        for lease_id, env_id, strength in db.execute(leases)
+    }
+
+
+def _leaving(db: Session, stands: dict[uuid.UUID, _Stands]) -> set[str]:
+    """Those of the leases' environments that are being deleted or gone."""
+    env_ids = {its.environment_id for its in stands.values() if its.environment_id}
+    return set(
         db.scalars(
-            select(Environment.id)
-            .where(Environment.id.in_(named - known))
-            .order_by(Environment.id)
-            .with_for_update(read=True, key_share=True)
+            select(Environment.id).where(
+                Environment.id.in_(env_ids), Environment.last_state.in_(LEAVING)
+            )
+        )
+    )
+
+
+def _lock(db: Session, env_ids: Collection[str]) -> dict[str, Environment]:
+    """Those of the environments that Agents has, locked."""
+    rows = db.scalars(
+        select(Environment)
+        .where(Environment.id.in_(env_ids))
+        .order_by(Environment.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return {row.id: row for row in rows}
+
+
+def _kept_running(db: Session, env_ids: Collection[str]) -> set[str | None]:
+    """Those of the environments that a lease, whoever's, keeps running."""
+    return set(
+        db.scalars(
+            select(Lease.environment_id).where(
+                Lease.environment_id.in_(env_ids),
+                Lease.strength == LeaseStrength.KEPT_RUNNING,
+            )
         )
     )
 

@@ -43,6 +43,7 @@ from tests.support.leases import (
     last_list,
     leases,
     registered,
+    waiting_lease,
 )
 from tests.support.locks import in_thread
 from tests.support.sign_in import sign_in
@@ -192,6 +193,14 @@ def chat(committed_app: Flask, fake: _Chats) -> _Chat:
     return _Chat(committed_app.container, fake)
 
 
+def _another_start(container: ServiceContainer) -> str | None:
+    """The environment that another start gets now."""
+    with scoped_session(container) as db:
+        lease = waiting_lease(db, REPO)
+        container.environment_pool().take(db, REPO, lease.id)
+        return lease.environment_id
+
+
 def _step(container: ServiceContainer, *, looks: bool = False) -> None:
     """A list of another process, which `looks` for a mark that is left over."""
     listed = container.lease_registrations().bring_in_line(looks_for_left_marks=looks)
@@ -256,6 +265,49 @@ class TestItsWay:
 
         assert (turn.error, lost) == (None, [])
         assert held_here(chat.container) == {}
+
+
+class TestInOneOfThePool:
+    """Another start that asks for an environment while the message is on its way passes
+    over the chat's."""
+
+    @pytest.fixture(autouse=True)
+    def _pooled(self, chat: _Chat) -> None:
+        with scoped_session(chat.container) as db:
+            row = db.get_one(AgentsEnvironment, ENV)
+            row.pooled, row.repo = True, REPO
+            row.server_created_at = row.server_started_at = datetime.now(UTC)
+
+    @pytest.mark.parametrize(
+        ("point", "step"),
+        [
+            *((point, None) for point in POINTS if point != REGISTERED),
+            *((point, "a-step") for point in POINTS),
+            *((point, "the-round") for point in POINTS if point not in NOT_LOCKED),
+        ],
+    )
+    def test_from_its_lease_on_no_other_start_gets_it(
+        self, chat: _Chat, point: str, step: str | None
+    ) -> None:
+        """Also where another process brings the registrations in line at that moment."""
+        got: list[str | None] = []
+
+        def asks() -> None:
+            if step is not None:
+                _step(chat.container, looks=step == "the-round")
+            got.append(_another_start(chat.container))
+
+        with chat.then(point, asks):
+            chat.says()
+        asks()
+
+        assert got == [None, None]
+        assert [leases[TITLE] for leases in chat.at_kubecoder] == [ITS_LEASE[TITLE]]
+
+    def test_between_its_turns_another_start_gets_it(self, chat: _Chat) -> None:
+        _step(chat.container)
+
+        assert _another_start(chat.container) == ENV
 
 
 class TestASecondMessage:

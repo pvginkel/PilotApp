@@ -17,7 +17,7 @@ from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.environment_service import EnvironmentStartFailed, coming_up
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.models import Document, Environment, Item, Turn
+from app.models import Document, Environment, Item, LeaseRegistration, Turn
 from app.models import Session as AgentSession
 from app.models.reference import RecordKind, SessionState
 from app.services.controller_problems import (
@@ -423,17 +423,17 @@ class StartLoopLayer(HeldLayer):
         if pending.env_id is None:
             if pending.in_store:
                 return self._in_store(session_id)
-            taking = self._take(session_id)
+            taking = self._take(session_id, pending.turn_id)
             if taking is None:
                 return False
-            pending = taking
-        if pending.env_id is None:
-            env_id, taken = self._create(session_id)
-            if not taken:
-                self._pool.stop_untaken(env_id)
-                return False
-            self._environments.settle(env_id, self._claimed)
-            return True
+            pending, lease_id = taking
+            if pending.env_id is None:
+                env_id, taken = self._create(session_id, pending.turn_id, lease_id)
+                if not taken:
+                    self._pool.stop_untaken(env_id, lease_id)
+                    return False
+                self._environments.settle(env_id, self._claimed)
+                return True
         if pending.for_person:
             self._start_for_person(pending.env_id)
         elif pending.unreset:
@@ -566,32 +566,39 @@ class StartLoopLayer(HeldLayer):
             if handle.wait(self._folder_retry):
                 return None
 
-    def _take(self, session_id: uuid.UUID) -> _Pending | None:
-        """Under the Session's lock, while it is `starting` with no
-        Environment: a free environment of the pool made from the repository
-        its use names (`SessionUse.pool`) taken for it, and committed before
-        any controller call (`EnvironmentPool.take`). Returns the Session's
-        start as its rows then have it, with no Environment when none was free
-        to take; None when it has moved on, stopped or given its Environment
-        by another process."""
+    def _take(
+        self, session_id: uuid.UUID, turn_id: int
+    ) -> tuple[_Pending, uuid.UUID] | None:
+        """Under the Session's lock, while it is `starting` to send the Turn
+        `turn_id`, with no Environment: a free environment of the pool made from
+        the repository its use names (`SessionUse.pool`) taken for it and given
+        to its lease, and committed before any controller call
+        (`EnvironmentPool.take`). Returns the Session's start as its rows then
+        have it, with no Environment when none was free to take, and its lease,
+        which Agents has for as long as it is that start (`_leased`); None when
+        it has moved on, stopped or given its Environment by another process."""
         with scoped_session(self._container) as db:
             session = self._records(db).lock_session(session_id)
-            if (
-                session.state_code != SessionState.STARTING
-                or session.environment_id is not None
-            ):
+            if not _sends(db, session, turn_id) or session.environment_id is not None:
                 return None
             pool = self._uses().of(session).pool(db, session)
             # `start_work` places every Session with no Environment by repository.
             assert pool is not None
-            environment = self._pool.take(db, pool.repo)
+            lease_id = db.scalars(
+                select(LeaseRegistration.id).where(
+                    LeaseRegistration.work_id == session_id
+                )
+            ).one()
+            environment = self._pool.take(db, pool.repo, lease_id)
             if environment is not None:
                 session.environment_id = environment.id
                 self._run_moved(db, session)
                 logger.info(
                     "Session %s took environment %s", session_id, environment.id
                 )
-            return _pending(db, self._uses(), session_id)
+            pending = _pending(db, self._uses(), session_id)
+            assert pending is not None
+            return pending, lease_id
 
     def _named(self, session_id: uuid.UUID, env_id: str) -> bool:
         """The environment its start took renamed as its use names it
@@ -620,12 +627,14 @@ class StartLoopLayer(HeldLayer):
             self._phase(db, session_id, f"Preparing {renamed.environment.name}…")
             return True
 
-    def _create(self, session_id: uuid.UUID) -> tuple[str, bool]:
+    def _create(
+        self, session_id: uuid.UUID, turn_id: int, lease_id: uuid.UUID
+    ) -> tuple[str, bool]:
         """An environment of the pool created from the repository its use
         names, named as it names it (`SessionUse.pool`; §13.5), and its row
         committed before its bring-up is waited on, with the Session's
-        Environment while it is still `starting` with none (`_created`).
-        Returns its id and whether the Session took it.
+        Environment and that of its lease while it is still `starting` with
+        none (`_created`). Returns its id and whether the Session took it.
 
         Raises:
             ControllerProblem: The controller refused the create
@@ -637,36 +646,38 @@ class StartLoopLayer(HeldLayer):
             pool = self._uses().of(session).pool(db, session)
         # `start_work` places every Session with no Environment by repository.
         assert pool is not None
-        created = self._pool.create(pool.repo, pool.slug, session_id)
+        created = self._pool.create(pool.repo, pool.slug, lease_id)
         with scoped_session(self._container) as db:
-            return created.env_id, self._created(db, session_id, created, pool.repo)
+            taken = self._created(db, session_id, turn_id, created, pool.repo, lease_id)
+            return created.env_id, taken
 
     def _created(
         self,
         db: Session,
         session_id: uuid.UUID,
+        turn_id: int,
         created: ControllerEnvironment,
         repo: str,
+        lease_id: uuid.UUID,
     ) -> bool:
         """Under the Session's lock, the row of the environment its start
-        created, and its copy; while the Session is `starting` with no Environment, it is
-        the Session's, with the phase that prepares it, and True. One that
-        moved on, stopped or given its Environment by another process,
-        leaves the environment free, and False."""
+        created, and its copy; while the Session is `starting` to send the Turn
+        `turn_id` with no Environment, it is the Session's and its lease's, with
+        the phase that prepares it, and True. One that moved on, stopped or
+        given its Environment by another process, leaves the environment free,
+        and False."""
         session = self._records(db).lock_session(session_id)
         made = self._pool.record_created(db, created, repo)
         self._copies.take(db, made)
         environment = made.environment
-        if (
-            session.state_code != SessionState.STARTING
-            or session.environment_id is not None
-        ):
+        if not _sends(db, session, turn_id) or session.environment_id is not None:
             logger.info(
                 "Session %s moved on while environment %s was created for it",
                 session_id,
                 environment.id,
             )
             return False
+        self._pool.give(db, environment.id, lease_id)
         session.environment_id = environment.id
         self._run_moved(db, session)
         self._phase(db, session_id, f"Preparing {environment.name}…")

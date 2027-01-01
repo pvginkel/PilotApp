@@ -1,5 +1,6 @@
 """How Agents takes a holder's list of its leases: the whole of it, in the order of the
-lists' numbers, and nothing else takes a lease away."""
+lists' numbers, and nothing else takes a lease away. What follows from it: which
+environment a lease of the pool's keeps, and when one is to be stopped."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -10,12 +11,18 @@ from flask import Flask
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.calls import Agents, ListedLease
+from app.agents.calls import Agents, LeaseStrength, ListedLease
 from app.agents.environment_service import lock_environment
+from app.agents.lease_rules import free
 from app.agents.models import Environment, Lease, LeaseHolder
 from app.database import scoped_session
 from app.services.container import ServiceContainer
-from tests.support.environments import environment_rows, pool_environment
+from tests.support.environments import (
+    REPO,
+    STOP_AFTER,
+    environment_rows,
+    pool_environment,
+)
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.leases import KEPT_IDLE, KEPT_RUNNING, RESERVED, leases
 from tests.support.locks import in_thread, lock_waits
@@ -166,6 +173,147 @@ class TestWhatTakesNoneAway:
         assert _held(session) == {old.id, waiting.id}
 
 
+class TestTheEnvironmentOfOneFromThePool:
+    """It is Agents' own from the take on, whatever a list says of it."""
+
+    @pytest.fixture
+    def lease(
+        self, session: Session, container: ServiceContainer, agents: Agents
+    ) -> ListedLease:
+        """One that has got `env-a`, which its holder has yet to say."""
+        lease = _lease(None, repo=REPO, environment_name="garden")
+        agents.take_leases(HOLDER, 1, [lease])
+        row = container.environment_pool().take(session, REPO, lease.id)
+        assert row is not None and row.id == "env-a"
+        return lease
+
+    @pytest.mark.parametrize("says", [None, "env-b", "example-nowhere"])
+    def test_a_list_that_says_another_or_none_leaves_it(
+        self, session: Session, agents: Agents, lease: ListedLease, says: str | None
+    ) -> None:
+        listed = lease._replace(environment_id=says, reason="Moving the badge")
+
+        answer = agents.take_leases(HOLDER, 2, [listed])
+
+        assert answer.leases == {lease.id: "env-a"}
+        assert answer.left_out == frozenset()
+        [row] = leases(session)
+        assert (row.environment_id, row.reason) == ("env-a", "Moving the badge")
+
+    @pytest.mark.parametrize("state", ["deleting", "gone"])
+    @pytest.mark.parametrize("says", [None, "env-b"])
+    def test_once_that_is_leaving_the_list_is_gone_by(
+        self,
+        session: Session,
+        agents: Agents,
+        lease: ListedLease,
+        state: str,
+        says: str,
+    ) -> None:
+        """Its start lets it go, and gets another."""
+        session.get_one(Environment, "env-a").last_state = state
+        session.flush()
+
+        answer = agents.take_leases(HOLDER, 2, [lease._replace(environment_id=says)])
+
+        assert answer.leases == {lease.id: says}
+
+    def test_it_goes_with_its_lease(
+        self, session: Session, agents: Agents, lease: ListedLease
+    ) -> None:
+        agents.take_leases(HOLDER, 2, [])
+
+        assert free(session, session.get_one(Environment, "env-a"))
+
+    def test_one_by_name_is_where_the_list_says(
+        self, session: Session, agents: Agents
+    ) -> None:
+        by_name = _lease("env-a")
+        agents.take_leases(HOLDER, 1, [by_name])
+
+        moved = by_name._replace(environment_id="env-b")
+
+        assert agents.take_leases(HOLDER, 2, [moved]).leases == {by_name.id: "env-b"}
+
+
+class TestTheDeadline:
+    """Set as the last lease goes that keeps the environment running, and cleared as one
+    comes."""
+
+    @pytest.fixture
+    def row(self, session: Session, agents: Agents) -> Environment:
+        row = session.get_one(Environment, "env-a")
+        row.last_state, row.server_started_at = "running", datetime.now(UTC)
+        session.flush()
+        return row
+
+    @pytest.mark.parametrize("then", [None, RESERVED, KEPT_IDLE])
+    def test_it_is_set_as_the_last_one_goes_that_keeps_it_running(
+        self, agents: Agents, row: Environment, then: LeaseStrength | None
+    ) -> None:
+        first, second = _lease(), _lease()
+        agents.take_leases(HOLDER, 1, [first, second])
+        agents.take_leases(HOLDER, 2, [second])
+        assert row.stop_due_at is None
+        before = datetime.now(UTC)
+
+        left = [] if then is None else [second._replace(strength=then)]
+        agents.take_leases(HOLDER, 3, left)
+
+        assert row.stop_due_at is not None
+        assert before + STOP_AFTER <= row.stop_due_at <= datetime.now(UTC) + STOP_AFTER
+
+    def test_another_holders_keeps_it_from_being_set(
+        self, agents: Agents, row: Environment
+    ) -> None:
+        agents.take_leases("code", 1, [_lease()])
+        agents.take_leases(HOLDER, 1, [_lease()])
+
+        agents.take_leases(HOLDER, 2, [])
+        assert row.stop_due_at is None
+
+        agents.take_leases("code", 2, [])
+        assert row.stop_due_at is not None
+
+    def test_it_is_cleared_as_one_comes_that_keeps_it_running(
+        self, session: Session, agents: Agents, row: Environment
+    ) -> None:
+        row.stop_due_at = datetime.now(UTC)
+        session.flush()
+        lease = _lease(strength=RESERVED)
+        agents.take_leases(HOLDER, 1, [lease])
+        assert row.stop_due_at is not None
+
+        agents.take_leases(HOLDER, 2, [lease._replace(strength=KEPT_RUNNING)])
+
+        assert row.stop_due_at is None
+
+    def test_one_that_stands_stays_where_nothing_kept_it_running(
+        self, session: Session, agents: Agents, row: Environment
+    ) -> None:
+        """As where a start that was stopped is made again in a paused project."""
+        due = row.stop_due_at = datetime.now(UTC) - timedelta(minutes=1)
+        session.flush()
+        lease = _lease(strength=RESERVED)
+        agents.take_leases(HOLDER, 1, [lease])
+
+        agents.take_leases(HOLDER, 2, [lease._replace(strength=KEPT_IDLE)])
+        agents.take_leases(HOLDER, 3, [])
+
+        assert row.stop_due_at == due
+
+    def test_one_that_pilot_did_not_start_has_none(
+        self, session: Session, agents: Agents, row: Environment
+    ) -> None:
+        row.server_started_at = None
+        session.flush()
+        agents.take_leases(HOLDER, 1, [_lease()])
+
+        agents.take_leases(HOLDER, 2, [])
+
+        assert row.stop_due_at is None
+
+
 class TestAnEnvironmentThatAgentsHasNoneOf:
     def test_its_lease_is_left_out_and_the_others_are_taken(
         self, session: Session, agents: Agents
@@ -251,8 +399,8 @@ class TestAtOnce:
     def test_a_list_has_no_lease_locked_while_it_waits_for_an_environment(
         self, container: ServiceContainer
     ) -> None:
-        """Whoever has the environment may go on to a lease of the holder's: it gives it
-        one there. Were the two locked the other way about, both would wait for good."""
+        """Whoever has the environment goes on to the lease of the holder's that it gives
+        it to. Were the two locked the other way about, both would wait for good."""
         agents: Agents = container.agents()
         waiting = _lease(None, repo="example/Example")
         agents.take_leases(HOLDER, 1, [waiting])
@@ -280,3 +428,46 @@ class TestAtOnce:
                 lambda: agents.take_leases(HOLDER, 2, [lease, _lease(None)])
             )
             assert listed.result().taken
+
+    def test_a_list_that_changes_what_an_environment_is_kept_for_waits_for_it(
+        self, container: ServiceContainer
+    ) -> None:
+        """Whoever has it decided by the lease as it was, and may be stopping it."""
+        agents: Agents = container.agents()
+        lease = _lease(strength=RESERVED)
+        agents.take_leases(HOLDER, 1, [lease])
+
+        with container.session_maker()() as stop:
+            lock_environment(stop, "env-a")
+            listed = in_thread(
+                lambda: agents.take_leases(
+                    HOLDER, 2, [lease._replace(strength=KEPT_RUNNING)]
+                )
+            )
+            wait_until(lambda: lock_waits(container) == 1, "the list waiting")
+
+        assert listed.result().taken
+
+    def test_a_list_that_was_held_up_leaves_what_a_take_gave_meanwhile(
+        self, container: ServiceContainer
+    ) -> None:
+        """It was read before the start took its environment, and comes in while that is
+        not committed yet."""
+        agents: Agents = container.agents()
+        with scoped_session(container) as db:
+            pool_environment(db, "env-pool")
+        lease = _lease(None, repo=REPO)
+        agents.take_leases(HOLDER, 1, [lease])
+        with container.session_maker()() as start:
+            taken = container.environment_pool().take(start, REPO, lease.id)
+            assert taken is not None
+            listed = in_thread(
+                lambda: agents.take_leases(HOLDER, 2, [lease, _lease("env-a")])
+            )
+            wait_until(lambda: lock_waits(container) == 1, "the list waiting")
+            start.commit()
+
+        assert listed.result().leases[lease.id] == "env-pool"
+        with scoped_session(container) as db:
+            [kept] = [row for row in leases(db) if row.id == lease.id]
+            assert kept.environment_id == "env-pool"

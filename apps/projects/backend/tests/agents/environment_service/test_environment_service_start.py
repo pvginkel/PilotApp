@@ -15,8 +15,6 @@ from app.agents.environment_service import (
 )
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.models import Project
-from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.fake_controller import FakeController
@@ -30,7 +28,6 @@ from tests.agents.environment_service.support import (
 from tests.support.environments import (
     ENV,
     NO_CLAIM,
-    agent_session,
     claim_of,
     committed_column,
     environment_row,
@@ -44,6 +41,7 @@ from tests.support.fake_controller import (
     SlowStop,
     client_of,
 )
+from tests.support.leases import leased
 from tests.support.locks import in_thread
 from tests.support.supervisor import Supervise, wait_until
 
@@ -168,17 +166,16 @@ class TestStart:
 
         assert _armed_around(environment_row(session), before)
 
-    def test_a_start_for_a_session_starting_there_arms_nothing(
+    def test_a_start_of_one_that_a_lease_keeps_running_arms_nothing(
         self,
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
         session: Session,
         container: ServiceContainer,
-        project: Project,
     ) -> None:
         fake_controller.add_environment(ENV, status="stopped")
         container.environment_copies().touch(ENV)
-        agent_session(session, project, SessionState.STARTING)
+        leased(session)
 
         environments.start(ENV, ClaimedStart(environments))
 

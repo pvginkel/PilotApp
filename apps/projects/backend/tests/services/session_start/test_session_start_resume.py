@@ -63,6 +63,7 @@ from tests.services.session_start.support_runs import (
 )
 from tests.support.environments import claim_stop
 from tests.support.estimates import ESTIMATES
+from tests.support.leases import send_leases
 from tests.support.supervisor import Supervise
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -284,6 +285,7 @@ class TestResume:
 
         starts.stop(session, run.id, person)
         clear_after_commit_callbacks()
+        send_leases(container)
         claim_stop(container, environments, supervise).run(session)
 
         assert fake.environment(env_id).status == "stopped"

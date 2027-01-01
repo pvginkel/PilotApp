@@ -1,6 +1,5 @@
-"""The pool: environments of Pilot's own named, freed and deleted, and the delete timer (design 2 §13.5; F143.1, F143.3; DB 239, 240, 242; slice 020's refinement D1). An environment not the pool's is never renamed or deleted, nor one a Session holds (`TestDeleteTimer`)."""
+"""The pool: environments of Pilot's own named, freed and deleted, and the delete timer (design 2 §13.5; F143.1, F143.3; DB 239, 240, 242; slice 020's refinement D1). An environment not the pool's is never renamed or deleted, nor one that a lease is on (`TestDeleteTimer`)."""
 
-import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
@@ -10,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from werkzeug.wrappers import Request, Response
 
-from app.agents.environment_answers import GONE
+from app.agents.calls import GONE, LeaseStrength
 from app.agents.environment_pool import DELETE_TIMER, EnvironmentPool
 from app.agents.models import Environment
 from app.database import scoped_session
@@ -28,8 +27,9 @@ from app.services.fake_controller import FakeController
 from tests.agents.environment_pool.support import (
     _READS,
     _before_the_next_lock,
+    _env_ids_with_a_lease,
     _services,
-    _take_and_start,
+    _take_first,
     _taken,
 )
 from tests.support.environments import (
@@ -43,7 +43,6 @@ from tests.support.environments import (
     claim_stop,
     committed_column,
     environment_row,
-    invented_project,
     past_due,
     pool_environment,
     registered_document,
@@ -56,6 +55,7 @@ from tests.support.fake_controller import (
     client_of,
 )
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
+from tests.support.leases import RESERVED, leased, send_leases
 from tests.support.locks import in_thread
 from tests.support.supervisor import Supervise, listening
 
@@ -227,16 +227,16 @@ class TestReclaim:
         fake_controller: ServedFakeController,
         supervise: Supervise,
         session: Session,
-        project: Project,
     ) -> None:
         service, pool = _services(container, supervise, stop_after=timedelta(0))
         pool_environment(session, state="running")
         fake_controller.add_environment(ENV, status="running")
-        agent_session(session, project, SessionState.STOPPED)
+        leased(session, strength=RESERVED)
 
         pool.reclaim(session, ENV)
-        service.arm_shutdown_timer(session, ENV)
-        claim_stop(container, service, supervise).run(session)
+        claims = claim_stop(container, service, supervise)
+        claims.run(session)  # armed
+        claims.run(session)
 
         assert fake_controller.environment(ENV).status == "stopped"
         assert claim_of(environment_row(session)) == NO_CLAIM
@@ -282,7 +282,7 @@ class TestDeleteTimer:
         session: Session,
         project: Project,
     ) -> None:
-        # Its work item's turn ended: done.
+        # Its work item's turn ended: done, and no lease is there.
         fake_controller.add_environment(ENV, name="camp", status="running")
         row = pool_environment(session, state="running", claimed=True)
         row.name = "camp"
@@ -339,11 +339,32 @@ class TestDeleteTimer:
         agent_session(session, project, SessionState.IDLE)
         run = agent_session(session, project, state)
         container.record_service().place_work(project, run, "Renaming the badge")
+        send_leases(container)
 
         pool.run_delete_timer(session)
 
         row = environment_row(session)
         assert row is not None and row.delete_due_at is None
+        assert fake_controller.calls == []
+
+    @pytest.mark.parametrize("strength", LeaseStrength)
+    @pytest.mark.parametrize("due", [False, True])
+    def test_one_that_a_lease_is_on_is_neither_unnamed_nor_deleted(
+        self,
+        pool: EnvironmentPool,
+        fake_controller: ServedFakeController,
+        session: Session,
+        strength: LeaseStrength,
+        due: bool,
+    ) -> None:
+        pool_environment(session, delete_due=past_due() if due else None)
+        leased(session, strength=strength)
+
+        pool.run_delete_timer(session)
+
+        row = environment_row(session)
+        assert row is not None
+        assert (row.last_state, row.delete_due_at) == ("stopped", None)
         assert fake_controller.calls == []
 
     @pytest.mark.parametrize("read", _READS)
@@ -358,7 +379,9 @@ class TestDeleteTimer:
     ) -> None:
         pool_environment(session)
         run = agent_session(session, project, SessionState.IDLE)
+        container.record_service().place_work(project, run, "Renaming the badge")
         registered_document(session, container, project, run, read)
+        send_leases(container)
 
         pool.run_delete_timer(session)
 
@@ -377,7 +400,9 @@ class TestDeleteTimer:
         fake_controller.add_environment(ENV, status="stopped")
         pool_environment(session, delete_due=past_due())
         run = agent_session(session, project, SessionState.IDLE)
+        container.record_service().place_work(project, run, "Renaming the badge")
         registered_document(session, container, project, run, "published")
+        send_leases(container)
 
         pool.run_delete_timer(session)
 
@@ -430,6 +455,7 @@ class TestDeleteTimer:
 
     def test_one_whose_chat_is_between_its_turns_is_deleted(
         self,
+        container: ServiceContainer,
         pool: EnvironmentPool,
         fake_controller: ServedFakeController,
         session: Session,
@@ -439,6 +465,7 @@ class TestDeleteTimer:
         fake_controller.add_environment(ENV, status="stopped")
         pool_environment(session, delete_due=past_due())
         run = chat_run(session, SessionState.IDLE)
+        send_leases(container)
 
         pool.run_delete_timer(session)
 
@@ -532,7 +559,7 @@ class TestDeleteTimer:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        """Pilot's own with nothing holding it, but the store (F170.1,
+        """Pilot's own and with no lease yet, but not the pool's (F170.1,
         F143.3)."""
         fake_controller.add_environment(
             STORE_ENVIRONMENT_ID, name=STORE_NAME, status="running"
@@ -637,17 +664,12 @@ class TestDeleteTimer:
             fake.add_environment(ENV, name="camp")
             with scoped_session(container) as db:
                 pool_environment(db).name = "camp"
-                project_id = invented_project(db).id
-            earlier: list[uuid.UUID] = []
-            _before_the_next_lock(
-                monkeypatch,
-                lambda: earlier.append(_take_and_start(container, pool, project_id)),
-            )
+            _before_the_next_lock(monkeypatch, lambda: _take_first(container, pool))
             _delete_tick(container, pool)
         finally:
             fake.close()
 
-        assert len(earlier) == 1
+        assert _env_ids_with_a_lease(container) == [ENV]
         assert fake.calls == []
         assert fake.environment(ENV).name == "camp"
         assert committed_column(container, "name") == "camp"

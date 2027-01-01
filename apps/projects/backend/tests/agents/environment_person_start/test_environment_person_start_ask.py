@@ -11,6 +11,7 @@ from flask import Flask
 from sqlalchemy.orm import Session
 from werkzeug.wrappers import Request, Response
 
+from app.agents.calls import LeaseStrength
 from app.agents.environment_answers import (
     DELETED,
     UNANSWERED,
@@ -20,7 +21,6 @@ from app.agents.environment_answers import (
 from app.agents.environment_person_start import ForPerson, StartUnderWay
 from app.agents.environment_service import EnvironmentService
 from app.database import scoped_session
-from app.models.reference import SessionState
 from app.schemas.environments import PersonStartSchema
 from app.services.container import ServiceContainer
 from app.services.environment_pages import START_ENDED
@@ -40,9 +40,7 @@ from tests.agents.environment_person_start.support import (
 )
 from tests.support.environments import (
     ENV,
-    agent_session,
     idle_pool_environment,
-    invented_project,
     reported_environment,
 )
 from tests.support.fake_controller import (
@@ -50,6 +48,7 @@ from tests.support.fake_controller import (
     ServedFakeController,
     client_of,
 )
+from tests.support.leases import KEPT_IDLE, KEPT_RUNNING, leased
 from tests.support.people import put_person
 from tests.support.supervisor import WAIT_SECONDS, listening, wait_until
 
@@ -90,16 +89,14 @@ class TestTheRoom:
         assert fake_controller.environment(OLDER).status == "running"
 
     @pytest.mark.parametrize("branch", ["pool", "yours"])
-    @pytest.mark.parametrize(
-        "state", [SessionState.RUNNING, SessionState.STARTING, SessionState.HELD]
-    )
-    def test_one_a_session_of_pilots_holds_is_never_stopped(
+    @pytest.mark.parametrize("strength", [KEPT_RUNNING, KEPT_IDLE])
+    def test_one_that_a_lease_keeps_from_others_is_never_stopped(
         self,
         environments: EnvironmentService,
         fake_controller: ServedFakeController,
         session: Session,
         branch: str,
-        state: SessionState,
+        strength: LeaseStrength,
     ) -> None:
         """A turn in flight or a held start, in either branch of the pick."""
         if branch == "pool":
@@ -108,7 +105,7 @@ class TestTheRoom:
             fake_controller.add_environment(OTHER, status="running")
             fake_controller.last_use(OTHER, at=_hours_ago(5))
             reported_environment(session, OTHER, started=False)
-        agent_session(session, invented_project(session), state, OTHER)
+        leased(session, OTHER, strength)
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.capped()
 

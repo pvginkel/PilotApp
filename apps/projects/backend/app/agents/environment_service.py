@@ -11,16 +11,16 @@ Pilot's create, or a start or a reset for the claim's use, scheduled the
 bring-up, and `started_pod_at`, the `pod.startedAt` that bring-up settled on
 (D12; DB 233). An environment Pilot created is its own, its
 `server_created_at` and `repo` set (DB 239, 644); the pool's rules are the
-pool's module (`EnvironmentPool`), the store's the store's
-(`EnvironmentStore`). The shutdown timer's deadline, `stop_due_at`, is armed
-only on an environment Pilot started, whatever KubeCoder's exemption of it
-from the node's cap says, that is not the store, and while no Session is
-`running` or `starting` there. The claim's stop, at that deadline, is the
-upkeep sweep's (`ClaimStop`), and waits while a held start will take the
-environment (`environment_free.awaited`; F171.1). On one not Pilot's own, a pod
-gone, another's or unknown ends the claim with no stop, at the sweep or at a
-settled start of the claim's use; the claim's three columns, its deadline among
-them, end together. The fleet consumer writes none of them (§13.1).
+pool's module (`EnvironmentPool`). The shutdown timer's deadline, `stop_due_at`,
+is armed only on an environment Pilot started, whatever KubeCoder's exemption of
+it from the node's cap says, and while no lease keeps it running (`lease_rules`):
+as the list of the leases comes that says so (`lease_rows`), at the settle of a
+bring-up that no such lease waits for, or else by the upkeep sweep. The claim's
+stop, at that deadline, is the sweep's too (`ClaimStop`), and waits while a lease
+with no environment yet will get this one (`lease_rules.awaited`; F171.1). On one
+not Pilot's own, a pod gone, another's or unknown ends the claim with no stop, at
+the sweep or at a settled start of the claim's use; the claim's three columns, its
+deadline among them, end together. The fleet consumer writes none of them (§13.1).
 
 The core's create, start, reset and settle serve a use its caller brings
 (`StartUse`): the core brings the environment up, makes room at the node's
@@ -31,10 +31,10 @@ the claim; a start for a person brings its own, which takes none
 (`PersonStart`; DB 683).
 
 Nothing that is not Pilot's own is reset by Pilot's own work but the store
-`STORE_ENVIRONMENT_ID` names while the record names none (`EnvironmentStore`),
-which the store's update stops and resets (`StoreUpdater`) (F144.3; DB 239).
-A person's press of the Environments popup's Reset resets any environment,
-through the acts' own call (`EnvironmentActs`; F143.1 as changed, F177.7).
+`STORE_ENVIRONMENT_ID` names while the record names none, which the store's
+update stops and resets (F144.3; DB 239). A person's press of the Environments
+popup's Reset resets any environment, through the acts' own call
+(`EnvironmentActs`; F143.1 as changed, F177.7).
 """
 
 import logging
@@ -44,33 +44,25 @@ from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Exists, Select, exists, select
-from sqlalchemy.orm import InstrumentedAttribute, Session
+from sqlalchemy import Select, exists, select
+from sqlalchemy.orm import Session
 
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.controller_shapes import ControllerEnvironment, ReportedEnvironment
 from app.agents.environment_answers import EnvironmentAnswer
 from app.agents.environment_rows import as_it_is, report_first
+from app.agents.lease_rules import kept_from_others, kept_running
 from app.agents.models import Environment
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
-from app.models import Environment as EnvironmentCopy
-from app.models import Session as AgentSession
-from app.models.reference import SessionState
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 
 if TYPE_CHECKING:
     from app.agents.environment_room import EnvironmentRoom
     from app.services.container import ServiceContainer
-    from app.services.environment_store import EnvironmentStore
 
 logger = logging.getLogger(__name__)
 
-_BUSY_STATES = (SessionState.RUNNING, SessionState.STARTING)
-_START_STATES = (SessionState.HELD, SessionState.STARTING)
-_HOLDING_STATES = (SessionState.RUNNING, SessionState.STARTING, SessionState.HELD)
-"""The states of a Session of Pilot's that holds its environment from a stop
-outside the claim (DB 649)."""
 IN_USE_MARGIN = timedelta(seconds=60)
 """How far behind its read a last use may read and still read now: a read of
 an environment in use answers its own instant, to the second, by the
@@ -101,7 +93,7 @@ class StartUse(ABC):
     failure, raised as they came whatever the use."""
 
     creating_for: uuid.UUID | None = None
-    """The Session a create of the use makes an environment for, its take
+    """The lease a create of the use makes an environment for, its take
     having found none; None for any other bring-up. No free environment is
     kept for it from the room its create asks for (`EnvironmentRoom`)."""
 
@@ -145,7 +137,7 @@ class StartUse(ABC):
 
 class EnvironmentService:
     """Creates environments of Pilot's own, starts, resets and settles
-    environments, and arms and clears the shutdown timer's deadline."""
+    environments, and arms the shutdown timer's deadline."""
 
     def __init__(
         self,
@@ -155,8 +147,7 @@ class EnvironmentService:
         """Keep the shutdown timer's measure.
 
         Args:
-            container: Gives the start its database sessions, the client and
-                the store
+            container: Gives the start its database sessions and the client
             stop_after_seconds: How long an environment Pilot started stands
                 idle before the claim's stop stops it
         """
@@ -370,35 +361,11 @@ class EnvironmentService:
         logger.info("Restarted environment %s", env_id)
         return settled
 
-    def arm_shutdown_timer(self, db: Session, env_id: str) -> None:
-        """Set `stop_due_at` to now plus ENVIRONMENT_STOP_AFTER_SECONDS when the
-        claim's stop may stop the environment (`claim_stoppable`); otherwise
-        leave it as it is.
-
-        It reads the Sessions under the Environment row's lock, so of two
-        Sessions there whose turns end at once, the later's call arms it,
-        whether each runs in the transaction that ended its Session's turn or
-        after its commit.
-        """
-        self.arm_locked(db, lock_environment(db, env_id))
-
-    def arm_unarmed(self, db: Session, env_id: str) -> None:
-        """Arm the environment as `arm_shutdown_timer` does where it has no
-        deadline. One it has stands: a start that waited there moved none, so
-        that one passed meanwhile is due once nothing waits there. A start that
-        failed since the controller has no such environment arms none."""
-        row = db.scalars(_locking(env_id)).one_or_none()
-        if row is not None and row.stop_due_at is None:
-            self.arm_locked(db, row)
-
-    def clear_shutdown_timer(self, db: Session, env_id: str) -> None:
-        """Clear `stop_due_at`, in the transaction that makes a Session there
-        `running` or `starting`."""
-        lock_environment(db, env_id).stop_due_at = None
-
-    def arm_locked(self, db: Session, row: Environment) -> None:
-        """Arm the row the caller locked, as `arm_shutdown_timer` does."""
-        if not self.claim_stoppable(db, row):
+    def arm(self, row: Environment) -> None:
+        """Set `stop_due_at` of an environment Pilot started to now plus
+        ENVIRONMENT_STOP_AFTER_SECONDS, its row locked and no lease there that
+        keeps it running; any other's is left as it is."""
+        if row.server_started_at is None:
             return
         row.stop_due_at = datetime.now(UTC) + self._stop_after
         logger.info(
@@ -407,27 +374,15 @@ class EnvironmentService:
             row.stop_due_at.isoformat(),
         )
 
-    def claim_stoppable(self, db: Session, row: Environment) -> bool:
-        """Whether the environment is the claim's stop's: Pilot started it,
-        whatever its `exempt` reads (F88.1), it is not the store nor the one a
-        `create` replaced (`EnvironmentStore`), which the claim's stop never
-        stops whatever its claim, and no Session is `running` or `starting`
-        there. Its deadline is armed while it is; a stop asks too whether a
-        held start will take it (`environment_free.awaited`)."""
-        if row.server_started_at is None:
-            return False
-        store: EnvironmentStore = self._container.environment_store()
-        if store.is_a_store(db, row.id):
-            return False
-        return not db.scalar(select(busy_there(row.id)))
-
     def check_claim(self, env_id: str, settled: ControllerEnvironment) -> None:
         """The claim checked against the pod a settled wait found, a claim
-        with no pod yet taking it, and the shutdown timer armed if nothing
-        runs or starts there."""
+        with no pod yet taking it, and the shutdown timer armed if no lease
+        keeps it running."""
         with scoped_session(self._container) as db:
-            _settle_claim(lock_environment(db, env_id), settled)
-            self.arm_shutdown_timer(db, env_id)
+            row = lock_environment(db, env_id)
+            _settle_claim(row, settled)
+            if not db.scalar(select(kept_running(env_id))):
+                self.arm(row)
 
     def take_claim(self, env_id: str) -> None:
         """The claim of a bring-up Pilot's call scheduled, in a transaction of
@@ -462,7 +417,7 @@ class ClaimedStart(StartUse):
 
         Args:
             environment_service: Takes and checks the claim
-            creating_for: The Session its create makes an environment for
+            creating_for: The lease its create makes an environment for
         """
         self._environments = environment_service
         self.creating_for = creating_for
@@ -518,21 +473,8 @@ def lock_environment(db: Session, env_id: str) -> Environment:
 
 def try_lock_environment(db: Session, env_id: str) -> Environment | None:
     """The Environment row, locked and read afresh; None while another
-    transaction holds it.
-
-    Whoever has the row decides by the Sessions and the documents there what
-    becomes of the environment, so their environment is locked with it, the copy
-    that they name: nothing is bound there meanwhile, and None too while a
-    transaction that binds something there is still open."""
-    row = db.scalars(_locking(env_id, skip_locked=True)).one_or_none()
-    copy = select(EnvironmentCopy.id).where(EnvironmentCopy.id == env_id)
-    if (
-        row is not None
-        and db.scalar(copy) is not None
-        and db.scalar(copy.with_for_update(skip_locked=True)) is None
-    ):
-        return None
-    return row
+    transaction holds it, one that puts a lease there among them."""
+    return db.scalars(_locking(env_id, skip_locked=True)).one_or_none()
 
 
 def _locking(env_id: str, *, skip_locked: bool = False) -> Select[Environment]:
@@ -637,42 +579,24 @@ def coming_up(db: Session, env_id: str) -> bool:
     )
 
 
-def busy_there(env_id: InstrumentedAttribute[str] | str) -> Exists:
-    """Whether a Session is `running` or `starting` in the environment."""
-    return exists().where(
-        AgentSession.environment_id == env_id,
-        AgentSession.state_code.in_(_BUSY_STATES),
+def claim_stoppable(db: Session, row: Environment) -> bool:
+    """Whether the environment is the claim's stop's: Pilot started it, whatever
+    its `exempt` reads (F88.1), and no lease keeps it running. A stop asks too
+    whether a lease that waits for one will get it (`lease_rules.awaited`)."""
+    return row.server_started_at is not None and not db.scalar(
+        select(kept_running(row.id))
     )
 
 
 def pilot_holds(db: Session, env_id: str) -> bool:
     """Whether Pilot holds the environment from a stop outside its claim (DB
-    649): a claim of Pilot's there, or a Session `running`, `starting` or
-    `held` there, read under its row's lock, held to the end of `db`'s
-    transaction; a row another transaction holds is held. One no report has
-    reached yet has no row, and no Session of Pilot's."""
+    649): a claim of Pilot's there, or a lease that keeps it from others, read
+    under its row's lock, held to the end of `db`'s transaction; a row another
+    transaction holds is held. One no report has reached yet has no row, and no
+    lease."""
     if db.get(Environment, env_id) is None:
         return False
     row = try_lock_environment(db, env_id)
     if row is None or row.server_started_at is not None:
         return True
-    return bool(db.scalar(select(holding_there(env_id))))
-
-
-def holding_there(env_id: str) -> Exists:
-    """Whether a Session of Pilot's holds the environment from a stop outside
-    its claim: one `running`, `starting` or `held` there, a turn in flight or a
-    held start (DB 649)."""
-    return exists().where(
-        AgentSession.environment_id == env_id,
-        AgentSession.state_code.in_(_HOLDING_STATES),
-    )
-
-
-def starting_there(env_id: str) -> Exists:
-    """Whether a start of Pilot's is to run in the environment: a Session
-    `held` or `starting` there."""
-    return exists().where(
-        AgentSession.environment_id == env_id,
-        AgentSession.state_code.in_(_START_STATES),
-    )
+    return bool(db.scalar(select(kept_from_others(env_id))))

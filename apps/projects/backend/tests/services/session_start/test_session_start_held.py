@@ -69,6 +69,7 @@ from tests.services.session_start.support import (
 from tests.services.session_start.support_runs import _held_for, _stopped_item
 from tests.support.environments import environment_rows
 from tests.support.fake_controller import client_of
+from tests.support.leases import send_leases, waiting_lease
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import (
     WAIT_SECONDS,
@@ -167,7 +168,7 @@ class TestRelease:
             assert _server(session, run.id) == []
         assert fake.calls == []
 
-    def test_a_held_resume_going_on_clears_its_environments_shutdown_timer(
+    def test_a_held_resume_clears_its_environments_shutdown_timer_and_goes_on_with_none(
         self,
         starts: SessionStartService,
         fake: _Recording,
@@ -178,13 +179,17 @@ class TestRelease:
     ) -> None:
         stopped = _stopped_item(starts, fake, session, project, person)
         env_id = _env(session, stopped.id)
+        send_leases(starts._container)
         assert _row(session, env_id).stop_due_at is not None
         controller_outage.call_unanswered()
         starts.resume(session, stopped.id)
         clear_after_commit_callbacks()
+        send_leases(starts._container)
+        assert _row(session, env_id).stop_due_at is None
         controller_outage.probe_answered()
 
         _release(starts)
+        send_leases(starts._container)
 
         assert _read(session, stopped.id).state_code == SessionState.STARTING
         assert _row(session, env_id).stop_due_at is None
@@ -647,51 +652,39 @@ class TestLockOrder:
         assert _seqs(container, [stopped_id, placed_id]) == [1, 2]
 
     @pytest.mark.parametrize("paused", [False, True])
-    def test_no_take_gets_an_environment_a_placement_by_name_has_yet_to_commit(
+    def test_no_take_gets_an_environment_that_work_was_placed_in_by_name(
         self,
         committed_app: Flask,
         committed_fake: _Recording,
         supervise: Supervise,
         paused: bool,
     ) -> None:
-        # F86.9: the placed Session's row holds the Environment's against the
-        # take, held at the gate or not, so no start by repository resets it.
+        # F86.9: its lease holds the environment against the take, held at the gate or
+        # not, so no start by repository resets it. Up to the list its start has done
+        # nothing there (`test_session_start_lease.py`).
         container = committed_app.container
         starts, _, pool, _ = _services(container, supervise)
         project_id = _committed_project(container)
         with scoped_session(container) as db:
             _free(db, committed_fake)
             db.get_one(Project, project_id).paused = paused
-        placed, release = threading.Event(), threading.Event()
-
-        def place() -> uuid.UUID:
-            with scoped_session(container) as db:
-                _named(starts, db, FREE)
-                work_id = starts.start_work_in(
-                    db,
-                    project_id,
-                    FREE,
-                    title="Renaming",
-                    brief=BRIEF,
-                    message=BRIEF,
-                    cwd=CWD,
-                ).id
-                clear_after_commit_callbacks()
-                placed.set()
-                assert release.wait(timeout=30)
-                return work_id
-
-        placing = in_thread(place)
-        try:
-            assert placed.wait(timeout=30)
-            with scoped_session(container) as db:
-                assert pool.take(db, REPO) is None
-        finally:
-            release.set()
-        work_id = placing.result()
+            lease_id = waiting_lease(db).id
+        with scoped_session(container) as db:
+            _named(starts, db, FREE)
+            work_id = starts.start_work_in(
+                db,
+                project_id,
+                FREE,
+                title="Renaming",
+                brief=BRIEF,
+                message=BRIEF,
+                cwd=CWD,
+            ).id
+            clear_after_commit_callbacks()
+        send_leases(container)
 
         with scoped_session(container) as db:
-            assert pool.take(db, REPO) is None
+            assert pool.take(db, REPO, lease_id) is None
         assert _committed(container, work_id).environment_id == FREE
 
     def test_two_starts_in_one_project_both_go_through(

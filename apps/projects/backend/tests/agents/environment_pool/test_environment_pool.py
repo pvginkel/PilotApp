@@ -3,8 +3,9 @@ deleted, and the delete timer (design 2 §13.5; F143.1, F143.3; DB 239, 240,
 242; slice 020's refinement D1).
 
 The rules that protect the most: an environment not the pool's is never taken,
-renamed or deleted, nor one a Session holds, a stopped or failed work item's
-among them (`TestTake`, `TestDeleteTimer`)."""
+renamed or deleted, nor one that a lease is on, as one is for whatever runs there
+or may go on there, a stopped or failed work item among them (`TestTake`,
+`TestDeleteTimer`)."""
 
 import logging
 import uuid
@@ -15,12 +16,12 @@ from flask import Flask
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.agents.environment_answers import GONE
+from app.agents.calls import GONE, LeaseStrength
 from app.agents.environment_pool import EnvironmentPool
+from app.agents.models import Lease
 from app.database import scoped_session
 from app.models import Project, User
-from app.models import Session as AgentSession
-from app.models.reference import HoldKind, SessionState
+from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_problems import (
     ControllerProblem,
@@ -32,32 +33,31 @@ from app.services.fake_controller_records import CLIENT_NAME
 from tests.agents.environment_pool.support import (
     _READS,
     _before_the_next_lock,
+    _env_ids_with_a_lease,
     _services,
-    _take_and_start,
+    _take_first,
     _taken,
+    _taken_behind_a_list,
 )
 from tests.support.environments import (
     DELETE_AFTER,
     ENV,
-    LETS_GO,
     NO_CLAIM,
     REPO,
     STOP_AFTER,
-    WAITS,
     agent_session,
     chat_run,
     claim_of,
     claim_stop,
     environment_row,
     idle_pool_environment,
-    invented_project,
-    new_work,
     pool_environment,
     registered_document,
     reported_environment,
     store_environment,
 )
 from tests.support.fake_controller import ControllerClient, ServedFakeController
+from tests.support.leases import leased, waiting_lease
 from tests.support.supervisor import Supervise
 
 
@@ -208,7 +208,7 @@ class TestStopUntaken:
         created = pool.create(REPO, "camp", uuid.uuid4())
         pool.record_created(session, created, REPO)
 
-        pool.stop_untaken(created.env_id)
+        pool.stop_untaken(created.env_id, uuid.uuid4())
 
         assert fake_controller.environment(created.env_id).status == "stopped"
         row = environment_row(session, created.env_id)
@@ -230,7 +230,7 @@ class TestStopUntaken:
         session.commit()
         fake_controller.outage()
         with pytest.raises(ControllerUnreachable):
-            pool.stop_untaken(created.env_id)
+            pool.stop_untaken(created.env_id, uuid.uuid4())
         fake_controller.outage(on=False)
 
         claims = claim_stop(container, service, supervise)
@@ -245,37 +245,31 @@ class TestStopUntaken:
         pool: EnvironmentPool,
         fake_controller: ServedFakeController,
         session: Session,
-        container: ServiceContainer,
-        project: Project,
     ) -> None:
         created = pool.create(REPO, "camp", uuid.uuid4())
-        answer = pool.record_created(session, created, REPO)
-        container.environment_copies().take(session, answer)
-        agent_session(session, project, SessionState.STARTING, created.env_id)
+        pool.record_created(session, created, REPO)
+        leased(session, created.env_id)
 
-        pool.stop_untaken(created.env_id)
+        pool.stop_untaken(created.env_id, uuid.uuid4())
 
         assert fake_controller.environment(created.env_id).status == "running"
         assert fake_controller.calls == ["POST /environments"]
         row = environment_row(session, created.env_id)
         assert row is not None and row.server_started_at is not None
 
-    @pytest.mark.parametrize("kind", WAITS)
-    def test_one_a_new_work_item_waits_for_is_left_up_for_its_take(
+    def test_one_that_another_lease_waits_for_is_left_up_for_its_take(
         self,
         container: ServiceContainer,
         pool: EnvironmentPool,
         fake_controller: ServedFakeController,
         supervise: Supervise,
         session: Session,
-        project: Project,
-        kind: HoldKind,
     ) -> None:
         created = pool.create(REPO, "camp", uuid.uuid4())
         pool.record_created(session, created, REPO)
-        new_work(session, container, project, kind)
+        waits = waiting_lease(session)
 
-        pool.stop_untaken(created.env_id)
+        pool.stop_untaken(created.env_id, uuid.uuid4())
 
         assert fake_controller.calls == ["POST /environments"]
         row = environment_row(session, created.env_id)
@@ -284,26 +278,23 @@ class TestStopUntaken:
         claim_stop(container, container.environment_service(), supervise).run(session)
         row = environment_row(session, created.env_id)
         assert row is not None and row.stop_due_at is not None
-        # Once it runs, the work item's start takes it.
+        # Once it runs, it is that one's.
         row.last_state = "running"
         session.flush()
-        assert _taken(pool, session) == created.env_id
+        assert pool.take(session, REPO, waits.id) is row
 
-    @pytest.mark.parametrize("kind", LETS_GO)
-    def test_one_a_work_item_held_by_a_pause_or_a_halt_would_take_is_stopped(
+    def test_one_that_its_own_lease_alone_waits_for_is_stopped(
         self,
-        container: ServiceContainer,
         pool: EnvironmentPool,
         fake_controller: ServedFakeController,
         session: Session,
-        project: Project,
-        kind: HoldKind,
     ) -> None:
-        created = pool.create(REPO, "camp", uuid.uuid4())
+        """The start has moved on, and the list without its lease is still to come."""
+        its_own = waiting_lease(session)
+        created = pool.create(REPO, "camp", its_own.id)
         pool.record_created(session, created, REPO)
-        new_work(session, container, project, kind)
 
-        pool.stop_untaken(created.env_id)
+        pool.stop_untaken(created.env_id, its_own.id)
 
         assert fake_controller.environment(created.env_id).status == "stopped"
         assert claim_of(environment_row(session, created.env_id)) == NO_CLAIM
@@ -332,6 +323,19 @@ class TestTake:
         assert row is not None and row.delete_due_at is None
         assert fake_controller.calls == []
 
+    @pytest.mark.parametrize("strength", LeaseStrength)
+    def test_one_that_a_lease_is_on_is_never_taken(
+        self, pool: EnvironmentPool, session: Session, strength: LeaseStrength
+    ) -> None:
+        pool_environment(session)
+        lease = leased(session, strength=strength)
+
+        assert _taken(pool, session) is None
+
+        session.delete(lease)
+        session.flush()
+        assert _taken(pool, session) == ENV
+
     def test_the_take_is_the_callers_to_commit(
         self, pool: EnvironmentPool, session: Session
     ) -> None:
@@ -339,7 +343,7 @@ class TestTake:
         pool_environment(session, delete_due=due)
         session.commit()
 
-        pool.take(session, REPO)
+        _taken(pool, session)
         session.rollback()
 
         row = environment_row(session)
@@ -463,7 +467,7 @@ class TestTake:
         run = agent_session(session, project, state)
         container.record_service().place_work(project, run, "Renaming the badge")
 
-        assert _taken(pool, session) is None
+        assert _taken_behind_a_list(pool, session) is None
 
     @pytest.mark.parametrize("state", [SessionState.STOPPED, SessionState.FAILED])
     def test_one_whose_stopped_or_failed_work_item_is_done_is_free(
@@ -480,11 +484,11 @@ class TestTake:
         pool_environment(session)
         run = agent_session(session, project, state)
         container.record_service().place_work(project, run, "Renaming the badge")
-        assert _taken(pool, session) is None
+        assert _taken_behind_a_list(pool, session) is None
 
         container.record_service().close_unanswered(project, person, datetime.now(UTC))
 
-        assert _taken(pool, session) == ENV
+        assert _taken_behind_a_list(pool, session) == ENV
 
     def test_one_whose_stopped_work_item_was_closed_for_good_is_free(
         self,
@@ -502,7 +506,7 @@ class TestTake:
             project, run.id, person, "close Renaming the badge"
         )
 
-        assert _taken(pool, session) == ENV
+        assert _taken_behind_a_list(pool, session) == ENV
 
     @pytest.mark.parametrize("state", [SessionState.IDLE, SessionState.ENDED])
     def test_one_whose_sessions_are_done_is_free(
@@ -515,7 +519,7 @@ class TestTake:
         pool_environment(session)
         agent_session(session, project, state)
 
-        assert _taken(pool, session) == ENV
+        assert _taken_behind_a_list(pool, session) == ENV
 
     @pytest.mark.parametrize(
         "state", [SessionState.RUNNING, SessionState.STARTING, SessionState.HELD]
@@ -528,7 +532,7 @@ class TestTake:
         pool_environment(session)
         chat_run(session, state)
 
-        assert _taken(pool, session) is None
+        assert _taken_behind_a_list(pool, session) is None
 
     @pytest.mark.parametrize(
         "state", [SessionState.IDLE, SessionState.STOPPED, SessionState.FAILED]
@@ -540,7 +544,7 @@ class TestTake:
         pool_environment(session)
         chat_run(session, state)
 
-        assert _taken(pool, session) == ENV
+        assert _taken_behind_a_list(pool, session) == ENV
 
     @pytest.mark.parametrize("closed", [False, True], ids=["open", "closed"])
     def test_one_where_an_open_work_items_nudge_is_owed_is_never_taken(
@@ -564,7 +568,7 @@ class TestTake:
                 project, person, datetime.now(UTC)
             )
 
-        assert _taken(pool, session) == (ENV if closed else None)
+        assert _taken_behind_a_list(pool, session) == (ENV if closed else None)
 
     @pytest.mark.parametrize("read", _READS)
     def test_one_where_a_document_a_run_registered_is_open_is_never_taken(
@@ -578,9 +582,10 @@ class TestTake:
         # Its conversation goes on there once each is closed (DB 240, §13.5).
         pool_environment(session)
         run = agent_session(session, project, SessionState.IDLE)
+        container.record_service().place_work(project, run, "Renaming the badge")
         registered_document(session, container, project, run, read)
 
-        assert _taken(pool, session) is None
+        assert _taken_behind_a_list(pool, session) is None
 
     def test_one_whose_registered_documents_are_closed_is_free(
         self,
@@ -592,10 +597,11 @@ class TestTake:
     ) -> None:
         pool_environment(session)
         run = agent_session(session, project, SessionState.IDLE)
+        container.record_service().place_work(project, run, "Renaming the badge")
         item = registered_document(session, container, project, run, "failed")
         container.record_service().reviewed(item, person)
 
-        assert _taken(pool, session) == ENV
+        assert _taken_behind_a_list(pool, session) == ENV
 
     def test_finishs_close_of_the_open_documents_frees_it(
         self,
@@ -608,11 +614,12 @@ class TestTake:
         # Review 4: no document of the run open and no resume to come.
         pool_environment(session)
         run = agent_session(session, project, SessionState.IDLE)
+        container.record_service().place_work(project, run, "Renaming the badge")
         registered_document(session, container, project, run, "awaiting")
         registered_document(session, container, project, run, "published")
         container.record_service().close_unanswered(project, person, datetime.now(UTC))
 
-        assert _taken(pool, session) == ENV
+        assert _taken_behind_a_list(pool, session) == ENV
 
     def test_a_cancel_of_the_runs_documents_frees_it(
         self,
@@ -625,12 +632,13 @@ class TestTake:
         # DB 299: a cancelled run continues nothing, as after Finish's close.
         pool_environment(session)
         run = agent_session(session, project, SessionState.IDLE)
+        container.record_service().place_work(project, run, "Renaming the badge")
         item = registered_document(session, container, project, run, "published")
-        assert _taken(pool, session) is None
+        assert _taken_behind_a_list(pool, session) is None
 
         container.record_service().cancel(project, [item.id], person, "cancel the run")
 
-        assert _taken(pool, session) == ENV
+        assert _taken_behind_a_list(pool, session) == ENV
 
     def test_a_document_registered_elsewhere_binds_it_not(
         self,
@@ -642,9 +650,10 @@ class TestTake:
         pool_environment(session)
         pool_environment(session, "env-b", repo="example/Other")
         run = agent_session(session, project, SessionState.IDLE, "env-b")
+        container.record_service().place_work(project, run, "Renaming the badge")
         registered_document(session, container, project, run, "awaiting")
 
-        assert _taken(pool, session) == ENV
+        assert _taken_behind_a_list(pool, session) == ENV
 
     def test_another_repositorys_is_never_taken(
         self, pool: EnvironmentPool, session: Session
@@ -674,7 +683,7 @@ class TestTake:
         agent_session(session, project, SessionState.IDLE, "env-placed-by-id")
         session.flush()
 
-        assert _taken(pool, session) is None
+        assert _taken_behind_a_list(pool, session) is None
         assert fake_controller.calls == []
 
     def test_the_store_is_never_taken(
@@ -683,11 +692,12 @@ class TestTake:
         fake_controller: ServedFakeController,
         session: Session,
     ) -> None:
-        """Pilot's own, of the store's repository and held by nothing, but
-        the store (F170.1)."""
+        """Pilot's own, of the store's repository and with no lease yet, but not the
+        pool's (F170.1)."""
         store_environment(session, name=STORE_NAME, exempt=False, state="stopped")
+        lease = waiting_lease(session, STORE_REPOSITORY)
 
-        assert pool.take(session, STORE_REPOSITORY) is None
+        assert pool.take(session, STORE_REPOSITORY, lease.id) is None
         assert fake_controller.calls == []
 
     def test_a_row_another_transaction_holds_is_skipped(
@@ -703,33 +713,34 @@ class TestTake:
         holder = container.session_maker()()
         try:
             holder.execute(
-                text("SELECT 1 FROM environments WHERE id = 'env-held' FOR UPDATE")
+                text(
+                    "SELECT 1 FROM agents.environments WHERE id = 'env-held' FOR UPDATE"
+                )
             )
             with scoped_session(container) as db:
                 assert _taken(pool, db) == "env-next"
         finally:
             holder.close()
 
-    def test_one_where_a_placement_is_not_committed_yet_is_skipped(
+    def test_one_that_a_list_not_committed_yet_puts_a_lease_on_is_skipped(
         self, committed_app: Flask, supervise: Supervise
     ) -> None:
-        """A Session names the copy, whose row it holds until its commit: nobody else
-        sees the Session yet, and the environment would read free."""
+        """A lease names the environment, whose row it holds until its commit: nobody
+        else sees the lease yet, and the environment would read free."""
         container = committed_app.container
         _, pool = _services(container, supervise)
         with scoped_session(container) as db:
             pool_environment(db)
-            project_id = invented_project(db).id
-        placing = container.session_maker()()
+            lease_id = waiting_lease(db).id
+        listing = container.session_maker()()
         try:
-            agent_session(
-                placing, placing.get_one(Project, project_id), SessionState.STARTING
-            )
+            listing.get_one(Lease, lease_id).environment_id = ENV
+            listing.flush()
             with scoped_session(container) as db:
                 assert _taken(pool, db) is None
-            placing.commit()
+            listing.commit()
         finally:
-            placing.close()
+            listing.close()
 
         with scoped_session(container) as db:
             assert _taken(pool, db) is None
@@ -741,22 +752,21 @@ class TestTake:
         _, pool = _services(container, supervise)
         with scoped_session(container) as db:
             pool_environment(db)
-            project_id = invented_project(db).id
+            first_lease = waiting_lease(db).id
         first = container.session_maker()()
         try:
-            # The first start's take, its Session there, not yet committed.
-            assert _taken(pool, first) == ENV
-            run = agent_session(
-                first, first.get_one(Project, project_id), SessionState.STARTING
-            )
+            # The first start's take, its lease there, not yet committed.
+            taken = pool.take(first, REPO, first_lease)
+            assert taken is not None and taken.id == ENV
             with scoped_session(container) as db:
                 assert _taken(pool, db) is None
             first.commit()
             with scoped_session(container) as db:
                 assert _taken(pool, db) is None
-                assert db.get_one(AgentSession, run.id).environment_id == ENV
         finally:
             first.close()
+
+        assert _env_ids_with_a_lease(container) == [ENV]
 
     def test_a_take_committed_between_the_read_and_the_lock_is_seen(
         self,
@@ -770,16 +780,9 @@ class TestTake:
         _, pool = _services(container, supervise)
         with scoped_session(container) as db:
             pool_environment(db)
-            project_id = invented_project(db).id
-        earlier: list[uuid.UUID] = []
-        _before_the_next_lock(
-            monkeypatch,
-            lambda: earlier.append(_take_and_start(container, pool, project_id)),
-        )
+        _before_the_next_lock(monkeypatch, lambda: _take_first(container, pool))
 
         with scoped_session(container) as db:
             assert _taken(pool, db) is None
 
-        assert len(earlier) == 1
-        with scoped_session(container) as db:
-            assert db.get_one(AgentSession, earlier[0]).environment_id == ENV
+        assert _env_ids_with_a_lease(container) == [ENV]

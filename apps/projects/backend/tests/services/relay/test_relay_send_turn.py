@@ -22,7 +22,6 @@ from app.utils.after_commit import clear_after_commit_callbacks
 from tests.services.relay.support import (
     CAMP,
     ENV,
-    STOP_AFTER,
     _agent_session,
     _carrying_on,
     _environment_row,
@@ -30,7 +29,6 @@ from tests.services.relay.support import (
     _records,
     _relay,
     _relay_service,
-    _row,
     _send,
     _SendWatched,
     _turn_of,
@@ -68,7 +66,7 @@ class TestSendTurn:
         controller_session: str,
         project: Project,
     ) -> None:
-        _environment_row(session, due=datetime.now(UTC) + STOP_AFTER)
+        _environment_row(session)
         run = _agent_session(
             session, project, controller_session, SessionState.STARTING
         )
@@ -89,7 +87,6 @@ class TestSendTurn:
         assert run.turns == 1
         assert run.current_line == starting | {"text": "Creating the session…"}
         assert _records(session, run.id) == []
-        assert _row(session).stop_due_at is None
 
     def test_a_persons_turn_is_sent_with_no_send_record_of_its_own(
         self,

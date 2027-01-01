@@ -60,6 +60,7 @@ from tests.services.session_start.support_runs import (
 )
 from tests.support.environments import brought, environment_rows
 from tests.support.estimates import ESTIMATES
+from tests.support.leases import send_leases
 from tests.support.supervisor import Supervise
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -515,6 +516,7 @@ class TestRunTakes:
         # Nothing of it is reset, and the Stop claimed it, its reset still to
         # make: nothing runs there, so the timer stops it.
         assert fake.environment(FREE).resets == 0
+        send_leases(container)
         row = _row(session, FREE)
         assert row.server_started_at is not None and row.stop_due_at is not None
         assert row.started_pod_at is None
@@ -603,6 +605,7 @@ class TestRunTakes:
         _read(session, first.id).state_code = SessionState.IDLE
         session.flush()
 
+        send_leases(container)
         pool.run_delete_timer(session)
 
         assert fake.environment(env_id).name is None

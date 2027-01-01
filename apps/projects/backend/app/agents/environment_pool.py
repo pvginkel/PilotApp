@@ -4,15 +4,15 @@ DB 239 to 242).
 
 An environment of the pool is one of Pilot's own that is `pooled` (DB 643, 644);
 its bring-up, its claim, its reset and its stop are the core's
-(`EnvironmentService`). Which are free, and in what order a start takes them,
-is `environment_free`'s. A start takes a free one of its Work's repository,
-renamed after the taking Project. A start on a new conversation runs in a tree
-made anew: a created one as it is, any other reset, its reset's `202` taking
-the claim as a start's does. The delete timer's tick clears the name of one
-that has become free and sets its `delete_due_at`, both or
-neither, and deletes it once that has passed with it still free, its row kept
-`gone`. Nothing that is not the pool's is taken, renamed, freed or deleted
-(DB 239).
+(`EnvironmentService`). Which are free, and in what order they are taken, is
+`lease_rules`'. A start takes a free one of its lease's repository for that
+lease, which has it from the same commit on, renamed after the taking Project.
+A start on a new conversation runs in a tree made anew: a created one as it is,
+any other reset, its reset's `202` taking the claim as a start's does. The
+delete timer's tick clears the name of one that has become free and sets its
+`delete_due_at`, both or neither, and deletes it once that has passed with it
+still free, its row kept `gone`. Nothing that is not the pool's is taken,
+renamed, freed or deleted (DB 239).
 """
 
 import logging
@@ -27,13 +27,6 @@ from sqlalchemy.orm import Session
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.environment_answers import GONE, LEAVING, EnvironmentAnswer
-from app.agents.environment_free import (
-    awaited_by_new_work,
-    free,
-    freedom,
-    take_order,
-    takeable,
-)
 from app.agents.environment_rows import as_it_is, write
 from app.agents.environment_service import (
     ClaimedStart,
@@ -42,6 +35,8 @@ from app.agents.environment_service import (
     lock_environment,
     try_lock_environment,
 )
+from app.agents.lease_rows import give
+from app.agents.lease_rules import awaited, free, is_free, take_order, takeable
 from app.agents.models import Environment
 from app.database import scoped_session
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
@@ -85,10 +80,10 @@ class EnvironmentPool:
         )
 
     def create(
-        self, repo: str, slug: str | None, session_id: uuid.UUID
+        self, repo: str, slug: str | None, lease_id: uuid.UUID
     ) -> ControllerEnvironment:
         """Create an environment of the pool from `repo`, `owner/Name`, for the
-        start of the Session `session_id`, whose take found none, as the
+        lease `lease_id`, whose take found none, as the
         core's create makes it for the claim's use (`EnvironmentService.create`,
         `ClaimedStart`): named `slug`, or on a `409 name-conflict` the first of
         `slug-2`, `slug-3`, … the fleet does not hold, KubeCoder's names being
@@ -101,7 +96,7 @@ class EnvironmentPool:
             ControllerUnreachable: The controller did not answer
             ExternalServiceException: The controller failed otherwise
         """
-        use = ClaimedStart(self._environments, creating_for=session_id)
+        use = ClaimedStart(self._environments, creating_for=lease_id)
         if slug is None:
             return self._environments.create(repo, None, use)
         return _labelled(slug, lambda name: self._environments.create(repo, name, use))
@@ -111,23 +106,29 @@ class EnvironmentPool:
     ) -> EnvironmentAnswer:
         """The row of the environment the pool's create made from `repo`, in
         the caller's transaction, and how it stands
-        (`EnvironmentService.record_created`)."""
+        (`EnvironmentService.record_created`). It is free until the caller gives
+        it to its lease there (`give`)."""
         answer = self._environments.record_created(db, created, repo, pooled=True)
         logger.info("Created environment %s from %s, pool", created.env_id, repo)
         return answer
 
-    def take(self, db: Session, repo: str) -> Environment | None:
-        """A free environment of the pool created from `repo`, taken in the
-        caller's transaction, which commits it before any controller call: the
-        first in the take's order (`take_order`), its row locked, its claim
-        cleared, so that its rows say its bring-up is still to make, and its
-        delete deadline with it. One in `error`, `provisioning` or `starting`,
+    def give(self, db: Session, env_id: str, lease_id: uuid.UUID) -> None:
+        """Give the lease the environment that was created for it, in the
+        caller's transaction, which made its row."""
+        give(db, lease_id, lock_environment(db, env_id))
+
+    def take(self, db: Session, repo: str, lease_id: uuid.UUID) -> Environment | None:
+        """A free environment of the pool created from `repo`, given to the lease
+        `lease_id` in the caller's transaction, which commits it before any
+        controller call: the first in the take's order (`take_order`), its row
+        locked, its claim cleared, so that its rows say its bring-up is still to
+        make, and its delete deadline with it. One in `error`, `provisioning` or `starting`,
         or running outside Pilot's claim, is passed over, and a row another
         transaction holds skipped. None when no environment is left to take.
 
         Each candidate's freedom is read again once its row is locked, in a
         statement of its own, so of two starts the later sees the earlier's
-        Session there.
+        lease there.
         """
         candidates = db.scalars(
             select(Environment.id).where(*takeable(repo)).order_by(*take_order())
@@ -140,7 +141,7 @@ class EnvironmentPool:
                 continue
             end_claim(row)
             row.delete_due_at = None
-            db.flush()
+            give(db, lease_id, row)
             return row
         return None
 
@@ -161,7 +162,7 @@ class EnvironmentPool:
         """Under the row's lock, claim an environment of the pool that has no
         claim, its pod unknown, for a start that ends there before its reset:
         the take or a fresh Resume cleared its claim, and the shutdown timer
-        then stops it once nothing waits to start there, whatever its bring-up
+        then stops it once no lease keeps it running, whatever its bring-up
         came to, every pod of Pilot's own being Pilot's (§13.5). Any other is
         left as it is."""
         row = lock_environment(db, env_id)
@@ -197,13 +198,14 @@ class EnvironmentPool:
         assert answer is not None
         return answer
 
-    def stop_untaken(self, env_id: str) -> None:
+    def stop_untaken(self, env_id: str, lease_id: uuid.UUID) -> None:
         """Stop an environment the pool created for a start that moved on
         before taking it, its claim ended: free, it holds no node slot. Free
         from its row's commit, another start may have taken it first: under
-        its row's lock, one no longer free is left to that start, and one a
-        waiting work item will take once it runs (`awaited_by_new_work`) is
-        left up, its claim standing for the shutdown timer.
+        its row's lock, one no longer free is left to that start, and one that
+        another lease than the start's, `lease_id`, will get once it runs
+        (`awaited`) is left up, its claim standing for the shutdown timer. The
+        start's own can still be there, until the next list.
 
         Raises:
             ControllerUnreachable: The controller did not answer
@@ -214,7 +216,7 @@ class EnvironmentPool:
             if not free(db, row):
                 logger.info("Environment %s was taken before its stop", env_id)
                 return
-            if awaited_by_new_work(db, row):
+            if awaited(db, row, {lease_id}):
                 logger.info("Environment %s is left up for a waiting start", env_id)
                 return
             self._client().stop_environment(env_id)
@@ -245,7 +247,7 @@ class EnvironmentPool:
 
         freed = db.scalars(
             select(Environment.id)
-            .where(Environment.delete_due_at.is_(None), *freedom())
+            .where(Environment.delete_due_at.is_(None), *is_free())
             .order_by(Environment.id)
         ).all()
         for env_id in freed:

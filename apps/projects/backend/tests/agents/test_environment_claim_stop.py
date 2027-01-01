@@ -3,7 +3,7 @@ claim (design 2 §13.3; design 6 decision 5; F88.1, F171.4; DB 233).
 
 The rules that protect the most: an environment Pilot did not start is never
 stopped, nor one running a pod other than the one Pilot's start brought up, nor
-one where a Session runs or starts, nor the store
+one that a lease keeps running, as the store's does
 (`test_..._is_never_stopped`), nor one someone is in now
 (`test_one_someone_is_in_now_is_left_for_a_later_round`)."""
 
@@ -16,6 +16,7 @@ from flask import Flask
 from sqlalchemy.orm import Session
 from werkzeug.wrappers import Request, Response
 
+from app.agents.calls import LeaseStrength
 from app.agents.environment_claim_stop import CLAIM_RULE, ClaimStop
 from app.agents.environment_service import (
     ClaimedStart,
@@ -54,6 +55,13 @@ from tests.support.fake_controller import (
     client_of,
 )
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
+from tests.support.leases import (
+    KEPT_IDLE,
+    KEPT_RUNNING,
+    RESERVED,
+    leased,
+    send_leases,
+)
 from tests.support.locks import Outcome, in_thread
 from tests.support.supervisor import Supervise, listening, metric_value, wait_until
 
@@ -133,7 +141,9 @@ class TestClaimStop:
         fake_controller.add_environment(ENV, status="running")
         reported_environment(session, pod=_pod(fake_controller), due=past_due())
         run = agent_session(session, project, SessionState.IDLE)
+        container.record_service().place_work(project, run, "Renaming the badge")
         registered_document(session, container, project, run, "published")
+        send_leases(container)
 
         claims.run(session)
 
@@ -279,16 +289,15 @@ class TestClaimStop:
         claims: ClaimStop,
         fake_controller: ServedFakeController,
         session: Session,
-        project: Project,
         elsewhere: str,
     ) -> None:
-        # Close-out B1: the pod replaced under a work item that has since
-        # ended, every pod of Pilot's own being Pilot's (§13.5).
+        # Close-out B1: the pod replaced under a run that has since ended, every
+        # pod of Pilot's own being Pilot's (§13.5).
         fake_controller.add_environment(ENV, status="running")
         row = pool_environment(session, state="running", claimed=True)
         row.started_pod_at = _pod(fake_controller)
         row.stop_due_at = past_due()
-        agent_session(session, project, SessionState.STOPPED)
+        leased(session, strength=RESERVED)
         if elsewhere == "recreated":
             fake_controller.recreate_pod(ENV)
             fake_controller.set_status(ENV, "running")
@@ -343,28 +352,26 @@ class TestClaimStop:
         claims: ClaimStop,
         fake_controller: ServedFakeController,
         session: Session,
-        project: Project,
     ) -> None:
         # As rows written before the claim had its pod hold it.
         fake_controller.add_environment(ENV, status="running")
         reported_environment(session, due=past_due())
-        agent_session(session, project, SessionState.FAILED)
+        leased(session, strength=RESERVED)
 
         claims.run(session)
 
         assert fake_controller.calls == []
         assert claim_of(environment_row(session)) == NO_CLAIM
 
-    def test_a_claim_with_no_pod_lasts_while_a_start_waits_there(
+    def test_a_claim_with_no_pod_lasts_while_a_start_is_held_there_for_days(
         self,
         claims: ClaimStop,
         fake_controller: ServedFakeController,
         session: Session,
-        project: Project,
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
         claim = claim_of(reported_environment(session, due=past_due()))
-        agent_session(session, project, SessionState.HELD)
+        leased(session, strength=KEPT_IDLE)
 
         claims.run(session)
 
@@ -432,18 +439,19 @@ class TestClaimStop:
         assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
         assert claim_of(environment_row(session)) == NO_CLAIM
 
-    @pytest.mark.parametrize("state", [SessionState.RUNNING, SessionState.STARTING])
-    def test_an_environment_where_a_session_runs_is_never_stopped(
+    @pytest.mark.parametrize("beside", [None, RESERVED, KEPT_IDLE])
+    def test_an_environment_that_a_lease_keeps_running_is_never_stopped(
         self,
         claims: ClaimStop,
         fake_controller: ServedFakeController,
         session: Session,
-        project: Project,
-        state: SessionState,
+        beside: LeaseStrength | None,
     ) -> None:
         fake_controller.add_environment(ENV, status="running")
-        reported_environment(session, due=past_due())
-        agent_session(session, project, state)
+        reported_environment(session, due=past_due(), pod=_pod(fake_controller))
+        leased(session, strength=KEPT_RUNNING)
+        if beside is not None:
+            leased(session, strength=beside)
 
         claims.run(session)
 
@@ -453,6 +461,7 @@ class TestClaimStop:
     @pytest.mark.parametrize("state", [SessionState.RUNNING, SessionState.STARTING])
     def test_one_where_a_chats_turn_is_in_flight_is_never_stopped(
         self,
+        container: ServiceContainer,
         claims: ClaimStop,
         fake_controller: ServedFakeController,
         session: Session,
@@ -460,8 +469,11 @@ class TestClaimStop:
     ) -> None:
         """F183.6: a chat's run there holds it as any Session of Pilot's."""
         fake_controller.add_environment(ENV, status="running")
-        reported_environment(session, due=past_due())
+        row = reported_environment(session, pod=_pod(fake_controller))
         chat_run(session, state)
+        send_leases(container)
+        row.stop_due_at = past_due()
+        session.flush()
 
         claims.run(session)
 
@@ -470,6 +482,7 @@ class TestClaimStop:
 
     def test_one_whose_chat_is_between_its_turns_is_stopped(
         self,
+        container: ServiceContainer,
         claims: ClaimStop,
         fake_controller: ServedFakeController,
         session: Session,
@@ -478,26 +491,29 @@ class TestClaimStop:
         fake_controller.add_environment(ENV, status="running")
         reported_environment(session, due=past_due(), pod=_pod(fake_controller))
         chat_run(session, SessionState.IDLE)
+        send_leases(container)
 
         claims.run(session)
 
         assert _stops(fake_controller) == [f"POST /environments/{ENV}/stop"]
 
-    def test_it_arms_what_a_restart_left_unarmed(
+    def test_it_arms_what_no_list_armed(
         self,
+        container: ServiceContainer,
         claims: ClaimStop,
         fake_controller: ServedFakeController,
         session: Session,
-        project: Project,
     ) -> None:
-        # A restart between the last Session's end and its arm.
+        # As one that no lease ever had.
         reported_environment(session)
-        agent_session(session, project, SessionState.IDLE)
         reported_environment(session, "env-busy")
-        agent_session(session, project, SessionState.RUNNING, "env-busy")
+        leased(session, "env-busy")
+        reported_environment(session, "env-waits")
+        leased(session, "env-waits", RESERVED)
         reported_environment(session, "env-exempt", exempt=True)
         reported_environment(session, "env-not-pilots", started=False)
         store_environment(session, exempt=False)
+        send_leases(container)
         store = session.get_one(Environment, STORE_ENVIRONMENT_ID)
         store.server_started_at = datetime.now(UTC) - timedelta(hours=1)
         session.flush()
@@ -505,7 +521,7 @@ class TestClaimStop:
 
         claims.run(session)
 
-        for env_id in (ENV, "env-exempt"):
+        for env_id in (ENV, "env-waits", "env-exempt"):
             assert _armed_around(environment_row(session, env_id), before), env_id
         for env_id in ("env-busy", "env-not-pilots", store.id):
             row = environment_row(session, env_id)
@@ -519,7 +535,6 @@ class TestClaimStop:
         fake_controller: ServedFakeController,
         supervise: Supervise,
         session: Session,
-        project: Project,
     ) -> None:
         # Review r1, B2: the start Pilot made for a Session whose start then
         # fails (F125). No time to stand idle, so the next tick is overdue.
@@ -529,17 +544,18 @@ class TestClaimStop:
         )
         fake_controller.add_environment(ENV, status="stopped")
         container.environment_copies().touch(ENV)
-        starting = agent_session(session, project, SessionState.STARTING)
+        lease = leased(session)
         service.start(ENV, ClaimedStart(service))
         row = environment_row(session)
         assert row is not None and row.stop_due_at is None
 
-        starting.state_code = SessionState.FAILED
+        lease.strength = RESERVED
         session.flush()
-        service.arm_shutdown_timer(session, ENV)
+        claims = claim_stop(container, service, supervise)
+        claims.run(session)  # armed
         row = environment_row(session)
         assert row is not None and row.stop_due_at is not None
-        claim_stop(container, service, supervise).run(session)
+        claims.run(session)
 
         assert fake_controller.environment(ENV).status == "stopped"
         row = environment_row(session)
@@ -631,6 +647,7 @@ class TestClaimStop:
 
     def test_the_store_is_never_stopped_whatever_its_claim_or_exempt(
         self,
+        container: ServiceContainer,
         claims: ClaimStop,
         fake_controller: ServedFakeController,
         session: Session,
@@ -639,6 +656,7 @@ class TestClaimStop:
         # exempt until a fleet report reaches it.
         fake_controller.add_environment(STORE_ENVIRONMENT_ID, status="running")
         store_environment(session, exempt=False)
+        send_leases(container)
         row = session.get_one(Environment, STORE_ENVIRONMENT_ID)
         row.server_started_at = datetime.now(UTC) - timedelta(hours=1)
         row.started_pod_at = _pod(fake_controller, STORE_ENVIRONMENT_ID)
@@ -654,6 +672,7 @@ class TestClaimStop:
     @pytest.mark.parametrize("pod", ["unknown", "another"])
     def test_a_store_a_later_create_replaced_is_stopped_whatever_its_pod(
         self,
+        container: ServiceContainer,
         claims: ClaimStop,
         fake_controller: ServedFakeController,
         session: Session,
@@ -662,7 +681,9 @@ class TestClaimStop:
         # Pilot's own still, whose every pod is Pilot's (§13.5).
         fake_controller.add_environment(ENV, status="running")
         store_environment(session, ENV, exempt=False, ago=timedelta(days=2))
+        send_leases(container)
         store_environment(session)
+        send_leases(container)
         row = session.get_one(Environment, ENV)
         row.server_started_at = datetime.now(UTC) - timedelta(hours=1)
         row.started_pod_at = None if pod == "unknown" else row.server_started_at
@@ -689,7 +710,10 @@ class TestClaimStop:
         if recorded:
             store_environment(session)
         fake_controller.add_environment(ENV, status="running")
-        reported_environment(session, pod=_pod(fake_controller), due=past_due())
+        row = reported_environment(session, pod=_pod(fake_controller))
+        send_leases(container)
+        row.stop_due_at = past_due()
+        session.flush()
 
         claims.run(session)
 

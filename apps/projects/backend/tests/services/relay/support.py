@@ -13,7 +13,6 @@ from werkzeug.wrappers import Request, Response
 
 from app import models
 from app.agents.controller_shapes import EnvironmentStatus
-from app.agents.environment_service import EnvironmentService
 from app.agents.models import Environment as AgentsEnvironment
 from app.database import scoped_session
 from app.engine.bus import EngineEvent, ProjectChanged, WorkMoved
@@ -103,10 +102,6 @@ def _relay_service(
     container.session_start_service.override(
         providers.Object(configured_starts(container, supervise))
     )
-    environments = EnvironmentService(
-        container=container,
-        stop_after_seconds=STOP_AFTER.total_seconds(),
-    )
     container.turn_end_read_service.override(
         providers.Object(
             TurnEndReadService(
@@ -120,7 +115,6 @@ def _relay_service(
         container=container,
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
-        environment_service=environments,
         work_slots=WorkSlots(work_max=3, project_max=3),
         pilot_server=PilotServer(mcp_url),
         chat_closes=ChatCloseService(

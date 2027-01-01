@@ -55,6 +55,7 @@ from tests.services.session_start.support_runs import (
 from tests.support.clock import clock_by_hand
 from tests.support.environments import names_the_store
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
+from tests.support.leases import send_leases
 from tests.support.statements import row_locks, sent
 from tests.support.supervisor import RoundsHandle, Supervise, listening
 from tests.support.uses import PROBE_KIND
@@ -170,6 +171,8 @@ class TestRunBrain:
     ) -> None:
         _store(fake, "stopped")
         _store_tree(fake)
+        boxing._copies.touch(STORE_ENVIRONMENT_ID)
+        send_leases(boxing._container)
         run = _brain(boxing, session, project)
 
         _run(boxing, run)

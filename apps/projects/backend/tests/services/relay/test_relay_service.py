@@ -62,6 +62,7 @@ from tests.support.fake_controller import (
     client_of,
     raw_turn,
 )
+from tests.support.leases import send_leases
 from tests.support.statements import row_locks, sent
 from tests.support.supervisor import Supervise, metric_value
 from tests.support.uses import PROBE_KIND
@@ -387,7 +388,6 @@ class TestRelay:
             second.started_at,
             None,
         )
-        assert _row(session).stop_due_at is None
 
         # The send's run again relays the next turn from the first's end.
         second_offsets = _turn_of(fake_controller, controller_session, lines)
@@ -447,7 +447,6 @@ class TestRelay:
             second.started_at,
             second.ended_at,
         )
-        assert _row(session).stop_due_at is not None
         stored = _records(session, idle.id)
         assert [
             (s.turn, s.record.raw_offset)
@@ -498,20 +497,26 @@ class TestRelay:
         ]
         assert draft.writing_session_id is None
 
-    def test_the_turns_end_arms_the_shutdown_timer(
+    def test_the_turns_end_arms_the_shutdown_timer_behind_the_list(
         self,
         session: DbSession,
+        container: ServiceContainer,
         relays: RelayService,
         fake_controller: ServedFakeController,
         controller_session: str,
         idle: models.Session,
     ) -> None:
+        container.record_service().place_work(
+            session.get_one(Project, idle.project_id), idle, "Renaming the badge"
+        )
         _send(relays, session, idle)
+        send_leases(container)
         assert _row(session).stop_due_at is None
         _turn_of(fake_controller, controller_session, raw_turn("turn_text"))
         before = datetime.now(UTC)
 
         _relay(relays, idle)
+        send_leases(container)
 
         due = _row(session).stop_due_at
         assert due is not None
@@ -520,17 +525,22 @@ class TestRelay:
     def test_not_while_another_session_runs_there(
         self,
         session: DbSession,
+        container: ServiceContainer,
         relays: RelayService,
         fake_controller: ServedFakeController,
         controller_session: str,
         project: Project,
         idle: models.Session,
     ) -> None:
-        _agent_session(session, project, "claude-other", SessionState.RUNNING)
+        container.record_service().place_work(project, idle, "Renaming the badge")
+        other = _agent_session(session, project, "claude-other", SessionState.RUNNING)
+        container.record_service().place_work(project, other, "Another")
         _send(relays, session, idle)
+        send_leases(container)
         _turn_of(fake_controller, controller_session, raw_turn("turn_text"))
 
         _relay(relays, idle)
+        send_leases(container)
 
         assert idle.state_code == SessionState.IDLE
         assert _row(session).stop_due_at is None

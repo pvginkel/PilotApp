@@ -5,15 +5,15 @@ made once more (design 6; F171.5, F143.5, F170.3; DB 649's second case).
 The bring-ups are the core's create, start and reset (`EnvironmentService`): a
 work item's, and the store's create at the switch. The environment stopped is,
 first, one of Pilot's pool idle under the claim, the one due soonest: one the
-claim's stop may stop (`EnvironmentService.claim_stoppable`), that no held
-start will take (`environment_free.awaited`; F171.1), that KubeCoder does not
+claim's stop may stop (`claim_stoppable`), that no lease waits for
+(`lease_rules.awaited`; F171.1), that KubeCoder does not
 exempt from the cap, whose stop would free no place on the node, running, and
 nobody in it now (F171.4). A start that is creating an environment has none
 kept for it: its take found none (`StartUse.creating_for`). Else it is one of
 the operator's that KubeCoder's timer pick would find available, by the
 controller's facts: managed by no client, running, in mode `normal`, no setup
-running, not exempt, no timer's run on it, neither the store nor the one a
-`create` replaced, and not held by Pilot (`pilot_holds`); the one used longest
+running, not exempt, no timer's run on it, and not held by Pilot (`pilot_holds`),
+as the store is by its lease; the one used longest
 ago first, by its last use as the idle stop counts it, the later of KubeCoder's
 last use and Pilot's latest start of it for a person, of the two that are known
 (`last_use`), one with neither known before any. A window or an SSH session
@@ -50,10 +50,9 @@ from sqlalchemy.orm import Session
 
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.controller_shapes import ControllerEnvironment, ReportedEnvironment
-from app.agents.environment_free import awaited
 from app.agents.environment_service import (
-    EnvironmentService,
     StartUse,
+    claim_stoppable,
     end_claim,
     in_use_now,
     last_use,
@@ -61,10 +60,10 @@ from app.agents.environment_service import (
     started_for_person,
     try_lock_environment,
 )
+from app.agents.lease_rules import awaited
 from app.agents.models import Environment
 from app.services.advisory_turn import advisory_turn
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
-from app.services.environment_store import EnvironmentStore
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -80,23 +79,13 @@ _NEVER = datetime.min.replace(tzinfo=UTC)
 class EnvironmentRoom:
     """Makes room at the node's cap for a bring-up of Pilot's it refused."""
 
-    def __init__(
-        self,
-        container: "ServiceContainer",
-        environment_service: EnvironmentService,
-        environment_store: EnvironmentStore,
-    ) -> None:
+    def __init__(self, container: "ServiceContainer") -> None:
         """Keep what the pick reads.
 
         Args:
             container: Gives the pick its database sessions and the client
-            environment_service: Says whether one of the pool is the claim's
-                stop's to stop
-            environment_store: Names the store, never stopped
         """
         self._container = container
-        self._environments = environment_service
-        self._store = environment_store
         self._lock = threading.Lock()
         self._creating: set[uuid.UUID] = set()
 
@@ -126,7 +115,7 @@ class EnvironmentRoom:
 
     @contextmanager
     def _creating_for(self, use: StartUse) -> Iterator[None]:
-        """The Session `use` creates an environment for, where it creates one,
+        """The lease `use` creates an environment for, where it creates one,
         known to every pick of this process while the create is made: two
         starts that create at once keep no free one from each other's room.
         Another process's pick keeps one for it."""
@@ -181,7 +170,7 @@ class EnvironmentRoom:
                 row is not None
                 and row.stop_due_at is not None
                 and not row.exempt
-                and self._environments.claim_stoppable(db, row)
+                and claim_stoppable(db, row)
                 and not awaited(db, row, creating)
             ):
                 stopped = self._stop_unused(db, row, use)
@@ -227,7 +216,7 @@ class EnvironmentRoom:
         except ControllerProblem as problem:
             logger.info("The fleet could not be read to make room: %s", problem)
             return None
-        available = [e for e in listing.items if self._available(db, e)]
+        available = [e for e in listing.items if _available(e)]
         if not available:
             return None
         started = started_for_person(db, [e.env_id for e in available])
@@ -251,17 +240,6 @@ class EnvironmentRoom:
                     return stopped
             candidate.rollback()
         return None
-
-    def _available(self, db: Session, environment: ReportedEnvironment) -> bool:
-        """Whether the list's facts leave it to KubeCoder's timer pick."""
-        return (
-            environment.managed_by is None
-            and environment.status == "running"
-            and environment.mode == "normal"
-            and not environment.setup_running
-            and not environment.exempt
-            and not self._store.is_a_store(db, environment.env_id)
-        )
 
     def _stop(
         self, environment: ReportedEnvironment, used: datetime | None
@@ -307,3 +285,14 @@ class EnvironmentRoom:
     def _client(self) -> ControllerEnvironments:
         client: ControllerEnvironments = self._container.controller_environments()
         return client
+
+
+def _available(environment: ReportedEnvironment) -> bool:
+    """Whether the list's facts leave it to KubeCoder's timer pick."""
+    return (
+        environment.managed_by is None
+        and environment.status == "running"
+        and environment.mode == "normal"
+        and not environment.setup_running
+        and not environment.exempt
+    )

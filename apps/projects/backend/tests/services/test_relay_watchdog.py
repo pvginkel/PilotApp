@@ -19,7 +19,6 @@ from sqlalchemy.orm import Session as DbSession
 
 from app import models
 from app.agents.controller_shapes import ControllerEnvironment, SessionView
-from app.agents.environment_service import EnvironmentService
 from app.agents.fleet_consumer import FLEET_STREAM_CONNECTED, FleetConsumer
 from app.database import scoped_session
 from app.models import Project, Turn, User
@@ -121,10 +120,6 @@ def _watch(
     """The fleet consumer, the relays and the watchdog on one supervisor."""
     supervisor, coordinator = supervise(container)
     fleet = fleet_consumer(container, supervisor)
-    environments = EnvironmentService(
-        container=container,
-        stop_after_seconds=timedelta(minutes=30).total_seconds(),
-    )
     container.turn_end_read_service.override(
         providers.Object(
             TurnEndReadService(
@@ -138,7 +133,6 @@ def _watch(
         container=container,
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
-        environment_service=environments,
         work_slots=WorkSlots(work_max=3, project_max=3),
         pilot_server=container.pilot_server(),
         chat_closes=ChatCloseService(

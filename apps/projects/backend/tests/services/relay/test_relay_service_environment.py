@@ -199,7 +199,6 @@ class TestEnvironmentUnderATurn:
             None,
         )
         assert work.stopped_at == turn.ended_at
-        assert _row(session).stop_due_at is not None
         assert _moves(engine_events) == [
             WorkMoved(project.id, work_item.id),
             ProjectChanged(project.id),
@@ -505,7 +504,6 @@ class TestEnvironmentUnderATurn:
             None,
         )
         assert opened.calls == 1
-        assert _row(session).stop_due_at is not None
         assert ProjectChanged(project.id) in engine_events
 
 

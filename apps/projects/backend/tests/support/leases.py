@@ -9,16 +9,17 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agents.calls import GONE, LeaseStrength
+from app.agents.calls import GONE, LeasesAnswer, LeaseStrength
 from app.agents.models import Lease, LeaseHolder
 from app.models import Document, Environment, Item, LeaseRegistration, Project
 from app.models import Session as AgentSession
 from app.models.reference import HoldKind, SessionState, WorkTrigger
 from app.services.container import ServiceContainer
 from app.services.lease_registrations import UNTITLEDS_REASON, Need
-from app.services.lease_sender import HOLDER
+from app.services.lease_sender import HOLDER, LeaseSender
 from app.services.standalone_chat_use import run_chat
 from tests.support.environments import (
+    ENV,
     LETS_GO,
     REPO,
     WAITS,
@@ -41,9 +42,54 @@ type On = tuple[str | None, LeaseStrength]
 """The environment that a lease is on, and its strength."""
 
 
-def strongest(strengths: Iterable[LeaseStrength]) -> LeaseStrength | None:
-    """The one that counts of the leases on one environment; None of none."""
-    return min(strengths, key=list(LeaseStrength).index, default=None)
+ANOTHER_APP = "garden"
+"""A holder of leases beside this app, which has sent a list."""
+
+
+def leased(
+    db: Session,
+    env_id: str | None = ENV,
+    strength: LeaseStrength = LeaseStrength.KEPT_RUNNING,
+    *,
+    repo: str | None = None,
+) -> Lease:
+    """A lease on the environment, or with None one that waits for an environment of
+    `repo`, as Agents has it once it took the list: another app's, so that none of this
+    app's lists takes it away."""
+    if db.get(LeaseHolder, ANOTHER_APP) is None:
+        db.add(LeaseHolder(name=ANOTHER_APP, last_list=1))
+        db.flush()
+    row = Lease(
+        id=uuid.uuid4(),
+        holder=ANOTHER_APP,
+        held_for="bed/1",
+        reason="Renaming the badge",
+        strength=strength,
+        since=datetime.now(UTC),
+        repo=repo,
+        environment_id=env_id,
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def waiting_lease(db: Session, repo: str = REPO) -> Lease:
+    """A lease that waits for an environment of the pool."""
+    return leased(db, None, repo=repo)
+
+
+def leased_as(db: Session, env_id: str) -> list[LeaseStrength]:
+    """The strength of each lease that Agents has on the environment, the one placed first
+    first."""
+    return [lease.strength for lease in leases(db) if lease.environment_id == env_id]
+
+
+def send_leases(container: ServiceContainer) -> LeasesAnswer:
+    """Agents has this app's leases as the record is now, as it has behind each commit
+    while an app runs."""
+    sender: LeaseSender = container.lease_sender()
+    return sender.send()
 
 
 class Record:

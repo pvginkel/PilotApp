@@ -1,44 +1,35 @@
-"""Room made at the node's cap beside a held start: one of the pool it will
-take is passed over, unless a pause or a usage halt is what holds the start,
-and a start that creates an environment keeps none from its own room (F171.1,
-F171.5)."""
+"""Room made at the node's cap beside leases: one of the pool that a lease waits for or
+keeps running is passed over, and a start that creates an environment keeps none from its
+own room (F171.1, F171.5, F183.5)."""
 
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy.orm import Session
 
+from app.agents.calls import LeaseStrength
 from app.agents.controller_shapes import ControllerEnvironment
 from app.agents.environment_person_start import ForPerson, StartUnderWay
 from app.agents.environment_room import EnvironmentRoom
 from app.agents.environment_service import ClaimedStart, StartUse
-from app.models import Session as AgentSession
-from app.models.reference import HoldKind
+from app.agents.models import Lease
 from app.services.container import ServiceContainer
 from app.services.controller_problems import ControllerProblem, ControllerUnreachable
 from app.services.fake_controller import FakeController
-from tests.support.environments import (
-    LETS_GO,
-    REPO,
-    WAITS,
-    held_start,
-    idle_pool_environment,
-    invented_project,
-    new_work,
-)
+from tests.support.environments import REPO, idle_pool_environment, reported_environment
 from tests.support.fake_controller import ControllerClient, ServedFakeController
+from tests.support.leases import (
+    KEPT_IDLE,
+    KEPT_RUNNING,
+    RESERVED,
+    leased,
+    waiting_lease,
+)
 
 SOONER = "pool-sooner"
 LATER = "pool-later"
 """Two environments of Pilot's pool idle under the claim, due in that order."""
-
-
-def _room(container: ServiceContainer) -> EnvironmentRoom:
-    return EnvironmentRoom(
-        container=container,
-        environment_service=container.environment_service(),
-        environment_store=container.environment_store(),
-    )
+YOURS = "yours"
 
 
 def _create(
@@ -48,7 +39,7 @@ def _create(
 ) -> None:
     """A create of Pilot's for `use`, of its own work unless given, admitted
     through the room."""
-    _room(container).admitted(
+    EnvironmentRoom(container).admitted(
         lambda: client.environments.create_environment(REPO), use or _use(container)
     )
 
@@ -64,55 +55,86 @@ def _use(container: ServiceContainer, for_person: bool = False) -> StartUse:
     return ClaimedStart(container.environment_service())
 
 
-def _creating(container: ServiceContainer, run: AgentSession) -> StartUse:
-    """The use of the create the start of `run` makes, its take having found
-    none."""
-    return ClaimedStart(container.environment_service(), creating_for=run.id)
+def _creating(container: ServiceContainer, lease: Lease) -> StartUse:
+    """The use of the create that is made for the lease, as there was none to take."""
+    return ClaimedStart(container.environment_service(), creating_for=lease.id)
 
 
-class TestHeldStarts:
-    """One of the pool a held start will take makes no room (F171.1,
-    F171.5)."""
+class TestLeased:
+    """What the room takes by the strongest lease there, for a start of Pilot's and for
+    a person's (F171.1, F171.5, F183.5)."""
 
-    @pytest.mark.parametrize("kind", WAITS)
-    def test_one_where_a_start_waits_is_passed_over(
+    @pytest.mark.parametrize(
+        ("strength", "for_person", "makes_room"),
+        [
+            (KEPT_RUNNING, False, False),
+            (KEPT_IDLE, False, True),
+            (RESERVED, False, True),
+            (None, False, True),
+            (KEPT_RUNNING, True, False),
+            (KEPT_IDLE, True, False),
+            (RESERVED, True, True),
+            (None, True, True),
+        ],
+    )
+    def test_one_of_the_pool_makes_room_where_its_lease_allows_it(
         self,
         container: ServiceContainer,
         controller_client: ControllerClient,
         fake_controller: ServedFakeController,
         session: Session,
-        kind: HoldKind,
+        strength: LeaseStrength | None,
+        for_person: bool,
+        makes_room: bool,
     ) -> None:
         idle_pool_environment(
             session, fake_controller, SOONER, due_in=timedelta(minutes=10)
         )
         idle_pool_environment(session, fake_controller, LATER)
-        held_start(session, invented_project(session), kind, SOONER)
+        if strength is not None:
+            leased(session, SOONER, strength)
         fake_controller.capped()
 
-        _create(container, controller_client)
+        _create(container, controller_client, _use(container, for_person))
 
-        assert _stops(fake_controller) == [f"POST /environments/{LATER}/stop"]
+        stopped = SOONER if makes_room else LATER
+        assert _stops(fake_controller) == [f"POST /environments/{stopped}/stop"]
 
-    @pytest.mark.parametrize("kind", LETS_GO)
-    def test_one_where_a_start_is_held_by_a_pause_or_a_halt_makes_room(
+    @pytest.mark.parametrize("for_person", [False, True])
+    @pytest.mark.parametrize(
+        ("strength", "makes_room"),
+        [(KEPT_RUNNING, False), (KEPT_IDLE, False), (RESERVED, True), (None, True)],
+    )
+    def test_one_of_the_operators_makes_room_where_its_lease_allows_it(
         self,
         container: ServiceContainer,
         controller_client: ControllerClient,
         fake_controller: ServedFakeController,
         session: Session,
-        kind: HoldKind,
+        strength: LeaseStrength | None,
+        makes_room: bool,
+        for_person: bool,
     ) -> None:
-        idle_pool_environment(session, fake_controller, SOONER)
-        held_start(session, invented_project(session), kind, SOONER)
+        fake_controller.add_environment(YOURS, status="running")
+        reported_environment(session, YOURS, started=False)
+        if strength is not None:
+            leased(session, YOURS, strength)
         fake_controller.capped()
 
-        _create(container, controller_client)
+        if makes_room:
+            _create(container, controller_client, _use(container, for_person))
+        else:
+            with pytest.raises(ControllerProblem):
+                _create(container, controller_client, _use(container, for_person))
 
-        assert _stops(fake_controller) == [f"POST /environments/{SOONER}/stop"]
+        assert bool(_stops(fake_controller)) == makes_room
+
+
+class TestAwaited:
+    """One of the pool that a lease waits for makes no room (F171.1, F171.5)."""
 
     @pytest.mark.parametrize("for_person", [False, True])
-    def test_a_free_one_a_new_work_item_waits_for_is_passed_over(
+    def test_a_free_one_that_a_lease_waits_for_is_passed_over(
         self,
         container: ServiceContainer,
         controller_client: ControllerClient,
@@ -129,7 +151,7 @@ class TestHeldStarts:
         idle_pool_environment(session, fake_controller, LATER).delete_due_at = (
             now - timedelta(days=1)
         )
-        new_work(session, container, invented_project(session), HoldKind.SLOT)
+        waiting_lease(session)
         fake_controller.capped()
 
         _create(container, controller_client, _use(container, for_person))
@@ -138,23 +160,6 @@ class TestHeldStarts:
         with pytest.raises(ControllerProblem):
             _create(container, controller_client, _use(container, for_person))
         assert fake_controller.environment(SOONER).status == "running"
-
-    @pytest.mark.parametrize("kind", LETS_GO)
-    def test_a_new_work_item_held_by_a_pause_or_a_halt_keeps_none(
-        self,
-        container: ServiceContainer,
-        controller_client: ControllerClient,
-        fake_controller: ServedFakeController,
-        session: Session,
-        kind: HoldKind,
-    ) -> None:
-        idle_pool_environment(session, fake_controller, SOONER)
-        new_work(session, container, invented_project(session), kind)
-        fake_controller.capped()
-
-        _create(container, controller_client)
-
-        assert _stops(fake_controller) == [f"POST /environments/{SOONER}/stop"]
 
     def test_a_start_keeps_none_from_the_room_its_own_create_asks_for(
         self,
@@ -165,10 +170,10 @@ class TestHeldStarts:
     ) -> None:
         # Its take found none, and this one was freed since.
         idle_pool_environment(session, fake_controller, SOONER)
-        run = new_work(session, container, invented_project(session), None)
+        lease = waiting_lease(session)
         fake_controller.capped()
 
-        _create(container, controller_client, _creating(container, run))
+        _create(container, controller_client, _creating(container, lease))
 
         assert _stops(fake_controller) == [f"POST /environments/{SOONER}/stop"]
 
@@ -180,11 +185,9 @@ class TestHeldStarts:
         session: Session,
     ) -> None:
         idle_pool_environment(session, fake_controller, SOONER)
-        project = invented_project(session)
-        first = new_work(session, container, project, None)
-        second = new_work(session, container, project, None)
+        first, second = waiting_lease(session), waiting_lease(session)
         fake_controller.capped()
-        room = _room(container)
+        room = EnvironmentRoom(container)
 
         def while_the_first_creates() -> ControllerEnvironment:
             return room.admitted(
@@ -205,14 +208,14 @@ class TestHeldStarts:
     ) -> None:
         # Its create went unanswered, and it waits for the controller.
         idle_pool_environment(session, fake_controller, SOONER)
-        run = new_work(session, container, invented_project(session), None)
-        room = _room(container)
+        lease = waiting_lease(session)
+        room = EnvironmentRoom(container)
 
         def unanswered() -> None:
             raise ControllerUnreachable("create an environment", "no answer")
 
         with pytest.raises(ControllerUnreachable):
-            room.admitted(unanswered, _creating(container, run))
+            room.admitted(unanswered, _creating(container, lease))
         fake_controller.capped()
 
         with pytest.raises(ControllerProblem):

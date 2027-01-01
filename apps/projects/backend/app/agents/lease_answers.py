@@ -35,7 +35,9 @@ class ListedLease(NamedTuple):
     since: datetime
     """When what it is for was placed. The same where a lease goes and comes again."""
     environment_id: str | None
-    """The environment that it is on; None where it waits for one."""
+    """The environment that it is on; None where it waits for one. Of one from the pool
+    Agents knows that by itself, and goes by this alone where it has none for it or that
+    one is being deleted or gone."""
     repo: str | None = None
     """For one from the pool: the repository, `owner/Name`, that its environment is made
     from. None for one on an environment by name."""

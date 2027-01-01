@@ -32,12 +32,10 @@ from tests.support.environments import (
     NO_CLAIM,
     REPO,
     UnclaimedUse,
-    agent_session,
     chat_run,
     claim_of,
     environment_row,
     idle_pool_environment,
-    invented_project,
     names_the_store,
     reported_environment,
 )
@@ -47,6 +45,7 @@ from tests.support.fake_controller import (
     SlowStop,
     client_of,
 )
+from tests.support.leases import KEPT_IDLE, leased, send_leases
 from tests.support.locks import Outcome, in_thread, lock_waits
 from tests.support.supervisor import listening, wait_until
 
@@ -64,13 +63,7 @@ NEWER = "yours-newer"
 
 
 def _room(container: ServiceContainer) -> EnvironmentRoom:
-    """The room made over the container's services as they stand now, the
-    store among them."""
-    return EnvironmentRoom(
-        container=container,
-        environment_service=container.environment_service(),
-        environment_store=container.environment_store(),
-    )
+    return EnvironmentRoom(container)
 
 
 def _create(
@@ -420,19 +413,20 @@ class TestThePoolsPick:
         session: Session,
         held: str,
     ) -> None:
-        """A Session `running` there and the store, whatever their claim and
+        """One that a lease keeps running and the store, whatever their claim and
         deadline (`claim_stoppable`), and one KubeCoder exempts, which the
         claim's stop does stop, and whose stop frees no place on the node."""
         row = idle_pool_environment(session, fake_controller, SOONER)
         if held == "busy":
-            agent_session(
-                session, invented_project(session), SessionState.RUNNING, SOONER
-            )
+            leased(session, SOONER)
         elif held == "exempt":
             row.exempt = True
             session.flush()
         else:
             names_the_store(container, SOONER)
+            send_leases(container)
+            row.stop_due_at = datetime.now(UTC) + timedelta(minutes=20)
+            session.flush()
         fake_controller.capped()
 
         with pytest.raises(ControllerProblem):
@@ -633,7 +627,8 @@ class TestTheOperatorsPick:
     ) -> None:
         """Managed by a client, exempt, in recovery mode, with a setup under
         way, a timer's run on it, not running, the store, or held by Pilot: a
-        claim of Pilot's there, or a Session `held` there."""
+        claim of Pilot's there, or a lease of a start that is held there for
+        days."""
         _yours(
             fake_controller,
             OLDER,
@@ -651,11 +646,13 @@ class TestTheOperatorsPick:
             fake_controller.set_status(OLDER, "stopped")
         elif condition == "store":
             names_the_store(container, OLDER)
+            reported_environment(session, OLDER, started=False)
+            send_leases(container)
         elif condition == "claimed":
             reported_environment(session, OLDER)
         elif condition == "held":
             reported_environment(session, OLDER, started=False)
-            agent_session(session, invented_project(session), SessionState.HELD, OLDER)
+            leased(session, OLDER, KEPT_IDLE)
         fake_controller.capped(max_environments=0)
 
         with pytest.raises(ControllerProblem) as raised:
@@ -678,6 +675,7 @@ class TestTheOperatorsPick:
         _yours(fake_controller, OLDER, _hours_ago(5))
         reported_environment(session, OLDER, started=False)
         chat_run(session, state, OLDER)
+        send_leases(container)
         fake_controller.capped(max_environments=0)
 
         with pytest.raises(ControllerProblem):
@@ -696,6 +694,7 @@ class TestTheOperatorsPick:
         _yours(fake_controller, OLDER, _hours_ago(5))
         reported_environment(session, OLDER, started=False)
         chat_run(session, SessionState.IDLE, OLDER)
+        send_leases(container)
         fake_controller.capped()
 
         _create(container, controller_client)

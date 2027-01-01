@@ -109,7 +109,6 @@ def _built(
         container=container,
         supervisor=supervisor,
         session_streams=container.session_stream_service(),
-        environment_service=environments,
         work_slots=slots,
         pilot_server=pilot_server,
         chat_closes=ChatCloseService(

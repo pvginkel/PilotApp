@@ -156,7 +156,7 @@ class HeldLayer:
             supervisor: Runs the start loops and the probe
             session_streams: Woken by the records the start writes
             environment_service: Resets, starts or settles the environment for
-                the claim's use, and clears and arms its shutdown timer
+                the claim's use
             environment_pool: Takes or creates a work item's environment,
                 renames it, takes it back or claims it again, and stops one no
                 Session took
@@ -333,18 +333,17 @@ class HeldLayer:
         """The start of a `starting` Session begun through the gate, its slot
         taken (`WorkSlots.took`), and its loop run once the transaction
         commits. In its Environment, the phase that brings it up, unless the
-        Session has its controller session already, and its shutdown timer
-        cleared. One with no Environment yet, or with one whose reset is
-        still to make, enters its phase at the create, at the rename or as it
-        takes the store."""
+        Session has its controller session already. One with no Environment
+        yet, or with one whose reset is still to make, enters its phase at the
+        create, at the rename or as it takes the store."""
         use = self._uses().of(session)
         environment = _environment(db, session)
-        if environment is not None:
-            if session.controller_session is None and not _unreset(
-                db, use, session, environment
-            ):
-                self._phase(db, session.id, _bringing_up(db, use, session, environment))
-            self._environments.clear_shutdown_timer(db, environment.id)
+        if (
+            environment is not None
+            and session.controller_session is None
+            and not _unreset(db, use, session, environment)
+        ):
+            self._phase(db, session.id, _bringing_up(db, use, session, environment))
         self._slots.took(use.gate(db, session))
         after_commit(_LoopStart(self, session.id))
 
@@ -354,8 +353,8 @@ class HeldLayer:
         """Under the lock of a Session `held`, or going on from it: its Hold
         turned as the gate has it at `at` (`turn_hold`), and its environment
         with it (F171.1). Once a pause or a usage halt is what holds it, its
-        environment waits for it no more (`KEEPS_NOTHING_UP`) and goes under
-        the shutdown timer (`_hand_to_timer`). A claim there no longer says
+        lease keeps its environment up no more (`KEEPS_NOTHING_UP`), which is
+        the shutdown timer's again (`_hand_to_timer`). A claim there no longer says
         that its reset was made, so once the Session goes on, or waits for
         another reason, that reset is to make again (`_take_back`)."""
         before = turn_hold(db, session, held, at)
@@ -392,21 +391,19 @@ class HeldLayer:
 
     def _hand_to_timer(self, db: Session, session: AgentSession) -> None:
         """The environment the Session stops, fails or is held by a pause or a
-        usage halt in, if it has one, under the shutdown timer: armed when
-        nothing else runs or starts there, a deadline it has standing
-        (`EnvironmentService.arm_unarmed`). One whose reset was still to
-        make, its claim cleared for it, is claimed first
-        (`EnvironmentPool.reclaim`), so that a start cut before its reset
-        leaves no environment of Pilot's running outside the timer
-        (refinement D1); a work item placed there by name had no claim
-        cleared for it, and claims none (DB 344)."""
-        if session.environment_id is None:
-            return
-        if session.conversation_id is None and not _placed_by_name(
-            db, self._uses().of(session), session
+        usage halt in, if it has one, in the shutdown timer's reach, which
+        stops what Pilot has claimed: one whose reset was still to make, its
+        claim cleared for it, is claimed again (`EnvironmentPool.reclaim`), so
+        that a start cut before its reset leaves no environment of Pilot's
+        running outside the timer (refinement D1); a work item placed there by
+        name had no claim cleared for it, and claims none (DB 344). When it is
+        to be stopped follows from the leases on it."""
+        if (
+            session.environment_id is not None
+            and session.conversation_id is None
+            and not _placed_by_name(db, self._uses().of(session), session)
         ):
             self._pool.reclaim(db, session.environment_id)
-        self._environments.arm_unarmed(db, session.environment_id)
 
     def _hold(
         self, db: Session, session_id: uuid.UUID, error: ControllerUnreachable

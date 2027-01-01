@@ -61,6 +61,7 @@ from tests.services.session_start.support_runs import (
 )
 from tests.support.debriefs import give_debrief, pass_after
 from tests.support.estimates import ESTIMATES
+from tests.support.leases import send_leases, waiting_lease
 from tests.support.supervisor import Supervise
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -266,7 +267,8 @@ class TestContinueRun:
         )[continuation.id]
         assert status.held_reason == reason
         # Bound by the held continuation from the close on (DB 240).
-        assert pool.take(session, REPO) is None
+        send_leases(container)
+        assert pool.take(session, REPO, waiting_lease(session).id) is None
         assert fake.calls == []
 
 

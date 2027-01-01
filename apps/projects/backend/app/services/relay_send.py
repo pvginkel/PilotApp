@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
-from app.agents.environment_service import EnvironmentService
 from app.core_exceptions import ExternalServiceException
 from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
@@ -113,7 +112,6 @@ class SendLayer:
         container: "ServiceContainer",
         supervisor: Supervisor,
         session_streams: SessionStreamService,
-        environment_service: EnvironmentService,
         work_slots: WorkSlots,
         pilot_server: PilotServer,
         chat_closes: ChatCloseService,
@@ -128,8 +126,6 @@ class SendLayer:
                 the client
             supervisor: Runs the relays, and restarts one whose stream drops
             session_streams: The hubs the partials go to, and the wakes
-            environment_service: Clears and arms the environments' shutdown
-                timer around a turn
             work_slots: Opened by a work item's run that ends under its turn
             pilot_server: Hands each re-create Pilot's MCP server, with a token
                 minted for it
@@ -139,7 +135,6 @@ class SendLayer:
         self._container = container
         self._supervisor = supervisor
         self._streams = session_streams
-        self._environments = environment_service
         self._slots = work_slots
         self._pilot_server = pilot_server
         self._closes = chat_closes
@@ -170,8 +165,8 @@ class SendLayer:
         (`SessionRecordService.lock_ahead`): a tool call the turn makes once
         the controller answers waits on it (`turn_running`). On
         its `202`, under the Session's lock: the Turn, its `send` record when
-        a person wrote it, the Session `running` with its current line set,
-        and the environment's shutdown timer cleared. A send that
+        a person wrote it, and the Session `running` with its current line set.
+        A send that
         fails before the `202` writes the Turn ended with its `error`, and a
         `server` record saying so (F125).
 
@@ -529,7 +524,6 @@ class SendLayer:
         session.current_line = at_send(session.current_line, turn.started_at)
         _refresh_turns(db, session, turn)
         self._moved(db, session, state=moved_state)
-        self._environments.clear_shutdown_timer(db, _environment_id(session))
         after_commit(_RelayStart(self, session.id))
 
     def _failed(self, db: Session, turn: Turn, error: ExternalServiceException) -> None:

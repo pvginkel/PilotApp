@@ -45,6 +45,7 @@ from tests.services.session_start.support import (
     _records,
     _row,
     _sends,
+    _sends_its_leases,
     _server,
     _services,
     _token,
@@ -54,6 +55,7 @@ from tests.services.session_start.support import (
 from tests.services.session_start.support_runs import _turn_ends
 from tests.support.environments import claim_stop
 from tests.support.fake_controller import raw_turn
+from tests.support.leases import send_leases
 from tests.support.supervisor import LogWaiter, Supervise, listening, wait_until
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -89,6 +91,7 @@ class TestStartLoop:
         starts, _, _, coordinator = _services(
             container, supervise, stop_after=timedelta(seconds=0.2)
         )
+        _sends_its_leases(starts)
         project_id = _committed_project(container)
         coordinator.fire_startup()
 
@@ -473,6 +476,7 @@ class TestStartLoop:
         starts, _, _, coordinator = _services(
             container, supervise, delete_after=timedelta(seconds=0.5)
         )
+        _sends_its_leases(starts)
         project_id = _committed_project(container)
         coordinator.fire_startup()
         work_id = _committed_work(starts, container, project_id)
@@ -578,6 +582,7 @@ class TestRunOvertaken:
         assert _sends(committed_fake, env_id, run.controller_session) == 1
 
         _turn_ends(starts, committed_fake, run, "success")
+        send_leases(container)
         with scoped_session(container) as db:
             claim_stop(container, environments, supervise).run(db)
 

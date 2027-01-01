@@ -4,30 +4,22 @@ shutdown timer's deadline (design 2 §13.2, §13.3, §13.5; F88.1, F73.1; DB 233
 rules are `environment_pool/`'s, the claim's stop
 `test_environment_claim_stop.py`'s.
 
-The rules that protect the most: an environment the claim's stop may not stop
-is never armed (`test_it_never_arms_...`); an environment Pilot did not create
-is never reset but the store at its update (`TestResetCallers`)."""
+The rules that protect the most: an environment Pilot did not start is never
+armed (`test_it_never_arms_...`); one it did not create is never reset but the
+store at its update (`TestResetCallers`)."""
 
 import ast
-import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from flask import Flask
-from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.agents import environment_service
 from app.agents.controller_environments import ControllerEnvironments
 from app.agents.controller_shapes import EnvironmentStatus, RestartOutcome
 from app.agents.environment_service import EnvironmentService, in_use_now
-from app.agents.models import Environment
 from app.core_exceptions import ExternalServiceException
-from app.database import scoped_session
-from app.models import Project
-from app.models import Session as AgentSession
-from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from tests.agents.environment_service.support import (
@@ -44,16 +36,11 @@ from tests.support.environments import (
     REPO,
     UnclaimedUse,
     UseFailed,
-    agent_session,
     claim_of,
-    committed_column,
     environment_row,
     idle_pool_environment,
-    invented_project,
-    names_the_store,
     pool_environment,
     reported_environment,
-    store_environment,
 )
 from tests.support.fake_controller import (
     ControllerClient,
@@ -61,9 +48,7 @@ from tests.support.fake_controller import (
     SlowStop,
     client_of,
 )
-from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
-from tests.support.locks import in_thread, lock_waits
-from tests.support.supervisor import Supervise, wait_until
+from tests.support.supervisor import Supervise
 
 
 class TestTheCallersUse:
@@ -337,167 +322,42 @@ class TestRestart:
         assert claim_of(environment_row(session))[1] == old
 
 
-class TestArmShutdownTimer:
-    def test_it_arms_an_environment_pilot_started_with_nothing_running_there(
-        self, environments: EnvironmentService, session: Session, project: Project
+class TestArm:
+    """The deadline itself. When it is set and cleared follows from the leases
+    (`test_lease_rows.py`, `test_environment_claim_stop.py`)."""
+
+    @pytest.mark.parametrize("exempt", [False, True])
+    def test_it_arms_an_environment_pilot_started(
+        self, environments: EnvironmentService, session: Session, exempt: bool
     ) -> None:
-        reported_environment(session)
-        agent_session(session, project, SessionState.IDLE)
-        agent_session(session, project, SessionState.ENDED)
+        # P-547; F88.1: Pilot stops what it started, whatever KubeCoder exempts.
+        row = reported_environment(session, exempt=exempt)
         before = datetime.now(UTC)
 
-        environments.arm_shutdown_timer(session, ENV)
+        environments.arm(row)
 
-        assert _armed_around(environment_row(session), before)
+        assert _armed_around(row, before)
 
-    def test_it_arms_one_kubecoder_exempts_that_pilot_started(
+    def test_a_later_one_renews_the_deadline(
         self, environments: EnvironmentService, session: Session
     ) -> None:
-        # P-547; F88.1: Pilot stops what it started, whatever the flag.
-        reported_environment(session, exempt=True)
+        row = reported_environment(
+            session, due=datetime.now(UTC) + timedelta(minutes=1)
+        )
         before = datetime.now(UTC)
 
-        environments.arm_shutdown_timer(session, ENV)
+        environments.arm(row)
 
-        assert _armed_around(environment_row(session), before)
+        assert _armed_around(row, before)
 
-    def test_a_turns_end_renews_the_deadline(
+    def test_it_never_arms_what_pilot_did_not_start(
         self, environments: EnvironmentService, session: Session
     ) -> None:
-        reported_environment(session, due=datetime.now(UTC) + timedelta(minutes=1))
-        before = datetime.now(UTC)
+        row = reported_environment(session, started=False)
 
-        environments.arm_shutdown_timer(session, ENV)
+        environments.arm(row)
 
-        assert _armed_around(environment_row(session), before)
-
-    @pytest.mark.parametrize(
-        ("started", "state"),
-        [
-            (False, None),
-            (True, SessionState.RUNNING),
-            (True, SessionState.STARTING),
-        ],
-        ids=["not-pilots", "a-session-running", "a-session-starting"],
-    )
-    def test_it_never_arms_what_is_not_the_servers_to_stop(
-        self,
-        environments: EnvironmentService,
-        session: Session,
-        project: Project,
-        started: bool,
-        state: SessionState | None,
-    ) -> None:
-        reported_environment(session, started=started)
-        if state is not None:
-            agent_session(session, project, state)
-
-        environments.arm_shutdown_timer(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None and row.stop_due_at is None
-
-    def test_it_never_arms_the_store_whatever_its_claim_or_exempt(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        # The store a create records holds a claim from its 202 and reads not
-        # exempt until a fleet report reaches it.
-        store_environment(session, exempt=False)
-        store = session.get_one(Environment, STORE_ENVIRONMENT_ID)
-        store.server_started_at = datetime.now(UTC)
-        session.flush()
-
-        environments.arm_shutdown_timer(session, store.id)
-
-        row = environment_row(session, store.id)
-        assert row is not None and row.stop_due_at is None
-
-    @pytest.mark.parametrize("recorded", [False, True])
-    def test_it_never_arms_the_settings_store(
-        self,
-        container: ServiceContainer,
-        environments: EnvironmentService,
-        session: Session,
-        recorded: bool,
-    ) -> None:
-        # The store while the record names none, or the one a create replaced
-        # once it names another (DB 647).
-        names_the_store(container, ENV)
-        if recorded:
-            store_environment(session)
-        reported_environment(session)
-
-        environments.arm_shutdown_timer(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None and row.stop_due_at is None
-
-    def test_two_sessions_ending_at_once_leave_it_armed(
-        self, committed_app: Flask
-    ) -> None:
-        container = committed_app.container
-        service = _service(container)
-        with scoped_session(container) as db:
-            reported_environment(db)
-            project = invented_project(db)
-            first_id = agent_session(db, project, SessionState.RUNNING).id
-            second_id = agent_session(db, project, SessionState.RUNNING).id
-        maker = container.session_maker()
-        first, second = maker(), maker()
-        try:
-            # Each Session's turn ends in a transaction of its own, which arms
-            # the timer before it commits.
-            _end_turn(first, first_id)
-            service.arm_shutdown_timer(first, ENV)
-            _end_turn(second, second_id)
-            arming = in_thread(lambda: _arm_and_commit(service, second))
-            wait_until(lambda: lock_waits(container) == 1, "waiting on the row")
-
-            # The first saw the second Session still running.
-            assert committed_column(container, "stop_due_at") is None
-            first.commit()
-            arming.result()
-        finally:
-            first.close()
-            second.close()
-
-        assert committed_column(container, "stop_due_at") is not None
-
-
-class TestArmUnarmed:
-    """The arm at the end of a start that waited in the environment (F171.1)."""
-
-    def test_one_with_no_deadline_is_armed(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        reported_environment(session)
-        before = datetime.now(UTC)
-
-        environments.arm_unarmed(session, ENV)
-
-        assert _armed_around(environment_row(session), before)
-
-    def test_a_deadline_it_has_stands(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        due = datetime.now(UTC) - timedelta(minutes=1)
-        reported_environment(session, due=due)
-
-        environments.arm_unarmed(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None and row.stop_due_at == due
-
-    def test_one_where_a_session_runs_is_left_unarmed(
-        self, environments: EnvironmentService, session: Session, project: Project
-    ) -> None:
-        reported_environment(session)
-        agent_session(session, project, SessionState.RUNNING)
-
-        environments.arm_unarmed(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None and row.stop_due_at is None
+        assert row.stop_due_at is None
 
 
 class TestInUseNow:
@@ -555,33 +415,6 @@ class TestInUseNow:
 
         assert environment.last_env_activity is None
         assert not in_use_now(environment, datetime.now(UTC))
-
-
-class TestClearShutdownTimer:
-    def test_a_session_starting_there_clears_the_deadline(
-        self, environments: EnvironmentService, session: Session
-    ) -> None:
-        reported_environment(session, due=datetime.now(UTC) + timedelta(minutes=1))
-
-        environments.clear_shutdown_timer(session, ENV)
-
-        row = environment_row(session)
-        assert row is not None
-        assert row.stop_due_at is None
-        assert row.server_started_at is not None
-
-
-def _end_turn(db: Session, session_id: uuid.UUID) -> None:
-    db.execute(
-        update(AgentSession)
-        .where(AgentSession.id == session_id)
-        .values(state_code=SessionState.IDLE)
-    )
-
-
-def _arm_and_commit(service: EnvironmentService, db: Session) -> None:
-    service.arm_shutdown_timer(db, ENV)
-    db.commit()
 
 
 def _callers(method: str, *, referenced: bool = False) -> set[tuple[str, str]]:

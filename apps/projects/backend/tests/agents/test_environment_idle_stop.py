@@ -17,13 +17,13 @@ from flask import Flask
 from sqlalchemy.orm import Session
 from werkzeug.wrappers import Request, Response
 
+from app.agents.calls import LeaseStrength
 from app.agents.controller_shapes import EnvironmentStatus
 from app.agents.environment_idle_stop import IDLE_STOPS_TOTAL, IdleStop
 from app.agents.environment_service import lock_environment
 from app.agents.environment_upkeep import EnvironmentUpkeep
 from app.agents.models import Environment
 from app.database import scoped_session
-from app.models import Project
 from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from app.services.controller_problems import (
@@ -36,7 +36,6 @@ from app.services.fake_controller import FakeController
 from app.services.fake_controller_records import CLIENT_NAME
 from tests.support.environments import (
     ENV,
-    agent_session,
     chat_run,
     environment_row,
     names_the_store,
@@ -50,6 +49,13 @@ from tests.support.fake_controller import (
     client_of,
 )
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
+from tests.support.leases import (
+    KEPT_IDLE,
+    KEPT_RUNNING,
+    RESERVED,
+    leased,
+    send_leases,
+)
 from tests.support.supervisor import Supervise, listening, metric_value
 
 IDLE_AFTER = timedelta(hours=2)
@@ -65,7 +71,6 @@ def _idle_stop(
     rule = IdleStop(
         container=container,
         upkeep=upkeep,
-        environment_store=container.environment_store(),
         idle_after_seconds=None if idle_after is None else idle_after.total_seconds(),
     )
     return rule, upkeep
@@ -262,22 +267,33 @@ class TestIdleStop:
         assert fake_controller.calls == [LISTED]
 
     def test_the_store_the_record_names_is_never_stopped(
-        self, idle: IdleStop, fake_controller: ServedFakeController, session: Session
+        self,
+        container: ServiceContainer,
+        idle: IdleStop,
+        fake_controller: ServedFakeController,
+        session: Session,
     ) -> None:
         # Not exempt until a fleet report reaches it, after its create.
         _unused_for(fake_controller, STORE_ENVIRONMENT_ID, managed_by=CLIENT_NAME)
         store_environment(session, exempt=False)
+        send_leases(container)
 
         idle.run(session)
 
         assert fake_controller.calls == [LISTED]
 
     def test_a_store_a_later_create_replaced_is_stopped_as_pilots_own(
-        self, idle: IdleStop, fake_controller: ServedFakeController, session: Session
+        self,
+        container: ServiceContainer,
+        idle: IdleStop,
+        fake_controller: ServedFakeController,
+        session: Session,
     ) -> None:
         _unused_for(fake_controller, managed_by=CLIENT_NAME)
         store_environment(session, ENV, exempt=False, ago=timedelta(days=2))
+        send_leases(container)
         store_environment(session)
+        send_leases(container)
 
         idle.run(session)
 
@@ -298,6 +314,8 @@ class TestIdleStop:
         names_the_store(container, ENV)
         if recorded:
             store_environment(session)
+        reported_environment(session, started=False)
+        send_leases(container)
         _unused_for(fake_controller)
 
         _idle_stop(container, supervise)[0].run(session)
@@ -315,39 +333,29 @@ class TestIdleStop:
 
         assert fake_controller.calls == [LISTED]
 
-    @pytest.mark.parametrize(
-        "state", [SessionState.RUNNING, SessionState.STARTING, SessionState.HELD]
-    )
-    def test_one_a_session_of_pilots_holds_is_never_stopped(
+    @pytest.mark.parametrize("strength", [KEPT_RUNNING, KEPT_IDLE])
+    def test_one_that_a_lease_keeps_from_others_is_never_stopped(
         self,
         idle: IdleStop,
         fake_controller: ServedFakeController,
         session: Session,
-        project: Project,
-        state: SessionState,
+        strength: LeaseStrength,
     ) -> None:
         _unused_for(fake_controller)
         reported_environment(session, started=False)
-        agent_session(session, project, state)
+        leased(session, strength=RESERVED)
+        leased(session, strength=strength)
 
         idle.run(session)
 
         assert fake_controller.calls == [LISTED]
 
-    @pytest.mark.parametrize(
-        "state", [SessionState.IDLE, SessionState.STOPPED, SessionState.FAILED]
-    )
-    def test_a_session_of_pilots_at_rest_holds_nothing(
-        self,
-        idle: IdleStop,
-        fake_controller: ServedFakeController,
-        session: Session,
-        project: Project,
-        state: SessionState,
+    def test_one_reserved_for_work_that_waits_for_an_answer_is_stopped(
+        self, idle: IdleStop, fake_controller: ServedFakeController, session: Session
     ) -> None:
         _unused_for(fake_controller)
         reported_environment(session, started=False)
-        agent_session(session, project, state)
+        leased(session, strength=RESERVED)
 
         idle.run(session)
 
@@ -358,6 +366,7 @@ class TestIdleStop:
     )
     def test_one_where_a_chats_turn_is_in_flight_is_never_stopped(
         self,
+        container: ServiceContainer,
         idle: IdleStop,
         fake_controller: ServedFakeController,
         session: Session,
@@ -367,18 +376,24 @@ class TestIdleStop:
         _unused_for(fake_controller)
         reported_environment(session, started=False)
         chat_run(session, state)
+        send_leases(container)
 
         idle.run(session)
 
         assert fake_controller.calls == [LISTED]
 
     def test_one_whose_chat_is_between_its_turns_is_stopped(
-        self, idle: IdleStop, fake_controller: ServedFakeController, session: Session
+        self,
+        container: ServiceContainer,
+        idle: IdleStop,
+        fake_controller: ServedFakeController,
+        session: Session,
     ) -> None:
         """F183.7: nothing holds it between a chat's turns."""
         _unused_for(fake_controller)
         reported_environment(session, started=False)
         chat_run(session, SessionState.IDLE)
+        send_leases(container)
 
         idle.run(session)
 

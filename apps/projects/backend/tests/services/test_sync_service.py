@@ -53,6 +53,7 @@ from tests.support.environments import (
 )
 from tests.support.fake_controller import ControllerClient, ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID, SYNC_TOKEN
+from tests.support.leases import send_leases
 from tests.support.locks import in_thread, lock_waits
 from tests.support.store_updates import hold
 from tests.support.supervisor import wait_until
@@ -257,6 +258,7 @@ class TestSyncService:
             STORE_ENVIRONMENT_ID, status="stopped", exempt=True
         )
         _sync(container).admit(BEARER, STORE_ENVIRONMENT_ID, "2")
+        send_leases(container)
         environments = container.environment_service()
 
         settled = environments.start(STORE_ENVIRONMENT_ID, ClaimedStart(environments))

@@ -456,7 +456,6 @@ class RelayService(SendLayer):
         use.stopped_turn_ended(db, session)
         if handing is not None:
             hand_over(db, handing, now)
-        self._environments.arm_shutdown_timer(db, _environment_id(session))
         logger.info("Session %s stopped under its turn: %s", session.id, reason)
 
     def _end_stopped(
@@ -492,7 +491,6 @@ class RelayService(SendLayer):
             use.let_go(db, session)
             self._closes.turn_ended(db, session)
             use.stopped_turn_ended(db, session)
-            self._environments.arm_shutdown_timer(db, _environment_id(session))
 
     def _relay_turn(self, opening: _Opening, handle: LoopHandle) -> bool:
         """Relay the stream to the turn's `result`; whether it came. A stream
@@ -608,8 +606,7 @@ class RelayService(SendLayer):
         (`SessionUse.next_turn`), and stays `running` with it. Every turn end
         locks the rows its use takes before its Session's
         (`SessionUse.lock_turn_end`). After the commit, a work item's slot
-        opens, and the environment's shutdown timer is armed if nothing runs
-        there. A Block that the turn's end leaves to a person is handed at it
+        opens. A Block that the turn's end leaves to a person is handed at it
         (`hand_over`).
 
         A later Turn in flight is a send the controller accepted once this
@@ -679,9 +676,6 @@ class RelayService(SendLayer):
         if not ended:
             # Another process's relay ended the turn.
             self._streams.wake(opening.session_id)
-            return
-        with scoped_session(self._container) as db:
-            self._environments.arm_shutdown_timer(db, opening.env_id)
 
     def _ended(
         self, db: Session, session: AgentSession, use: SessionUse, end: TurnEnd

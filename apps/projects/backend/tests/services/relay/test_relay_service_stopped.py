@@ -228,7 +228,6 @@ class TestStoppedUnderTheTurn:
         session.add(turn)
         session.flush()
         _stopped(work_item)
-        _row(session).stop_due_at = None
 
         _relay(relays, work_item)
 
@@ -238,7 +237,6 @@ class TestStoppedUnderTheTurn:
         assert work_item.turn_ended_at == turn.ended_at
         assert _records(session, work_item.id) == []
         assert work_item.state_code == SessionState.STOPPED
-        assert _row(session).stop_due_at is not None
 
     def test_a_controller_session_gone_ends_its_turn_and_resumes_nothing(
         self,

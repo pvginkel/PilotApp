@@ -6,7 +6,6 @@ refused at the node's cap stops one idle environment and is made once more
 (F171.5, F143.5), the refused start failing only where nothing could be
 stopped."""
 
-import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -14,7 +13,6 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
-from app import models
 from app.agents.controller_shapes import EnvironmentStatus
 from app.models import Environment, Project, User
 from app.models.reference import SessionState
@@ -57,8 +55,9 @@ from tests.services.session_start.support import (
     _verbs,
 )
 from tests.services.session_start.support_runs import _claim, _named, _turn_ends
-from tests.support.environments import claim_stop, idle_pool_environment
+from tests.support.environments import agent_session, claim_stop, idle_pool_environment
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
+from tests.support.leases import send_leases
 from tests.support.supervisor import Supervise
 
 pytestmark = pytest.mark.usefixtures("store")
@@ -133,6 +132,7 @@ class TestRunResets:
         assert not controller_outage.holds
         # Bound to its item, which shows Resume (D1), and under the timer.
         assert run.environment_id == FREE
+        send_leases(container)
         claim_stop(container, environments, supervise).run(session)
         assert _verbs(fake, FREE)[-1] == "stop"
         assert fake.environment(FREE).status == "stopped"
@@ -296,6 +296,7 @@ class TestRunResets:
 
         starts.stop(session, run.id, person)
         clear_after_commit_callbacks()
+        send_leases(container)
 
         row = _row(session, FREE)
         assert row.server_started_at is not None and row.stop_due_at is not None
@@ -418,6 +419,7 @@ class TestRunPlacedByName:
         _free(session, fake, freed_at=datetime.now(UTC) - timedelta(days=8))
         _place_in(starts, session, project, FREE)
 
+        send_leases(container)
         pool.run_delete_timer(session)
 
         assert fake.environment(FREE).status == "stopped"
@@ -573,6 +575,7 @@ class TestRunPlacedByName:
 
         starts.stop(session, run.id, person)
         clear_after_commit_callbacks()
+        send_leases(container)
         claim_stop(container, environments, supervise).run(session)
 
         assert _read(session, run.id).state_code == SessionState.STOPPED
@@ -743,6 +746,7 @@ class TestRunFails:
 
         _assert_failed(session, run.id)
         env_id = _env(session, run.id)
+        send_leases(container)
         assert _row(session, env_id).stop_due_at is not None
         claim_stop(container, environments, supervise).run(session)
         assert fake.environment(env_id).status == "stopped"
@@ -758,22 +762,14 @@ class TestRunFails:
     ) -> None:
         run = _brought_up(starts, session, project)
         env_id = _env(session, run.id)
-        session.add(
-            models.Session(
-                project_id=project.id,
-                environment_id=env_id,
-                kind_code="work",
-                cwd=CWD,
-                token_hash=uuid.uuid4().hex,
-                state_code=SessionState.RUNNING,
-            )
-        )
-        session.flush()
+        other = agent_session(session, project, SessionState.RUNNING, env_id)
+        starts._container.record_service().place_work(project, other, "Another")
         fake.refuse_sends = True
 
         _run(starts, run)
 
         _assert_failed(session, run.id)
+        send_leases(starts._container)
         row = _row(session, env_id)
         assert row.server_started_at is not None and row.stop_due_at is None
 
@@ -792,6 +788,7 @@ class TestRunFails:
         run = _start(starts, session, project)
 
         _run(starts, run)
+        send_leases(container)
         claim_stop(container, environments, supervise).run(session)
 
         _assert_failed(session, run.id)

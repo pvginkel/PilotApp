@@ -39,7 +39,6 @@ from tests.services.relay.support import (
     _records,
     _relay,
     _relay_service,
-    _row,
     _send,
     _token,
     _turn_of,
@@ -94,7 +93,6 @@ class TestSend:
             "state": "thinking",
             "since": turn.started_at.isoformat(),
         }
-        assert _row(session).stop_due_at is None
 
     def test_a_persons_send_record_shows_their_words_alone(
         self,
@@ -182,7 +180,6 @@ class TestSend:
                 fake_controller.unreachable(ENV)
             case "stopped":
                 fake_controller.set_status(ENV, "stopped")
-        due = _row(session).stop_due_at
 
         turn = _send(relays, session, idle, "Rename the badge", author=person)
 
@@ -202,7 +199,6 @@ class TestSend:
             turn.ended_at,
         )
         assert idle.turns == 1
-        assert _row(session).stop_due_at == due
 
     @pytest.mark.parametrize(
         ("kind", "moved"), [("conversation", True), ("chat", False), ("work", False)]

@@ -67,10 +67,10 @@ outage holds.
 Each period a Session's start is `held` is a Hold, of the kind of the gate's
 reason (`holds`; DB 360 to 362): opened in the transaction that writes the
 Session `held`, turned where the release reads another reason for it, and
-ended as it leaves `held`, let go, stopped or withdrawn. The environment a
-held start will take is kept up for it, its own or a free one of its
-repository, but under a pause or a usage halt, when it goes by the shutdown
-timer (`environment_free`; F171.1). A project's pause
+ended as it leaves `held`, let go, stopped or withdrawn. The lease of a held
+start keeps up the environment it will take, its own or a free one of its
+repository, but under a pause or a usage halt, when that goes by the shutdown
+timer (`lease_registrations`; F171.1). A project's pause
 and a Store Update's start ask for the release too, which moves no Session
 on and turns the Holds of those it reads.
 

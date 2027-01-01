@@ -194,8 +194,8 @@ class AppEnvironment(BaseSettings):
         default=1800.0,
         gt=0,
         description=(
-            "Seconds an environment Pilot started stands with no session running "
-            "or starting there before the claim's stop stops it"
+            "Seconds an environment Pilot started stands with no lease that keeps "
+            "it running before the claim's stop stops it"
         ),
     )
     ENVIRONMENT_DELETE_AFTER_SECONDS: float = Field(
@@ -569,8 +569,8 @@ class AppSettings(BaseModel):
     """The wait between two rounds of the supervisor's timers (design 2 §7.1)."""
 
     environment_stop_after_seconds: float = 1800.0
-    """How long an environment Pilot started stands with no Session running or
-    starting there before the claim's stop stops it (design 2 §13.3)."""
+    """How long an environment Pilot started stands with no lease that keeps it
+    running before the claim's stop stops it (design 2 §13.3)."""
 
     environment_delete_after_seconds: float = 604800.0
     """How long an environment of Pilot's own stands free before the delete

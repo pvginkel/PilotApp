@@ -1,6 +1,5 @@
 """The helpers the pool's tests share."""
 
-import uuid
 from collections.abc import Callable
 from datetime import timedelta
 
@@ -12,16 +11,14 @@ from app.agents.environment_pool import EnvironmentPool
 from app.agents.environment_service import EnvironmentService
 from app.agents.models import Environment
 from app.database import scoped_session
-from app.models import Project
-from app.models.reference import SessionState
 from app.services.container import ServiceContainer
 from tests.support.environments import (
     DELETE_AFTER,
     ENV,
     REPO,
     STOP_AFTER,
-    agent_session,
 )
+from tests.support.leases import leases, send_leases, waiting_lease
 from tests.support.supervisor import Supervise
 
 
@@ -48,8 +45,17 @@ _READS = ["awaiting", "published", "failed"]
 
 
 def _taken(pool: EnvironmentPool, db: Session) -> str | None:
-    taken = pool.take(db, REPO)
-    return None if taken is None else taken.id
+    """The environment that a lease with none yet got."""
+    lease = waiting_lease(db)
+    taken = pool.take(db, REPO, lease.id)
+    assert lease.environment_id == (None if taken is None else taken.id)
+    return lease.environment_id
+
+
+def _taken_behind_a_list(pool: EnvironmentPool, db: Session) -> str | None:
+    """`_taken`, once Agents has the leases as the record is now."""
+    send_leases(pool._container)
+    return _taken(pool, db)
 
 
 def _before_the_next_lock(
@@ -71,12 +77,13 @@ def _before_the_next_lock(
     monkeypatch.setattr(environment_pool, "try_lock_environment", hooked)
 
 
-def _take_and_start(
-    container: ServiceContainer, pool: EnvironmentPool, project_id: uuid.UUID
-) -> uuid.UUID:
-    """A start's take of ENV, its Session `starting` there, committed."""
+def _take_first(container: ServiceContainer, pool: EnvironmentPool) -> None:
+    """Another start's take of ENV, committed."""
     with scoped_session(container) as db:
         assert _taken(pool, db) == ENV
-        return agent_session(
-            db, db.get_one(Project, project_id), SessionState.STARTING
-        ).id
+
+
+def _env_ids_with_a_lease(container: ServiceContainer) -> list[str]:
+    """The environment of each lease that is on one, for a test on real commits."""
+    with scoped_session(container) as db:
+        return [lease.environment_id for lease in leases(db) if lease.environment_id]

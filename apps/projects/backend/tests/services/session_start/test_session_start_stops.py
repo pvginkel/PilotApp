@@ -65,6 +65,7 @@ from tests.services.session_start.support_runs import (
 from tests.support.environments import claim_stop
 from tests.support.estimates import ESTIMATES
 from tests.support.fake_controller import raw_turn
+from tests.support.leases import send_leases
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import Supervise, wait_until
 
@@ -149,6 +150,7 @@ class TestStop:
         name = stopped.controller_session
         assert name is not None and fake.session(env_id, name).status == "busy"
         # Nothing else runs there: Pilot's environment's timer is armed.
+        send_leases(starts._container)
         assert _row(session, env_id).stop_due_at is not None
         clear_after_commit_callbacks()
 
@@ -253,6 +255,7 @@ class TestStop:
 
         starts.stop(session, run.id, person)
         clear_after_commit_callbacks()
+        send_leases(container)
         claim_stop(container, environments, supervise).run(session)
 
         assert fake.environment(env_id).status == "stopped"
@@ -589,6 +592,7 @@ class TestHardStop:
         (brief,) = _turns(session, run.id)
         assert brief.ended_at is None
         assert name is not None and fake.session(env_id, name).status == "busy"
+        send_leases(hard_starts._container)
         assert _row(session, env_id).stop_due_at is not None
         assert _moves(engine_events) == [
             WorkMoved(project.id, run.id),

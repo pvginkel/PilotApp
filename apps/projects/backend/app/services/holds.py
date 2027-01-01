@@ -14,7 +14,7 @@ under the Session's lock, by whichever process does. The gate and the nudge
 decide from what they read themselves, never from a Hold, and a screen reads
 the gate's reason at display (decision 53). A held start's open Hold decides
 one thing: whether the start's environment is kept up for it
-(`KEEPS_NOTHING_UP`; `environment_free`; F171.1).
+(`KEEPS_NOTHING_UP`; `lease_registrations`; F171.1).
 """
 
 from datetime import datetime
