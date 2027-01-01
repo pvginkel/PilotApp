@@ -74,7 +74,7 @@ export NODE_ENV=test
 if [ "${PREVIEW_MODE}" = "true" ]; then
   # A plain `pnpm build` leaves the Playwright bridges out, and every spec
   # would time out waiting for them.
-  if ! grep -qs '__playwright_emitTestEvent' dist/assets/*.js; then
+  if ! grep -rqs --include='*.js' '__playwright_emitTestEvent' dist; then
     echo "Error: --preview needs dist/ from 'VITE_TEST_MODE=true pnpm build'." >&2
     exit 1
   fi

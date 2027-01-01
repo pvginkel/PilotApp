@@ -57,22 +57,22 @@ function verifyBuild() {
   console.log('=' .repeat(50));
   console.log('Checking for test markers in production bundles...\n');
 
-  // Find all JavaScript files in the dist/assets directory
-  const distPath = path.join(process.cwd(), 'dist', 'assets');
+  // Whatever folder there the build puts them in
+  const distPath = path.join(process.cwd(), 'dist');
 
   if (!fs.existsSync(distPath)) {
-    console.error(`${colors.red}Error: dist/assets directory not found.${colors.reset}`);
+    console.error(`${colors.red}Error: dist directory not found.${colors.reset}`);
     console.error('Please run "pnpm build" before running verification.\n');
     process.exit(1);
   }
 
-  // Find all JavaScript files in the dist/assets directory
-  const jsFiles = fs.readdirSync(distPath)
+  // Find all JavaScript files of the build
+  const jsFiles = fs.readdirSync(distPath, { recursive: true })
     .filter(file => file.endsWith('.js'))
     .map(file => path.join(distPath, file));
 
   if (jsFiles.length === 0) {
-    console.error(`${colors.red}Error: No JavaScript files found in dist/assets.${colors.reset}`);
+    console.error(`${colors.red}Error: No JavaScript files found in dist.${colors.reset}`);
     console.error('Please ensure the build completed successfully.\n');
     process.exit(1);
   }
