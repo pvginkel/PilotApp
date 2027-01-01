@@ -17,6 +17,7 @@ of that, it answers three calls more:
 - `well`, as each does until a test says something else.
 - `not`: its page server has only an error to show, as nginx has while an app is away.
 - `late`: whoever asks waits until a test says something else, which is the answer then.
+- `halfway`: its page comes at once, and what that page loads is as `late`.
 - `unchecked`: its backend can't check a sign-in yet, as before its first word from Core.
 - `refusing`: its backend takes nobody's sign-in, however new it is.
 - `strangely`: its page says things of another version than the shell takes.
@@ -54,7 +55,9 @@ from werkzeug.serving import run_simple
 from tests.support.channels import Json
 from tests.support.tiny_app import CLIENT, HARBOUR, TinyApp
 
-type Answers = Literal["well", "not", "late", "unchecked", "refusing", "strangely"]
+type Answers = Literal[
+    "well", "not", "late", "halfway", "unchecked", "refusing", "strangely"
+]
 
 _PAGE = """<!doctype html>
 <html lang="en" data-theme="light" data-version="{version}" data-answers="{answers}">
@@ -92,10 +95,10 @@ class Manners:
             self._now[app] = answers
             self._changed.notify_all()
 
-    def of(self, app: str) -> Answers:
-        """How it does, once that is no longer late."""
+    def of(self, app: str, late: tuple[Answers, ...] = ("late",)) -> Answers:
+        """How it does, once that is none of those that are `late` for what is asked."""
         with self._changed:
-            self._changed.wait_for(lambda: self._now[app] != "late")
+            self._changed.wait_for(lambda: self._now[app] not in late)
             return self._now[app]
 
 
@@ -202,10 +205,11 @@ def tiny_site(page: Path, harbour: Harbour) -> Flask:
     @site.get("/ui/<app>/", defaults={"path": ""})
     @site.get("/ui/<app>/<path:path>")
     def its_page(app: str, path: str) -> Response:
-        answers = manners.of(app)
+        is_asset = path.startswith("assets/")
+        answers = manners.of(app, ("late", "halfway") if is_asset else ("late",))
         if answers == "not":
             return Response(_AWAY, status=502)
-        if path.startswith("assets/"):
+        if is_asset:
             return send_from_directory(page.resolve(), path.removeprefix("assets/"))
         if path == "version.json":
             return jsonify(version=versions[app])

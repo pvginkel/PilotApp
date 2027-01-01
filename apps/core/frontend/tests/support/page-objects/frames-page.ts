@@ -86,7 +86,7 @@ class TinyPage {
 
 type App = 'harbour' | 'lighthouse';
 
-type Answers = 'well' | 'not' | 'late' | 'unchecked' | 'refusing' | 'strangely';
+type Answers = 'well' | 'not' | 'late' | 'halfway' | 'unchecked' | 'refusing' | 'strangely';
 
 /** The apps' frames under the shell's bar, the navigation in its two forms, and what stands in an app's place. */
 export class FramesPage {

@@ -14,7 +14,8 @@ const PHONE = { width: 390, height: 844 };
 async function opened(page: Page, shell: { open: (path: string) => Promise<void> }, path: string): Promise<void> {
   await page.clock.install();
   await shell.open(path);
-  await page.clock.pauseAt((await page.evaluate(() => new Date().getTime())) + 100);
+  // So far ahead that the page isn't past it by the time that it hears of it.
+  await page.clock.pauseAt((await page.evaluate(() => new Date().getTime())) + 1000);
 }
 
 test('says so in its place under the bar, and opens by itself at the address of the moment that it answers', { tag: ['@core', '@flow'] }, async ({ page, people, shell, apps }) => {
@@ -51,6 +52,45 @@ test('says so in its place under the bar, and opens by itself at the address of 
   await expect(apps.noAnswer).toHaveCount(0);
 });
 
+test('one that was open and is loaded again in its frame meanwhile says so too, with its page out of sight from then on, and opens by itself', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
+  await expectConsoleError(page, /502/);
+  await people.signIn();
+  await opened(page, shell, '/harbour/ships/7');
+  await apps.areAt('harbour', '/harbour/ships/7');
+
+  await apps.answers('harbour', 'not');
+  await page.evaluate(() => {
+    const frame = document.querySelector<HTMLIFrameElement>('[data-testid="shell.frame.harbour"]')!;
+    const inside = frame.contentWindow!;
+    inside.addEventListener('pagehide', () => {
+      frame.dataset.asItLeft = getComputedStyle(frame).visibility;
+      // Its last words, which come after it: a dialog, under which the page would be dimmed.
+      Array.from(inside.document.querySelectorAll('button')).find(({ textContent }) => textContent === 'Cast off')!.click();
+    });
+    inside.location.reload();
+  });
+  await expect(apps.harbour.inside.getByText('502 Bad Gateway')).toBeAttached();
+  // Before the browser can have drawn the page that came.
+  await expect(apps.harbour.element).toHaveAttribute('data-as-it-left', 'hidden');
+  await expect(apps.harbour.element).toHaveCSS('visibility', 'hidden');
+  await expect(apps.noAnswer).toHaveCount(0);
+
+  await page.clock.runFor(5000);
+  await expect(apps.noAnswer).toContainText('Harbour doesn’t answer');
+  await expect(apps.harbour.element).toHaveCSS('visibility', 'hidden');
+  const asked = page.waitForResponse((response) => response.url().endsWith('/ui/harbour/ships/7'));
+  await page.clock.runFor(1000);
+  expect((await asked).status()).toBe(502);
+  await apps.entry('Charts').click();
+  await expect(page).toHaveURL('/harbour/charts');
+  await expect(apps.noAnswer).toBeVisible();
+
+  await apps.answers('harbour', 'well');
+  await page.clock.runFor(5000);
+  await apps.areAt('harbour', '/harbour/charts');
+  await expect(apps.noAnswer).toHaveCount(0);
+});
+
 test('one that answers late says so meanwhile, and is not asked anew while its page loads', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
   await apps.answers('harbour', 'late');
   await people.signIn();
@@ -72,6 +112,27 @@ test('one that answers late says so meanwhile, and is not asked anew while its p
   // Its page came at last, and stays.
   await page.clock.runFor(60_000);
   await expect(apps.harbour.name).toBeVisible();
+  expect(asked).toBe(1);
+});
+
+test('one that is loaded again in its frame is not asked anew either while its page loads there', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
+  await people.signIn();
+  await opened(page, shell, '/harbour');
+  await apps.areAt('harbour', '/harbour');
+  let asked = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/ui/harbour/') asked += 1;
+  });
+  await apps.answers('harbour', 'halfway');
+  await apps.harbour.inside.locator(':root').evaluate(() => location.reload());
+  await expect(apps.harbour.inside.locator('#root:empty')).toBeAttached();
+  await page.clock.runFor(5000);
+  await expect(apps.noAnswer).toBeVisible();
+  await page.clock.runFor(20_000);
+
+  await apps.answers('harbour', 'well');
+  await apps.areAt('harbour', '/harbour');
+  await expect(apps.noAnswer).toHaveCount(0);
   expect(asked).toBe(1);
 });
 

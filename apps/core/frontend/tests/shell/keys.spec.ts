@@ -8,6 +8,7 @@
 
 import type { Page } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
+import { expectConsoleError } from '../support/helpers';
 import type { FramesPage } from '../support/page-objects/frames-page';
 
 /** The harbour's frame has the focus, which nothing here gives it: the shell does, a moment after it has done with it. */
@@ -209,7 +210,7 @@ test('while a menu of the shell’s is open, a press over the app closes it and 
   await apps.areAt('harbour', '/harbour/log');
 });
 
-test('one press that writes is under way at a time over all the apps, for as long as its page is there, and a write of no press holds none', { tag: '@flow' }, async ({ people, shell, apps }) => {
+test('one press that writes is under way at a time over all the apps, for as long as its page is there, and a write of no press holds none', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
   await people.signIn();
   await shell.open('/harbour');
   const { harbour, lighthouse } = apps;
@@ -238,4 +239,19 @@ test('one press that writes is under way at a time over all the apps, for as lon
   await apps.entry('Lighthouse').click();
   await lighthouse.button('Lift a crate').click();
   await expect(lighthouse.crates).toHaveText('Crates: 2');
+  await lighthouse.press('Set it down');
+
+  // So it does as soon as that page is gone, whatever comes after it.
+  await apps.entry('Harbour').click();
+  await expect(async () => {
+    await harbour.button('Lift a crate').click();
+    await expect(harbour.crates).toHaveText('Crates: 1', { timeout: 100 });
+  }).toPass();
+  await expectConsoleError(page, /502/);
+  await apps.answers('harbour', 'not');
+  await harbour.inside.locator(':root').evaluate(() => location.reload());
+  await expect(harbour.inside.getByText('502 Bad Gateway')).toBeAttached();
+  await apps.entry('Lighthouse').click();
+  await lighthouse.button('Lift a crate').click();
+  await expect(lighthouse.crates).toHaveText('Crates: 3');
 });

@@ -2,9 +2,10 @@
  * An app's page in a frame of its own, which nothing takes down once it is made: out of view it is hidden, and is
  * told. It is told too where the page's own moves lead in the app, and where somebody moved in the app the address bar
  * and the browser's history follow (address.ts). What it shows is the app's alone, so nobody sees the page in it before
- * the app has connected and has taken on the theme and the size, whatever page that is. One that has not in the time
- * for it is another page, as the page server's error while the app is away: another frame takes its place, again and
- * again until the app answers, at the address of that moment.
+ * the app has connected and has taken on the theme and the size, whatever page that is, also where the app's own was
+ * there and is loaded again in the frame, as by the browser's menu. One that has not in the time for it is another page,
+ * as the page server's error while the app is away: another frame takes its place, again and again until the app answers,
+ * at the address of that moment.
  *
  * In view or not, it hears who is signed in and how the page looks, raises toasts, has the sign-in renewed for a call
  * of its own that came too late, gets the events of the channels that it asked for, and hears how the page's stream
@@ -22,6 +23,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { CallOptions, connect, ErrorCode, PenpalError, WindowMessenger, type RemoteProxy } from 'penpal';
 import { pageAt, VERSION, type FrameWords, type Listening, type Person, type Place, type ShellWords } from 'pilot-core-frame';
 import { retryDelay } from 'pilot-core-frame/retry-delay';
@@ -100,15 +102,28 @@ function Attempt({ frame, shown, person, frames, toasts }: AppFrameViewProps) {
     const unlistenAll = () => [...channels.keys()].forEach(unlisten);
     const streamStands = () => pageStream.state.read() === 'stands';
     const presses = joinPresses();
+    const endPresses = () => {
+      presses.tell(false);
+      presses.tellWrite(false);
+    };
+    const leave = ({ persisted }: PageTransitionEvent) => {
+      // Its frame is taken out, or the browser keeps all of this page for Back, with the app's in it as it is.
+      if (element.current === null || persisted) return;
+      endPresses();
+      // At once, or the browser could draw what comes before it is hidden.
+      flushSync(() => {
+        setLoaded(false);
+        now.current.frames.left(app);
+      });
+    };
     let fits!: () => void;
     const fitting = new Promise<void>((resolve) => (fits = resolve));
     const methods: ShellWords = {
       connect: (version) => {
         const { place, shown, person, frames } = now.current;
-        // Of a page that was here before, as one that was loaded again in the frame.
+        // Of a page that was here before, whose last words can have come after it.
         unlistenAll();
-        presses.tell(false);
-        presses.tellWrite(false);
+        endPresses();
         if (version !== VERSION) {
           frames.misfit(app, pageReload.owe(app.page, String(version)));
           return new Promise(() => {});
@@ -118,6 +133,7 @@ function Attempt({ frame, shown, person, frames, toasts }: AppFrameViewProps) {
         const { contentWindow } = element.current!;
         hearKeysOf(contentWindow!);
         hearTypingOn(contentWindow!);
+        contentWindow!.addEventListener('pagehide', leave);
         frames.connected(app, {
           askWay: (entry) => page.then(({ wayTo }) => wayTo(entry, new CallOptions({ timeout: ANSWER_MS }))).catch(ignoreSilence),
           pressBeside: () => tell(page, ({ pressedBeside }) => pressedBeside()),

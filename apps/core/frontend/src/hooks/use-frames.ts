@@ -47,6 +47,8 @@ export interface Frames {
   shown: AppFrame | undefined;
   /** An app's page has connected. */
   connected: (app: ListedApp, page: AppPage) => void;
+  /** It has gone out of its frame by itself, as one that is loaded again there. Whatever comes has to connect first. */
+  left: (app: ListedApp) => void;
   /** It says what it wants, the first time as it can be seen. */
   wants: (app: ListedApp, wants: AllWants) => void;
   /** It is late with that. */
@@ -80,15 +82,17 @@ export function useFrames(): Frames {
   }
   const change = (app: ListedApp, part: (frame: AppFrame) => Partial<AppFrame>) =>
     setAll((all) => all.map((frame) => (frame.app === app ? { ...frame, ...part(frame) } : frame)));
+  // By a word of its page's. The last words of one that has left can come after it, and count no more.
+  const say = (app: ListedApp, said: Partial<AppFrame>) => change(app, ({ page }) => (page === undefined ? {} : said));
   return {
     all,
     shown,
-    // Another page than before, where the one in the frame was loaded again.
-    connected: (app, page) => change(app, () => ({ ...UNSAID, standing: 'opening', page })),
-    wants: (app, wants) => change(app, () => ({ standing: 'open', wants })),
+    connected: (app, page) => change(app, () => ({ standing: 'opening', page })),
+    left: (app) => change(app, () => ({ ...UNSAID, standing: 'opening' })),
+    wants: (app, wants) => say(app, { standing: 'open', wants }),
     late: (app) => change(app, () => ({ standing: 'silent' })),
-    slow: (app, slow) => change(app, () => ({ slow })),
-    oweReload: (app) => change(app, () => ({ reloadOwed: true })),
+    slow: (app, slow) => say(app, { slow }),
+    oweReload: (app) => say(app, { reloadOwed: true }),
     again: (app, standing) => change(app, (frame) => another(frame, standing ?? frame.standing)),
     reload: (app) => change(app, (frame) => ({ ...another(frame, 'opening'), reloadedAt: frame.place })),
     // One that counts as silent already stays so, or its words would go and come at each attempt.
