@@ -4,6 +4,7 @@
  * variant tells the same windows apart is theme.browser.test.tsx's.
  */
 
+import { useEffect } from 'react';
 import { expect, test } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -28,4 +29,21 @@ test.each([
   await page.viewport(1280, 720);
   await expect.element(which).toHaveTextContent('desk');
   expect(isPhone()).toBe(false);
+});
+
+test('a window that gets a phone’s size, and back, has a part and what it stands in drawn anew at once, though the part listened first', async () => {
+  const drawn: string[] = [];
+  const word = (phone: boolean) => (phone ? 'phone' : 'desk');
+  function Part({ around }: { around: boolean }) {
+    const phone = usePhone();
+    useEffect(() => void drawn.push(`${word(phone)} in ${word(around)}`));
+    return null;
+  }
+  const Around = () => <Part around={usePhone()} />;
+  await render(<Around />);
+  await page.viewport(390, 844);
+  await expect.poll(() => drawn.at(-1)).toBe('phone in phone');
+  await page.viewport(1280, 720);
+  await expect.poll(() => drawn.at(-1)).toBe('desk in desk');
+  expect(drawn.filter((each) => !['phone in phone', 'desk in desk'].includes(each))).toEqual([]);
 });

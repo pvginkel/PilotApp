@@ -8,12 +8,25 @@
 import { useSyncExternalStore } from 'react';
 
 let query: MediaQueryList | undefined;
-const phone = (): MediaQueryList => (query ??= window.matchMedia('(max-width: 743px), (max-device-width: 599px), (max-device-height: 599px)'));
+const listeners = new Set<() => void>();
+
+/**
+ * All hear of a change in one go. Each with a listener of its own at the browser, React would draw anew between two of
+ * them, and a part of the page would go by the new width while what it stands in still goes by the old one.
+ */
+function phone(): MediaQueryList {
+  if (query === undefined) {
+    query = window.matchMedia('(max-width: 743px), (max-device-width: 599px), (max-device-height: 599px)');
+    query.addEventListener('change', () => listeners.forEach((listener) => listener()));
+  }
+  return query;
+}
 
 /** Calls `listener` whenever a window crosses the query, either way; returns its removal. */
 export function onPhoneChange(listener: () => void): () => void {
-  phone().addEventListener('change', listener);
-  return () => phone().removeEventListener('change', listener);
+  phone();
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
 export const isPhone = (): boolean => phone().matches;
