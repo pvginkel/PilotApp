@@ -59,13 +59,12 @@ export const SHARED = [
   'lib/test/',
   'lib/utils/',
   'types/',
-  'hooks/use-self',
+  'hooks/use-person',
   'hooks/use-side-width', // the side panel's and the drawer's
   'hooks/use-sse-task', // the dashboard's alone to use, and of any task
   'hooks/use-toast',
   'lib/file-size',
   'lib/keys',
-  'lib/sign-in',
   'lib/swallow', // the dashboard's alone to use, and of any drag
   'lib/utils',
   'testing/mount',

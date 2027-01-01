@@ -1,7 +1,6 @@
 /**
  * SSE provider group.
  * Wraps SseContextProvider and DeploymentProvider.
- * Requires auth to be resolved before SSE connections are established.
  */
 
 import type { ReactNode } from 'react';

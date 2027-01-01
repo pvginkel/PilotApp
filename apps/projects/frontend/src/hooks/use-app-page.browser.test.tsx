@@ -1,20 +1,16 @@
 /**
- * A page's beat (use-app-page.ts; F147; DB 312): none before its person's first input and before
- * their handle, then at once, every thirty seconds while they are active and at once when what the
- * page shows changes, naming the project it shows, none at an address of none (F147), and none while
- * the dashboard or Chat shows (F160.5, F175.3); after two minutes without input its away. By each of
- * its beats the page is in use, and by nothing else.
+ * A page's beat (use-app-page.ts; F147; DB 312): none before its person's first input, then at once,
+ * every thirty seconds while they are active and at once when what the page shows changes, naming the
+ * project it shows, none at an address of none (F147), and none while the dashboard or Chat shows
+ * (F160.5, F175.3); after two minutes without input its away.
  */
 
 import { expect, test, vi } from 'vitest';
 import { useBeat } from '@/hooks/use-app-page';
-import type { Self } from '@/hooks/use-self';
 import { advance, stopClock } from 'pilot-ui/testing/clock';
 import { mount } from '@/testing/mount';
-import { newcomer, person } from '@/testing/people';
 
 interface Shown {
-  self?: Self;
   /** The project at the page's address. */
   at?: string | null;
   /** Whether the Projects screen shows, and not the dashboard or Chat before it. */
@@ -25,9 +21,7 @@ interface Shown {
 async function page(first: Shown) {
   const sent: unknown[][] = [];
   let opened = 0;
-  const inUse = vi.fn();
   const sends = {
-    inUse,
     open: vi.fn(async (project: string | null) => {
       sent.push(['open', project]);
       return `page-${++opened}`;
@@ -38,16 +32,14 @@ async function page(first: Shown) {
     }),
     away: vi.fn((id: string) => void sent.push(['away', id])),
   };
-  function Page({ self = person(), at = 'camping', projects = true }: Shown) {
-    useBeat(self, at, projects, sends);
+  function Page({ at = 'camping', projects = true }: Shown) {
+    useBeat(at, projects, sends);
     return null;
   }
   const screen = await mount(<Page {...first} />);
   return {
     /** What it sent since the last look. */
     sent: () => sent.splice(0),
-    /** How often it was in use. */
-    used: () => inUse.mock.calls.length,
     shows: (next: Shown) => screen.rerender(<Page {...next} />),
   };
 }
@@ -119,32 +111,4 @@ test('it sends its away after two minutes without input, and beats afresh at the
 
   await input();
   expect(sent()).toEqual([['open', null]]);
-});
-
-test('it beats nothing at the handle step', async () => {
-  stopClock(undefined, { performance: true });
-  const { sent } = await page({ self: newcomer() });
-  await input();
-  await advance(31_000);
-  expect(sent()).toEqual([]);
-});
-
-test('it is in use at each of its beats, and at no moment between them or once it sent its away', async () => {
-  stopClock(undefined, { performance: true });
-  const { used } = await page({});
-  await advance(31_000);
-  expect(used()).toBe(0);
-
-  await input();
-  expect(used()).toBe(1);
-  await input();
-  await advance(29_999);
-  expect(used()).toBe(1);
-  await advance(1);
-  expect(used()).toBe(2);
-
-  await advance(600_000);
-  const last = used();
-  await advance(3_600_000);
-  expect(used()).toBe(last);
 });

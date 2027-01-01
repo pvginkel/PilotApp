@@ -34,7 +34,7 @@ import { useNewProjectRunsOn, useStartProject } from '@/hooks/use-chats';
 import { composerField, discussIn } from '@/hooks/use-discuss';
 import { usePhoneTab } from '@/hooks/use-phone-tab';
 import { knowAt } from '@/hooks/use-project-address';
-import { usePerson } from '@/hooks/use-self';
+import { usePerson } from '@/hooks/use-person';
 import { NEW_PROJECT, standInFor, standInRefused, standInTaken, useStandIns } from '@/hooks/use-stand-ins';
 import { useUnsentText } from '@/hooks/use-unsent-text';
 

@@ -10,7 +10,7 @@ import { useLocation } from '@tanstack/react-router';
 import { FoldsContext, type useFolds } from '@/components/timeline/fold';
 import { DiscussContext } from '@/hooks/use-discuss';
 import { ShownProjectContext } from '@/hooks/use-project-address';
-import { PersonProvider } from '@/hooks/use-self';
+import { PersonProvider } from '@/hooks/use-person';
 import type { TimelineUser } from '@/hooks/use-timeline';
 
 /** The project shown. */

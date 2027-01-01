@@ -11,16 +11,12 @@ const __dirname = path.dirname(__filename);
 
 const OUTPUT_DIR = path.join(__dirname, '../src/lib/api/generated');
 const TYPES_FILE = path.join(OUTPUT_DIR, 'types.ts');
-const CORE_TYPES_FILE = path.join(OUTPUT_DIR, 'core-types.ts');
 const CLIENT_FILE = path.join(OUTPUT_DIR, 'client.ts');
 const HOOKS_FILE = path.join(OUTPUT_DIR, 'hooks.ts');
 const ROLES_FILE = path.join(OUTPUT_DIR, 'roles.ts');
 const ROLE_MAP_FILE = path.join(OUTPUT_DIR, 'role-map.json');
 
 const SPEC_FILE = path.join(__dirname, '..', 'openapi-cache', 'openapi.json');
-// The description of the API of Core's own screen, where this app's page signs in: a copy of Core's
-// committed one, which scripts/regenerate-openapi.py --app core writes with it.
-const CORE_SPEC_FILE = path.join(__dirname, '..', 'openapi-core', 'ui.json');
 
 /**
  * Ensures output directory exists
@@ -34,9 +30,9 @@ function ensureOutputDir() {
 }
 
 /**
- * Generates the TypeScript types of an OpenAPI spec
+ * Generates TypeScript types from OpenAPI spec
  */
-function generateTypes(specFile, typesFile) {
+function generateTypes() {
   console.log('🔄 Generating TypeScript types...');
 
   try {
@@ -48,7 +44,7 @@ function generateTypes(specFile, typesFile) {
     // `required` entry; openapi-typescript 7's default would make those
     // request fields required on the TypeScript side.
     execSync(
-      `npx openapi-typescript ${specFile} --default-non-nullable false --output ${typesFile}`,
+      `npx openapi-typescript ${SPEC_FILE} --default-non-nullable false --output ${TYPES_FILE}`,
       { stdio: 'inherit' },
     );
 
@@ -597,8 +593,7 @@ async function generateAPI(options = {}) {
     });
 
     // Generate all the files
-    generateTypes(SPEC_FILE, TYPES_FILE);
-    generateTypes(CORE_SPEC_FILE, CORE_TYPES_FILE);
+    generateTypes();
     generateClient();
     generateHooks(spec);
     generateRoles(spec);
@@ -606,7 +601,6 @@ async function generateAPI(options = {}) {
     console.log('✅ API code generation completed successfully!');
     console.log(`   Generated files:`);
     console.log(`   - ${TYPES_FILE}`);
-    console.log(`   - ${CORE_TYPES_FILE}`);
     console.log(`   - ${CLIENT_FILE}`);
     console.log(`   - ${HOOKS_FILE}`);
     console.log(`   - ${ROLES_FILE}`);

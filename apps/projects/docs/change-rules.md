@@ -52,10 +52,13 @@ programs written before it call:
 - **There is no anonymous part.** People sign in at [Core](../../core/docs/sign-in.md). A route that
   anyone may call would be the first at `/api/projects/public`, where an app has that part of its
   API, and would bring the blueprint for it.
-- **A caller at the wrong address fails its test**, though the answer would be the same: a page's
-  request outside `/api/projects/ui/`, but for the seven that it [asks Core for, for the sign-in and the
-  person](sign-in.md#the-page-and-its-sign-in), its Playwright test ([`ui.md`](ui.md#testing-it)), and
-  one of this app's MCP server's inside it its backend test. The server itself refuses neither.
+- **The app's page calls `/api/projects/ui/` and no other address.** The sign-in and the person are [the
+  shell's](../../core/docs/sign-in.md#the-shell-and-its-sign-in), which tells the page who is signed in, so
+  the page asks Core for nothing, and each of its calls goes by [the shell's
+  library](../../core/docs/frame-library.md#a-call-to-the-apps-own-backend).
+- **A caller at the wrong address fails its test**, though the answer would be the same: a request of the
+  app's page outside `/api/projects/ui/` its Playwright test ([`ui.md`](ui.md#testing-it)), and one of this
+  app's MCP server's inside it its backend test. The server itself refuses neither.
 - **A request to an address that no route has fails its test too**, in the backend's suite and in
   Playwright's ([`suites.md`](../../../docs/suites.md#what-a-tests-teardown-checks)). The
   server answers one with a JSON `404`, `Resource not found`.

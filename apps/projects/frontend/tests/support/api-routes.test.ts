@@ -25,25 +25,11 @@ describe('A request to the API', () => {
 });
 
 describe('The app’s page', () => {
-  test('asks Core for what signing in takes and for the person, each of it a route of Core’s', () => {
-    const asked = [
-      ['GET', '/api/core/ui/auth/login'],
-      ['GET', '/api/core/ui/auth/logout'],
-      ['GET', '/api/core/ui/auth/self'],
-      ['POST', '/api/core/ui/auth/renew'],
-      ['GET', '/api/core/ui/people/self'],
-      ['POST', '/api/core/ui/people/self/handle'],
-      ['PUT', '/api/core/ui/people/self/alarms'],
-    ] as const;
-    for (const [method, path] of asked) expect([isRouted(method, path), isTheApps(method, path)], path).toEqual([true, true]);
-  });
-
-  test('asks Core for nothing else, though it has a route, and no address of the API’s but the screen’s', () => {
-    expect(isTheApps('GET', '/api/projects/ui/projects')).toBe(true);
-    expect([isRouted('GET', '/api/core/ui/ui-setup'), isTheApps('GET', '/api/core/ui/ui-setup')]).toEqual([true, false]);
-    expect([isRouted('GET', '/api/projects/projects'), isTheApps('GET', '/api/projects/projects')]).toEqual([true, false]);
-    expect(isTheApps('GET', '/api/core/ui/auth/renew')).toBe(false);
-    expect(isTheApps('POST', '/api/core/token')).toBe(false);
+  test('asks at the screen’s own address, and neither at another of the API’s nor Core for anything, though each has a route', () => {
+    expect(isTheApps('/api/projects/ui/projects')).toBe(true);
+    for (const path of ['/api/projects/projects', '/api/core/ui/auth/self', '/api/core/ui/people/self']) {
+      expect([isRouted('GET', path), isTheApps(path)], path).toEqual([true, false]);
+    }
   });
 });
 
@@ -51,6 +37,7 @@ describe('The shell’s page', () => {
   test('asks at the address of Core’s own screen, and of this app what Core keeps the description of, by the method too', () => {
     const asked = [
       ['GET', '/api/core/ui/conditions'],
+      ['POST', '/api/core/ui/auth/renew'],
       ['GET', '/api/projects/ui/usage'],
       ['PUT', '/api/projects/ui/people/self/join-calls'],
       ['POST', '/api/projects/ui/quota-overrules/allowance'],

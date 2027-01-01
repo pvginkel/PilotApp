@@ -1,11 +1,12 @@
 /**
  * A dropped connection (F149, the UI pile's M12): while the browser's connection to Pilot's server
- * is down or slow, the whole page lies under the scrim, taking every click,
+ * is down, the whole page lies under the scrim, taking every click,
  * with a badge in its middle: the loader before "Connecting…", or "Retrying…" once an attempt to
  * open the stream has failed. It lifts at once when the connection is back, and the stream's
  * return reads everything again. Down is the live stream gone for more than 3 s after it stood, or
- * the browser offline; slow, a request under way for more than 8 s, but the analysis dashboard's
- * (src/lib/late-request.test.ts; tests/dashboard/events.spec.ts). The stream is opened again for
+ * the browser offline. One that is slow, a request under way for more than 8 s, but the analysis
+ * dashboard's (src/lib/call-speed.test.ts; tests/dashboard/events.spec.ts), is the shell's to
+ * show, over its page and the app in it. The stream is opened again for
  * as long as it takes, the waits src/lib/sse-retry.test.ts's, and at once when the browser is back
  * online, and no toast asks for a reload (F112). The tint over an open dialog and an open menu is
  * src/components/shell/connection-tint.browser.test.tsx's. The server's heartbeat, every 5 s, is an
@@ -22,13 +23,18 @@
  * record, never up to when the test came to look.
  */
 
+import { isRequestTo } from '../support/api-routes';
+import { stopClock } from '../support/clock';
 import { test, expect } from '../support/fixtures';
 import { firstMoment, lastHeard, pageNow, pressLandsOn, watchConnection } from '../support/connection';
+import { topPage } from '../support/framed-page';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { getTestEventBuffer, waitForSseEvent } from '../support/helpers/test-events';
-import { slowNetwork } from '../support/network';
+import { holdAnswers } from '../support/network';
 
 const NOTICE = 'The site opens in May.\n';
+/** What a notice's Read asks. */
+const READ = '/api/projects/ui/items/*/read';
 
 const PREVIEW_ONLY_REASON = 'Needs PLAYWRIGHT_PREVIEW_MODE=true: the Vite dev server never uses the SharedWorker';
 
@@ -213,38 +219,38 @@ test.describe('A dropped connection', () => {
     const stood = (await moments()).filter((moment) => moment.at < heard + 9_000);
     expect(stood).toMatchObject([{ connected: true, opened: 0 }]);
   });
+});
 
-  test('tints the page while a request has been under way for more than 8 s, Connecting, and lifts when it is answered', { tag: '@platform' }, async ({
-    page,
-    people,
-    projects,
-    timeline,
-    shell,
-  }) => {
-    const me = await people.signIn();
-    const id = await projects.makeWithSession({ name: makeUnique('Slow'), members: [me.handle!] });
-    const notice = timeline.item(await projects.place(id, { kind: 'notice', title: 'News', text: NOTICE }));
-    await page.clock.install();
-    await timeline.open(id);
-    const moments = await watchConnection(page);
+test('a request of the app’s that has been under way for more than 8 s is the shell’s to show, Connecting, over its page and the app in it, until it is answered', { tag: '@platform' }, async ({
+  page,
+  people,
+  projects,
+  timeline,
+  shell,
+  around,
+}) => {
+  const me = await people.signIn();
+  const id = await projects.makeWithSession({ name: makeUnique('Slow'), members: [me.handle!] });
+  const item = await projects.place(id, { kind: 'notice', title: 'News', text: NOTICE });
+  const notice = timeline.item(item);
+  await page.clock.install();
+  await timeline.open(id);
+  // From here on no time passes for the page but what the test gives it.
+  await stopClock(page);
 
-    // The Read's request is held on its way until the network is restored, which lands it.
-    const restore = await slowNetwork(page, 600_000);
-    const pressedAt = await pageNow(page);
-    await notice.read.click();
-    // The stream heard now, so that it stands over the eight seconds the page's clock is moved on.
-    const heard = waitForSseEvent(page, { streamId: 'project_changed', phase: 'message', event: 'project_changed' });
-    await projects.place(id, { kind: 'notice', title: 'More news', text: NOTICE });
-    await heard;
-    await page.clock.runFor(8_500);
-    await expect(shell.connectionBadge).toHaveText('Connecting…');
-    const tinted = firstMoment(await moments(), pressedAt, (moment) => moment.badge !== null);
-    expect(tinted.at - pressedAt).toBeGreaterThanOrEqual(7_800);
-    expect(tinted.connected).toBe(true);
-    await expect(notice.read).toBeDisabled();
+  const answered = await holdAnswers(page, READ);
+  const asked = page.waitForRequest(isRequestTo(READ.replace('*', item)));
+  await notice.read.click();
+  await asked;
+  await page.clock.runFor(7_500);
+  await expect(around.connection).toHaveCount(0);
+  await page.clock.runFor(1_000);
+  await expect(around.connectionBadge).toHaveText('Connecting…');
+  for (const covered of [around.projectsEntry, shell.side]) expect(await pressLandsOn(topPage(page), (await covered.boundingBox())!)).toBe('shell.connection');
+  await expect(notice.read).toBeDisabled();
 
-    await restore();
-    await expect(shell.connection).toHaveCount(0);
-    await expect(notice.root).toHaveAttribute('data-state', 'done');
-  });
+  await answered();
+  await expect(around.connection).toHaveCount(0);
+  await page.clock.resume();
+  await expect(notice.root).toHaveAttribute('data-state', 'done');
 });

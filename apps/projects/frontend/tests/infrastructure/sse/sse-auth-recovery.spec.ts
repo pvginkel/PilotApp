@@ -4,20 +4,22 @@
  * The backend refuses a stream with 401 or 403 in-stream: it opens the
  * stream, sends a named `rejected` event carrying `{status, message}` and
  * ends it. The app must not retry that
- * stream in a loop. It checks the session through /api/core/ui/auth/self, and then
+ * stream in a loop. It checks the session by a call to the backend, and then
  * opens a new stream when the session is valid, and otherwise after the
  * backoff, which a refusal brings back to the check: no toast asks for a
  * reload, and the page's tint says the stream is down (F149, F112).
  *
  * `POST /api/projects/testing/sse/force-callback-error` makes the next connect refuse
- * once, `auth.forceError()` decides the session check, and the test-only
- * `window.__sseForceReconnect()` bridge opens that next stream while the
- * connection is still healthy.
+ * once, a session without the role has the backend refuse both the stream and the
+ * check, and the test-only `window.__sseForceReconnect()` bridge opens the next
+ * stream while the connection is still healthy.
  *
  * Every case runs on both paths: the direct EventSource in every run, and the
  * SharedWorker in preview mode only, since the dev server never uses it.
  */
+import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
+import { apiPath } from '../../support/api-routes';
 import { test, expect } from '../../support/fixtures';
 import { makeUnique } from '../../support/helpers';
 import type { DeploymentSseHelper } from '../../support/helpers/deployment-sse';
@@ -39,6 +41,9 @@ const PATHS = [
 ] as const;
 
 type Path = (typeof PATHS)[number];
+
+/** What the page asks the backend to see whether its session is valid. */
+const CHECK = apiPath('/api/projects/ui/ui-setup');
 
 /** The URLs of the browser's shared workers (Chromium, through CDP). */
 async function sharedWorkerUrls(page: Page): Promise<string[]> {
@@ -111,7 +116,12 @@ async function expectRejected(page: Page, status: number): Promise<void> {
 for (const path of PATHS) {
   const tag = path.sharedWorker ? ['@preview'] : [];
   test.describe(`SSE refusal recovery (${path.name})`, { tag }, () => {
-    test.beforeEach(async ({ people }) => void (await people.signIn()));
+    let subject: string;
+
+    test.beforeEach(async ({ people }) => {
+      subject = randomUUID();
+      await people.signIn({ subject });
+    });
 
     test('opens a new stream when the session is valid', { tag: '@live' }, async ({
       page,
@@ -160,8 +170,7 @@ for (const path of PATHS) {
     test('opens a new stream after the backoff when the session check fails, with no toast', { tag: '@live' }, async ({
       page,
       frontendUrl,
-      backendUrl,
-      auth,
+      people,
       deploymentSse,
       toastHelper,
     }) => {
@@ -169,14 +178,15 @@ for (const path of PATHS) {
 
       await openApp(page, frontendUrl, path, deploymentSse);
 
-      await armConnectRefusal(page, backendUrl, 403);
-      await auth.forceError(500);
-
+      await people.withoutRole({ subject });
+      const checked = page.waitForResponse(response => new URL(response.url()).pathname === CHECK);
       await forceReconnect(page);
       await expectRejected(page, 403);
+      expect((await checked).status()).toBe(403);
+      // The stream that the backoff opens is refused too, until the role is there again.
+      await expectRejected(page, 403);
 
-      // The check failed once: the stream is opened again a second later, and the refusal, armed
-      // once, is not met again.
+      await people.firstSignIn({ subject });
       await waitForSseEvent(page, {
         streamId: 'connection',
         phase: 'open',

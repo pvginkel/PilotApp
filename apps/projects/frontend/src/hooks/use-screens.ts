@@ -1,13 +1,12 @@
 /**
  * Which of the screens shows (F160.1, F160.2, F175), from the address (`screens.ts`): Chat where its
  * hash names it, on a phone as off one; off a phone the dashboard where its hash names it; else
- * Projects. Once the app is open and it has shown, Chat or the dashboard is drawn for as long as the
- * page. A press on an entry of the navigation leads (`use-entry-presses.ts`) for Projects to the path
- * at hand without its hash, for Chat to the path at hand with `#chat/`, which off a phone Chat takes to
- * the chat last open (F175.2), and for the Dashboard to the path at hand with the hash the dashboard was
- * left on, `#dash` before it has shown. On a phone a
- * dashboard address shows the app, its hash taken off in place, on Back into such an entry too
- * (F160.9).
+ * Projects. Once it has shown, Chat or the dashboard is drawn for as long as the page. A press on an
+ * entry of the navigation leads (`use-entry-presses.ts`) for Projects to the path at hand without its
+ * hash, for Chat to the path at hand with `#chat/`, which off a phone Chat takes to the chat last open
+ * (F175.2), and for the Dashboard to the path at hand with the hash the dashboard was left on, `#dash`
+ * before it has shown. On a phone a dashboard address shows the app, its hash taken off in place, on
+ * Back into such an entry too (F160.9).
  *
  * The screen out of sight shows nothing to what reads "this page shows" (F160.5): each screen says
  * under it whether it is in view (pilot-ui's `InView`).
@@ -26,8 +25,8 @@ export interface Screens {
   href: Record<Screen, string>;
 }
 
-/** The screens on a `phone` or off one, Chat and the dashboard drawn only once the app is `open`. */
-export function useScreens(phone: boolean, open: boolean): Screens {
+/** The screens on a `phone` or off one. */
+export function useScreens(phone: boolean): Screens {
   const router = useRouter();
   const href = useRouterState({ select: (state) => state.location.href });
   const hash = hashOf(href);
@@ -36,7 +35,7 @@ export function useScreens(phone: boolean, open: boolean): Screens {
   const [left, setLeft] = useState(DASH);
   if (shown === 'dashboard' && hash !== left) setLeft(hash);
   const [drawn, setDrawn] = useState({ chat: false, dashboard: false });
-  if (shown !== 'projects' && open && !drawn[shown]) setDrawn({ ...drawn, [shown]: true });
+  if (shown !== 'projects' && !drawn[shown]) setDrawn({ ...drawn, [shown]: true });
   useEffect(() => {
     if (!phone) return;
     // The entry as the history holds it now: the phone's home may have been put under it.

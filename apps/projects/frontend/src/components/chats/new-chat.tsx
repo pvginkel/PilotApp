@@ -29,7 +29,7 @@ import { RunsOnMenu } from '@/components/chat/runs-on-menu';
 import { EnvPicker, type Pick } from '@/components/environments/env-picker';
 import { chatComposerKey, NEW_CHAT, useStartChat } from '@/hooks/use-chat-acts';
 import type { OpenChat } from '@/hooks/use-open-chat';
-import { usePerson } from '@/hooks/use-self';
+import { usePerson } from '@/hooks/use-person';
 import { standInFor, standInRefused, standInTaken, useSendOnWay, useStandIns } from '@/hooks/use-stand-ins';
 import { putUnsentText, useUnsentText } from '@/hooks/use-unsent-text';
 import { useGetChatOffer } from '@/lib/api/generated/hooks';

@@ -2,7 +2,7 @@
  * Core, as a Playwright worker runs it beside its backend: the real one, in its test mode, in which
  * the Keycloak that it signs people in by is a fake that it serves itself
  * (apps/core/backend/app/services/fake_keycloak.py). The page's origin passes /api/core/ on to it
- * (vite-proxy-extensions.ts), and the browser goes to that Keycloak's form at Core's own port. It is
+ * (shell.ts), and the browser goes to that Keycloak's form at Core's own port. It is
  * a process in an environment of its own, on a database of its own, and nothing of it is imported.
  */
 

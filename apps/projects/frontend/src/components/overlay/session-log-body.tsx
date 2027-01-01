@@ -30,7 +30,7 @@ import { Clamp } from '@/components/shared/clamp';
 import { LinkedText } from '@/components/shared/linked-text';
 import { useTabReplace } from '@/hooks/use-doc-tabs';
 import { useShownProject } from '@/hooks/use-project-address';
-import { usePerson } from '@/hooks/use-self';
+import { usePerson } from '@/hooks/use-person';
 import type { SessionTurn } from '@/hooks/use-session-turns';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
 import type { TimelineItem } from '@/hooks/use-timeline';

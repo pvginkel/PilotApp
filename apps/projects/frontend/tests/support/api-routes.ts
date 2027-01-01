@@ -39,20 +39,6 @@ const SCREENS = '/api/projects/ui/';
 /** Where Core's answers its own, the shell. */
 const CORES_SCREEN = '/api/core/ui/';
 
-/**
- * All that the app's page asks of Core: the way to sign in and the way out, who is signed in, and a renewal; and the person
- * on the record, with the handle they choose and their alarms switch.
- */
-const OF_CORE = [
-  'GET /api/core/ui/auth/login',
-  'GET /api/core/ui/auth/logout',
-  'GET /api/core/ui/auth/self',
-  'POST /api/core/ui/auth/renew',
-  'GET /api/core/ui/people/self',
-  'POST /api/core/ui/people/self/handle',
-  'PUT /api/core/ui/people/self/alarms',
-];
-
 const ANY = /^.+$/;
 
 /** What a parameter of a path takes by its format, where that is not any text: an id that is none has no route. */
@@ -94,12 +80,12 @@ export function isRouted(method: string, path: string): boolean {
   return routes().some((route) => route.method === method && takes(route, path));
 }
 
-/** Whether a request of `method` to `path` is the app's page's to make: at the screen's own address, or one of those to Core. */
-export function isTheApps(method: string, path: string): boolean {
-  return path.startsWith(SCREENS) || OF_CORE.includes(`${method} ${path}`);
+/** Whether a request to `path` is the app's page's to make: at the screen's own address. */
+export function isTheApps(path: string): boolean {
+  return path.startsWith(SCREENS);
 }
 
-/** Whether it is the shell's page's to make: at the address of Core's own screen, or one of those to this app. */
+/** Whether a request of `method` to `path` is the shell's page's to make: at the address of Core's own screen, or one of those to this app. */
 export function isTheShells(method: string, path: string): boolean {
   return path.startsWith(CORES_SCREEN) || OF_THE_CONDITIONS.includes(`${method} ${path}`) || shellsRoutes().some((route) => route.method === method && takes(route, path));
 }

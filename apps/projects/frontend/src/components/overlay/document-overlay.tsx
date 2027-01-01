@@ -59,7 +59,7 @@ import { useItemWrites, type ItemWrites } from '@/hooks/use-item-writes';
 import { useMarkPress } from '@/hooks/use-marks';
 import { useOverlayClose } from '@/hooks/use-overlay-close';
 import { useShownProject } from '@/hooks/use-project-address';
-import { usePerson } from '@/hooks/use-self';
+import { usePerson } from '@/hooks/use-person';
 import { attachmentIn, blocksOf, titleOf } from '@/hooks/use-timeline';
 import { cn } from '@/lib/utils';
 

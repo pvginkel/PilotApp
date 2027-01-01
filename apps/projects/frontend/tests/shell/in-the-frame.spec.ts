@@ -1,10 +1,11 @@
 /**
  * The app in the shell's frame, where the two meet: a press on an entry of the shell's navigation, which leads where the
  * app says (src/hooks/use-entry-presses.test.ts has each way), the title of the browser's tab, a page of the app's that
- * somebody opens by itself, the theme and the size, which the app's page has of the shell, the keys that the app leaves to
- * the shell, and the one press that writes at a time over both pages.
+ * somebody opens by itself, the theme, the size and the signed-in person, which the app's page has of the shell, the keys
+ * that the app leaves to the shell, and the one press that writes at a time over both pages.
  */
 
+import { randomUUID } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { topPage } from '../support/framed-page';
@@ -170,6 +171,31 @@ test('a theme and a size picked in the shell’s menu are the app’s at once, a
   await expect(shell.home).toBeVisible();
   await expect(around.tabs).toBeVisible();
   await fillsItsFrame(page, root);
+});
+
+test('the signed-in person is whom the shell names, and where Core says something else of them the open app has it too', { tag: '@flow' }, async ({
+  page,
+  people,
+  controller,
+  chatScreen,
+  standaloneChats,
+}) => {
+  const subject = randomUUID();
+  await page.clock.install();
+  await people.signIn({ subject, name: 'Ada Example' });
+  const env = makeUnique('env').toLowerCase();
+  await controller.addEnvironment(env, 'example/Camp');
+  const { chat } = await standaloneChats.inEnvironment(env, '/work/Camp', makeUnique('Which tent do we take?'));
+  await chatScreen.open();
+  await chatScreen.list.row(chat.id).click();
+  const mine = chatScreen.chat.messageEnds.locator('.avatar');
+  await expect(mine).toHaveAttribute('title', 'Ada Example');
+
+  // The shell reads the person again as its page comes back into view after a while.
+  await people.firstSignIn({ subject, name: 'Ada of the Harbour' });
+  await page.clock.fastForward(6 * 60_000);
+  await topPage(page).evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+  await expect(mine).toHaveAttribute('title', 'Ada of the Harbour');
 });
 
 test('? in the app opens the shell’s list of keys, over a dialog of the app’s too, whose Esc closes the list first; in a text field it is a letter', { tag: '@flow' }, async ({

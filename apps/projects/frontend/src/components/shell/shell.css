@@ -24,8 +24,7 @@
   /* ---- The screens (F160.2, F175): the Projects screen, the frame's .app, Chat (chat-screen.tsx)
      and the dashboard (dashboard-screen.tsx), in one box, the page's. The one out of sight lies in that
      box out of the flow, its visibility off and inert, so that it keeps its size, its scroll and what it
-     draws; the handle step stands in their place (F137). On a phone Chat lies in the frame's centre's
-     place, the centre out of sight under it ---------------------------------------------------- */
+     draws. On a phone Chat lies in the frame's centre's place, the centre out of sight under it ------- */
 
   .screen-stack {
     position: relative;

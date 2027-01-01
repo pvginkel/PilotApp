@@ -48,7 +48,7 @@ import { useChatEnd, type ChatReads } from '@/hooks/use-chat-end';
 import { useChatTranscript, type ChatTranscript } from '@/hooks/use-chat-transcript';
 import { useFleet } from '@/hooks/use-fleet';
 import { goneEnvironment, useOpenChat, type OpenChat } from '@/hooks/use-open-chat';
-import { usePerson } from '@/hooks/use-self';
+import { usePerson } from '@/hooks/use-person';
 import { useStandIns, type StandIn } from '@/hooks/use-stand-ins';
 import { dayKey } from '@/lib/chat/format';
 import type { ChatRecord } from '@/lib/chat/records';

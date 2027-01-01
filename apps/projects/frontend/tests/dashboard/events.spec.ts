@@ -2,8 +2,8 @@
  * The events under a series on a line (F164.6), a read of their own beside the series': on the real
  * answer, the strip marks the days that hold an error, the pointer counts a day's events by kind, and
  * Options has a switch per kind with its count, each change in place of the entry and asking nothing. The
- * read is asked once the series stands, which works while it is on its way, the page untinted however long
- * that is (F149), and is cancelled as the view goes elsewhere; one that fails leaves the strip out, says so
+ * read is asked once the series stands, which works while it is on its way, the page untinted by the shell
+ * however long that is (F149), and is cancelled as the view goes elsewhere; one that fails leaves the strip out, says so
  * under the chart and in the banner, and comes by its Retry. It is of the points in view with nothing asked again but for another axis, a walk
  * reads it again in place, and it is kept as long as its tab (F160.6). How the strip, the pointer's lines
  * and the switches are drawn is the unit suite's, series-chart-events.browser.test.tsx and
@@ -146,6 +146,7 @@ test.describe('The strip under a series', () => {
     projects,
     collection,
     shell,
+    around,
     dashboard,
     dashboardBounds,
   }) => {
@@ -174,7 +175,7 @@ test.describe('The strip under a series', () => {
     getTestEventBuffer(page).clear();
     await waitForSseEvent(page, { streamId: 'connection', phase: 'message', event: 'heartbeat' });
     await page.clock.fastForward('00:04');
-    await expect(shell.connection).toHaveCount(0);
+    await expect(around.connection).toHaveCount(0);
     await dashboard.options.click();
     await expect(dashboard.optionGroup('Events')).toHaveText(/The events are on their way…$/);
     await page.keyboard.press('Escape');

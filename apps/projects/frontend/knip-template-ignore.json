@@ -4,7 +4,6 @@
   "src/vite-env.d.ts",
   "src/routes/__root.tsx",
 
-  "src/components/auth/**",
   "src/components/sse/**",
   "src/components/icons/ExternalLinkIcon.tsx",
   "src/components/icons/ImagePlaceholderIcon.tsx",
@@ -16,7 +15,6 @@
 
   "src/contexts/**",
 
-  "src/hooks/use-auth.ts",
   "src/hooks/use-confirm.ts",
   "src/hooks/use-copy-to-clipboard.ts",
   "src/hooks/use-deployment-notification.ts",
@@ -30,7 +28,6 @@
 
   "src/lib/api/api-error.ts",
   "src/lib/api/client.ts",
-  "src/lib/auth-redirect.ts",
   "src/lib/config/**",
   "src/lib/consts.ts",
   "src/lib/query-client.ts",

@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import type { UiStateTestEvent } from '@/lib/test/test-events';
-import { waitTestEvent } from '../helpers';
+import { waitForUiState } from '../helpers';
 
 /**
  * The frame every screen of the app's sits in: the side column and at the narrow width its drawer with its
@@ -20,7 +19,7 @@ export class ShellPage {
   readonly centre: Locator;
   /** The loading bar, while a wait for the next screen's reads has lasted 200 ms. */
   readonly loading: Locator;
-  /** The tint of a dropped connection, over the whole page (F149), and its badge. */
+  /** The tint of a dropped connection of the app's own, over its page (F149), and its badge. */
   readonly connection: Locator;
   readonly connectionBadge: Locator;
 
@@ -38,28 +37,14 @@ export class ShellPage {
     this.connectionBadge = page.getByTestId('shell.connection.badge');
   }
 
-  /**
-   * Opens the app at `path`, once the signed-in person is read: not at the ready StrictMode's first
-   * unmount reports, marked aborted.
-   */
+  /** Opens the app at `path`, once it is drawn and hears its person's input (`listening()`). */
   async open(path = '/'): Promise<void> {
     await this.page.goto(path);
-    await waitTestEvent<UiStateTestEvent>(
-      this.page,
-      'ui_state',
-      (event) => event.scope === 'people.self' && event.phase === 'ready' && event.metadata?.status !== 'aborted',
-    );
+    await this.listening();
   }
 
-  /**
-   * Resolves once the page hears its person's input, on which it beats (`shell.app-page`): past the
-   * ready StrictMode's first unmount reports, marked aborted.
-   */
+  /** Resolves once the page that was loaded hears its person's input, on which it beats (`shell.app-page`). */
   async listening(): Promise<void> {
-    await waitTestEvent<UiStateTestEvent>(
-      this.page,
-      'ui_state',
-      (event) => event.scope === 'shell.app-page' && event.phase === 'ready' && event.metadata?.status !== 'aborted',
-    );
+    await waitForUiState(this.page, 'shell.app-page', 'ready');
   }
 }

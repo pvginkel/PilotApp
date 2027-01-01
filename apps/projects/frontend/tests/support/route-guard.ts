@@ -3,10 +3,10 @@
  * route has fails the test, whatever the test is about. What a page asks of a thing that is gone is none, since
  * its route answers that. So does one that is not that page's to make: what the screen and another program both call
  * answers at the address of each, so a page that asks at the other's would look right. The app's page, in the shell's
- * frame, has the screen's own address and what it asks Core for the sign-in and the person, and the shell's page around
- * it has Core's screen and what it asks of this app. A page that the tab itself goes to, as an attachment or the way to
- * sign in, can be either's, and so can what the service worker asks, which is the shell's and answers for the app's. No
- * request of a SharedWorker's is seen here (infrastructure/sse/sse-connectivity.spec.ts has the address of its stream).
+ * frame, has the screen's own address and asks Core for nothing, and the shell's page around it has Core's screen and what
+ * it asks of this app. A page that the tab itself goes to, as an attachment or the way to sign in, can be either's, and so
+ * can what the service worker asks, which is the shell's and answers for the app's. No request of a SharedWorker's is seen
+ * here (infrastructure/sse/sse-connectivity.spec.ts has the address of its stream).
  */
 
 import { expect, type BrowserContext, type Request } from '@playwright/test';
@@ -17,9 +17,9 @@ const WAY_BACK = '/api/core/public/auth/callback';
 
 /** Whose each request can be, and who that is for the error's words. */
 const ASKERS = {
-  app: { may: isTheApps, whose: "the app's page's" },
+  app: { may: (_: string, path: string) => isTheApps(path), whose: "the app's page's" },
   shell: { may: isTheShells, whose: "the shell's" },
-  either: { may: (method: string, path: string) => isTheApps(method, path) || isTheShells(method, path), whose: "either page's" },
+  either: { may: (method: string, path: string) => isTheApps(path) || isTheShells(method, path), whose: "either page's" },
 };
 
 function askerOf(request: Request): keyof typeof ASKERS {

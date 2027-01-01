@@ -8,15 +8,12 @@
  * The page beats every thirty seconds while it is visible and has had a key, a pointer, a touch or
  * a scroll in the last two minutes, and at once when the project it shows changes. Hidden, or two
  * minutes without input, it sends its away, by beacon, so that it gets out as the page hides; the
- * server's ninety seconds end a page whose away is lost. Only a person with a handle beats: the
- * server refuses a page before it. By its beats a page in use renews its sign-in ahead of the end
- * (`sign-in.ts`). Its ui state, `shell.app-page`, is ready once the page hears its person's input.
+ * server's ninety seconds end a page whose away is lost. Its ui state, `shell.app-page`, is ready once
+ * the page hears its person's input.
  */
 
 import { useEffect, useRef } from 'react';
 import { useProjectOnScreen } from '@/hooks/use-project-address';
-import { isPerson, type Self } from '@/hooks/use-self';
-import { signIn } from '@/lib/api/fetch-extensions';
 import { api } from '@/lib/api/generated/client';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 
@@ -33,10 +30,8 @@ function visible(): boolean {
   return document.visibilityState === 'visible';
 }
 
-/** What the page tells the server, and its own sign-in. */
+/** What the page tells the server. */
 interface Sends {
-  /** The page is in use, at each of its beats. */
-  inUse: () => void;
   /** Its first beat, showing `project`: the id the server mints it, null where it was refused. */
   open: (project: string | null) => Promise<string | null>;
   /** A later beat of the page `id`; whether the server has the page still. */
@@ -46,7 +41,6 @@ interface Sends {
 }
 
 const SENDS: Sends = {
-  inUse: () => signIn.inUse(),
   open: async (project) => {
     const { data } = await api.POST('/api/projects/ui/people/self/app-pages', { body: { project_id: project } });
     return data?.id ?? null;
@@ -60,7 +54,7 @@ const SENDS: Sends = {
   },
 };
 
-/** The page's beat and its away, while it is mounted for a person with a handle. */
+/** The page's beat and its away, while it is mounted. */
 class AppPage {
   /** The page's id, minted by its first beat; none before it and after its away. */
   private id: string | null = null;
@@ -158,7 +152,6 @@ class AppPage {
   /** A beat; a page the server has ended, by its away or its ninety seconds, beats afresh. */
   private async beat(): Promise<void> {
     const { project } = this;
-    this.sends.inUse();
     try {
       if (this.id !== null && (await this.sends.beat(this.id, project))) return;
       this.id = await this.sends.open(project);
@@ -169,18 +162,14 @@ class AppPage {
   }
 }
 
-/** This page's beat in front of `self`, under the shell, the project at its address shown while `projectsShown`. */
-export function useAppPage(self: Self | undefined, projectsShown: boolean): void {
-  useBeat(self, useProjectOnScreen() ?? null, projectsShown, SENDS);
+/** This page's beat, the project at its address shown while `projectsShown`. */
+export function useAppPage(projectsShown: boolean): void {
+  useBeat(useProjectOnScreen() ?? null, projectsShown, SENDS);
 }
 
-/**
- * The beat of a page in front of `self`, by `sends`: none before they have a handle. It shows the
- * project `atAddress` while `projectsShown`.
- */
-export function useBeat(self: Self | undefined, atAddress: string | null, projectsShown: boolean, sends: Sends): void {
+/** The beat of a page, by `sends`. It shows the project `atAddress` while `projectsShown`. */
+export function useBeat(atAddress: string | null, projectsShown: boolean, sends: Sends): void {
   const projectId = projectsShown ? atAddress : null;
-  const person = self !== undefined && isPerson(self);
   const shown = useRef<string | null>(null);
   const page = useRef<AppPage | null>(null);
 
@@ -190,7 +179,6 @@ export function useBeat(self: Self | undefined, atAddress: string | null, projec
   }, [projectId]);
 
   useEffect(() => {
-    if (!person) return;
     const beating = new AppPage(shown.current, sends);
     page.current = beating;
     beating.start();
@@ -198,6 +186,6 @@ export function useBeat(self: Self | undefined, atAddress: string | null, projec
       beating.stop();
       page.current = null;
     };
-  }, [person, sends]);
-  useUiStateInstrumentation('shell.app-page', { isLoading: !person });
+  }, [sends]);
+  useUiStateInstrumentation('shell.app-page', { isLoading: false });
 }

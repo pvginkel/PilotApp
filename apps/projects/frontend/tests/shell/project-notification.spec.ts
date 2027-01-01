@@ -37,7 +37,6 @@ test.describe("A member's notifications", () => {
     await profile.open();
     await profile.turnDevice();
     await shell.open('/projects/draft-new');
-    await shell.listening();
 
     const question = await projects.place(projectId, { kind: 'question', title: 'Which lake?', text: QUESTION });
     const link = await projects.linkAt(`${projectAddress(projectId)}/items/${question}`);

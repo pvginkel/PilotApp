@@ -3,8 +3,7 @@
 
 Picks a free port, starts the app's backend, waits for each of its OpenAPI
 documents, stops the backend and writes them to the backend's `openapi-cache/`,
-and to each app that has a copy of one (`COPIES`) or a part of it (`PARTS`), since its
-page calls that API too.
+and to each app that has a part of one (`PARTS`), since its page calls that API too.
 With `--frontend` it then runs `pnpm generate:api:build` in the app's frontend,
 which generates the client from the cache.
 
@@ -54,10 +53,6 @@ DOCUMENTS = {
 }
 """Where each app's backend answers its OpenAPI documents, by the app's folder in
 apps/ and by the file in `openapi-cache/` that each is written to."""
-
-COPIES = {"core": {"ui.json": ["projects/frontend/openapi-core/ui.json"]}}
-"""The copies of a document that other apps have, by the same two keys, each by its path
-in apps/: the page of today's app signs in by the API of Core's own screen."""
 
 PARTS = {
     "projects": {"openapi.json": ["core/frontend/src/exceptions/projects-api.json"]}
@@ -226,9 +221,8 @@ def main() -> int:
         stop_backend(dev_proc)
     written: list[tuple[Path, bytes]] = []
     for name, document in documents.items():
-        copies = COPIES.get(args.app, {}).get(name, [])
         parts = [APPS_DIR / part for part in PARTS.get(args.app, {}).get(name, [])]
-        written += [(file, document) for file in [cache_dir / name, *(APPS_DIR / copy for copy in copies)]]
+        written.append((cache_dir / name, document))
         written += [(part, part_of(document, part)) for part in parts]
     for file, document in written:
         write_cache(document, file)

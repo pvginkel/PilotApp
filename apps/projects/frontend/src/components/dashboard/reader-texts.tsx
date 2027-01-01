@@ -18,7 +18,7 @@ import { Avatar } from 'pilot-ui';
 import { QuoteLine } from '@/components/chat/quote-chip';
 import { Markdown } from '@/components/shared/markdown';
 import { ReaderOpenedContext, useTextFold, type TextFold } from '@/hooks/use-reader-folds';
-import { usePerson } from '@/hooks/use-self';
+import { usePerson } from '@/hooks/use-person';
 import { leadQuotes } from '@/lib/chat/quotes';
 import { dayTimeSeconds } from '@/lib/dashboard/dates';
 import { parted, type FoldKind } from '@/lib/dashboard/reader-folds';

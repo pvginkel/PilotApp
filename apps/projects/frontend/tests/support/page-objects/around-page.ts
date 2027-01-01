@@ -7,7 +7,7 @@ type ConditionCode = components['schemas']['ConditionsSchema.6c014b4.ConditionCo
 /**
  * What Pilot's shell, Core's page, has around the app: the offer of this browser's notifications, the top bar with the
  * navigation and the gold bar's badges, and on a phone the bar over the home, the navigation at its foot and the gold
- * bar's lines; the avatar with its menu, and the list of keys. The usage ring is a `UsagePage`, and the profile page a
+ * bar's lines; the avatar with its menu, the list of keys, and the tint. The usage ring is a `UsagePage`, and the profile page a
  * `ProfilePage`.
  */
 export class AroundPage {
@@ -43,6 +43,9 @@ export class AroundPage {
   readonly keys: Locator;
   /** A toast of the shell's own. */
   readonly toasts: Locator;
+  /** The tint of a connection that is down or slow, over the shell's page and the app in it (F149), and its badge. */
+  readonly connection: Locator;
+  readonly connectionBadge: Locator;
 
   private readonly page: Page;
 
@@ -73,6 +76,8 @@ export class AroundPage {
     this.signOut = page.getByTestId('app-shell.topbar.user.logout');
     this.keys = page.getByTestId('shell.keys');
     this.toasts = page.getByTestId('app-shell.toast.item');
+    this.connection = page.getByTestId('shell.connection');
+    this.connectionBadge = page.getByTestId('shell.connection.badge');
   }
 
   /** The top bar's badge for a condition off a phone, by its code. */

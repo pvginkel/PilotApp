@@ -97,7 +97,6 @@ def test_the_dev_stacks_pages_find_each_backend_where_the_stack_starts_it() -> N
     assert _found("core") == {"BACKEND": started["core"]}
     assert _found("projects") == {
         "BACKEND": started["projects"],
-        "CORE": started["core"],
         "CODE_PROXY": "3504",
     }
 

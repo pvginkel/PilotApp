@@ -36,7 +36,7 @@ import { composerField } from '@/hooks/use-discuss';
 import { useChatPlace, type ChatPlace } from '@/hooks/use-in-chat';
 import { useKeptLine } from '@/hooks/use-kept-line';
 import { useSeen } from '@/hooks/use-seen';
-import { usePerson } from '@/hooks/use-self';
+import { usePerson } from '@/hooks/use-person';
 import { useStandIns } from '@/hooks/use-stand-ins';
 import { useStickyBottom } from '@/hooks/use-sticky-bottom';
 import type { components } from '@/lib/api/generated/types';

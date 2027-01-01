@@ -11,7 +11,7 @@ import { DrawerFrame, ItemsBody } from '@/components/dashboard/items-drawer';
 import { ReaderBody } from '@/components/dashboard/reader';
 import type { DrawerMoves } from '@/hooks/use-drawer';
 import type { FocusMoves } from '@/hooks/use-focus';
-import { PersonProvider } from '@/hooks/use-self';
+import { PersonProvider } from '@/hooks/use-person';
 import { UNSORTED } from '@/lib/dashboard/items';
 import { readState } from '@/lib/dashboard/state';
 import { boxOf } from 'pilot-ui/testing/boxes';

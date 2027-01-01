@@ -8,7 +8,7 @@ import { mount } from '@/testing/mount';
 const VIEW = '#dash/a1/t=all&by=project&m=cost.sum';
 
 function Shell({ phone }: { phone: boolean }) {
-  const { shown, drawn, href } = useScreens(phone, true);
+  const { shown, drawn, href } = useScreens(phone);
   const at = useRouterState({ select: (state) => state.location.href });
   const { history } = useRouter();
   return <pre data-testid="screens">{JSON.stringify({ shown, dashboard: drawn.dashboard, tab: href.dashboard, at, entries: history.length })}</pre>;

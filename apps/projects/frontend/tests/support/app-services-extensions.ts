@@ -46,7 +46,7 @@ export async function startAppServices(options: {
     const codeProxy = await kept(startCodeProxy(options));
     const core = await kept(startCore(options));
     return {
-      frontendEnv: { CODE_PROXY_URL: codeProxy.url, CORE_URL: core.url },
+      frontendEnv: { CODE_PROXY_URL: codeProxy.url },
       // With it the backend's sign-in is on, a token is good there that is good at the worker's Core, and
       // it follows that Core, whose Users its own seed has copies of.
       backendEnv: {

@@ -7,9 +7,9 @@
  * notification pushed before it was read, by the `read_at` its push carried, as the shell's service
  * worker closes by a push's list. Nothing closes for being shown, and a tap closes nothing.
  *
- * Only a person with a handle reads: the server refuses a page before it. A browser that has not
- * granted Pilot the notifications permission shows none of its notifications and reads nothing.
- * A closing asked for while one is under way runs once more after it, however often it was asked.
+ * A browser that has not granted Pilot the notifications permission shows none of its notifications
+ * and reads nothing. A closing asked for while one is under way runs once more after it, however often
+ * it was asked.
  *
  * Its ui state, `shell.closing`, is loading as a closing starts and ready once none is under way,
  * each under the page's load, `performance.timeOrigin`: Chromium drops a push it is displaying as a
@@ -18,7 +18,6 @@
 
 import { useEffect } from 'react';
 import { useSseContext } from '@/contexts/sse-context';
-import { isPerson, type Self } from '@/hooks/use-self';
 import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/generated/client';
 import { emitTestEvent } from '@/lib/test/event-emitter';
@@ -85,13 +84,12 @@ function closer(): () => void {
   };
 }
 
-/** This page's closing of its device's notifications, for `self` once it has a handle. */
-export function useNotificationClosing(self: Self | undefined): void {
-  const person = self !== undefined && isPerson(self);
+/** This page's closing of its device's notifications. */
+export function useNotificationClosing(): void {
   const { addEventListener } = useSseContext();
 
   useEffect(() => {
-    if (!NOTIFIES || !person) return;
+    if (!NOTIFIES) return;
     const close = closer();
     close();
     const foreground = () => {
@@ -103,5 +101,5 @@ export function useNotificationClosing(self: Self | undefined): void {
       document.removeEventListener('visibilitychange', foreground);
       unsubscribes.forEach((unsubscribe) => unsubscribe());
     };
-  }, [person, addEventListener]);
+  }, [addEventListener]);
 }

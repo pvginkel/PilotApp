@@ -11,13 +11,12 @@
 
 import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
-import type { components as CoreComponents } from '@/lib/api/generated/core-types';
+import type { Person } from 'pilot-core-frame';
 import type { components } from '@/lib/api/generated/types';
 import { createSession, type AuthFactory } from './helpers/auth-factory';
 import { makeUnique } from './helpers';
 import { PageFetches } from './network';
 
-type Self = CoreComponents['schemas']['SelfResponseSchema.f477a1d'];
 type JoinCalls = components['schemas']['JoinCallsSwitchSchema.d1d9f70'];
 type CopiedPeople = components['schemas']['CopiedPeopleSchema.6d6b324'];
 
@@ -26,11 +25,11 @@ type CopiedPeople = components['schemas']['CopiedPeopleSchema.6d6b324'];
  * it. They then make their first call to the backend, as their page does, by which it has them: from here on a
  * spec can name them on the record.
  */
-export async function chooseHandle(request: APIRequestContext, backendUrl: string, frontendUrl: string, handle: string): Promise<Self> {
+export async function chooseHandle(request: APIRequestContext, backendUrl: string, frontendUrl: string, handle: string): Promise<Person> {
   const response = await request.post(`${frontendUrl}/api/core/ui/people/self/handle`, { data: { handle } });
   expect(response.status(), await response.text()).toBe(201);
   await joinsCalls(request, backendUrl);
-  return (await response.json()) as Self;
+  return (await response.json()) as Person;
 }
 
 /** Where the switch *Join projects started on my behalf* of the person signed in on `request` stands. */
@@ -116,7 +115,7 @@ export class People {
   }
 
   /** A fresh person who has chosen their handle, as the record holds them. */
-  async signIn({ name = 'Test Person', handle = makeUnique('p', 8), subject }: SignIn = {}): Promise<Self> {
+  async signIn({ name = 'Test Person', handle = makeUnique('p', 8), subject }: SignIn = {}): Promise<Person> {
     await this.firstSignIn({ name, subject });
     return chooseHandle(this.page.request, this.backendUrl, this.frontendUrl, handle);
   }
@@ -133,10 +132,10 @@ export class People {
   }
 
   /** The signed-in person as Core reads them. */
-  async self(): Promise<Self> {
+  async self(): Promise<Person> {
     const response = await this.page.request.get(`${this.frontendUrl}/api/core/ui/people/self`);
     expect(response.status(), await response.text()).toBe(200);
-    return (await response.json()) as Self;
+    return (await response.json()) as Person;
   }
 
   /** Where the signed-in person's switch *Join projects started on my behalf* stands, as the backend reads it. */

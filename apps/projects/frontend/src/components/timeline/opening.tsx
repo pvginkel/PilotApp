@@ -11,7 +11,7 @@ import { LinkedText } from '@/components/shared/linked-text';
 import { Attachments } from '@/components/timeline/attachments';
 import { UserAvatar } from '@/components/timeline/user-avatar';
 import type { TimelineItem } from '@/hooks/use-timeline';
-import { usePerson } from '@/hooks/use-self';
+import { usePerson } from '@/hooks/use-person';
 import { cn } from '@/lib/utils';
 
 interface OpeningProps {

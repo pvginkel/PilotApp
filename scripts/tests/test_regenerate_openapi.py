@@ -25,9 +25,6 @@ DOCUMENTS = {
 """The folder of each app's documents, as its backend answers them, by the file of
 its cache that each is written to."""
 
-COPY = "apps/projects/frontend/openapi-core/ui.json"
-"""Where today's app has its copy of Core's `ui.json`."""
-
 PART = "apps/core/frontend/src/exceptions/projects-api.json"
 """Where Core's page has its part of today's app's `openapi.json`."""
 
@@ -123,14 +120,6 @@ def _written(app: str) -> dict[str, str]:
     }
 
 
-def _copies(tree: Path) -> dict[str, str]:
-    """What the frontends have of other apps' documents, by the path of each."""
-    return {
-        str(copy.relative_to(tree)): copy.read_text()
-        for copy in tree.glob("apps/*/frontend/openapi-*/*")
-    }
-
-
 def test_each_app_answers_its_documents_at_the_addresses_the_script_asks() -> None:
     folders = {
         config.parents[3].name: set(
@@ -147,14 +136,13 @@ def test_each_app_answers_its_documents_at_the_addresses_the_script_asks() -> No
     }
 
 
-def test_the_app_named_has_its_cache_written_with_its_copies_and_no_other(
+def test_the_app_named_has_its_cache_written_and_no_other(
     tree: Path, uv: Command, pnpm: Command
 ) -> None:
     ended = _regenerate(tree, "--app", "core")
 
     assert ended.returncode == 0, ended.stderr
     assert _caches(tree) == {"core": _written("core")}
-    assert _copies(tree) == {COPY: _written("core")["ui.json"]}
     assert pnpm.calls() == []
 
 
@@ -165,7 +153,6 @@ def test_with_the_frontend_todays_app_has_its_client_made_from_the_cache(
 
     assert ended.returncode == 0, ended.stderr
     assert _caches(tree) == {"projects": _written("projects")}
-    assert _copies(tree) == {}
     assert pnpm.calls() == ["generate:api:build"]
     frontend = tree / "apps" / "projects" / "frontend"
     assert (frontend / "generated").read_text().strip() == str(frontend)
@@ -213,7 +200,6 @@ def test_a_document_that_does_not_come_leaves_the_others_as_they_were(
     assert ended.returncode != 0
     assert "/api/core/ui/docs/openapi.json" in ended.stderr
     assert _caches(tree) == {}
-    assert _copies(tree) == {}
 
 
 def test_a_backend_that_does_not_start_leaves_the_cache_as_it_was(

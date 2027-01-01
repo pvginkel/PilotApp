@@ -1,8 +1,8 @@
-/** Which requests tell that the connection has gone slow (late-request.ts; F149). */
+/** Which requests tell that the connection has gone slow (call-speed.ts; F149). */
 
 import { expect, test } from 'vitest';
 import type { paths } from '@/lib/api/generated/types';
-import { tellsSpeed } from '@/lib/late-request';
+import { tellsSpeed } from '@/lib/call-speed';
 
 // Typed by the API's own, since the module compares an address and asks none: one that moved would be seen nowhere.
 const TELLING = ['/api/projects/ui/projects', '/api/projects/ui/people/self/app-pages'] satisfies (keyof paths)[];

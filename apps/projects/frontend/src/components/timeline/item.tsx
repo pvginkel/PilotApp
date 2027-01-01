@@ -84,7 +84,7 @@ import {
   type PilotsWork,
   type TimelineItem,
 } from '@/hooks/use-timeline';
-import { usePerson } from '@/hooks/use-self';
+import { usePerson } from '@/hooks/use-person';
 import { cn } from '@/lib/utils';
 import { jobForm } from '@/lib/utils/status-labels';
 

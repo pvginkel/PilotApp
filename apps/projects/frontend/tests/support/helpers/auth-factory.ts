@@ -64,14 +64,6 @@ export class AuthFactory {
     await this.page.context().clearCookies();
   }
 
-  /**
-   * Force /api/core/ui/auth/self to return a specific error status on the next request.
-   * The error is single-shot — subsequent requests resume normal behavior.
-   */
-  async forceError(status: number): Promise<void> {
-    await this.ask('Failed to configure auth error', 'POST', `auth/force-error?status=${status}`);
-  }
-
   /** Has Keycloak away, which answers every call of Core's with an error, until `keycloakBack()` or the test's end. */
   async keycloakAway(): Promise<void> {
     this.away = true;

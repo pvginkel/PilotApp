@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
-import { getSelf } from '@/lib/api/self';
+import { api } from '@/lib/api/generated/client';
 import { isTestMode } from '@/lib/config/test-mode';
 import { retryDelay } from '@/lib/sse-retry';
 import { emitTestEvent } from '@/lib/test/event-emitter';
@@ -38,20 +38,20 @@ interface SseTestEventMetadata {
 type SessionProbeOutcome = 'valid' | 'signed-out' | 'failed';
 
 /**
- * Check the session after the backend refused the stream. GET /api/core/ui/auth/self
- * is asked again once the sign-in is renewed, as every call is, so `valid`
- * means a new stream will be accepted. On `signed-out` (401) the page's
- * sign-in (`fetch-extensions.ts`) is already sending the user to login.
+ * Check the session after the backend refused the stream, by a call to that backend,
+ * which is sent again once the shell has renewed the sign-in, as every call is
+ * (`fetch-extensions.ts`), so `valid` means a new stream will be accepted. On
+ * `signed-out` (401) the shell is already sending the user to login.
  */
 async function probeSession(): Promise<SessionProbeOutcome> {
   try {
-    const { response } = await getSelf();
+    const { response } = await api.GET('/api/projects/ui/ui-setup');
     if (response.ok) {
       return 'valid';
     }
     return response.status === 401 ? 'signed-out' : 'failed';
   } catch (error) {
-    console.error('SSE recovery: /api/core/ui/auth/self failed:', error);
+    console.error('SSE recovery: the session check failed:', error);
     return 'failed';
   }
 }
@@ -183,7 +183,7 @@ function useConnectionState() {
 
   /**
    * Recover from a refused stream: check the session, then `reopen` when it is
-   * valid, leave the redirect to login to the page's sign-in when it is gone, and
+   * valid, leave the redirect to login to the shell when it is gone, and
    * otherwise `reopen` after the backoff, which a refusal brings back here.
    */
   const recoverFromRejection = useCallback((status: number, reopen: () => void) => {

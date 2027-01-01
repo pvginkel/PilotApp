@@ -38,8 +38,7 @@ export class ApiError extends Error {
 /**
  * Convert an unknown error payload into a proper Error instance.
  * When a numeric `status` is provided (typically from `response.status`),
- * it is attached to the resulting error for downstream consumers like
- * `isUnauthorizedError()`.
+ * it is attached to the resulting error for downstream consumers.
  */
 export function toApiError(error: unknown, status?: number): Error {
   if (error instanceof Error) {
@@ -55,30 +54,4 @@ export function toApiError(error: unknown, status?: number): Error {
     apiError.status = status;
   }
   return apiError;
-}
-
-/**
- * Type-safe predicate for detecting 401 Unauthorized errors.
- * Used by useAuth to distinguish "not logged in" from real failures.
- */
-export function isUnauthorizedError(error: unknown): boolean {
-  if (error instanceof ApiError && error.status === 401) {
-    return true;
-  }
-  // Also check for raw error objects that might have status
-  if (typeof error === 'object' && error !== null && 'status' in error) {
-    return (error as { status: unknown }).status === 401;
-  }
-  return false;
-}
-
-/**
- * Type-safe predicate for detecting 403 Forbidden errors.
- * Used by useAuth to distinguish "authenticated but no app roles" from other failures.
- */
-export function isForbiddenError(error: unknown): boolean {
-  if (error instanceof ApiError && error.status === 403) return true;
-  if (typeof error === 'object' && error !== null && 'status' in error)
-    return (error as { status: unknown }).status === 403;
-  return false;
 }

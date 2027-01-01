@@ -4,7 +4,7 @@
  * F175.3); hidden it sends its away, and a page the server ended beats afresh. When it beats, and what
  * it shows, is src/hooks/use-app-page.browser.test.tsx's, and which project an address names
  * src/hooks/use-project-address.test.ts's. The page's clock is the spec's; its input waits for the
- * page to hear it (`shell.listening()`).
+ * page to hear it (`shell.open()`, `shell.listening()`).
  */
 
 import type { Page, Request, Response } from '@playwright/test';
@@ -93,7 +93,6 @@ test.describe("A page's beat", () => {
     await people.signIn();
     await shell.open();
     const first = firstBeat(page);
-    await shell.listening();
     await input(page);
     const id = await idOf(await first);
 
@@ -111,7 +110,6 @@ test.describe("A page's beat", () => {
     await page.clock.install();
     await shell.open();
     const first = firstBeat(page);
-    await shell.listening();
     await input(page);
     const id = await idOf(await first);
     const ended = await page.request.post(`${backendUrl}${PAGES}/${id}/away`);
