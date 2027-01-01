@@ -44,7 +44,6 @@ import { FindField } from '@/components/shared/find-field';
 import { useChatRowDot } from '@/hooks/use-chat-acts';
 import { useChatList, type ChatList as Chats, type ListedChat } from '@/hooks/use-chat-list';
 import { useFleet } from '@/hooks/use-fleet';
-import { useListPlace } from '@/hooks/use-list-place';
 import type { Fleet } from '@/lib/fleet';
 import { escapeClears } from '@/lib/keys';
 import { chatHref } from '@/lib/screens';
@@ -104,7 +103,6 @@ export function ChatListFrame({
   pane,
   children,
 }: ChatListFrameProps) {
-  useListPlace(pane, phone);
   const buttons = (
     <>
       <button

@@ -119,6 +119,7 @@ test.describe("Chat's list on a phone", () => {
   test("keeps its scroll while a view lies over it, at its end too, which the page without the navigation moves: a chat's, the picker's, a new chat's and the popup's screen", { tag: '@flow' }, async ({
     people,
     chats,
+    around,
     chatScreen,
     standaloneChats,
     page,
@@ -134,6 +135,7 @@ test.describe("Chat's list on a phone", () => {
     const row = list.row(ids[0]!);
     const pane = list.root.locator('.cl-scroll');
     await expect(row).toBeAttached();
+    await expect(around.tabs).toBeVisible();
     const scrolled = await toTheEnd(pane);
     await expect(row).toBeInViewport();
     expect(scrolled).toBeGreaterThan(0);
@@ -174,6 +176,8 @@ test("The home's list keeps its scroll under Chat, at its end too", { tag: '@flo
   for (const name of names) await projects.make({ name, members: [me.handle!] });
   await shell.open('/');
   for (const name of names) await expect(projectList.tab(name)).toBeAttached();
+  await expect(around.homeHead).toBeVisible();
+  await expect(around.tabs).toBeVisible();
   const scrolled = await toTheEnd(shell.homeList);
   expect(scrolled).toBeGreaterThan(0);
 

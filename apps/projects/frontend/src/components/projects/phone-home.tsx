@@ -14,7 +14,6 @@ import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { LAYERS, ScrollBar, useEscape } from 'pilot-ui';
 import { ProjectList, ViewProjects } from '@/components/projects/project-column';
-import { useListPlace } from '@/hooks/use-list-place';
 import { LIST_VIEWS, type ListView } from '@/hooks/use-projects';
 import { useShellParts } from '@/hooks/use-shell-parts';
 import { hashOf, screenOf } from '@/lib/screens';
@@ -77,7 +76,6 @@ export function HomeView({ view, children }: { view: ListView; children: ReactNo
 /** The home's list, or a view's, scrolling under its drawn bar. */
 function HomeList({ label, children }: { label: string; children: ReactNode }) {
   const list = useRef<HTMLElement>(null);
-  useListPlace(list);
   return (
     <div className="scroll-frame">
       <nav ref={list} className="home-list scroll-view" aria-label={label} data-testid="home.list">
