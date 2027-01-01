@@ -115,17 +115,25 @@ Any other slice goes on to step 3, and its criteria are settled on `pilot-dev`.
 
 ### The dev stack
 
-The dev stack is today's app with Core's backend beside it, all in the `modern-app` tool container:
+The dev stack is Core's page, [the shell](../apps/core/docs/shell.md), with today's app in its frame, and
+the backends of both, all in the `modern-app` tool container. **Everything is at one address,
+`http://localhost:3520`**, and a page is opened there and nowhere else:
 
+- the Vite dev server of Core's page on 3520. It passes `/api/core/` on to Core's backend, and today's page,
+  its API and the editors, `/ui/projects/`, `/api/projects/` and `/code/`, to today's dev server. The page
+  server of a stage is not in the stack;
 - Core's backend on 3521, on the database `pilot_core` of the environment's PostgreSQL sidecar. It has the
-  Users. Core's page, [the shell](../apps/core/docs/shell.md), and its page server are not in the stack, and [a
-  command of its own](../apps/core/docs/shell-tests.md#looking-at-the-shell) starts the shell;
+  Users;
 - today's backend (Flask, debug mode) on 3501, which serves the SSE stream too, on the database
-  `pilot` there. It has Core's address and follows it, so its Users are copies of Core's;
-- the Vite dev server on 3500, the page's address, which passes `/api/core/` on to Core's backend
-  and the rest of `/api/` to today's;
+  `pilot` there. It has Core's address and follows it, so its Users are copies of Core's. It has the one
+  address as Pilot's, so a link on any other is none of Pilot's there;
+- the Vite dev server of today's page on 3500, which passes `/api/` on to today's backend and `/code/` to
+  the editors' proxy. Its page is for the frame alone: one opened there by itself goes on to
+  `/projects/…` at that port, which is a `404`;
 - the editors' proxy on 3504 and the fake editor on 3505
   ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#the-fake-editor)).
+
+A change of the code of either app shows in the open page at once.
 
 **Nobody signs in there.** Sign-in is off in both backends, so that a browser, and a `curl` too, is
 the local admin, "Local Admin", with no cookie. The way to the sign-in answers `400`. A check of the
@@ -146,18 +154,18 @@ A check that needs a record made from nothing has both databases empty in the sa
 `upgrade-db --recreate --yes-i-am-sure` in place of `load-test-data --yes-i-am-sure`.
 
 `scripts/dev.py` builds the editors' proxy and the fake editor, whose failed build starts nothing,
-and starts all five. It runs until stopped, so start it in the background under a timeout:
+and starts all six. It runs until stopped, so start it in the background under a timeout:
 
 ```bash
 timeout 900 scripts/dev.py > /tmp/pilot-dev.log 2>&1 &
 ```
 
-Wait for the five ports with a socket connect, not with `curl` on the SSE stream: it never ends, and
+Wait for the six ports with a socket connect, not with `curl` on the SSE stream: it never ends, and
 a `curl` against it burns its whole timeout.
 
 ```bash
 for i in $(seq 1 60); do
-  python3 -c "import socket; [socket.create_connection(('localhost', p), 1).close() for p in (3500, 3501, 3504, 3505, 3521)]" 2>/dev/null && break
+  python3 -c "import socket; [socket.create_connection(('localhost', p), 1).close() for p in (3500, 3501, 3504, 3505, 3520, 3521)]" 2>/dev/null && break
   sleep 1
 done
 ```
@@ -167,10 +175,11 @@ Then the stack's own checks, each expected to answer `200`:
 ```bash
 curl -s -m 10 -w '%{http_code}\n' http://localhost:3501/health/readyz      # "status": "ok" and no "problems": checks.database "ok"; checks.core "disabled", the sign-in being off
 curl -s -m 10 -w '%{http_code}\n' http://localhost:3521/health/readyz      # Core's: the same, with checks.keycloak "disabled"
-curl -s -m 10 -o /dev/null -w '%{http_code}\n' http://localhost:3500/
-curl -s -m 10 -w '%{http_code}\n' http://localhost:3500/api/core/ui/auth/self          # Core's, through the Vite proxy: "name": "Local Admin"
-curl -s -m 10 -w '%{http_code}\n' http://localhost:3500/api/core/ui/people/self        # Core's too: "name": "Local Admin", and "handle": null until they choose one
-curl -s -m 10 -w '%{http_code}\n' http://localhost:3500/api/projects/testing/people    # today's, through the same: whom it has of Core's Users, "agent" and the seed's "ada" and "ben"
+curl -s -m 10 -o /dev/null -w '%{http_code}\n' http://localhost:3520/                  # the shell
+curl -s -m 10 -o /dev/null -w '%{http_code}\n' http://localhost:3520/ui/projects/      # today's page, which the shell has in its frame
+curl -s -m 10 -w '%{http_code}\n' http://localhost:3520/api/core/ui/auth/self          # Core's, through its page's dev server: "name": "Local Admin"
+curl -s -m 10 -w '%{http_code}\n' http://localhost:3520/api/core/ui/people/self        # Core's too: "name": "Local Admin", and "handle": null until they choose one
+curl -s -m 10 -w '%{http_code}\n' http://localhost:3520/api/projects/testing/people    # today's, through both dev servers: whom it has of Core's Users, "agent" and the seed's "ada" and "ben"
 ```
 
 `core_event` among the `problems` of the first says that the two databases don't fit: stop the
@@ -180,15 +189,16 @@ The local admin is no User until they choose a handle. The page asks for it, and
 API that needs a person chooses it first:
 
 ```bash
-curl -s -m 10 -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{"handle": "local"}' http://localhost:3500/api/core/ui/people/self/handle   # 201
+curl -s -m 10 -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{"handle": "local"}' http://localhost:3520/api/core/ui/people/self/handle   # 201
 ```
 
 A check that opens an editor in the stack first sets up what [an editor needs
 there](../apps/projects/docs/live-checks.md#an-editor-in-the-dev-stack).
 
-The frontend is also published at the `frontend` URL `kc env describe` lists
+The stack's address is also published at the `frontend` URL `kc env describe` lists
 (`https://frontend.<environment id>.home`); a check that needs the page as a browser on another
-machine sees it uses that URL.
+machine sees it uses that URL. The port listed with it is 3520: an environment publishes the ports
+that `.kubecoder/config.yaml` had as it last started, and where it lists another, the URL has no page.
 
 Then the slice's own checks: every acceptance criterion in `verification.json` that needs the stack,
 exercised against it through the API, or through the UI with Playwright. The data a check writes is
@@ -200,7 +210,7 @@ Stop it from another shell, and confirm it is down:
 
 ```bash
 scripts/dev.py stop          # prints "dev stack stopped"
-python3 -c "import socket; print([p for p in (3500, 3501, 3504, 3505, 3521) if socket.socket().connect_ex(('localhost', p)) == 0])"   # []
+python3 -c "import socket; print([p for p in (3500, 3501, 3504, 3505, 3520, 3521) if socket.socket().connect_ex(('localhost', p)) == 0])"   # []
 cexec modern-app ps -eo pid,ppid,etime,args --no-headers   # read it: no honcho, watchmedo, uv run dev, vite, pilot-codeproxy or fake-editor left
 ```
 

@@ -1,25 +1,32 @@
 # One-command dev startup: `scripts/dev.py` (honcho launcher — clean child cleanup +
 # per-service logs under logs/). Lower-level: `uv run honcho -f Procfile.dev start`.
-# `backend` and `frontend` are today's app's, and `core-backend` is Core's, which
-# signs people in, beside it. Each backend restarts on a change of its own code
-# (scripts/dev-watch.sh in its folder, under watchmedo). The frontend dev server
-# proxies API calls, the SSE stream included, to the backend on :3501 (override
-# with BACKEND_URL), and those under /api/core/ to Core's on :3521 (CORE_URL).
-# `backend` has that Core's address too: its Users are copies of Core's, kept by
-# Core's events. Nobody signs in at either, and a browser is the local admin in both.
-# It proxies /code/, the environments' VS Codes, to the editors' proxy on :3504.
-# That proxy and the fake editor on :3505 are Go, built into
+# Everything is at one address, http://localhost:3520, that of `core-frontend`: Core's
+# page, the shell, with today's app in its frame. Its dev server proxies the API calls
+# under /api/core/ to `core-backend` on :3521, and today's page, its API and the
+# environments' VS Codes (/ui/projects/, /api/projects/, /code/) to `frontend` on :3500
+# (APPS_URL), their web sockets included, by which a change of either app's code shows in
+# the open page at once. `frontend` proxies the API calls, the SSE stream included, to
+# `backend` on :3501 (override with BACKEND_URL), and /code/ to the editors' proxy on
+# :3504. Its page is for the frame alone: one opened at :3500 goes on to an address that
+# only the shell has.
+# The editors' proxy and the fake editor on :3505 are Go, built into
 # apps/projects/codeproxy/bin/ by apps/projects/codeproxy/scripts/build.sh, which
 # scripts/dev.py runs first.
+# `backend` is today's app's, and `core-backend` is Core's, which signs people in. Each
+# restarts on a change of its own code (scripts/dev-watch.sh in its folder, under
+# watchmedo). `backend` has the one address as Pilot's (BASEURL), by which it writes and
+# knows its links, and the address of Core's: its Users are copies of Core's, kept by
+# Core's events. Nobody signs in at either, and a browser is the local admin in both.
 # scripts/dev.py runs honcho itself inside the modern-app tool container (the
 # dev container has neither uv nor pnpm, and every service needs that
 # container anyway), so these lines run there natively — no cexec.
 # honcho runs from the root project's venv and children inherit VIRTUAL_ENV;
 # `uv run` in a backend's folder uses the .venv there regardless, but warns
 # about the mismatch. Clear it.
-backend:  cd apps/projects/backend && env -u VIRTUAL_ENV CORE_URL=http://localhost:3521 SIGN_IN_ENABLED=false PORT=3501 scripts/dev-watch.sh
+backend:  cd apps/projects/backend && env -u VIRTUAL_ENV BASEURL=http://localhost:3520 CORE_URL=http://localhost:3521 SIGN_IN_ENABLED=false PORT=3501 scripts/dev-watch.sh
 core-backend: cd apps/core/backend && env -u VIRTUAL_ENV PORT=3521 scripts/dev-watch.sh
 frontend: cd apps/projects/frontend && pnpm dev
+core-frontend: cd apps/core/frontend && APPS_URL=http://localhost:3500 pnpm dev
 # The editors' proxy on the backend's own fake controller, which the backend serves in
 # testing mode alone; until then every editor "does not answer". To open one, set
 # FLASK_ENV=testing and CONTROLLER_TOKEN=dev-fake-controller in
@@ -27,7 +34,7 @@ frontend: cd apps/projects/frontend && pnpm dev
 #   FAKE=http://localhost:3501/api/projects/testing/controller/fake
 #   curl --json '{"env_id": "example-1", "repo": "example/Example", "status": "running"}' $FAKE/add-environment
 #   curl --json '{"env_id": "example-1", "address": "127.0.0.1:3505", "token": "dev-fake-editor"}' $FAKE/set-editor
-# It opens at http://localhost:3500/code/example-1. The sign-in is unchecked, as both
+# It opens at http://localhost:3520/code/example-1. The sign-in is unchecked, as both
 # backends' is here, and the tokens and the key's secret are invented.
 codeproxy: PORT=3504 OIDC_ENABLED=false CONTROLLER_URL=http://localhost:3501/api/projects/testing/controller CONTROLLER_TOKEN=dev-fake-controller EXTENSIONS_KEY_SECRET=dev-extensions-key apps/projects/codeproxy/bin/pilot-codeproxy
 fake-editor: PORT=3505 FAKE_EDITOR_TOKEN=dev-fake-editor apps/projects/codeproxy/bin/fake-editor

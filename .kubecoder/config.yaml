@@ -102,8 +102,10 @@ services:
         memory: 1Gi
 
 ports:
+  # The dev stack's one address (Procfile.dev): Core's page, with today's app in
+  # its frame.
   - name: frontend
-    port: 3500
+    port: 3520
     type: http
     sslOffload: true
   - name: backend
