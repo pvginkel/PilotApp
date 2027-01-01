@@ -134,14 +134,6 @@ class EnvironmentCopies:
         db.commit()
         return self._agents.environment(env_id, afresh=True)
 
-    def follow(self, db: Session, env_id: str) -> None:
-        """Bring the copy to how Agents has the environment now, and make it where
-        there is none: behind a call that may have changed it. Nothing where Agents has
-        none of it. The caller has no transaction open yet."""
-        answer = self._agents.known_environment(env_id)
-        if answer is not None:
-            self.take(db, answer)
-
     def heard(self, db: Session, answer: EnvironmentAnswer) -> None:
         """Bring the copy up to date by an answer, where there is one."""
         self._bring(db, answer.environment, answer.as_of)
