@@ -68,12 +68,16 @@ class Repository:
         self.apps = sorted(
             {file.split("/")[1] for file in self.files if re.match("apps/.+/", file)}
         )
-        self.manifests = [
+        self.projects = [
             file
             for file in self.files
-            if re.match("(?:apps|libs)/", file)
-            and posixpath.basename(file) in (PYTHON, TYPESCRIPT)
+            if posixpath.basename(file) in (PYTHON, TYPESCRIPT)
         ]
+        """The manifest of every project, those of the repository's own among them."""
+        self.manifests = [
+            file for file in self.projects if re.match("(?:apps|libs)/", file)
+        ]
+        """Those of the apps' projects and of the libraries."""
         self.libraries: list[str] = []
         # An outer folder comes before those in it.
         for folder in sorted({posixpath.dirname(each) for each in self.manifests}):
@@ -101,6 +105,18 @@ class Repository:
             for name, path in read(self.root / manifest, development)
         ]
 
+    def taken_by_path(self, manifest: str) -> set[str]:
+        """Each folder that a project takes by a path, one that its lock file alone
+        has among them."""
+        taken = {each.folder for each in self.dependencies(manifest)}
+        if posixpath.basename(manifest) == PYTHON:
+            folder = posixpath.dirname(manifest)
+            taken |= {
+                posixpath.normpath(posixpath.join(folder, path))
+                for path in _locked(self.root / manifest).values()
+            }
+        return taken
+
     def libraries_used(self, app: str) -> set[str]:
         """The libraries, by their folders, that the projects of an app use, a
         library's own libraries among them. The app's own libraries are projects of
@@ -114,17 +130,8 @@ class Repository:
         use, a library's own libraries among them."""
         used: set[str] = set()
         folders = [
-            each.folder
-            for manifest in manifests
-            for each in self.dependencies(manifest)
+            folder for manifest in manifests for folder in self.taken_by_path(manifest)
         ]
-        for manifest in manifests:
-            if posixpath.basename(manifest) == PYTHON:
-                folder = posixpath.dirname(manifest)
-                folders += [
-                    posixpath.normpath(posixpath.join(folder, path))
-                    for path in _locked(self.root / manifest).values()
-                ]
         while folders:
             library = self.library_of(folders.pop())
             if library is None or library in used:

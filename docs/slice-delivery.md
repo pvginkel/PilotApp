@@ -487,16 +487,22 @@ and images are on record too. The session does the rest at step 3 of
 own commands, each run from the root of the repo it is about:
 
 1. **Rebase, never force**, each repo the dispatch says the driver left `origin` out of, and any
-   whose `origin` has moved since: `git fetch -q && git rebase origin/main`. In PilotApp, where both
-   sides added migrations, the slice's alembic revisions are renumbered after origin's head
+   whose `origin` has moved since: `git fetch -q && git rebase origin/main`. Write down the head
+   from before it first, `git rev-parse HEAD`: step 2 goes by it. In PilotApp, where both sides
+   added migrations, the slice's alembic revisions are renumbered after origin's head
    (`apps/projects/backend/alembic/versions/`: the file's number, its `revision`, its `Revises:` and
    `down_revision`, the first of them revising origin's head), so that a revision clash is no push
    blocker. PilotDeploy's `origin/main` moves with every green PilotApp build, which commits its
    pins there, and ArgoCDDeploy's and Architecture's with the whole estate's pushes: a rejected push
    means a commit landed first, so fetch and rebase again.
-2. **Run the gate on the rebased tree**, which nothing has run against: PilotApp's as
+2. **Test again what the rebase touched, and no more** (D503). The dispatch has a command ready for
+   each repo, the plugin's `tools/rebase_gate.py`. Give it the head from before the rebase, and run
+   all that it prints under `Gate` on the rebased tree, PilotApp's as
    [`suites.md`](suites.md#a-full-run-by-hand) has it, another repo's from its own root. A red tree
-   is not pushed; the red is a finding.
+   is not pushed; the red is a finding. The hand-back names each app that the command gives as not
+   tested on the pushed head. The plugin's `docs/run-delivery.md`, *Where the acceptance session
+   delivers*, says what the command goes by, and [`suites.md`](suites.md#what-a-merge-has-tested-again)
+   how it knows PilotApp's libraries.
 3. **Scan and read what the driver has not.** A rebase that resolved a conflict or renumbered a
    revision, and any commit of the session's own, came after the driver's scan and after the slice
    review. Run the scan again in each repo to be pushed, from its root, over `origin/main..main`, by

@@ -59,12 +59,12 @@ def _components() -> dict[str, dict[str, Any]]:
 def test_every_group_of_components_but_the_docs_is_a_part(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    judgment = load("build-parts", monkeypatch)
+    read = load("component_groups", monkeypatch)
 
-    groups = {judgment.group_of(component) for component in _components()}
+    groups = {read.group_of(component) for component in _components()}
 
     # A change of one that is none runs the root's part, and has it go red here.
-    assert groups - {judgment.DOCS} == {*PARTS, judgment.ROOT}
+    assert groups - {read.DOCS} == {*PARTS, read.ROOT}
 
 
 def test_every_app_has_a_part_and_every_library_a_component(
@@ -195,9 +195,9 @@ def test_a_components_tests_run_in_its_groups_part_and_in_the_roots_for_one_of_n
 def test_the_tests_of_a_part_are_those_of_its_own_group(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    judgment = load("build-parts", monkeypatch)
+    read = load("component_groups", monkeypatch)
     groups = {
-        made.get("cwd", "."): judgment.group_of(name)
+        made.get("cwd", "."): read.group_of(name)
         for name, made in _components().items()
     }
 

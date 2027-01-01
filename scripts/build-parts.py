@@ -66,26 +66,16 @@ On stdout is one JSON object:
 """
 
 import json
-import posixpath
 import re
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
-import yaml
-from app_libraries import LIBS, Repository, is_in
+from app_libraries import LIBS, Repository
+from component_groups import DOCS, ROOT, Groups
 
 PUSH = "com.cloudbees.jenkins.GitHubPushCause"
-
-ROOT = "root"
-"""The root's part, beside those of the groups, and the group of every component with
-no other in its name."""
-
-DOCS = "docs"
-"""The group that has no part, since a change of it leaves nothing to build."""
-
-COMPONENTS = Path(".kubecoder/project.yaml")
 
 FOLDERS = re.compile(r"\.kubecoder/|\.vscode/")
 FILES = (".aiworkflowrc", "PilotApp.code-workspace")
@@ -96,35 +86,17 @@ test's data."""
 Build = dict[str, Any]
 
 
-def group_of(component: str) -> str:
-    """The group of a component, by its name."""
-    group, colon, _ = component.partition(":")
-    return group if colon else ROOT
-
-
 class Checkout:
     """The build's checkout, each file of it in a part."""
 
     def __init__(self, parts: list[str]) -> None:
         self.parts = parts
         self.repository = Repository(Path.cwd())
-        components = yaml.safe_load(COMPONENTS.read_text())["projects"]
-        self.groups = {
-            posixpath.normpath(made["cwd"]): group_of(name)
-            for name, made in components.items()
-            # One that runs from the root has no folder of its own.
-            if posixpath.normpath(made.get("cwd", ".")) != "."
-        }
-        """The components' folders, each with its group."""
+        self.groups = Groups(Path.cwd())
 
     def part_of(self, path: str) -> str | None:
         """The part that a file is in, one that is gone too, and None for docs."""
-        inside = [folder for folder in self.groups if is_in(path, folder)]
-        if inside:
-            group = self.groups[max(inside, key=len)]
-        else:
-            app = re.match("apps/([^/]+)/", path)
-            group = app[1] if app else ROOT
+        group = self.groups.of(path)
         if group == DOCS:
             return None
         return group if group in self.parts else ROOT

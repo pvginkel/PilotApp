@@ -90,6 +90,11 @@ gate's before the push are `delivery_gate_r<N>.log` in the slice folder, one a r
 turn. A red that the driver let stand settles no criterion. A test this session wants to see for itself
 runs alone, on one process.
 
+**A group that a merge left as it was has the results of an earlier commit**, and the dispatch names
+it as [not tested on the merged tree](suites.md#what-a-merge-has-tested-again). A criterion that one
+of its tests settles is ruled on that run and on the push's build, which runs the group on the pushed
+tree where the slice changed it.
+
 ## 2. The local live check
 
 It runs where the slice calls for it, on the dev stack started here:

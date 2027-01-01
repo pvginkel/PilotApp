@@ -4,6 +4,15 @@
 spec_repo = "../PilotAppSpecs"
 design_philosophy = "docs/change-discipline.md"
 
+# Which libraries each component group uses, as the build reads it from the
+# projects' own files. After a merge the run tests again those of the slice's groups
+# that the merge touched, by a file of their own or by a library in this answer, and
+# names the rest as not tested on the merged tree. Every slice's start is refused
+# while the command gives no answer: scripts/tests/test_group_libraries.py holds it
+# to what the plugin takes for one.
+[apps]
+libraries = "python3 -B scripts/group-libraries.py"
+
 [test_phase]
 # Acceptance, once the slice is delivered: the checks on the dev stack that a
 # slice calls for, those against pilot-dev, signed in as the test account, and a
@@ -27,8 +36,9 @@ selection = true
 # The gates after the full test run select by the same statements, from what
 # changed since each suite's last full green: the wrap-up's, the one before the
 # push and the fixes pass's. A full run follows them here only where a run takes
-# in an origin that moved, and never in the fixes pass, so what they miss shows
-# first in the push's build, and a red build deploys nothing.
+# in an origin that moved, of the groups that it touched ([apps]), and never in
+# the fixes pass, so what they miss shows first in the push's build, and a red
+# build deploys nothing.
 selection = true
 
 [doc_phase]
@@ -102,8 +112,9 @@ follow = "true"
 # ignores the lease and the dev-holder note the driver writes beside it.
 [devlock]
 lease = "slices/.devlock.lock"
-# The driver takes a moved origin into the code repos, and runs the suites on the
-# result, before it takes the lease, while it waits for it and before each push.
+# The driver takes a moved origin into the code repos, and tests again those of the
+# slice's groups that it touched ([apps]), before it takes the lease, while it waits
+# for it and before each push.
 take_origin = true
 
 # The check goes over each app's migrations by themselves. It is red where one

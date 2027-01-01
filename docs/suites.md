@@ -242,9 +242,10 @@ no lock, and Playwright's once it has made its build and taken the lock.
 
 **The gates after the full test run select too** (`[doc_gate] selection`), by the same two
 variables, `DEV_NAMED_TESTS` empty. A whole run follows them here only where a run takes in an
-`origin` that moved, and never in the fixes pass. Else what they miss shows first in the push's
-build, and a red build deploys nothing. A plain `kc project test` and [a full run by
-hand](#a-full-run-by-hand) run the whole suites, and CI's build those of each part it runs.
+`origin` that moved, of [the groups that it touched](#what-a-merge-has-tested-again), and never in
+the fixes pass. Else what they miss shows first in the push's build, and a red build deploys
+nothing. A plain `kc project test` and [a full run by hand](#a-full-run-by-hand) run the whole
+suites, and CI's build those of each part it runs.
 
 **The backend's selection** for a change of the app's (`backend/tests/support/select_tests.py`) is:
 
@@ -360,10 +361,40 @@ mkdir -p tmp && echo 'apps/projects/backend/tests/services/test_price_service.py
 DEV_RERUN_TESTS="$PWD/tmp/red-tests" kc project test --project projects:backend   # projects:frontend for a spec's, which builds first, projects:frontend-unit for a unit test's
 ```
 
+## What a merge has tested again
+
+**After a merge, those of the slice's groups that it touched are tested again, whole, and no other**
+(D503). A group is all the components with the same word before the colon in their names, and `root`
+is that of those with no colon. A merge touches a group by a change of a file of its own, or of a
+library that it uses. The driver goes by that when it makes the full test run again for `origin`'s
+commits, and so does a session that [rebased a tree
+itself](slice-delivery.md#where-the-session-delivers). The `dev` plugin's `docs/run-tail.md`, *Full
+test run*, has the rule whole.
+
+**A group that is left as it was is not green on the merged tree**, and the run names it as not
+tested there. What the slice breaks only together with a merge that touched none of its groups shows
+first in the push's build, which runs [the part](deployment.md#the-parts-a-build-runs) of each group
+that the slice changed. A red build deploys nothing.
+
+**Which libraries a group uses is what `scripts/group-libraries.py` prints**, the command that
+`[apps] libraries` in `.aiworkflowrc` names. It reads them from the projects' own files, as the build
+does, so no list of them is kept.
+
+- **It has libraries alone** (D502), and no app that a suite only runs. So today's app is not tested
+  again for a change of Core's backend, though its suites run a Core. For one of Core's client
+  package it is, as is every group that uses that package.
+- **An app's own library is in its list where the app uses it**, since the library is in a group
+  beside the app's, as `core-libs` is beside `core`.
+- **Where there is no answer, no group is spared, and no slice starts**: a run's preflight asks the
+  command once. There is none where the command fails, which it does where a project names a path
+  with no library at it, and none where git tracks no file of a folder in it.
+  `scripts/tests/test_group_libraries.py` holds the answer to the groups, to git's files and to the
+  lock files.
+
 ## A full run by hand
 
-A session runs the whole gate itself only on a tree the driver ran nothing against, such as one it
-rebased ([`slice-delivery.md`](slice-delivery.md#where-the-session-delivers)): the build and lint
+A session runs suites itself only on a tree the driver ran nothing against, such as one it rebased,
+and there for [the groups that the rebase touched](#what-a-merge-has-tested-again): the build and lint
 verbs, and each suite once, directly, at its verb's settings, its counts read from that run (D279).
 The backend runs on eight processes, Playwright at four workers on the test-mode build
 ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), once the editors' proxy and the fake editor
