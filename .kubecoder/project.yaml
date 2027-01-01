@@ -328,8 +328,8 @@ projects:
     # each worker has the app (tests/support/shell.ts), by what the setup of
     # core:frontend installed.
     # Four workers over the config's one, each a backend, a Core, a preview
-    # server of either page and a Chromium of its own: 5.4 to 11.1 min by the node's load,
-    # peaking at 4.8 to 4.9 GiB. Six, before a worker had a Core, were inside
+    # server of either page and a Chromium of its own: 5.4 to 11.7 min by the
+    # node's load, peaking at 4.8 to 4.9 GiB. Six, before a worker had a Core, were inside
     # four's spread and peaked 0.7 GiB higher.
     # TEST_SUITE_LOCK_WAIT as in the backend's.
     # The driver's variables too: with DEV_RERUN_TESTS the tests of that list
