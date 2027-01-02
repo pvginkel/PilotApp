@@ -7,7 +7,7 @@
  *
  * `people` signs the spec in as a fresh person, `projects` puts projects on the record, `links` sets
  * what links in text, `linkReads` holds the reads of links, `controller` drives the worker's fake controller, `editors` puts
- * environments with a VS Code in its fleet and reads what arrives there, `outage` takes the stream of Pilot's page down, `hearing` says when the app's page hears its server, `shell` is the frame every
+ * environments with a VS Code in its fleet and reads what arrives there, `outage` takes the stream of Pilot's page down, `hearing` says when the app's page hears its server, `pageServer` gives the app's page server a newer version of the page, `shell` is the frame every
  * screen of the app's sits in, `around` what Pilot's shell, Core's page, has around the app, `usage` the usage ring there and
  * the ring's popover, `profile` the person's own page, which is the shell's too, `projectList` the side column's
  * list, `projectHead` a project's head, `timeline` its timeline, `overlay` a document opened, in its
@@ -59,6 +59,7 @@ import { createSession } from './helpers/auth-factory';
 import { LinkReads } from './link-reads';
 import { Links } from './links';
 import { AroundPage } from './page-objects/around-page';
+import { PageServer } from './page-server';
 import { ChatPage } from './page-objects/chat-page';
 import { ConversationPage } from './page-objects/conversation-page';
 import { DashboardPage } from './page-objects/dashboard-page';
@@ -93,6 +94,7 @@ interface DomainFixtures {
   editors: Editors;
   outage: Outage;
   hearing: Hearing;
+  pageServer: PageServer;
   shell: ShellPage;
   around: AroundPage;
   usage: UsagePage;
@@ -175,6 +177,11 @@ export const test = infrastructureFixtures.extend<DomainFixtures, DomainWorkerFi
   },
   hearing: async ({ page }, use) => {
     await use(new Hearing(page));
+  },
+  pageServer: async ({ page, frontendUrl }, use) => {
+    const pageServer = new PageServer(page, frontendUrl);
+    await use(pageServer);
+    await pageServer.clearUp();
   },
   conditions: [
     async ({ playwright, _serviceManager }, use) => {

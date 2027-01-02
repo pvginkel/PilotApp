@@ -8,8 +8,9 @@ import type { Plugin } from 'vite'
 const GIT_REV = path.resolve(__dirname, 'git-rev')
 
 /**
- * Embeds the commit the page is built from as `import.meta.env.VITE_BUILD_COMMIT`: from `git-rev` where
- * it exists, else the work tree's HEAD as the dev server or the build starts.
+ * Embeds the commit the page is built from as `import.meta.env.VITE_BUILD_COMMIT`, by which it knows a newer
+ * build of itself (src/lib/own-version.ts): from `git-rev` where it exists, else the work tree's HEAD as the
+ * dev server or the build starts. A build has it in `version.json` too (vite.config.ts).
  */
 export function buildCommit(): Plugin {
   return {

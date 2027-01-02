@@ -6,6 +6,8 @@ import './index.css'
 import App from './App.tsx'
 import { isTestMode } from '@/lib/config/test-mode'
 import { handInFrame } from '@/lib/frame'
+import { servedVersion, watchVersion } from '@/lib/own-version'
+import { startSaving } from '@/lib/saving'
 import { setupConsolePolicy } from '@/lib/test/console-policy'
 import { setupErrorInstrumentation } from '@/lib/test/error-instrumentation'
 import { setupRouterInstrumentation } from '@/lib/test/router-instrumentation'
@@ -27,6 +29,10 @@ const frame = await connectToShell({ address: '/projects', page: '/ui/projects' 
   return { title: document.title, navigation: false };
 });
 handInFrame(frame);
+
+// The shell loads the page again for a newer version of the app, and not while a write of the page's is under way.
+startSaving(frame.saving);
+watchVersion({ own: import.meta.env.VITE_BUILD_COMMIT, stream: frame.stream, served: servedVersion, reload: frame.reload });
 
 const router = routerIn(frame);
 
