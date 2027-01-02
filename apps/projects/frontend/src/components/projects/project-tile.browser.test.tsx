@@ -182,7 +182,7 @@ for (const { where, size, zoom, frame } of [
     zoom: 1,
     frame: (list: ReactNode) => (
       <div className="screen-stack">
-        <DeskBody away={false} drawer={{ open: true, toggle: nothing, close: nothing }} list={list}>
+        <DeskBody away={false} inView drawer={{ open: true, toggle: nothing, close: nothing }} list={list}>
           <p>The timeline</p>
         </DeskBody>
       </div>

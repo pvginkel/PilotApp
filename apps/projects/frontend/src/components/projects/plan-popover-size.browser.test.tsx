@@ -41,7 +41,7 @@ function Desk({ project }: { project: ProjectHead }) {
     <InProject>
       <WindowFrame>
         <div className="screen-stack">
-          <DeskBody away={false} drawer={drawer} toggle={drawer && <DrawerButton drawer={drawer} tinted={false} />} list={null}>
+          <DeskBody away={false} inView drawer={drawer} toggle={drawer && <DrawerButton drawer={drawer} tinted={false} />} list={null}>
             <ProjectFrame
               ref={setOwn}
               head={

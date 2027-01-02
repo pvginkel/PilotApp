@@ -1,10 +1,10 @@
 /**
  * A page's beat and the server's answers to it (F147; DB 312): its first names the project it shows,
  * by its id, the next goes at once when that changes, naming none behind another screen (F160.5,
- * F175.3); hidden it sends its away, and a page the server ended beats afresh. When it beats, and what
- * it shows, is src/hooks/use-app-page.browser.test.tsx's, and which project an address names
- * src/hooks/use-project-address.test.ts's. The page's clock is the spec's; its input waits for the
- * page to hear it (`shell.open()`, `shell.listening()`).
+ * F175.3); hidden, by the browser or by the shell, it sends its away, and a page the server ended
+ * beats afresh. When it beats, and what it shows, is src/hooks/use-app-page.browser.test.tsx's, and
+ * which project an address names src/hooks/use-project-address.test.ts's. The page's clock is the
+ * spec's; its input waits for the page to hear it (`shell.open()`, `shell.listening()`).
  */
 
 import type { Page, Request, Response } from '@playwright/test';
@@ -103,6 +103,34 @@ test.describe("A page's beat", () => {
     const again = firstBeat(page);
     await device.foreground();
     expect(await idOf(await again)).not.toBe(id);
+  });
+
+  test('sends its away as the shell shows its own page in place of the app’s, and beats afresh with its project as the app is back', { tag: '@wire' }, async ({
+    page,
+    people,
+    projects,
+    timeline,
+    around,
+    profile,
+  }) => {
+    const me = await people.signIn();
+    const project = await projects.make({ name: makeUnique('Left'), members: [me.handle!] });
+    await timeline.open(project);
+    const first = firstBeat(page);
+    await timeline.root.hover();
+    const id = await idOf(await first);
+
+    await around.user.click();
+    const gone = away(page, id);
+    await around.profileItem.click();
+    await gone;
+    await expect(profile.root).toBeVisible();
+
+    const again = firstBeat(page);
+    await page.goBack();
+    const back = await again;
+    expect(await idOf(back)).not.toBe(id);
+    expect(back.request().postDataJSON()).toEqual({ project_id: project });
   });
 
   test('beats afresh once the server has ended its page', { tag: '@wire' }, async ({ page, people, shell, backendUrl }) => {

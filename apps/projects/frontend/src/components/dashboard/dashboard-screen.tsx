@@ -2,7 +2,7 @@
  * The dashboard's screen (F160), a module of its own, which the shell loads at the dashboard's
  * first opening (F160.2): a page that never opens it never loads it. Out of sight it lies under
  * the Projects screen, in its box, out of the flow, its visibility off and inert, and what lies
- * under it is out of view (`InView`); it keeps its scroll and its answers, and reads again
+ * under it is out of view (`InView`), as it is in a frame that the shell hides; it keeps its scroll and its answers, and reads again
  * on the walk's event whichever screen shows (`use-walk-reads.ts`).
  *
  * Top to bottom (the mockup's `frame.js`): the line of view tabs, while more than one is open
@@ -85,7 +85,14 @@ import { ViewsPanel } from './views-panel';
 import { WindowTools } from './window-tools';
 import './dashboard.css';
 
-export function DashboardScreen({ shown }: { shown: boolean }) {
+interface DashboardScreenProps {
+  /** The dashboard is the screen that the address names. */
+  shown: boolean;
+  /** It is, in a frame that the shell shows. */
+  inView: boolean;
+}
+
+export function DashboardScreen({ shown, inView }: DashboardScreenProps) {
   useWalkReads();
   const byCounts = useByCountTasks();
   useViewTabsAt(shown);
@@ -102,7 +109,7 @@ export function DashboardScreen({ shown }: { shown: boolean }) {
   // The reads of the tab at hand apart from its answer that stand failed.
   const { reads, stand } = useReadFailures();
   return (
-    <InView value={shown}>
+    <InView value={inView}>
       <section className={shown ? 'dash' : 'dash away'} inert={!shown} aria-label="Dashboard" data-testid="dashboard">
         {/* eslint-disable-next-line no-restricted-properties -- a real timestamp: when the write failed, set against a read's errorUpdatedAt */}
         <WriteFailures.Provider value={(error) => setFailed({ error, at: Date.now() })}>

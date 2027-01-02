@@ -76,7 +76,7 @@ test('lies over the head and the tabs, drawn at once in its place, its arrow bac
   const screen = await mount(
     <WindowFrame>
       <div className="screen-stack">
-        <PhoneBody away={false}>
+        <PhoneBody away={false} inView>
           <InProject>
             <Screen />
           </InProject>

@@ -2,9 +2,11 @@
  * A page's beat (use-app-page.ts; F147; DB 312): none before its person's first input, then at once,
  * every thirty seconds while they are active and at once when what the page shows changes, naming the
  * project it shows, none at an address of none (F147), and none while the dashboard or Chat shows
- * (F160.5, F175.3); after two minutes without input its away.
+ * (F160.5, F175.3); after two minutes without input its away, and at once as it goes out of view. What
+ * is in view is src/lib/page-in-view.browser.test.ts's.
  */
 
+import { told } from 'pilot-core-frame';
 import { expect, test, vi } from 'vitest';
 import { useBeat } from '@/hooks/use-app-page';
 import { advance, stopClock } from 'pilot-ui/testing/clock';
@@ -32,8 +34,9 @@ async function page(first: Shown) {
     }),
     away: vi.fn((id: string) => void sent.push(['away', id])),
   };
+  const { tell: inView, ...page } = told(true);
   function Page({ at = 'camping', projects = true }: Shown) {
-    useBeat(at, projects, sends);
+    useBeat(at, projects, page, sends);
     return null;
   }
   const screen = await mount(<Page {...first} />);
@@ -41,6 +44,8 @@ async function page(first: Shown) {
     /** What it sent since the last look. */
     sent: () => sent.splice(0),
     shows: (next: Shown) => screen.rerender(<Page {...next} />),
+    /** The page goes out of view, or comes back into it. */
+    inView,
   };
 }
 
@@ -111,4 +116,29 @@ test('it sends its away after two minutes without input, and beats afresh at the
 
   await input();
   expect(sent()).toEqual([['open', null]]);
+});
+
+test('it sends its away at once as it goes out of view, beats nothing there, and beats afresh as it is back where its person was active in the last two minutes', async () => {
+  stopClock(undefined, { performance: true });
+  const { sent, shows, inView } = await page({ at: 'camping' });
+  await input();
+  sent();
+
+  inView(false);
+  expect(sent()).toEqual([['away', 'page-1']]);
+  await input();
+  await shows({ at: 'cycling' });
+  await advance(60_000);
+  expect(sent()).toEqual([]);
+
+  inView(true);
+  await advance(0);
+  expect(sent()).toEqual([['open', 'cycling']]);
+
+  inView(false);
+  await advance(120_000);
+  sent();
+  inView(true);
+  await advance(31_000);
+  expect(sent()).toEqual([]);
 });

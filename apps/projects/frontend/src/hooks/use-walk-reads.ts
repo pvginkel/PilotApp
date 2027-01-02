@@ -2,11 +2,11 @@
  * The dashboard kept current (F160.6): the collector's walk ends with `collection_changed` where it
  * published something (`backend/app/services/walk_service.py`), and every query of the record's
  * figures (`FIGURES`) is then stale. Those the screen shows are read again in place, their answers
- * drawn until the new arrive, whichever screen is in view; the rest are read once a screen shows
- * them again. A page that is hidden reads nothing until it shows. A read under way when the event
- * comes may have been answered before the walk's rows: it lands, and is read again then, so that
- * walks closer together than a read takes never keep one from landing. A figure that has never
- * been answered, its read refused, waits for its Retry.
+ * drawn until the new arrive, whichever of the app's screens shows; the rest are read once a screen
+ * shows them again. A page that is hidden, its tab or its frame alone (`page-in-view.ts`), reads
+ * nothing until it shows. A read under way when the event comes may have been answered before the
+ * walk's rows: it lands, and is read again then, so that walks closer together than a read takes never
+ * keep one from landing. A figure that has never been answered, its read refused, waits for its Retry.
  *
  * The figures are read again too as the event begins to be heard, and each time the stream is back
  * (`channels.ts`). A read whose answer comes over the stream (`OVER_STREAM`), a task's, and is under
@@ -20,8 +20,7 @@ import { COLLECTION } from '@/lib/channel-names';
 import { follow } from '@/lib/channels';
 import { FIGURES, OVER_STREAM } from '@/lib/dashboard/queries';
 import { TASKS } from '@/lib/dashboard/task';
-
-const hidden = () => document.visibilityState === 'hidden';
+import { PAGE_IN_VIEW } from '@/lib/page-in-view';
 
 export function useWalkReads(): void {
   const queryClient = useQueryClient();
@@ -29,7 +28,7 @@ export function useWalkReads(): void {
   useEffect(() => {
     const cache = queryClient.getQueryCache();
     const owed = new Set<Query>();
-    const stale = (query: Query) => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType: hidden() ? 'none' : 'active' });
+    const stale = (query: Query) => queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType: PAGE_IN_VIEW.read() ? 'active' : 'none' });
     const overStream = (query: Query) => query.state.fetchStatus !== 'idle' && query.meta?.[OVER_STREAM] === true;
     const readOne = (query: Query) => {
       if (query.state.fetchStatus !== 'idle') {
@@ -48,9 +47,9 @@ export function useWalkReads(): void {
     // A query with no data is always stale: one whose read was refused is passed over, as readOne does.
     const answeredOrUnrefused = (query: Query) => query.state.data !== undefined || query.state.status !== 'error';
     const shown = () => {
-      if (!hidden()) void queryClient.refetchQueries({ queryKey: [FIGURES], type: 'active', stale: true, predicate: answeredOrUnrefused }, { cancelRefetch: false });
+      if (PAGE_IN_VIEW.read()) void queryClient.refetchQueries({ queryKey: [FIGURES], type: 'active', stale: true, predicate: answeredOrUnrefused }, { cancelRefetch: false });
     };
-    document.addEventListener('visibilitychange', shown);
+    const stopLooking = PAGE_IN_VIEW.onChange(shown);
     const unfollow = follow([COLLECTION, TASKS], {
       hears: { collection_changed: () => cache.findAll({ queryKey: [FIGURES] }).forEach(readOne) },
       live: () => cache.findAll({ queryKey: [FIGURES], predicate: (query) => !overStream(query) }).forEach(readOne),
@@ -58,7 +57,7 @@ export function useWalkReads(): void {
     return () => {
       unfollow();
       unwatch();
-      document.removeEventListener('visibilitychange', shown);
+      stopLooking();
       owed.clear();
     };
   }, [queryClient]);

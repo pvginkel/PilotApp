@@ -67,6 +67,7 @@ export const SHARED = [
   'lib/file-size',
   'lib/following',
   'lib/keys',
+  'lib/page-in-view',
   'lib/swallow', // the dashboard's alone to use, and of any drag
   'lib/utils',
   'testing/mount',

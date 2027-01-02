@@ -38,6 +38,7 @@ import { knowAt } from '@/hooks/use-project-address';
 import { usePerson } from '@/hooks/use-person';
 import { NEW_PROJECT, standInFor, standInRefused, standInTaken, useStandIns } from '@/hooks/use-stand-ins';
 import { useUnsentText } from '@/hooks/use-unsent-text';
+import { giveFocus } from '@/lib/first-focus';
 
 /** The words not sent yet, as the browser keeps them. */
 const UNSENT = 'chat/new-project';
@@ -133,7 +134,8 @@ function NewComposer({ moving, onDraft }: NewComposerProps) {
 
   // As it is drawn, and as a move to a draft is cut short.
   useEffect(() => {
-    if (!moving) focusField(field.current!);
+    const drawn = field.current!;
+    if (!moving) giveFocus(() => focusField(drawn));
   }, [moving]);
 
   const send = () => {

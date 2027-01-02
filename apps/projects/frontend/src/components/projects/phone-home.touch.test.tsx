@@ -35,7 +35,7 @@ function Home({ projects, archived }: HomeProps) {
   return (
     <WindowFrame>
       <div className="screen-stack">
-        <PhoneBody away={false}>
+        <PhoneBody away={false} inView>
           {view === undefined ? (
             <HomeFrame>
               <WholeProjectList projects={projects} onView={(homeView) => void navigate({ to: '/', state: { homeView } })} />

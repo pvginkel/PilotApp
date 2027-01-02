@@ -5,7 +5,8 @@
  * as its text grows; on a phone a view stands so once the view over it is taken off, also where that
  * came before the browser told of the last scroll or before the view's read was drawn; and both also in a
  * page that is hidden and shown again, there at what was being read, however high what stands above it is
- * by then. The timeline under the tabs, and a tab whose read is gone from the page meanwhile, are
+ * by then. A tab that the page opens at has the focus, in a page that opens out of view as that is
+ * first shown. The timeline under the tabs, and a tab whose read is gone from the page meanwhile, are
  * tests/projects/doc-tabs.spec.ts's.
  */
 
@@ -13,11 +14,13 @@ import { useState, type ReactNode } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
+import { told } from 'pilot-core-frame';
 import { Overlay } from '@/components/overlay/overlay';
 import { DocTabContext, useDocTabs } from '@/hooks/use-doc-tabs';
 import { PhoneViewContext } from '@/hooks/use-phone-tab';
 import { ShownProjectContext } from '@/hooks/use-project-address';
 import type { DocTab } from '@/lib/browser-state';
+import { holdFirstFocus } from '@/lib/first-focus';
 import { boxOf, scrolled } from 'pilot-ui/testing/boxes';
 import { hidePage, showPage } from 'pilot-ui/testing/hiding';
 import { mount } from '@/testing/mount';
@@ -148,6 +151,21 @@ describe('A document’s tab', () => {
     await expect.element(screen.getByText('Paragraph 60 of the-long-trip.')).toBeInTheDocument();
     expect(end()).toBeGreaterThan(shown);
     expect(top()).toBe(shown);
+  });
+
+  test('takes the focus as the page opens at it, and in one that opens out of view as that is first shown', async () => {
+    const at = { at: `${AT_PROJECT}/${LONG.path}` };
+    const opened = await mount(project('00000000-0000-4000-8000-0000000000d7'), at);
+    await expect.element(opened.getByTestId('overlay')).toHaveFocus();
+    await opened.unmount();
+
+    const { tell, ...shown } = told(false);
+    holdFirstFocus(shown);
+    const screen = await mount(project('00000000-0000-4000-8000-0000000000d8'), at);
+    await expect.element(screen.getByTestId('title')).toBeVisible();
+    await expect.element(document.body).toHaveFocus();
+    tell(true);
+    await expect.element(screen.getByTestId('overlay')).toHaveFocus();
   });
 
   test('opened again at a block in a page that is hidden goes there as that is shown, and not to where it was read', async () => {

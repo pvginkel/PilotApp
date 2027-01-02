@@ -143,7 +143,7 @@ export function WholeChatList({
   return (
     <div className="flex h-window flex-col">
       <div className="screen-stack">
-        <ChatsFrame phone={phone} shown over={over} covered={false} list={list} picker={picker} popup={popup}>
+        <ChatsFrame phone={phone} shown inView over={over} covered={false} list={list} picker={picker} popup={popup}>
           {children}
         </ChatsFrame>
       </div>

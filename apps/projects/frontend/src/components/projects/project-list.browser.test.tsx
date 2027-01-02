@@ -124,7 +124,7 @@ describe('The project list', () => {
     const screen = await mount(
       <WindowFrame>
         <div className="screen-stack">
-          <DeskBody away={false} drawer={null} list={<WholeProjectList projects={many} />}>
+          <DeskBody away={false} inView drawer={null} list={<WholeProjectList projects={many} />}>
             <p>The timeline</p>
           </DeskBody>
         </div>

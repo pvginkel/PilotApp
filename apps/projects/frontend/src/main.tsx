@@ -5,6 +5,7 @@ import { shareDialogs, sharePresses, startSize, startTheme } from 'pilot-ui'
 import './index.css'
 import App from './App.tsx'
 import { isTestMode } from '@/lib/config/test-mode'
+import { holdFirstFocus } from '@/lib/first-focus'
 import { handInFrame } from '@/lib/frame'
 import { servedVersion, watchVersion } from '@/lib/own-version'
 import { startSaving } from '@/lib/saving'
@@ -30,6 +31,7 @@ const frame = await connectToShell({ address: '/projects', page: '/ui/projects' 
   return { title: document.title, navigation: false };
 });
 handInFrame(frame);
+holdFirstFocus(frame.shown);
 
 // The shell loads the page again for a newer version of the app, and not while a write of the page's is under way.
 startSaving(frame.saving);

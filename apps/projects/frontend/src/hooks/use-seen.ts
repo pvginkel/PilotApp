@@ -1,12 +1,12 @@
 /**
  * A chat seen at its end (F43, F178.5), the rule its uses share: a project's chat, by the project
  * (use-chats.ts), and a chat of Chat's, by the chat (use-chat-acts.ts). Shown at its end on this
- * page, the page visible and its screen in view (F160.5), the chat is marked seen whenever the
- * server says a reply in it is unread, and its dot does not stand while it shows so: a reply
- * watched arriving leaves none. A mark that failed is made again once the chat shows at its end
- * again. Each use keeps the chats of its own this page shows at their end (`shownAtEnd`), which its
- * dot reads, and gives its mark, which puts the server's answer into what the page holds, and the
- * id and fields of its form events.
+ * page, the browser's tab visible and its screen in view (F160.5), which it isn't in a frame that the
+ * shell hides (`InView`, `_shell.tsx`), the chat is marked seen whenever the server says a reply in it
+ * is unread, and its dot does not stand while it shows so: a reply watched arriving leaves none. A mark
+ * that failed is made again once the chat shows at its end again. Each use keeps the chats of its own
+ * this page shows at their end (`shownAtEnd`), which its dot reads, and gives its mark, which puts the
+ * server's answer into what the page holds, and the id and fields of its form events.
  */
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';

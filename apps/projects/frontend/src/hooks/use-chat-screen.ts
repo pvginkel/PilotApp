@@ -3,8 +3,9 @@
  * (`useChatAddress`), its two pickers and the Environments popup, each a modal or a popup of the
  * page off a phone and an entry of its own in the history on one (`usePickers`,
  * `useEnvironmentsPopup`), the chat last open in this browser (`useLastChat`, `useChatHeld`), and
- * its history on a phone (`usePhoneHistory`). `phone` is whether the page is a phone's, and `shown`
- * whether Chat's is the screen that shows. The rules are the screen's, in its own head.
+ * its history on a phone (`usePhoneHistory`). `phone` is whether the page is a phone's, and `inView`
+ * whether Chat's is the screen that shows, in a frame that the shell shows. The rules are the
+ * screen's, in its own head.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -85,11 +86,11 @@ interface ViewEntries {
  * each is the page's modal over the column, one at a time; on one each is its entry in the history,
  * a view, the gone environment's over its chat's.
  */
-export function usePickers(phone: boolean, shown: boolean, open: string | null) {
+export function usePickers(phone: boolean, inView: boolean, open: string | null) {
   const router = useRouter();
   const [deskModal, setDeskModal] = useState<DeskModal>(null);
   const viewModal = useRouterState({ select: (state) => state.location.state.envPicker === true });
-  if (deskModal !== null && (!shown || phone || (deskModal !== 'new' && deskModal.gone !== open))) setDeskModal(null);
+  if (deskModal !== null && (!inView || phone || (deskModal !== 'new' && deskModal.gone !== open))) setDeskModal(null);
   const modal = phone ? viewModal : deskModal === 'new';
   // On a phone the picker of the chat whose environment is gone is a view over its chat's; closed,
   // it is gone at once, its entry taken off as the browser goes back.
@@ -126,11 +127,11 @@ export function usePickers(phone: boolean, shown: boolean, open: string | null) 
 }
 
 /** The Environments popup: off a phone the page's, over the screen; on one its entry in the history, a view. */
-export function useEnvironmentsPopup(phone: boolean, shown: boolean) {
+export function useEnvironmentsPopup(phone: boolean, inView: boolean) {
   const router = useRouter();
   const [deskPopup, setDeskPopup] = useState(false);
   const viewPopup = useRouterState({ select: (state) => state.location.state.envPopup === true });
-  if (deskPopup && (!shown || phone)) setDeskPopup(false);
+  if (deskPopup && (!inView || phone)) setDeskPopup(false);
   const popup = phone ? viewPopup : deskPopup;
   const environments = useRef<HTMLButtonElement>(null);
 
@@ -171,7 +172,7 @@ export function useLastChat({ address, bare, open }: ChatPlace, { viewModal, vie
  * gives, and Esc on a view; and a window that crosses off a phone's width taking the views' entries
  * off.
  */
-export function usePhoneHistory(phone: boolean, shown: boolean, over: boolean, { viewModal, viewPopup, viewGone }: ViewEntries) {
+export function usePhoneHistory(phone: boolean, inView: boolean, over: boolean, { viewModal, viewPopup, viewGone }: ViewEntries) {
   const router = useRouter();
   // On a phone a view's arrow: the list, Back where the view lies on its entry.
   const toList = useCallback(() => {
@@ -182,13 +183,13 @@ export function usePhoneHistory(phone: boolean, shown: boolean, over: boolean, {
   // On a phone an entry Chat shows at that lies on no home's or list's has the home's put under it,
   // unless it is an address typed into the page.
   useLayoutEffect(() => {
-    if (!phone || !shown) return;
+    if (!phone || !inView) return;
     const { href, state } = router.history.location;
     if (state.overHome === true || state.overList === true || state.typed === true) return;
     putHomeUnder(router.history, [{ href, state: { ...state, overHome: true } }]);
-  }, [phone, shown, router]);
+  }, [phone, inView, router]);
   // On a phone a chat's view, or a new chat's: Esc is its arrow (F98.5).
-  useEscape(LAYERS.sheet, phone && shown && over, toList);
+  useEscape(LAYERS.sheet, phone && inView && over, toList);
   // A window that crosses a phone's width takes the view's entry off.
   useEffect(() => {
     if (!phone && (viewModal || viewPopup || viewGone)) router.history.back();

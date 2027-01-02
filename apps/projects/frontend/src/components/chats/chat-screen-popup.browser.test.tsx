@@ -20,6 +20,7 @@ import { useChatAddress, useEnvironmentsPopup, useLastChat, usePhoneHistory, use
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { EnvsOn } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
+import { SaysInView } from '@/testing/in-view';
 import { mount } from '@/testing/mount';
 import { scaleOf } from '@/testing/prose';
 import '@/components/chats/chats.css';
@@ -32,15 +33,16 @@ const FLEET = [environment('camp'), environment('store', { managed_by: 'pilot' }
 const noPick = () => console.error('The test picks nothing');
 const noRead = () => Promise.reject(new Error('The test reads no folders'));
 
-/** Chat's screen (chat-screen.tsx) on a new chat's head, `shown` whether it is the one that shows, with the address it stands at. */
-function Screen({ shown = true }: { shown?: boolean }) {
+/** Chat's screen (chat-screen.tsx) on a new chat's head, `shown` whether it is the one that shows, in a frame that is `frameShown`, with the address it stands at. */
+function Screen({ shown = true, frameShown = true }: { shown?: boolean; frameShown?: boolean }) {
   const phone = usePhone();
+  const inView = shown && frameShown;
   const place = useChatAddress(phone);
-  const pickers = usePickers(phone, shown, place.open);
-  const envs = useEnvironmentsPopup(phone, shown);
+  const pickers = usePickers(phone, inView, place.open);
+  const envs = useEnvironmentsPopup(phone, inView);
   const views = { viewModal: pickers.viewModal, viewPopup: envs.viewPopup, viewGone: pickers.viewGone };
   useLastChat(place, views);
-  const toList = usePhoneHistory(phone, shown, place.over, views);
+  const toList = usePhoneHistory(phone, inView, place.over, views);
   const address = useRouterState({ select: (state) => state.location.href });
   const pane = useRef<HTMLDivElement>(null);
   const [find, setFind] = useState('');
@@ -53,6 +55,7 @@ function Screen({ shown = true }: { shown?: boolean }) {
         <ChatsFrame
           phone={phone}
           shown={shown}
+          inView={inView}
           over={place.over}
           covered={false}
           list={
@@ -91,6 +94,7 @@ function Screen({ shown = true }: { shown?: boolean }) {
           <ConversationHeadFrame phone={phone} covered={false} onBack={toList}>
             <NewChatTitles line={null} />
           </ConversationHeadFrame>
+          <SaysInView />
         </ChatsFrame>
       </div>
     </div>
@@ -104,6 +108,8 @@ async function chat() {
   return {
     /** Another screen shows, or this one again. */
     show: (shown: boolean) => screen.rerender(<Screen shown={shown} />),
+    /** The shell hides the page's frame, or shows it again. */
+    showFrame: (frameShown: boolean) => screen.rerender(<Screen frameShown={frameShown} />),
     at: (address: string) => expect.element(screen.getByTestId('address')).toHaveTextContent(address),
     root: screen.getByTestId('chats'),
     list: screen.getByTestId('chats.list'),
@@ -111,6 +117,7 @@ async function chat() {
     /** KubeCoder's icon. */
     icon: screen.getByTestId('chats.list.envs'),
     title: screen.getByTestId('chats.title'),
+    says: screen.getByTestId('in-view'),
     /** New chat's picker. */
     modal: screen.getByTestId('modal'),
     popup: {
@@ -211,6 +218,21 @@ test('closes as the screen goes out of sight, no press in the page, and stays cl
   await expect.element(root).not.toHaveAttribute('inert');
   expect(popup.root.query()).toBeNull();
   await expect.element(icon).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('closes as the shell hides the page’s frame, where what lies in the screen is out of view and laid out as it was', async () => {
+  const { showFrame, root, icon, says, popup } = await chat();
+
+  await icon.click();
+  await expect.element(popup.root).toBeVisible();
+  await expect.element(says).toHaveTextContent('in view');
+  await showFrame(false);
+  await expect.element(popup.root).not.toBeInTheDocument();
+  await expect.element(says).toHaveTextContent('out of view');
+  await expect.element(root).toBeVisible();
+  await expect.element(root).not.toHaveAttribute('inert');
+  await showFrame(true);
+  expect(popup.root.query()).toBeNull();
 });
 
 test('closes as the window crosses a phone’s width', async () => {

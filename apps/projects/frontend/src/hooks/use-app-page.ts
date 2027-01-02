@@ -5,16 +5,18 @@
  * A page at any of a project's addresses shows it, by its id (`use-project-address.ts`), while the
  * Projects screen shows: behind the dashboard it shows none (F160.5).
  *
- * The page beats every thirty seconds while it is visible and has had a key, a pointer, a touch or
- * a scroll in the last two minutes, and at once when the project it shows changes. Hidden, or two
- * minutes without input, it sends its away, by beacon, so that it gets out as the page hides; the
- * server's ninety seconds end a page whose away is lost. Its ui state, `shell.app-page`, is ready once
- * the page hears its person's input.
+ * The page beats every thirty seconds while it is in view (`page-in-view.ts`) and has had a key, a
+ * pointer, a touch or a scroll in the last two minutes, and at once when the project it shows changes.
+ * Hidden, its tab or its frame alone, or two minutes without input, it sends its away, by beacon, so
+ * that it gets out as the page hides; the server's ninety seconds end a page whose away is lost. Its
+ * ui state, `shell.app-page`, is ready once the page hears its person's input.
  */
 
 import { useEffect, useRef } from 'react';
+import type { Told } from 'pilot-core-frame';
 import { useProjectOnScreen } from '@/hooks/use-project-address';
 import { api } from '@/lib/api/generated/client';
+import { PAGE_IN_VIEW } from '@/lib/page-in-view';
 import { useUiStateInstrumentation } from '@/lib/test/ui-state';
 
 const BEAT_MS = 30_000;
@@ -25,10 +27,6 @@ const IDLE_MS = 120_000;
  * wheel, a touch or a key: the `scroll` event fires for the app's own scrolling too.
  */
 const INPUTS = ['keydown', 'pointerdown', 'pointermove', 'touchstart', 'wheel'] as const;
-
-function visible(): boolean {
-  return document.visibilityState === 'visible';
-}
 
 /** What the page tells the server. */
 interface Sends {
@@ -65,23 +63,27 @@ class AppPage {
   /** A beat in flight, and another asked for while it is. */
   private syncing = false;
   private again = false;
+  /** Ends the hearing of whether the page is in view. */
+  private unwatch: (() => void) | undefined;
 
   private project: string | null;
+  private readonly inView: Told<boolean>;
   private readonly sends: Sends;
 
-  constructor(project: string | null, sends: Sends) {
+  constructor(project: string | null, inView: Told<boolean>, sends: Sends) {
     this.project = project;
+    this.inView = inView;
     this.sends = sends;
   }
 
   start(): void {
     for (const type of INPUTS) window.addEventListener(type, this.input, { capture: true, passive: true });
-    document.addEventListener('visibilitychange', this.visibility);
+    this.unwatch = this.inView.onChange(this.visibility);
   }
 
   stop(): void {
     for (const type of INPUTS) window.removeEventListener(type, this.input, { capture: true });
-    document.removeEventListener('visibilitychange', this.visibility);
+    this.unwatch?.();
     this.goAway();
   }
 
@@ -93,11 +95,11 @@ class AppPage {
 
   private input = (): void => {
     this.lastInput = performance.now();
-    if (visible()) this.goActive();
+    if (this.inView.read()) this.goActive();
   };
 
   private visibility = (): void => {
-    if (!visible()) this.goAway();
+    if (!this.inView.read()) this.goAway();
     else if (performance.now() - this.lastInput < IDLE_MS) this.goActive();
   };
 
@@ -164,11 +166,11 @@ class AppPage {
 
 /** This page's beat, the project at its address shown while `projectsShown`. */
 export function useAppPage(projectsShown: boolean): void {
-  useBeat(useProjectOnScreen() ?? null, projectsShown, SENDS);
+  useBeat(useProjectOnScreen() ?? null, projectsShown, PAGE_IN_VIEW, SENDS);
 }
 
-/** The beat of a page, by `sends`. It shows the project `atAddress` while `projectsShown`. */
-export function useBeat(atAddress: string | null, projectsShown: boolean, sends: Sends): void {
+/** The beat of a page, by `sends`, while it is `inView`. It shows the project `atAddress` while `projectsShown`. */
+export function useBeat(atAddress: string | null, projectsShown: boolean, inView: Told<boolean>, sends: Sends): void {
   const projectId = projectsShown ? atAddress : null;
   const shown = useRef<string | null>(null);
   const page = useRef<AppPage | null>(null);
@@ -179,13 +181,13 @@ export function useBeat(atAddress: string | null, projectsShown: boolean, sends:
   }, [projectId]);
 
   useEffect(() => {
-    const beating = new AppPage(shown.current, sends);
+    const beating = new AppPage(shown.current, inView, sends);
     page.current = beating;
     beating.start();
     return () => {
       beating.stop();
       page.current = null;
     };
-  }, [sends]);
+  }, [inView, sends]);
   useUiStateInstrumentation('shell.app-page', { isLoading: false });
 }

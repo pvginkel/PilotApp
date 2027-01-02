@@ -47,6 +47,7 @@ import { landingOf, SectionsContext, useSections } from '@/components/timeline/s
 import { DocTabContext } from '@/hooks/use-doc-tabs';
 import { PhoneViewContext, type PhoneView } from '@/hooks/use-phone-tab';
 import { useReached } from '@/hooks/use-reached';
+import { giveFocus } from '@/lib/first-focus';
 import { cn } from '@/lib/utils';
 
 interface OverlayProps {
@@ -265,8 +266,11 @@ function Sheet({ view, showing, back, titles, doc, lines, acts, alert, onClose, 
   const titlesId = useId();
   const [opener] = useState(() => document.activeElement);
   useEffect(() => {
-    if (sheet.current!.contains(document.activeElement) || (!view && !focusLost())) return;
-    sheet.current!.focus({ preventScroll: true });
+    const drawn = sheet.current!;
+    giveFocus(() => {
+      if (drawn.contains(document.activeElement) || (!view && !focusLost())) return;
+      drawn.focus({ preventScroll: true });
+    });
   }, [showing, view]);
   useEffect(
     () => () => {

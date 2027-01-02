@@ -1,8 +1,8 @@
 /**
  * The notifications this page closes on its device (F94.3; DB 642): every one of Pilot's that may
  * no longer stand, by what may stand as the server reads it (GET
- * /api/projects/ui/people/self/standing-notifications), when the page loads, when it comes back to
- * the foreground, when it hears that what waits on its person may have changed, a project's
+ * /api/projects/ui/people/self/standing-notifications), when the page loads, when it comes back into
+ * view (`page-in-view.ts`), when it hears that what waits on its person may have changed, a project's
  * `project_changed`, its own write's among them, and `conditions_changed`, and as it begins to hear
  * these and each time the stream is back (`channels.ts`). A read closes only a
  * notification pushed before it was read, by the `read_at` its push carried, as the shell's service
@@ -22,6 +22,7 @@ import { toApiError } from '@/lib/api/api-error';
 import { api } from '@/lib/api/generated/client';
 import { CONDITIONS, PROJECTS } from '@/lib/channel-names';
 import { follow } from '@/lib/channels';
+import { PAGE_IN_VIEW } from '@/lib/page-in-view';
 import { emitTestEvent } from '@/lib/test/event-emitter';
 
 /** Notifications on this device: absent outside a secure context, as on the dev server reached by its address. */
@@ -89,13 +90,12 @@ export function useNotificationClosing(): void {
     if (!NOTIFIES) return;
     const close = closer();
     close();
-    const foreground = () => {
-      if (document.visibilityState === 'visible') close();
-    };
-    document.addEventListener('visibilitychange', foreground);
+    const stopLooking = PAGE_IN_VIEW.onChange(() => {
+      if (PAGE_IN_VIEW.read()) close();
+    });
     const unfollow = follow([PROJECTS, CONDITIONS], { hears: { project_changed: close, conditions_changed: close }, live: close });
     return () => {
-      document.removeEventListener('visibilitychange', foreground);
+      stopLooking();
       unfollow();
     };
   }, []);

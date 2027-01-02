@@ -11,6 +11,7 @@ import { HomeArrow } from '@/components/shell/home-button';
 import { PhoneBody } from '@/components/shell/phone-frame';
 import { WindowFrame } from '@/components/shell/window-frame';
 import { boxOf } from 'pilot-ui/testing/boxes';
+import { SaysInView } from '@/testing/in-view';
 import { mount } from '@/testing/mount';
 import { InProject } from '@/testing/on-timeline';
 import { projectHead } from '@/testing/project';
@@ -26,7 +27,7 @@ test('The frame on a phone has a project’s head for the page’s top, the arro
   const screen = await mount(
     <WindowFrame>
       <div className="screen-stack">
-        <PhoneBody away={false}>
+        <PhoneBody away={false} inView>
           <InProject>
             <div className="project-main">
               <PhoneHeadFrame
@@ -51,4 +52,20 @@ test('The frame on a phone has a project’s head for the page’s top, the arro
   const arrow = boxOf(home);
   expect(arrow.right).toBeLessThanOrEqual(boxOf(screen.getByTestId('project.name')).x);
   expect(arrow.width).toBeCloseTo(36 * ZOOM, 1);
+});
+
+test('What lies in it on a phone is out of view while the shell hides the page’s frame, laid out there as it was', async () => {
+  await page.viewport(PHONE.width, PHONE.height);
+  const body = (inView: boolean) => (
+    <PhoneBody away={false} inView={inView}>
+      <SaysInView />
+    </PhoneBody>
+  );
+  const screen = await mount(body(true));
+  const says = screen.getByTestId('in-view');
+  await expect.element(says).toHaveTextContent('in view');
+  await screen.rerender(body(false));
+  await expect.element(says).toHaveTextContent('out of view');
+  await expect.element(says).toBeVisible();
+  await expect.element(screen.getByTestId('shell.centre')).not.toHaveAttribute('inert');
 });

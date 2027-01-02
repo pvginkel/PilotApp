@@ -32,7 +32,7 @@ const Desk = () => (
 /** The frame on a phone. */
 const Phone = () => (
   <div className="screen-stack h-window">
-    <PhoneBody away={false}>
+    <PhoneBody away={false} inView>
       <Outlet />
     </PhoneBody>
   </div>

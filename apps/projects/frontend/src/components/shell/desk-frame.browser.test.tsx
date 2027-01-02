@@ -18,6 +18,7 @@ import { usePageListWidth } from '@/hooks/use-list-width';
 import { useNarrow } from '@/hooks/use-narrow';
 import { boxOf } from 'pilot-ui/testing/boxes';
 import { cssColour } from 'pilot-ui/testing/colours';
+import { SaysInView } from '@/testing/in-view';
 import { mount } from '@/testing/mount';
 import { planTask } from '@/testing/plan';
 import { projectHead } from '@/testing/project';
@@ -38,7 +39,7 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <WindowFrame>
       <div className="screen-stack">
-        <DeskBody away={false} drawer={drawer} toggle={drawer && <DrawerButton drawer={drawer} tinted={false} />} list={<p>Camping</p>}>
+        <DeskBody away={false} inView drawer={drawer} toggle={drawer && <DrawerButton drawer={drawer} tinted={false} />} list={<p>Camping</p>}>
           {children}
         </DeskBody>
       </div>
@@ -96,6 +97,26 @@ describe('The frame off a phone', () => {
     expect(column).toMatchObject({ x: 0, y: 0, width: 300, height: 720 });
     expect(middle).toMatchObject({ x: 300, y: 0, width: 980 });
     expect(boxOf(name).x).toBe(boxOf(head).x + 24);
+  });
+});
+
+describe('What lies in the Projects screen', () => {
+  const screen = (away: boolean, inView: boolean) => (
+    <DeskBody away={away} inView={inView} drawer={null} list={null}>
+      <SaysInView />
+    </DeskBody>
+  );
+
+  test('is out of view while the shell hides the page’s frame, the screen laid out there as it was', async () => {
+    const drawn = await mount(screen(false, true));
+    const [app, says] = [drawn.getByTestId('shell.app'), drawn.getByTestId('in-view')];
+    await expect.element(says).toHaveTextContent('in view');
+    await drawn.rerender(screen(false, false));
+    await expect.element(says).toHaveTextContent('out of view');
+    await expect.element(says).toBeVisible();
+    await expect.element(app).not.toHaveAttribute('inert');
+    await drawn.rerender(screen(true, false));
+    await expect.element(app).toHaveAttribute('inert');
   });
 });
 

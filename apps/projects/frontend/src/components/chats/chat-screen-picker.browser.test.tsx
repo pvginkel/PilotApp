@@ -37,15 +37,16 @@ const noStart = (id: string) => console.error(`The test asked no start of ${id}`
 const noRead = () => Promise.reject(new Error('The test reads no folders'));
 const nothing = () => undefined;
 
-/** Chat's screen (chat-screen.tsx) on a new chat, `shown` whether it is the one that shows, with the address it stands at. */
-function Screen({ shown = true }: { shown?: boolean }) {
+/** Chat's screen (chat-screen.tsx) on a new chat, `shown` whether it is the one that shows, in a frame that is `frameShown`, with the address it stands at. */
+function Screen({ shown = true, frameShown = true }: { shown?: boolean; frameShown?: boolean }) {
   const phone = usePhone();
+  const inView = shown && frameShown;
   const place = useChatAddress(phone);
-  const pickers = usePickers(phone, shown, place.open);
+  const pickers = usePickers(phone, inView, place.open);
   const { picked, pickOnPage, pickInModal } = useNewChat({ phone, open: place.open, modal: pickers.modal, closePicker: pickers.close, start: noStart });
   const views = { viewModal: pickers.viewModal, viewPopup: false, viewGone: pickers.viewGone };
   useLastChat(place, views);
-  const toList = usePhoneHistory(phone, shown, place.over, views);
+  const toList = usePhoneHistory(phone, inView, place.over, views);
   const address = useRouterState({ select: (state) => state.location.href });
   const environments = useRef<HTMLButtonElement>(null);
   const pane = useRef<HTMLDivElement>(null);
@@ -60,6 +61,7 @@ function Screen({ shown = true }: { shown?: boolean }) {
         <ChatsFrame
           phone={phone}
           shown={shown}
+          inView={inView}
           over={place.over}
           covered={false}
           list={
@@ -108,6 +110,8 @@ async function chat(at = '/#chat/') {
     screen,
     /** Another screen shows, or this one again. */
     show: (shown: boolean) => screen.rerender(<Screen shown={shown} />),
+    /** The shell hides the page's frame, or shows it again. */
+    showFrame: (frameShown: boolean) => screen.rerender(<Screen frameShown={frameShown} />),
     at: (address: string) => expect.element(screen.getByTestId('address')).toHaveTextContent(address),
     root: screen.getByTestId('chats'),
     list: screen.getByTestId('chats.list'),
@@ -244,6 +248,18 @@ test('the modal closes as the screen goes out of sight, no press in the page, an
   await expect.element(root).not.toHaveAttribute('inert');
   expect(modal.root.query()).toBeNull();
   await expect.element(newChat).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the modal closes as the shell hides the page’s frame, and stays closed as it is shown again', async () => {
+  const { showFrame, root, newChat, modal } = await chat();
+
+  await newChat.click();
+  await expect.element(modal.root).toBeVisible();
+  await showFrame(false);
+  await expect.element(modal.root).not.toBeInTheDocument();
+  await expect.element(root).toBeVisible();
+  await showFrame(true);
+  expect(modal.root.query()).toBeNull();
 });
 
 test('the modal closes as the window crosses a phone’s width', async () => {

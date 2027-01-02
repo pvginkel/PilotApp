@@ -1,5 +1,6 @@
 /** A chat seen at its end (use-seen.ts; F43, F178.5), and the dot its use draws from it: whether a reply is unread, as the server says it, and the page does not show the chat at its end. */
 
+import { InView } from 'pilot-ui';
 import { expect, test, vi } from 'vitest';
 import { shownAtEnd, useSeen, useShownAtEnd } from '@/hooks/use-seen';
 import { held } from 'pilot-ui/testing/held';
@@ -57,6 +58,22 @@ test('a reply that came below where the reader scrolled has its dot, unmarked, u
   expect(mark).not.toHaveBeenCalled();
 
   await screen.rerender(drawn({ unread: true, atEnd: true }));
+  await expect.poll(() => mark).toHaveBeenCalledOnce();
+  await expect.element(dot).not.toBeInTheDocument();
+});
+
+test('a reply that comes while the chat is out of view has its dot, unmarked, until the chat is in view at its end again', async () => {
+  const mark = vi.fn(() => Promise.resolve());
+  const drawn = chatOf(mark);
+  const at = (inView: boolean, unread: boolean) => <InView value={inView}>{drawn({ unread, atEnd: true })}</InView>;
+  const screen = await mount(at(true, false));
+  const dot = screen.getByTestId('dot');
+  await screen.rerender(at(false, false));
+  await screen.rerender(at(false, true));
+  await expect.element(dot).toBeVisible();
+  expect(mark).not.toHaveBeenCalled();
+
+  await screen.rerender(at(true, true));
   await expect.poll(() => mark).toHaveBeenCalledOnce();
   await expect.element(dot).not.toBeInTheDocument();
 });

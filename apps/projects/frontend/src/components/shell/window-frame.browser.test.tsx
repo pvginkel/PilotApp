@@ -22,7 +22,7 @@ const PROJECTS = Array.from({ length: 60 }, (_, index) => <p key={index}>{`Proje
 function Desk() {
   usePageListWidth();
   return (
-    <DeskBody away={false} drawer={null} list={PROJECTS}>
+    <DeskBody away={false} inView drawer={null} list={PROJECTS}>
       {null}
     </DeskBody>
   );
@@ -30,7 +30,7 @@ function Desk() {
 
 /** The frame on a phone, its home in it (phone-home.tsx). */
 const Phone = () => (
-  <PhoneBody away={false}>
+  <PhoneBody away={false} inView>
     <HomeFrame>{PROJECTS}</HomeFrame>
   </PhoneBody>
 );

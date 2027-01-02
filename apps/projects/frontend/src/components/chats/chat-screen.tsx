@@ -10,7 +10,8 @@
  * it. An address naming a chat Pilot does not hold reads as `#chat/`, its entry replaced, with no
  * message. The chat open stays while another screen's address shows, and out of sight the screen
  * lies under the one that shows, its visibility off and inert, never rebuilt, so that it is found as
- * it was left (F175.3), and what lies under it is out of view (`InView`).
+ * it was left (F175.3), and what lies under it is out of view (`InView`). In a frame that the shell
+ * hides it is out of sight too: it stays as it is laid out, and what is open over it closes.
  *
  * A new chat's page has its head on the side's tint, "New chat" over the line a pick puts under it,
  * which keeps its height while nothing is picked (F179.2). New chat, in the list's head, opens the
@@ -95,22 +96,29 @@ import { whereText, type Fleet } from '@/lib/fleet';
 import { chatHref } from '@/lib/screens';
 import './chats.css';
 
-export function ChatScreen({ shown }: { shown: boolean }) {
+interface ChatScreenProps {
+  /** Chat is the screen that the address names. */
+  shown: boolean;
+  /** It is, in a frame that the shell shows. */
+  inView: boolean;
+}
+
+export function ChatScreen({ shown, inView }: ChatScreenProps) {
   const phone = usePhone();
   const router = useRouter();
   const place = useChatAddress(phone);
   const { over, open } = place;
-  const pickers = usePickers(phone, shown, open);
+  const pickers = usePickers(phone, inView, open);
   const { modal, goneView } = pickers;
-  const envs = useEnvironmentsPopup(phone, shown);
+  const envs = useEnvironmentsPopup(phone, inView);
   const { popup } = envs;
   const start = useEnvironmentStart();
   const { picked, runsOn, setRunsOn, pickOnPage, pickInModal, made } = useNewChat({ phone, open, modal, closePicker: pickers.close, start });
   const views = { viewModal: pickers.viewModal, viewPopup: envs.viewPopup, viewGone: pickers.viewGone };
   useLastChat(place, views);
-  const toList = usePhoneHistory(phone, shown, over, views);
+  const toList = usePhoneHistory(phone, inView, over, views);
   const chatHeld = useChatHeld(phone, toList);
-  // On a phone the list shows, no view over it.
+  // On a phone the list shows, no view over it, in a hidden frame too: the shell takes its parts away there by itself.
   useShellParts(phone && shown && !over && !modal && !popup);
 
   // A row's press: its chat, a new entry, on a phone its view over the list.
@@ -120,6 +128,7 @@ export function ChatScreen({ shown }: { shown: boolean }) {
     <ChatsFrame
       phone={phone}
       shown={shown}
+      inView={inView}
       over={over}
       covered={goneView}
       list={
