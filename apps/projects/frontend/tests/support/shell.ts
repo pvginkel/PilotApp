@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import type { ServiceLogCollector } from './process/backend-logs';
-import { getFrontendRepoRoot, HOSTNAME, startOnFreePort, startService, type ServerHandle } from './process/service';
+import { getFrontendRepoRoot, HOSTNAME, startOnFreePort, startService, viteBoundLine, type ServerHandle } from './process/service';
 
 const CORE_FRONTEND = resolve(getFrontendRepoRoot(), '../../core/frontend');
 
@@ -29,8 +29,15 @@ export function buildShell(): void {
 }
 
 /** Starts it in front of the app's frontend at `appsUrl`, with the Core at `coreUrl`. */
-export function startShell(options: { workerIndex: number; logs: ServiceLogCollector; coreUrl: string; appsUrl: string }): Promise<ServerHandle> {
-  const { workerIndex, logs, coreUrl, appsUrl } = options;
+export function startShell(options: {
+  workerIndex: number;
+  logs: ServiceLogCollector;
+  coreUrl: string;
+  appsUrl: string;
+  /** Its first port; a fresh pick when not given. */
+  port?: number;
+}): Promise<ServerHandle> {
+  const { workerIndex, logs, coreUrl, appsUrl, port: first } = options;
   const startOn = (port: number) =>
     startService({
       workerIndex,
@@ -41,10 +48,11 @@ export function startShell(options: { workerIndex: number; logs: ServiceLogColle
       args: ['preview', CORE_FRONTEND, '--host', HOSTNAME, '--port', String(port), '--strictPort'],
       logs,
       readinessPath: '/',
+      boundLine: viteBoundLine(port),
       startupTimeoutMs: STARTUP_TIMEOUT_MS,
       streamLogs: false,
       env: { ...process.env, VITE_TEST_MODE: 'true', TEST_MODE_APPS: 'own', BACKEND_URL: coreUrl, APPS_URL: appsUrl },
     });
   // Vite's words on a port it cannot bind.
-  return startOnFreePort(startOn, { refusal: (port) => `Port ${port} is already in use`, logs });
+  return startOnFreePort(startOn, { refusal: (port) => `Port ${port} is already in use`, logs, port: first });
 }

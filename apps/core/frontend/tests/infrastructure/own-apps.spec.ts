@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { expect, test } from '../support/fixtures';
 import { createServiceLogCollector } from '../support/process/backend-logs';
-import { getFrontendRepoRoot, HOSTNAME, startOnFreePort, startService } from '../support/process/service';
+import { getFrontendRepoRoot, HOSTNAME, startOnFreePort, startService, viteBoundLine } from '../support/process/service';
 
 test('The build for an app’s suite has the page’s own apps, and leaves this suite’s as it is', { tag: '@harness' }, async ({ page, request, people, shell, apps, backendUrl, _serviceManager }) => {
   const root = getFrontendRepoRoot();
@@ -25,6 +25,7 @@ test('The build for an app’s suite has the page’s own apps, and leaves this 
         args: ['preview', '--host', HOSTNAME, '--port', String(port), '--strictPort'],
         logs,
         readinessPath: '/',
+        boundLine: viteBoundLine(port),
         startupTimeoutMs: 60_000,
         streamLogs: false,
         env: { ...process.env, VITE_TEST_MODE: 'true', TEST_MODE_APPS: 'own', BACKEND_URL: backendUrl, APPS_URL: _serviceManager.app.tinySiteUrl },
