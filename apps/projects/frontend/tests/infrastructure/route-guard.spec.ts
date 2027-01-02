@@ -55,6 +55,18 @@ test.describe('The fixture on the page’s requests', () => {
     routeGuard.forget();
   });
 
+  test('fails a spec whose page leads its frame to what is the shell’s to ask for, where the tab itself may go to either’s', { tag: '@harness' }, async ({ page, people, shell, routeGuard }) => {
+    await people.signIn();
+    await shell.open();
+    const led = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/core/ui/conditions');
+    await page.evaluate(() => window.location.assign('/api/core/ui/conditions'));
+    await led;
+    expect(() => routeGuard.expectRouted()).toThrow("GET /api/core/ui/conditions, no address of the app's page's");
+    routeGuard.forget();
+    await topPage(page).goto('/api/core/ui/conditions');
+    routeGuard.expectRouted();
+  });
+
   test('passes one whose page asks for a thing that is gone', { tag: '@harness' }, async ({ page, people, shell }) => {
     await people.signIn();
     await shell.open();

@@ -22,8 +22,19 @@ const ASKERS = {
   either: { may: (method: string, path: string) => isTheApps(path) || isTheShells(method, path), whose: "either page's" },
 };
 
+/** Whether the tab itself goes to a page by the request, and not a frame in it. */
+function isTheTabs(request: Request): boolean {
+  if (!request.isNavigationRequest()) return false;
+  try {
+    return request.frame().parentFrame() === null;
+  } catch {
+    // The first of a new tab's, which Playwright has no frame for yet.
+    return true;
+  }
+}
+
 function askerOf(request: Request): keyof typeof ASKERS {
-  if (request.serviceWorker() !== null || request.isNavigationRequest()) return 'either';
+  if (request.serviceWorker() !== null || isTheTabs(request)) return 'either';
   return request.frame().parentFrame() === null ? 'shell' : 'app';
 }
 

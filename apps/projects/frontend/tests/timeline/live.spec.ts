@@ -3,11 +3,13 @@
  * of the project it names — its timeline, its head and the tabs' badges — leaving a read under way
  * to land first, and a stream that comes back up reads them all again, covering whatever it missed
  * while it was down. A timeline no screen shows is read again once its project is shown, whose work
- * items' moves the page doesn't hear meanwhile. The page whose write the event is
+ * items' moves the page doesn't hear meanwhile. What the page is to read again stays so where a write's
+ * answer is put into what it holds. The page whose write the event is
  * reads nothing on it: its write reads every query again, once.
  */
 
 import type { Page, Request } from '@playwright/test';
+import { isRequestTo } from '../support/api-routes';
 import { test, expect } from '../support/fixtures';
 import { holdFlashes } from '../support/flash';
 import { makeUnique } from '../support/helpers';
@@ -17,6 +19,7 @@ import { holdAnswers, PageFetches } from '../support/network';
 import { ProjectHeadPage } from '../support/page-objects/project-head-page';
 import type { TimelinePage } from '../support/page-objects/timeline-page';
 import { projectAddress, type Projects } from '../support/projects';
+import { text } from '../chat/chat-tab/support';
 
 const QUESTION = '```question id=Q1\n```\n';
 const DECISION = '```decision id=D1\noptions:\n  - Dome\n  - Tunnel\n```\n';
@@ -246,6 +249,47 @@ test.describe('Live updates', () => {
     await projectList.tab(name).click();
     await expect(page).toHaveURL(projectAddress(id));
     await expect(timeline.item(route).root).toHaveAttribute('data-state', 'done');
+  });
+
+  test('a project’s chats, left with the mark that a reply was seen on its way, are read again on the switch back, though that mark’s answer was put into what the page holds of them', { tag: '@cache' }, async ({
+    page,
+    people,
+    projects,
+    controller,
+    projectList,
+    timeline,
+    chat,
+    chats,
+  }) => {
+    const me = await people.signIn();
+    const name = makeUnique('Seen late');
+    const other = makeUnique('Elsewhere');
+    const id = await projects.make({ name, members: [me.handle!] });
+    const otherId = await projects.make({ name: other, members: [me.handle!] });
+    const { session } = await chats.start(id, 'Which stove?');
+    await controller.play(chats.store, session, [text('gas', 'The gas one.')]);
+    await controller.finish(chats.store, session, 'success', 'The gas one.');
+    await chats.idle(id);
+
+    const land = await holdAnswers(page, '/api/projects/ui/projects/*/chat/read');
+    const marking = page.waitForRequest(isRequestTo(`/api/projects/ui/projects/${id}/chat/read`));
+    await timeline.open(id);
+    await marking;
+    await projectList.tab(other).click();
+    await expect(page).toHaveURL(projectAddress(otherId));
+
+    // The chat closes and another opens, which the page hears before the mark's answer lands.
+    await projects.transition(id, 'finished');
+    await projects.transition(id, 'reopened');
+    await chats.start(id, 'And the pegs?');
+    await streamHeard(page, projects, me.handle!);
+    const marked = chat.acted('read');
+    await land();
+    await marked;
+
+    await projectList.tab(name).click();
+    await expect(page).toHaveURL(projectAddress(id));
+    await expect(chat.messageTexts).toHaveText(['And the pegs?']);
   });
 
   test('a second tab follows the head the first one changes', { tag: '@live' }, async ({ context, people, projects, projectHead }) => {

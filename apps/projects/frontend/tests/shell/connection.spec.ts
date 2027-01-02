@@ -31,6 +31,7 @@ test('the app’s server away alone covers nothing: a press fails with its messa
   const name = makeUnique('Away');
   const id = await projects.makeWithSession({ name, members: [me.handle!] });
   const item = await projects.place(id, { kind: 'notice', title: 'News', text: NOTICE });
+  await page.clock.install();
   await timeline.open(id);
   await hearing.live();
   const notice = timeline.item(item);
@@ -40,6 +41,8 @@ test('the app’s server away alone covers nothing: a press fails with its messa
   await notice.read.click();
   await toastHelper.expectErrorToast(/fetch/);
   await expect(notice.read).toBeEnabled();
+  // The shell covers a page whose stream is down after 3 s, and a request under way after 8.
+  await page.clock.runFor(10_000);
   await expect(around.connection).toHaveCount(0);
 
   // As the server comes up again Core ends every page's stream, which is back before the server can be reached.

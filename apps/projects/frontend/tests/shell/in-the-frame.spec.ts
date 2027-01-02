@@ -22,10 +22,17 @@ const PHONE = { width: 390, height: 844 };
 const CONFIRMATION = '```decision id=C1\ntype: confirmation\nproposal: Pack the tent\nbecause: auto-pilot-off\n```\n';
 const BY_PROJECT = 't=qw&by=project&m=cost.sum&col=none';
 
+/** From the next load on the shell's page has a title of its own that is not the app's, as which it is served. */
+const giveTheShellItsOwnTitle = (page: Page) =>
+  page.addInitScript(() => {
+    // The page is read whole by then, and its script, which takes the title for the shell's own, hasn't run.
+    if (window.parent === window) document.addEventListener('readystatechange', () => (document.title = 'The shell’s own'), { once: true });
+  });
+
 /** Marks what is drawn in `root`, which one drawn anew doesn't have. */
 const mark = (root: Locator) => root.evaluate((element) => void (element.dataset.marked = 'yes'));
 
-test('a press on each entry of the shell’s navigation leads to its screen, one entry more in the history, the project behind it there as it was left, also over Back; the browser’s tab has Pilot’s title', { tag: ['@core', '@flow'] }, async ({
+test('a press on each entry of the shell’s navigation leads to its screen, one entry more in the history, the project behind it there as it was left, also over Back; the browser’s tab has the title that the app gives it', { tag: ['@core', '@flow'] }, async ({
   page,
   people,
   projects,
@@ -36,6 +43,7 @@ test('a press on each entry of the shell’s navigation leads to its screen, one
 }) => {
   const me = await people.signIn();
   const project = await projects.make({ name: makeUnique('Framed'), members: [me.handle!] });
+  await giveTheShellItsOwnTitle(page);
   await timeline.open(project);
   await mark(timeline.root);
   await expect(page).toHaveTitle('Pilot - AI powered work orchestration');
