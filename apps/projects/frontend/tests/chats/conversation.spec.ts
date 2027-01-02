@@ -4,8 +4,9 @@
  * in the history, its row selected; an environment chat's reply streaming from the start's line in
  * the cue to its end, and a later one failing with its reason; the whole history across the chat's
  * runs, the Stopped and Resumed dividers where they closed and resumed, a resumed run's reply
- * streaming; another person's message and the reply to it streaming to every viewer, the column
- * sticking to its end while the reply grows. The head and the messages as they are drawn, a Pilot
+ * streaming, and its first words where they come before any read has the run; another person's
+ * message and the reply to it streaming to every viewer, the column sticking to its end while the
+ * reply grows. The head and the messages as they are drawn, a Pilot
  * chat's among them, a turn stopped, a start that failed and the column before its first read are
  * chat-conversation.browser.test.tsx's; "The chat did not load." is list.spec.ts's.
  *
@@ -14,9 +15,11 @@
  */
 
 import type { Locator } from '@playwright/test';
+import { sessionOf } from '@/lib/channel-names';
 import { test, expect } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import type { Controller } from '../support/controller';
+import { holdAnswers } from '../support/network';
 import { ZONE, blockStart, clock, delta, text, LONG } from '../chat/chat-tab/support';
 
 test.use({ timezoneId: ZONE });
@@ -167,6 +170,38 @@ test.describe("A conversation of Chat's", () => {
     await expect(chatScreen.list.selected()).toHaveAttribute('data-chat-id', chat.id);
     await expect(view.replyEnds).toHaveCount(2);
     expect(await parts(view.lines)).toEqual(['chat.day', 'chat.person', 'chat.answer', 'chat.closed', 'chat.person', 'chat.resumed', 'chat.answer']);
+  });
+
+  test('a run that begins is heard by the chat’s own event, before any read has it, so that its reply streams in from its first words', { tag: '@live' }, async ({
+    page,
+    people,
+    controller,
+    chatScreen,
+    standaloneChats,
+    hearing,
+  }) => {
+    await people.signIn();
+    const env = stem();
+    await controller.addEnvironment(env, 'example/Camp');
+    const { chat, session } = await standaloneChats.inEnvironment(env, '/work/Camp', makeUnique('Survey the lakes.'));
+    await controller.finish(env, session, 'success', 'Two lakes so far.');
+    await standaloneChats.close(chat.id);
+    await chatScreen.open();
+    const live = chatScreen.live(chat.id);
+    await chatScreen.list.row(chat.id).click();
+    await live;
+    const view = chatScreen.chat;
+
+    // Every read of the records from here on is under way until the run has said its first words.
+    const land = await holdAnswers(page, `/api/projects/ui/chat/${chat.id}/records`);
+    await standaloneChats.send(chat.id, 'Carry on.');
+    const resumed = await working(controller, env);
+    await hearing.live(sessionOf((await standaloneChats.records(chat.id)).runs.at(-1)!.id));
+    await controller.play(env, resumed, [blockStart(), delta('One more ')]);
+    await land();
+    await expect(view.phantom).toHaveText('One more');
+    await controller.finish(env, resumed, 'success', 'One more by the river.');
+    await expect(view.replyEnds).toHaveCount(2);
   });
 
   test("another person's message and the reply to it stream to every viewer as to the sender; the column sticks to its end while the reply grows", { tag: '@live' }, async ({

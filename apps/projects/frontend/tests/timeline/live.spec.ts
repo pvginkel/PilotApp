@@ -266,6 +266,7 @@ test.describe('Live updates', () => {
   test('a stream that comes back up reads again what it missed while it was down', { tag: '@live' }, async ({
     people,
     projects,
+    projectList,
     timeline,
     around,
     outage,
@@ -283,8 +284,12 @@ test.describe('Live updates', () => {
     await hearing.lost();
 
     const missed = await projects.place(id, { kind: 'notice', title: 'Missed', text: 'One.\n' });
+    const later = makeUnique('Later');
+    await projects.make({ name: later, members: [me.handle!] });
+    await expect(projectList.tab(later)).toHaveCount(0);
     await outage.end();
     await hearing.settled();
     await expect(timeline.item(missed).root).toBeVisible();
+    await expect(projectList.tab(later)).toBeVisible();
   });
 });

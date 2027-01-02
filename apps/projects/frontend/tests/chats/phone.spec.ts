@@ -152,6 +152,7 @@ test.describe("Chat's list on a phone", () => {
     await list.newChat.click();
     await expect(chatScreen.modal.root).toBeVisible();
     await expect(list.root).toBeHidden();
+    await expect(around.tabs).toHaveCount(0);
     await page.goBack();
     await kept();
     await list.newChat.click();
@@ -165,6 +166,7 @@ test.describe("Chat's list on a phone", () => {
     await list.envs.click();
     await expect(chatScreen.popup.root).toBeVisible();
     await expect(list.root).toBeHidden();
+    await expect(around.tabs).toHaveCount(0);
     await page.goBack();
     await kept();
   });

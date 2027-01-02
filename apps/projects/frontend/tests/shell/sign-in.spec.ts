@@ -1,17 +1,18 @@
 /**
  * A sign-in that ran out under the app, against the real Core and the Keycloak it serves in its test mode: a call
- * of the app's that comes too late, for which the shell renews the sign-in; and an attachment, which the service
- * worker, the shell's too, asks for again, as a picture, as a download and in a tab of its own, where it waits for
- * Keycloak too. Which call waits for which renewal is pilot-core-frame's signed-in-calls.test.ts's, and when the
- * shell renews by itself and what it does where it can't is Core's suite's.
+ * of the app's that comes too late, for which the shell renews the sign-in, or waits for Keycloak; and an attachment,
+ * which the service worker, the shell's too, asks for again, as a picture, as a download and in a tab of its own, where
+ * it waits for Keycloak too. Which call waits for which renewal is pilot-core-frame's signed-in-calls.test.ts's, and when
+ * the shell renews by itself and what it does where it can't is Core's suite's.
  */
 
 import { randomUUID } from 'node:crypto';
 import type { Page, Request } from '@playwright/test';
 import { apiParts, apiPath } from '../support/api-routes';
+import { stopClock } from '../support/clock';
 import { test, expect } from '../support/fixtures';
 import { topPage } from '../support/framed-page';
-import { makeUnique } from '../support/helpers';
+import { expectConsoleError, makeUnique } from '../support/helpers';
 import { attachmentAddress } from '../support/page-objects/timeline-page';
 
 const QUESTION = 'Where do we pitch?\n\n```question id=Q1\n```\n';
@@ -71,6 +72,58 @@ test('A call of the app’s that comes too late for the sign-in is sent once mor
   // Another call that was turned down before this renewal can have asked for the next.
   expect([...new Set(renewals.map(String))]).toEqual(['the shell,200']);
   expect(loads).toBe(0);
+});
+
+test('A call of the app’s that comes too late while Keycloak doesn’t answer waits, the page as on a slow connection, and is done once by itself when Keycloak is back', { tag: '@auth' }, async ({
+  page,
+  people,
+  projects,
+  timeline,
+  around,
+  auth,
+  toastHelper,
+}) => {
+  const subject = randomUUID();
+  const me = await people.signIn({ subject });
+  const id = await projects.make({ name: makeUnique('Away'), members: [me.handle!] });
+  const question = await projects.place(id, { kind: 'question', title: 'Which lake?', text: QUESTION, by_pilot: true });
+  await page.clock.install();
+  await timeline.open(id);
+  const { block, said } = timeline.item(question);
+  await block.answerField.fill('Lake Como');
+  const answers: number[] = [];
+  const renewals: number[] = [];
+  let loads = 0;
+  page.on('response', (response) => {
+    if (answerTo(pathOf(response.request())) !== null) answers.push(response.status());
+    if (isRenewal(response.request())) renewals.push(response.status());
+  });
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) loads += 1;
+  });
+  await expectConsoleError(page, /503/);
+  // From here on no time passes for the page but what the test gives it.
+  await stopClock(page);
+
+  await auth.keycloakAway();
+  await people.signInRanOut({ subject });
+  await block.answerSend.click();
+  await expect.poll(() => renewals.length).toBeGreaterThan(0);
+  await page.clock.runFor(7_500);
+  await expect(around.connection).toHaveCount(0);
+  await page.clock.runFor(1_000);
+  await expect(around.connectionBadge).toHaveText('Connecting…');
+  expect(answers).toEqual([401]);
+  expect(new Set(renewals)).toEqual(new Set([503]));
+
+  await auth.keycloakBack();
+  await page.clock.resume();
+  await expect(said).toHaveText('Lake Como');
+  await expect(around.connection).toHaveCount(0);
+  expect(await projects.block(id, question)).toMatchObject({ answer: 'Lake Como', by: { handle: me.handle } });
+  expect(answers).toEqual([401, 204]);
+  expect(loads).toBe(0);
+  await toastHelper.expectNoToast();
 });
 
 test.describe('An attachment, the first thing pressed on a page left alone for longer than an access token lasts', () => {

@@ -165,7 +165,8 @@ test('A transcript’s text is data: HTML and a script stand as their text, an i
   await expect(says.getByRole('link')).toHaveText(['map']);
   await expect(says.getByRole('link')).toHaveAttribute('href', 'https://maps.example/ride');
   await expect(says.getByRole('link')).toHaveAttribute('target', '_blank');
-  await expect(page).not.toHaveTitle('Ridden');
+  // The title of the app's own page, which a script in it would set; the tab's is the shell's.
+  expect(await page.evaluate(() => document.title)).not.toBe('Ridden');
   await expect(dashboard.reader.did.last()).toHaveText(/^Each ride has its day, its distance and its map/);
   expect(elsewhere).toEqual([]);
 });
