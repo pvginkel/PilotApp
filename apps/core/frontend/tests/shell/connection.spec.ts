@@ -162,6 +162,31 @@ test('a call of the page’s own that waits for more than 8 seconds tints it, an
   await expect(handleStep.root).toHaveCount(0);
 });
 
+test('a renewal ahead of the end that gets no answer tints nothing, since no call waits for it', { tag: '@auth' }, async ({ page, people, auth, shell, apps }) => {
+  const quay = makeUnique('quay');
+  const subject = randomUUID();
+  await page.clock.install();
+  await people.signIn({ subject });
+  // So little of the sign-in is left that the page asks as it opens.
+  await auth.createSession({ subject, name: 'Test Person', roles: ['editor'], expiresIn: 55 });
+  await auth.keycloakAway({ silent: true });
+  const asked = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/core/ui/auth/renew');
+  await shell.open('/harbour');
+  await expectConsoleError(page, /503/);
+  await asked;
+  await apps.harbour.follow(quay);
+  await expect(apps.harbour.log(quay)).toHaveText(/^0 lines, 0 heard/);
+  await shell.hasReadWhatStands();
+
+  await stopClock(page);
+  // Heard at this moment, the stream stands for longer than the clock is moved on over.
+  await apps.write(quay);
+  await expect(apps.harbour.log(quay)).toHaveText(/^1 lines, 1 heard/);
+  await page.clock.runFor(8500);
+  // Looked at once, since a tint would go again as Core gives up on Keycloak.
+  expect(await shell.connection.count()).toBe(0);
+});
+
 test('one of the app’s that shows does so too, for as long as it shows and its page is there', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
   const quay = makeUnique('quay');
   await page.clock.install();

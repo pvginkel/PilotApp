@@ -58,10 +58,10 @@ export class AuthFactory {
     await this.ask('Failed to configure auth error', 'POST', `auth/force-error?status=${status}`);
   }
 
-  /** Has Keycloak away, which answers every call of Core's with an error, until `keycloakBack()` or the test's end. */
-  async keycloakAway(): Promise<void> {
+  /** Has Keycloak away, which answers every call of Core's with an error, or `silent` not at all, until `keycloakBack()` or the test's end. */
+  async keycloakAway({ silent = false } = {}): Promise<void> {
     this.away = true;
-    await this.ask('Failed to take Keycloak away', 'POST', 'keycloak/outage', {});
+    await this.ask('Failed to take Keycloak away', 'POST', 'keycloak/outage', { silent });
   }
 
   /** Has Keycloak answer again. */

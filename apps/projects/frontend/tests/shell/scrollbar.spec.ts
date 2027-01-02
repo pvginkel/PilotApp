@@ -27,7 +27,7 @@ async function longProject(projects: Projects, member: string): Promise<string> 
 const barOf = (page: Page, timeline: TimelinePage) => new DrawnBar(page, timeline.root, 'timeline.scrollbar');
 
 test.describe('Every pane that scrolls a page’s content', () => {
-  test('off a phone draws its bar, with no gutter: the timeline, the side column, the panel’s tabs and its chat, a document’s tab, the session log, the plan popover and the profile page; a code block and a text field keep the browser’s', { tag: '@flow' }, async ({
+  test('off a phone draws its bar, with no gutter: the timeline, the side column, the panel’s tabs and its chat, a document’s tab, the session log and the plan popover; a code block and a text field keep the browser’s', { tag: '@flow' }, async ({
     page,
     people,
     projects,

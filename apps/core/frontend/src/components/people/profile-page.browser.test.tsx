@@ -168,6 +168,19 @@ test('a press on the alarms switch turns it, once until the person is read again
   expect(onTurnAlarms).toHaveBeenCalledTimes(2);
 });
 
+test('longer than the window, it scrolls by a bar that is drawn over its edge, the browser’s own hidden and no room kept for it', async () => {
+  await page.viewport(1280, 400);
+  const { root, part } = await profileOf();
+  const pane = root.element() as HTMLElement;
+  await expect.element(part('scrollbar')).toBeVisible();
+  expect([getComputedStyle(pane).scrollbarWidth, pane.offsetWidth - pane.clientWidth]).toEqual(['none', 0]);
+
+  const thumb = () => boxOf(part('scrollbar.thumb'));
+  await expect.poll(() => thumb().top).toBeCloseTo(boxOf(root).top, 0);
+  pane.scrollTop = pane.scrollHeight;
+  await expect.poll(() => thumb().bottom).toBeCloseTo(boxOf(root).bottom, 0);
+});
+
 test('the arrow back stands alone on a phone where a head’s does, the page under it over the rest of the window', async () => {
   const { root, back, onBack } = await profileOf(known(), { phone: true });
   await expect.element(back).toHaveAccessibleName('Back');

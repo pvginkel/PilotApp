@@ -10,7 +10,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { APIRequestContext, BrowserContext } from '@playwright/test';
+import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
+import { stopClock } from '../support/clock';
 import { expect, test } from '../support/fixtures';
 import { makeUnique } from '../support/helpers';
 import { ensureTestEventBridge } from '../support/helpers/test-events';
@@ -34,6 +35,22 @@ const handedOn = (request: APIRequestContext, backendUrl: string) => counted(req
 /** How many changes of a stream's channels it has refused: by a 409 as of one that it doesn't have, by a 401 without a sign-in. */
 const refusedChanges = (request: APIRequestContext, backendUrl: string, status: 401 | 409) =>
   counted(request, backendUrl, `http_request_total{endpoint="api.ui.sse.change_channels",method="POST",status="${status}"}`);
+
+/** How many streams the page itself has opened from here on, and how many of them have failed, as it has met that. */
+async function watchAttempts(page: Page): Promise<() => Promise<{ made: number; failed: number }>> {
+  const attempts = await page.evaluateHandle(() => {
+    const counts = { made: 0, failed: 0 };
+    window.EventSource = class extends window.EventSource {
+      constructor(address: string | URL, options?: EventSourceInit) {
+        super(address, options);
+        counts.made += 1;
+        this.addEventListener('error', () => (counts.failed += 1));
+      }
+    };
+    return counts;
+  });
+  return () => attempts.jsonValue();
+}
 
 /** Another tab of the browser's. */
 async function anotherTab(context: BrowserContext, siteUrl: string) {
@@ -224,6 +241,26 @@ for (const way of ['the worker', 'the page'] as const) {
     });
   });
 }
+
+test('A stream that can’t be had is tried again after 1 s, 2 s, 4 s and from then on 5 s', { tag: '@live' }, async ({ page, context, people, shell, apps, outage }) => {
+  // The worker's waits go by a clock of its own.
+  await withoutSharedWorker(context);
+  await page.clock.install();
+  await people.signIn();
+  await shell.open('/harbour');
+  await expect(apps.harbour.stream).toHaveText(STANDS);
+  const attempts = await watchAttempts(page);
+  await stopClock(page);
+  await outage.drop();
+  await expect(apps.harbour.stream).toHaveText(BROKEN);
+
+  for (const [before, wait] of [1_000, 2_000, 4_000, 5_000, 5_000].entries()) {
+    await page.clock.runFor(wait - 1);
+    expect(await attempts()).toEqual({ made: before, failed: before });
+    await page.clock.runFor(1);
+    await expect.poll(attempts).toEqual({ made: before + 1, failed: before + 1 });
+  }
+});
 
 test('The worker’s address names its code, so that a tab never shares one with a tab of another build', { tag: ['@preview', '@build'] }, async ({ page, people, shell, apps }) => {
   test.skip(!HAS_SHARED_WORKER, NEEDS_SHARED_WORKER);
