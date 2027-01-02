@@ -2,8 +2,9 @@
  * The keys, the focus and the presses over the shell and the apps in its frames, with the real shell and the tests' tiny
  * app (F110, F148): a key acts in the app that shows, whatever the person pressed last, and in none that doesn't; Esc
  * and `?` reach the shell from a frame, behind the app; a press that closes something of the shell's does nothing in the
- * app; and one press that writes is under way at a time in all the pages. Each piece's own cases are the unit tests
- * beside it: src/lib/keys, src/lib/presses, src/hooks/use-focus-place and src/components/shell/clear-layer.
+ * app, and one on the bar closes what an app has open and does its own work too; and one press that writes is under way
+ * at a time in all the pages. Each piece's own cases are the unit tests beside it: src/lib/keys, src/lib/presses,
+ * src/hooks/use-focus-place and src/components/shell/clear-layer.
  */
 
 import type { Page } from '@playwright/test';
@@ -15,12 +16,12 @@ import type { FramesPage } from '../support/page-objects/frames-page';
 const harbourHasTheFocus = (page: Page) =>
   expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('shell.frame.harbour');
 
-/** The next Esc closes the app's popover. */
-async function actsInTheHarbour(page: Page, apps: FramesPage): Promise<void> {
+/** The next Esc closes what is open in the app, its cargo's list unless it is something else. */
+async function actsInTheHarbour(page: Page, { harbour }: FramesPage, open = harbour.cargo): Promise<void> {
   await harbourHasTheFocus(page);
-  await expect(apps.harbour.manifest).toBeVisible();
+  await expect(open).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(apps.harbour.manifest).toHaveCount(0);
+  await expect(open).toHaveCount(0);
 }
 
 test('the app that shows has the keys at once, after a press on an entry, a link and Back', { tag: ['@core', '@flow'] }, async ({ page, people, shell, apps }) => {
@@ -28,29 +29,29 @@ test('the app that shows has the keys at once, after a press on an entry, a link
   await shell.open('/harbour');
   await expect(apps.harbour.name).toBeVisible();
   const { harbour, lighthouse } = apps;
-  const manifest = harbour.button('Manifest');
+  const cargo = harbour.button('Cargo');
 
-  await manifest.click();
+  await cargo.click();
   await apps.entry('Lighthouse').click();
   await expect(lighthouse.name).toBeVisible();
   await page.keyboard.press('Escape');
   await apps.entry('Harbour').click();
   await actsInTheHarbour(page, apps);
 
-  await manifest.click();
+  await cargo.click();
   await apps.entry('Lighthouse').click();
   await expect(lighthouse.name).toBeVisible();
   await page.goBack();
   await actsInTheHarbour(page, apps);
 
-  await manifest.click();
+  await cargo.click();
   await apps.entry('Lighthouse').click();
   await lighthouse.link('Elsewhere').click();
   await apps.areAt('harbour', '/harbour/ships/9');
   await actsInTheHarbour(page, apps);
 
   // The entry that shows already, by which nothing moves.
-  await manifest.click();
+  await cargo.click();
   await apps.entry('Ships').click();
   await actsInTheHarbour(page, apps);
 });
@@ -58,14 +59,14 @@ test('the app that shows has the keys at once, after a press on an entry, a link
 test('the app has the keys again once a menu, the list of keys or a toast of the shell’s is done with', { tag: '@flow' }, async ({ page, people, shell, apps, toastHelper }) => {
   await people.signIn();
   await shell.open('/harbour');
-  await apps.harbour.button('Manifest').click();
+  await apps.harbour.button('Cargo').click();
   await shell.user.click();
   await expect(shell.theme).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(shell.theme).toHaveCount(0);
   await actsInTheHarbour(page, apps);
 
-  await apps.harbour.button('Manifest').click();
+  await apps.harbour.button('Cargo').click();
   await page.keyboard.press('?');
   await expect(shell.keys).toBeVisible();
   await page.keyboard.press('Escape');
@@ -76,7 +77,7 @@ test('the app has the keys again once a menu, the list of keys or a toast of the
   await apps.harbour.button('Manifest').click();
   await toastHelper.dismissToast();
   await toastHelper.expectNoToast();
-  await actsInTheHarbour(page, apps);
+  await actsInTheHarbour(page, apps, apps.harbour.manifest);
 });
 
 test('while the shell shows a page of its own, no key acts in the hidden frame', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
@@ -84,7 +85,7 @@ test('while the shell shows a page of its own, no key acts in the hidden frame',
   await shell.open('/harbours');
   await apps.entry('Harbour').click();
   await expect(apps.harbour.name).toBeVisible();
-  await apps.harbour.button('Manifest').click();
+  await apps.harbour.button('Cargo').click();
   await page.goBack();
   await expect(apps.screen.getByText('Not Found')).toBeVisible();
 
@@ -135,7 +136,7 @@ test.describe('A field that has the focus from the start', () => {
 test('Esc closes the app’s things before the shell’s, and neither it nor ? acts in the shell from a text field', { tag: ['@core', '@flow'] }, async ({ page, people, shell, apps }) => {
   await people.signIn();
   await shell.open('/harbour');
-  await apps.harbour.button('Manifest').click();
+  await apps.harbour.button('Cargo').click();
   await shell.user.click();
   await expect(shell.theme).toBeVisible();
   // By the keyboard into the frame, past the menu that stays open.
@@ -148,12 +149,12 @@ test('Esc closes the app’s things before the shell’s, and neither it nor ? a
   await page.keyboard.press('Escape');
   await page.keyboard.press('?');
   await expect(apps.harbour.words).toHaveValue('?');
-  await expect(apps.harbour.manifest).toBeVisible();
+  await expect(apps.harbour.cargo).toBeVisible();
   await expect(shell.theme).toBeVisible();
 
-  await apps.harbour.button('Manifest').focus();
+  await apps.harbour.button('Cargo').focus();
   await page.keyboard.press('Escape');
-  await expect(apps.harbour.manifest).toHaveCount(0);
+  await expect(apps.harbour.cargo).toHaveCount(0);
   await expect(shell.theme).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(shell.theme).toHaveCount(0);
@@ -192,7 +193,7 @@ test('? opens the list of keys over the app and all, also from a page that was l
 test('while a menu of the shell’s is open, a press over the app closes it and does nothing else, and the next is the app’s', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
   await people.signIn();
   await shell.open('/harbour');
-  await apps.harbour.button('Manifest').click();
+  await apps.harbour.button('Cargo').click();
   await shell.user.click();
   await expect(shell.theme).toBeVisible();
   const { x, y, width, height } = (await apps.harbour.button('Open the log').boundingBox())!;
@@ -200,14 +201,23 @@ test('while a menu of the shell’s is open, a press over the app closes it and 
   await press();
   await expect(shell.theme).toHaveCount(0);
   await expect(apps.clearLayer).toHaveCount(0);
-  await expect(apps.harbour.manifest).toBeVisible();
+  await expect(apps.harbour.cargo).toBeVisible();
   await expect(page).toHaveURL('/harbour');
 
   await press();
-  await expect(apps.harbour.manifest).toHaveCount(0);
-  await expect(page).toHaveURL('/harbour');
-  await press();
   await apps.areAt('harbour', '/harbour/log');
+});
+
+test('a press on the bar closes the app’s popover and does its own work there, and what Esc alone closes stays', { tag: '@flow' }, async ({ people, shell, apps }) => {
+  await people.signIn();
+  await shell.open('/harbour');
+  await apps.harbour.button('Cargo').click();
+  await apps.harbour.button('Manifest').click();
+  await expect(apps.harbour.manifest).toBeVisible();
+  await shell.user.click();
+  await expect(apps.harbour.manifest).toHaveCount(0);
+  await expect(apps.harbour.cargo).toBeVisible();
+  await expect(shell.theme).toBeVisible();
 });
 
 test('one press that writes is under way at a time over all the apps, for as long as its page is there, and a write of no press holds none', { tag: '@flow' }, async ({ page, people, shell, apps }) => {

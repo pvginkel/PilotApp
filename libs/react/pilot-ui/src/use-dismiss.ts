@@ -1,10 +1,12 @@
 /**
  * How a menu or a popover closes: on a press outside it, which does nothing else, and on Esc while
- * it is the top-most.
+ * it is the top-most. A press in the page around this one's frame (page-around.ts) is outside it too,
+ * and does there what it does.
  */
 
 import { useEffect, useRef, type RefObject } from 'react';
 import { useEscape } from './escape';
+import { onPressAround } from './page-around';
 
 /**
  * While `open`, a press outside the element the ref is put on, or Esc when it is the top-most
@@ -23,7 +25,11 @@ export function useDismiss(layer: number, open: boolean, close: () => void): Ref
       if (event.button === 0) takeClick();
     };
     document.addEventListener('pointerdown', onPress);
-    return () => document.removeEventListener('pointerdown', onPress);
+    const stop = onPressAround(close);
+    return () => {
+      document.removeEventListener('pointerdown', onPress);
+      stop();
+    };
   }, [open, close]);
   return anchor;
 }

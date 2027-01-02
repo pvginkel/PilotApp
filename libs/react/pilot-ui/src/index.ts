@@ -12,6 +12,7 @@ export { CutGlyph, PLAY, StartsWork } from './job-glyph';
 export { hasSize, onceSized, SizeObserver } from './measure';
 export { Menu, MenuItem, MenuPop, MenuSwitch } from './menu';
 export { smoothly } from './motion';
+export { onPressAround, shareDialogs } from './page-around';
 export { startTheme, THEMES, type Theme } from './page-theme';
 export { PILOT_MARK } from './pilot-mark';
 export { focusLost, PopSheet } from './pop-sheet';

@@ -38,6 +38,8 @@ export const commands: {
    * stays where the last one left it, over what the next draws.
    */
   freshPage: BrowserCommand;
+  /** The mouse pressed at a place in the window, whichever page stands there: the one around the test's own, which no locator reaches, too. */
+  pressAt: BrowserCommand<[at: Point]>;
   /** Takes the clipboard from the page to the test's end, as a browser does that refuses a copy itself. */
   refuseClipboard: BrowserCommand;
 };
@@ -55,6 +57,7 @@ declare module 'vitest/browser' {
     emulateMedia: (media: Media) => Promise<void>;
     finger: (way: Point[]) => Promise<void>;
     freshPage: () => Promise<void>;
+    pressAt: (at: Point) => Promise<void>;
     refuseClipboard: () => Promise<void>;
   }
 }

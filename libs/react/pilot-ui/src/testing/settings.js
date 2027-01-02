@@ -96,7 +96,10 @@ const desktopScreen = async (context) => {
 /** @type {typeof Settings.commands.refuseClipboard} */
 const refuseClipboard = ({ context }) => context.clearPermissions();
 
-export const commands = { desktopScreen, emulateMedia, finger, freshPage, refuseClipboard };
+/** @type {typeof Settings.commands.pressAt} */
+const pressAt = ({ page }, { x, y }) => page.mouse.click(x, y);
+
+export const commands = { desktopScreen, emulateMedia, finger, freshPage, pressAt, refuseClipboard };
 
 /** @type {typeof Settings.noTimersModule} */
 export const noTimersModule = {

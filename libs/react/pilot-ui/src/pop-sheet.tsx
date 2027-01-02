@@ -3,10 +3,11 @@
  * (F176.1, F177.1): a sheet on the side's tint, a 1 px edge, its radius and the large shadow, with
  * a head over what it holds — an arrow back where it has one, its titles, the title in the base
  * size and semibold, its buttons level with the title's line, its cross and the head's last line —
- * padded 8 by 16 px, a rule under it. Its place and its size are its user's. One that closes is a dialog: its cross, Esc and a press outside it close it, the
- * press doing what it does, and so does a click on what opened it, a press there or on a toast
- * leaving it open; it takes the focus as it opens, and again as what it shows changes, where the
- * focus is not in it, and gives it back as it closes to what had it before where the focus is lost
+ * padded 8 by 16 px, a rule under it. Its place and its size are its user's. One that closes is a
+ * dialog: its cross, Esc and a press outside it close it, the press doing what it does, one in the page
+ * around this one's frame too (page-around.ts), and so does a click on what opened it, a press there or
+ * on a toast leaving it open; it takes the focus as it opens, and again as what it shows changes, where
+ * the focus is not in it, and gives it back as it closes to what had it before where the focus is lost
  * then and that is not under an `inert`, what lies under it staying where it was scrolled. One that
  * does not close, standing on its page, has none of these.
  */
@@ -15,6 +16,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from './cn';
 import { LAYERS, useEscape } from './escape';
+import { onPressAround } from './page-around';
 
 interface PopSheetProps {
   /** Its place and its size: its user's classes. */
@@ -93,9 +95,11 @@ export function PopSheet({
     };
     document.addEventListener('pointerdown', press);
     document.addEventListener('click', click, true);
+    const stop = onPressAround(() => closing.current!());
     return () => {
       document.removeEventListener('pointerdown', press);
       document.removeEventListener('click', click, true);
+      stop();
     };
   }, [closes]);
   useEscape(LAYERS.sheet, closes, () => closing.current!());

@@ -4,3 +4,5 @@
 html, body, #root { height: 100%; }
 .page { height: 100%; padding: 16px; overflow: auto; background: hsl(var(--background)); }
 .page > :is(p, a, label, button), .page > section > * { display: block; margin-top: 6px; }
+/* What opens something stands in one line, which is as high with it open. */
+.page > .opens { display: flex; gap: 8px; margin-top: 6px; }

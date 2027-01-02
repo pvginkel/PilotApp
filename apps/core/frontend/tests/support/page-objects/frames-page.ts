@@ -26,8 +26,9 @@ class TinyPage {
   readonly look: Locator;
   /** The app's modal dialog. */
   readonly dialog: Locator;
-  /** The app's popover, and how many crates its crane has lifted. */
+  /** The app's popover, its list that Esc alone closes, and how many crates its crane has lifted. */
   readonly manifest: Locator;
+  readonly cargo: Locator;
   readonly crates: Locator;
   /** The answers of the harbour's book. */
   readonly book: Locator;
@@ -50,6 +51,7 @@ class TinyPage {
     this.look = this.inside.getByTestId('tiny.look');
     this.dialog = this.inside.getByTestId('tiny.dialog');
     this.manifest = this.inside.getByTestId('tiny.manifest');
+    this.cargo = this.inside.getByTestId('tiny.cargo');
     this.crates = this.inside.getByTestId('tiny.crates');
     this.book = this.inside.getByTestId('tiny.book');
   }
