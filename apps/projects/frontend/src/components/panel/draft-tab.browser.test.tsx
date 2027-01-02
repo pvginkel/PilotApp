@@ -3,7 +3,8 @@
  * title, its prose and its asks, Pilot's dots while his turn writes it and what Create project does
  * once none does; a read that fails says so in its place, and a later read draws the draft (F113). An ask
  * gone to (F41) is at the tab's top, flashed, in a page that is hidden as that is shown, the last of two
- * also where it comes just then.
+ * also where it comes just then. What is being read keeps its place in a page hidden and shown again,
+ * whatever was written above it meanwhile.
  * That a save shows live and an ask is answered into `project.md` is tests/projects/draft-panel.spec.ts's.
  */
 
@@ -90,6 +91,30 @@ test('says “The draft did not load” in the draft’s place while its latest 
   await at.redraw(read);
   await expect.element(at.title).toHaveTextContent('Summer trip');
   expect(at.failed.query()).toBeNull();
+});
+
+test('what is being read stands where it stood in a page hidden and shown again, the draft longer above it by then, and shorter', async () => {
+  const lines = (count: number, of: string) => prose(Array.from({ length: count }, (_, index) => `Line ${index + 1} of ${of}.`).join('\n\n'));
+  const read = (above: number): Read => ({ data: draftOf({ body: [lines(above, 'the way there'), lines(40, 'the lake')] }), error: null });
+  const at = await draftTab(read(2), 260);
+  const body = at.body.element();
+  const under = () => boxOf(at.root.getByText('Line 9 of the lake.')).top - boxOf(at.body).top;
+  const told = new Promise((scroll) => body.addEventListener('scroll', scroll, { once: true }));
+  body.scrollTop = under() - 50;
+  await told;
+  const [stood, top] = [under(), body.scrollTop];
+
+  await hidePage();
+  await at.redraw(read(9));
+  await showPage();
+  expect(Math.abs(under() - stood)).toBeLessThanOrEqual(1);
+  expect(body.scrollTop - top).toBeGreaterThan(100);
+
+  await hidePage();
+  await at.redraw(read(2));
+  await showPage();
+  expect(Math.abs(under() - stood)).toBeLessThanOrEqual(1);
+  expect(Math.abs(body.scrollTop - top)).toBeLessThanOrEqual(1);
 });
 
 describe('An ask gone to', () => {

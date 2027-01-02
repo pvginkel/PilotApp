@@ -10,7 +10,8 @@
  * first within it. A box at its very top holds nothing, in sight neither.
  */
 
-import { cssPx, hasSize } from 'pilot-ui';
+import { useLayoutEffect, type RefObject } from 'react';
+import { cssPx, hasSize, SizeObserver } from 'pilot-ui';
 
 interface Line {
   element: Element;
@@ -63,4 +64,24 @@ export function readPlace(box: HTMLElement, content: Element, covered: () => num
       if (Math.abs(top - box.scrollTop) >= 1) box.scrollTop = top;
     },
   };
+}
+
+/** Holds what is being read in the box, over a page that is hidden. The box's first child has all its content, and the box is another one for each thing it shows, `showing`. */
+export function useHeldPlace(box: RefObject<HTMLElement | null>, showing?: string): void {
+  useLayoutEffect(() => {
+    const element = box.current!;
+    const content = element.firstElementChild!;
+    const place = readPlace(element, content);
+    const observer = new SizeObserver((_, shown) => {
+      if (shown) place.putBack();
+      place.note();
+    });
+    observer.observe(element);
+    observer.observe(content);
+    element.addEventListener('scroll', place.note, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('scroll', place.note);
+    };
+  }, [showing, box]);
 }

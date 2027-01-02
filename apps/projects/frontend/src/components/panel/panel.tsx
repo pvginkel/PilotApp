@@ -11,6 +11,7 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { cssPx, hasSize, ScrollBar, SizeObserver } from 'pilot-ui';
 import { ProjectChat } from '@/components/chat/project-chat';
+import { useHeldPlace } from '@/components/overlay/read-place';
 import { DocumentsTab, NewDocumentsTab } from '@/components/panel/documents-tab';
 import { DraftEmpty, DraftTab } from '@/components/panel/draft-tab';
 import { useChatDot } from '@/hooks/use-chats';
@@ -173,13 +174,14 @@ function PanelBody({ projectId, draft, members, tab, documents, covered }: Phone
   );
 }
 
-/** A tab's body that scrolls, under its drawn bar; the Chat tab's transcript scrolls alone. */
+/** A tab's body that scrolls, under its drawn bar, what is being read in it held over a page that is hidden; the Chat tab's transcript scrolls alone. */
 export function ScrollingBody({ children }: { children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null);
+  useHeldPlace(body);
   return (
     <div className="scroll-frame">
       <div ref={body} className="panel-body scroll-view" role="tabpanel" data-testid="panel.body">
-        {children}
+        <div>{children}</div>
       </div>
       <ScrollBar view={body} testId="panel.scrollbar" />
     </div>
