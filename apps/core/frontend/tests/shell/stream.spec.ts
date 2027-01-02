@@ -5,8 +5,10 @@
  * connection.spec.ts's. What a tab is told is src/lib/stream/tabs.test.ts's, and which channels go by the address and
  * which by a call src/lib/stream/channels.test.ts's.
  *
- * All of it runs on both of the stream's ways: by the worker that a browser's tabs share, which a production build
- * alone has, and in the page itself, as where a browser has no such worker.
+ * It runs on both of the stream's ways, by the worker that a browser's tabs share, which a production build alone has,
+ * and in the page itself, as where a browser has no such worker. How long the page waits before it tries again is
+ * measured in the page alone, since the worker has a clock of its own, which no test can stop; and the worker's address
+ * and the tabs that share it are the worker's alone.
  */
 
 import { randomUUID } from 'node:crypto';
