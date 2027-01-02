@@ -283,26 +283,23 @@ which the console does not have. A stage of a part that the build did not run is
 
 ## The roll check
 
-**Every roll of a pod that the site needs is watched from before its push until the new pod
-serves.** `pilot-dev` has two such pods: Core's, whose page server is what the site's address leads
-to and has [the shell](../apps/core/docs/shell.md), and Pilot's own, today's app's, whose page, API and editors that page
-server passes on. Core's going takes the site down, and Pilot's own going all that is today's app's. Each rolls under the
-strategy `Recreate`, as on production: the old pod is gone
-before the new one starts, so every roll has a gap in which the site, or that part of it, answers nothing, from when the
-old pod stops serving until the new one is ready ([`deployment.md`](deployment.md#the-roll)). A push
-rolls both at once, as a PilotApp build does, or one alone, and either way there is one gap.
-Measured with Pilot's own pod alone, it lasted 27 s and 70 s on `pilot-dev` and 57 s on production.
-Each of an old pod's containers goes on serving for 15 s after its termination starts, then the
-backend drains: its `preStop` calls `/health/drain` and waits for it 40 s at most, and the drain
-stops the backend's long-lived jobs (Pilot's fleet stream, relays and timers) within
-`GRACEFUL_SHUTDOWN_TIMEOUT`, 20 s. Nothing drains to completion: a relay cut mid-turn is resumed by
-the new pod. The termination grace is 70 s (15 + 40 + 15), so an old pod is gone within 70 s. This
-environment reads the prd cluster, where both stages run, but cannot roll anything there (its
-kubeconfig is read-only outside `development`), so the check rides the roll a push causes: a
-PilotApp push, whose build pins a new number for every image unless it skips its work, and a push to
-PilotDeploy's `main` that changes the pod template of either Deployment on dev
-(`chart/templates/deployment.yaml`, `chart/templates/core.yaml`, or a value of
-`config/dev/values.yaml` they read).
+**Every roll of a pod that the site needs is watched from before its push until the new pod serves.** `pilot-dev`
+has two such pods: Core's, whose page server is what the site's address leads to and has [the
+shell](../apps/core/docs/shell.md), and Pilot's own, today's app's, whose page, API and editors that page server
+passes on. Core's going takes the site down, and Pilot's own going all that is today's app's. Each rolls under the
+strategy `Recreate`, as on production: the old pod is gone before the new one starts, so every roll has a gap in
+which the site, or that part of it, answers nothing, from when the old pod stops serving until the new one is ready
+([`deployment.md`](deployment.md#the-roll)). A push rolls both at once, as a PilotApp build does, or one alone, and
+either way there is one gap. Measured with Pilot's own pod alone, it lasted 27 s and 70 s on `pilot-dev` and 57 s on
+production. Each of an old pod's containers goes on serving for 15 s after its termination starts, then the backend
+drains: its `preStop` calls `/health/drain` and waits for it 40 s at most, and the drain stops the backend's
+long-lived jobs (Pilot's fleet stream, relays and timers) within `GRACEFUL_SHUTDOWN_TIMEOUT`, 20 s. Nothing drains
+to completion: a relay cut mid-turn is resumed by the new pod. The termination grace is 70 s (15 + 40 + 15), so an
+old pod is gone within 70 s. This environment reads the prd cluster, where both stages run, but cannot roll anything
+there (its kubeconfig is read-only outside `development`), so the check rides the roll a push causes: a PilotApp
+push, whose build pins a new number for every image unless it skips its work, and a push to PilotDeploy's `main`
+that changes the pod template of either Deployment on dev (`chart/templates/deployment.yaml`,
+`chart/templates/core.yaml`, or a value of `config/dev/values.yaml` they read).
 
 **`scripts/push-delivery.py` makes the push**, of the commit the driver gated and scanned and of no
 later one, and decides whether it has a roll check:
@@ -341,13 +338,12 @@ such run wipes:
 1. **It lists the pods of `pilot` and `pilot-core`**, in up to three tries, and takes one of each to
    watch: the ready one, or the only one there is. Where either has neither it stops, the push not
    run. A first deploy has no pod and no roll check.
-2. **It probes the site** every half second, with reads that write nothing, and runs the push only
-   once each of three URLs has answered, so that the roll is measured from its start. A push that fails, or
-   takes over two minutes, ends the check. `/` answers `200`, the shell, which Core's page server has itself, whatever
-   today's app does. `/ui/projects/` answers `200`, today's page, by Pilot's own page server behind Core's.
-   `/api/projects/no-such-address`, which no route has and
-   which needs no session, answers `404` with the error `Resource not found`, the backend's own. Any
-   other answer is a failed read:
+2. **It probes the site** every half second, with reads that write nothing, and runs the push only once each of
+   three URLs has answered, so that the roll is measured from its start. A push that fails, or takes over two
+   minutes, ends the check. `/` answers `200`, the shell, which Core's page server has itself, whatever today's app
+   does. `/ui/projects/` answers `200`, today's page, by Pilot's own page server behind Core's.
+   `/api/projects/no-such-address`, which no route has and which needs no session, answers `404` with the error
+   `Resource not found`, the backend's own. Any other answer is a failed read:
    - a `502` or `504` is nothing answering behind a proxy;
    - a `503` is traffic that reached a pod while it was not ready, a draining one included;
    - a `000` is no answer at all, or a name that does not resolve;

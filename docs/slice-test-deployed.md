@@ -379,17 +379,15 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    there is no outside path to check.
 
    Pilot's MCP server's host the same way: `https://pilot-dev-mcp.home/health/readyz` answers `200`
-   `{"status":"ok"}` against the homelab root alone, a `POST /mcp` with no bearer `401`, a
-   `POST /mcp/projects` with no bearer `401` too, from the projects surface's door, where a `503` is
-   an `mcp` container that started without the surface's settings
-   ([`deployment.md`](deployment.md)), and the Service `pilot-mcp` carries
-   `server-name: pilot-dev-mcp.home`, `is-public: "false"` and `enable-ssl: "yes"`. The site never
-   reaches the worker's routes: Core's page server knows nothing of them and answers a `POST` to
+   `{"status":"ok"}` against the homelab root alone, a `POST /mcp` with no bearer `401`, a `POST /mcp/projects` with
+   no bearer `401` too, from the projects surface's door, where a `503` is an `mcp` container that started without
+   the surface's settings ([`deployment.md`](deployment.md)), and the Service `pilot-mcp` carries
+   `server-name: pilot-dev-mcp.home`, `is-public: "false"` and `enable-ssl: "yes"`. The site never reaches the
+   worker's routes: Core's page server knows nothing of them and answers a `POST` to
    `https://pilot-dev.home/tools/pilot-work/documents` itself, `405` `text/html`, as one to any address that is the
-   shell's ([`mcp.md`](../apps/projects/docs/mcp.md)). Everything under
-   `/code/` is the editors' proxy's: with no sign-in it answers `401`, an empty body to curl, where
-   the UI's nginx's own `502` page is a proxy that does not run
-   ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#when-an-editor-cannot-answer)):
+   shell's ([`mcp.md`](../apps/projects/docs/mcp.md)). Everything under `/code/` is the editors' proxy's: with no
+   sign-in it answers `401`, an empty body to curl, where the UI's nginx's own `502` page is a proxy that does not
+   run ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#when-an-editor-cannot-answer)):
 
    ```bash
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -w '\n%{http_code}\n' https://pilot-dev-mcp.home/health/readyz
@@ -621,26 +619,24 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    cexec iac kubectl -n pilot-dev logs $CORE -c backend | grep 'Token given: app=pilot-app-dev-service' | tail -n 1
    ```
 
-7. **The slice's own checks on dev**: every acceptance criterion in `verification.json` that neither
-   the suites nor the dev stack settled, exercised against `https://pilot-dev.home` as the test
-   account, through the API or the UI. A check may write; what it writes is invented, as on the dev
-   stack. A check makes its record through the record's testing endpoints, which answer on dev to
-   the signed-in test account ([`projects.md`](../apps/projects/docs/projects.md)): a project with its opening, its items
-   of each kind, an agent's save of one. A check of the dashboard on known figures loads the tally
-   ([`collection.md`](../apps/projects/docs/collection.md#testing-it)) on two testing projects of
-   its own, the people its Turns are by, `ada` and `ben`, made at Core and waited for
-   first, as below, and reads one view through `GET
-   /api/projects/ui/dashboard/rows` and on the page opened after the load at `/projects/dashboard#<tab>/<state>`,
-   the engine reading the record at the query; the tally's figures are known on its own projects
-   alone. A data tool's answer on them is read through dev's projects surface, one JSON-RPC
-   `tools/call` POSTed to `https://pilot-dev-mcp.home/mcp/projects` under `Authorization: Bearer
-   $PILOT_PROJECTS_TOKEN`, with no `initialize` before it, as step 6 calls one
-   ([`mcp.md`](../apps/projects/docs/mcp.md#handed-to-every-session)), its thing's token from
-   `find_work` or a row of `read_view` ([`data-tools.md`](../apps/projects/docs/data-tools.md)), or
-   through the fleet's MCP server, as below, under its own names. One
-   that needs a project as a person makes it starts a draft from the plus with its first message,
-   `POST /api/projects/ui/projects` `{words}`, and drives it to Create project through the
-   definition chat on the real brain. Through the API, curl sends the session:
+7. **The slice's own checks on dev**: every acceptance criterion in `verification.json` that neither the suites nor
+   the dev stack settled, exercised against `https://pilot-dev.home` as the test account, through the API or the UI.
+   A check may write; what it writes is invented, as on the dev stack. A check makes its record through the record's
+   testing endpoints, which answer on dev to the signed-in test account
+   ([`projects.md`](../apps/projects/docs/projects.md)): a project with its opening, its items of each kind, an
+   agent's save of one. A check of the dashboard on known figures loads the tally
+   ([`collection.md`](../apps/projects/docs/collection.md#testing-it)) on two testing projects of its own, the
+   people its Turns are by, `ada` and `ben`, made at Core and waited for first, as below, and reads one view through
+   `GET /api/projects/ui/dashboard/rows` and on the page opened after the load at
+   `/projects/dashboard#<tab>/<state>`, the engine reading the record at the query; the tally's figures are known on
+   its own projects alone. A data tool's answer on them is read through dev's projects surface, one JSON-RPC
+   `tools/call` POSTed to `https://pilot-dev-mcp.home/mcp/projects` under
+   `Authorization: Bearer $PILOT_PROJECTS_TOKEN`, with no `initialize` before it, as step 6 calls one
+   ([`mcp.md`](../apps/projects/docs/mcp.md#handed-to-every-session)), its thing's token from `find_work` or a row
+   of `read_view` ([`data-tools.md`](../apps/projects/docs/data-tools.md)), or through the fleet's MCP server, as
+   below, under its own names. One that needs a project as a person makes it starts a draft from the plus with its
+   first message, `POST /api/projects/ui/projects` `{words}`, and drives it to Create project through the definition
+   chat on the real brain. Through the API, curl sends the session:
 
    ```bash
    S=tmp/dev-session/cookies.txt
@@ -751,15 +747,14 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    and its `subject`. Without a sign-in both routes answer `401`, and production refuses them
    whoever asks.
 
-   Through the UI, a Playwright script loads the session as its context's `storageState`. It runs in
-   the `modern-app` container, whose Chromium does not trust the homelab root that curl does, so
-   `ignoreHTTPSErrors` stands in for it, step 5 having checked the certificate; `NODE_PATH` lets a
-   script under `tmp/` resolve `@playwright/test`. The page is the shell's, and **what today's app draws is in its
-   frame**, `app` below, while the address, the history, the bar with the navigation and the toasts are the shell's, on
-   `page`. The shell renews the session by itself for as long as the page is open. What the script asks on its own, by
-   `page.request`, renews nothing, and a `401` there asks for
-   `page.request.post('https://pilot-dev.home/api/core/ui/auth/renew')`, whose cookies the page gets
-   too:
+   Through the UI, a Playwright script loads the session as its context's `storageState`. It runs in the
+   `modern-app` container, whose Chromium does not trust the homelab root that curl does, so `ignoreHTTPSErrors`
+   stands in for it, step 5 having checked the certificate; `NODE_PATH` lets a script under `tmp/` resolve
+   `@playwright/test`. The page is the shell's, and **what today's app draws is in its frame**, `app` below, while
+   the address, the history, the bar with the navigation and the toasts are the shell's, on `page`. The shell renews
+   the session by itself for as long as the page is open. What the script asks on its own, by `page.request`, renews
+   nothing, and a `401` there asks for `page.request.post('https://pilot-dev.home/api/core/ui/auth/renew')`, whose
+   cookies the page gets too:
 
    ```bash
    mkdir -p tmp/dev-ui && cat > tmp/dev-ui/check.cjs <<'EOF'
@@ -814,12 +809,12 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
 
    On the page the reader opens at
    `/projects/dashboard#t=all&by=psession&c=psession:<id>&m=cost.sum&col=none&d=items&it=conversation,<C>`: its
-   title names the work item, its rail has a line a call (`dashboard.reader.rail.call`), and its
-   texts stand under each call's bar (`dashboard.reader.call.texts`). A real chat is read the same
-   way, its Session the `chat` that a message to it answers: each message a person sent stands in
-   the reading as a block of `kind` `user` with their handle as `person` and `text` the words sent
-   alone, and in the reader with nothing over it. The check rests on no label of the workflow's, and
-   prints ids, counts and statuses, never a text of the conversation's but the words the check sent.
+   title names the work item, its rail has a line a call (`dashboard.reader.rail.call`), and its texts stand under
+   each call's bar (`dashboard.reader.call.texts`). A real chat is read the same way, its Session the `chat` that a
+   message to it answers: each message a person sent stands in the reading as a block of `kind` `user` with their
+   handle as `person` and `text` the words sent alone, and in the reader with nothing over it. The check rests on no
+   label of the workflow's, and prints ids, counts and statuses, never a text of the conversation's but the words
+   the check sent.
 
    When the checks are over, `rm -rf tmp/dev-session tmp/dev-ui`: the cookies are a live session.
 

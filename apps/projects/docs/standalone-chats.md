@@ -307,12 +307,11 @@ view would: a record it gets both ways is the same run and `seq`.
 ## Chat's event
 
 What the pages are told of a chat is the event `standalone_chat_changed`, `{chat_id, change, run_id}`, once the
-transaction commits: `made` (its first Send),
-`turn_began` (a later message), `turn_ended` (a turn ended, however it ended, a failed send among
-them), `closed` (a run closed), `titled` (its title changed) and `bound` (bound to another
-environment, by a pick, the bind back or the store's switch); and `read`, a person's mark moved. `run_id` is the run that
-the change is about, a Session, and null for the last three, which are of the chat itself. All go on [one channel at
-Core](core.md#its-events-on-cores-channels) but `read`, which goes on the person's own.
+transaction commits: `made` (its first Send), `turn_began` (a later message), `turn_ended` (a turn ended, however it
+ended, a failed send among them), `closed` (a run closed), `titled` (its title changed) and `bound` (bound to
+another environment, by a pick, the bind back or the store's switch); and `read`, a person's mark moved. `run_id` is
+the run that the change is about, a Session, and null for the last three, which are of the chat itself. All go on
+[one channel at Core](core.md#its-events-on-cores-channels) but `read`, which goes on the person's own.
 
 ## Who calls
 

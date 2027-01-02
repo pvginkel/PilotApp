@@ -619,17 +619,16 @@ by the test client or over HTTP, the test's own or that of a thread a test befor
 `unrouted_requests` and drains it, `drain()`, or, where the address only holds something that is no id
 in an id's place, `expect_no_id("camp")`.
 
-A Playwright test fails at its end for one that a page of its made, and for a request that is not
-the page's to make. The app's own page makes those under the screen's address, `/api/projects/ui/`, and no other. The
-shell's makes those of Core's screen, [the few that it has of today's
+A Playwright test fails at its end for one that a page of its made, and for a request that is not the page's to
+make. The app's own page makes those under the screen's address, `/api/projects/ui/`, and no other. The shell's
+makes those of Core's screen, [the few that it has of today's
 app](../apps/core/docs/shell.md#what-the-shell-has-of-todays-app), and those of the gold bar's button. The fixture
-`routeGuard`
-(`frontend/tests/support/route-guard.ts`) holds each, the service worker's too, to its method and
-its path in the committed descriptions, the API's own, `openapi-cache/openapi.json`, and that of
-Core's screen, `apps/core/backend/openapi-cache/ui.json`. A spec whose page gets something that is no id in an id's
-place says so, `routeGuard.givenForAnId('no-such-chat')`. The guard sees no request of the worker that has [the
-shell's stream](../apps/core/docs/channels.md#the-shells-stream). A spec names an address of the API's by `apiPath()`, `apiParts()` or
-`isRequestTo()` (`frontend/tests/support/api-routes.ts`), which throw where no route has it, so that
+`routeGuard` (`frontend/tests/support/route-guard.ts`) holds each, the service worker's too, to its method and its
+path in the committed descriptions, the API's own, `openapi-cache/openapi.json`, and that of Core's screen,
+`apps/core/backend/openapi-cache/ui.json`. A spec whose page gets something that is no id in an id's place says so,
+`routeGuard.givenForAnId('no-such-chat')`. The guard sees no request of the worker that has [the shell's
+stream](../apps/core/docs/channels.md#the-shells-stream). A spec names an address of the API's by `apiPath()`,
+`apiParts()` or `isRequestTo()` (`frontend/tests/support/api-routes.ts`), which throw where no route has it, so that
 one that says a request was not made cannot pass on an address that is gone.
 
 ## A spec red only under load

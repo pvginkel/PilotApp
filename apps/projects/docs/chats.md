@@ -601,39 +601,35 @@ closed.
 On a phone it is the Chat tab among the tabs at the bottom, the same column between the project's
 head and the tabs ([`projects-screen.md`](projects-screen.md)).
 
-**The composer** (`ProjectComposer`, `project-composer.tsx`) is the shared one (`Composer`,
-`composer.tsx`) with the project chat's own part over it, the archived line:
-the shared one has no project in it, and takes from its use the key its words and its stand-ins are
-kept by, the send, the stop, what the chat runs on, and the party, who answers, whom its field and
-Stop name and whose mark a reply ends on (`PILOT`, `party.ts`: the field "Message Pilot" to a screen
-reader, "Stop Pilot’s answer" and "Waiting for Pilot", the cue before a reply's first step). It is
-the box every chat takes, Chat's included ([`chat-screen.md`](chat-screen.md)) (D353): the field
-over a foot inside one border (`ComposerBox`, `.composer-box`), the field's placeholder "At your
-service" with Pilot's mark in salute over the empty field whoever answers (`.composer-hint`), and
-at the foot's right the model and effort the chat runs on, "Opus · Extra" (`runsOnName`,
-`lib/chat/runs-on.ts`: a model by its family, an effort by the name claude.ai gives it, `xhigh`
-"Extra", one with no name there shown as it is set), its tooltip "The model and effort of your
-next message", then Send, its tooltip naming the key that sends, "Send (Ctrl+Enter)" or "Send (Enter)", or Stop in its
-place. The project chat's and the
-definition chat's foot reads the chats read's `runs_on`, a new project's `GET
-/api/projects/ui/projects/chat-model`; nothing stands at the foot's left, the project chat having no menu. It lies over the transcript's foot, across it, with no divider, the
-transcript's drawn scrollbar ([`ui.md`](ui.md)) ending at its top: the transcript scrolls under its frosted glass, three backdrop blurs, each masked to a
-band, over a tint, the glass the composer's box, in a draft the column's width alone (`ChatColumn`,
-`.composer .glass` in `panel.css`). The transcript is padded at its foot by the composer's height
-as measured, `--composer-h`, which a scroll into view keeps clear of too. Its field (`ChatField`,
-`chat-field.tsx`), the same in every composer, the project chat's, the definition chat's, a new
-project's and Chat's, is plain text and Markdown, a `contenteditable="plaintext-only"` box and no rich text
-editor, holding the words and, inline, a chip per thing of Pilot's it names: the thing's icon and
-its name cut at 40 characters, and its cross, *Leave it out*, which drops the chip and the space
-after it, the chip held inside the field's width, its label's end cut short where a long name
-would pass it. The field's text is its words, a line break a newline and each chip its thing's
-full link, set apart from the words by white space, so the message Send writes carries the link. A
-paste brings plain text alone, each link of the stage's in it a chip at the caret; a text put in
-the field from outside, the words kept in the browser or a link Discuss puts, is drawn with each
-link of the stage's as a chip; a link typed by hand stays words until the field is drawn again from
-its kept text. A chip whose link names nothing or what is gone turns back into its words. A copy or
-a cut from the field gives its text, a chip its link. It grows to five lines, and Send stands at the foot, disabled while
-the field is empty and while a message is on its way.
+**The composer** (`ProjectComposer`, `project-composer.tsx`) is the shared one (`Composer`, `composer.tsx`) with the
+project chat's own part over it, the archived line: the shared one has no project in it, and takes from its use the
+key its words and its stand-ins are kept by, the send, the stop, what the chat runs on, and the party, who answers,
+whom its field and Stop name and whose mark a reply ends on (`PILOT`, `party.ts`: the field "Message Pilot" to a
+screen reader, "Stop Pilot’s answer" and "Waiting for Pilot", the cue before a reply's first step). It is the box
+every chat takes, Chat's included ([`chat-screen.md`](chat-screen.md)) (D353): the field over a foot inside one
+border (`ComposerBox`, `.composer-box`), the field's placeholder "At your service" with Pilot's mark in salute over
+the empty field whoever answers (`.composer-hint`), and at the foot's right the model and effort the chat runs on,
+"Opus · Extra" (`runsOnName`, `lib/chat/runs-on.ts`: a model by its family, an effort by the name claude.ai gives
+it, `xhigh` "Extra", one with no name there shown as it is set), its tooltip "The model and effort of your next
+message", then Send, its tooltip naming the key that sends, "Send (Ctrl+Enter)" or "Send (Enter)", or Stop in its
+place. The project chat's and the definition chat's foot reads the chats read's `runs_on`, a new project's
+`GET /api/projects/ui/projects/chat-model`; nothing stands at the foot's left, the project chat having no menu. It
+lies over the transcript's foot, across it, with no divider, the transcript's drawn scrollbar ([`ui.md`](ui.md))
+ending at its top: the transcript scrolls under its frosted glass, three backdrop blurs, each masked to a band, over
+a tint, the glass the composer's box, in a draft the column's width alone (`ChatColumn`, `.composer .glass` in
+`panel.css`). The transcript is padded at its foot by the composer's height as measured, `--composer-h`, which a
+scroll into view keeps clear of too. Its field (`ChatField`, `chat-field.tsx`), the same in every composer, the
+project chat's, the definition chat's, a new project's and Chat's, is plain text and Markdown, a
+`contenteditable="plaintext-only"` box and no rich text editor, holding the words and, inline, a chip per thing of
+Pilot's it names: the thing's icon and its name cut at 40 characters, and its cross, *Leave it out*, which drops the
+chip and the space after it, the chip held inside the field's width, its label's end cut short where a long name
+would pass it. The field's text is its words, a line break a newline and each chip its thing's full link, set apart
+from the words by white space, so the message Send writes carries the link. A paste brings plain text alone, each
+link of the stage's in it a chip at the caret; a text put in the field from outside, the words kept in the browser
+or a link Discuss puts, is drawn with each link of the stage's as a chip; a link typed by hand stays words until the
+field is drawn again from its kept text. A chip whose link names nothing or what is gone turns back into its words.
+A copy or a cut from the field gives its text, a chip its link. It grows to five lines, and Send stands at the foot,
+disabled while the field is empty and while a message is on its way.
 
 **What Enter does is the person's pick** (D508, `hooks/use-enter-sends.ts`), which they make [on the shell's profile
 page](../../core/docs/shell.md#what-enter-does-in-a-chat), once for the chat of a project or a draft and once for Chat,

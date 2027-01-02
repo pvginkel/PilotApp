@@ -111,9 +111,9 @@ Nothing else of the page changes, so that it is found again as it was left ([bel
 
 ### Saving and a newer version
 
-`startSaving()` (`src/lib/saving.ts`) tells the shell whether a write of the page's is under way, which holds back [a
-reload](../../core/docs/shell.md#reloads-and-versions), and `watchVersion()` (`src/lib/own-version.ts`) asks for one as
-there is a newer build of this app
+`startSaving()` (`src/lib/saving.ts`) tells the shell whether a write of the page's is under way, which holds back
+[a reload](../../core/docs/shell.md#reloads-and-versions), and `watchVersion()` (`src/lib/own-version.ts`) asks for
+one as there is a newer build of this app
 ([`deployment.md`](../../../docs/deployment.md#an-open-page-on-a-new-version)).
 
 ## The layout
@@ -121,24 +121,22 @@ there is a newer build of this app
 `src/routes/_shell.tsx` is a layout route that draws one of two frames, by `usePhone()` of
 [`pilot-ui`](../../../docs/pilot-ui.md#the-colours-and-the-type). A phone is told by its screen: a window under
 744px, or a screen under 600px either way,
-`(max-width: 743px), (max-device-width: 599px), (max-device-height: 599px)`, so that a phone on its side stays
-one and a desktop window takes the phone's layout only below 744px. That query is every phone rule's, the
-stylesheets' `@media` blocks and the library's `phone:` variant of a utility, and off a phone is its negation,
-`@media not (…)` or `off-phone:`, never a width of its own; `isPhone()` reads it outside a component. The
-shell's frame is as wide as the window, so both pages go by it alike. The breakpoints of the template's own
-primitives are not the phone's.
-Off a phone, `DeskFrame` (`components/shell/desk-frame.tsx`): in `.app`'s grid the side column (`nav.tabs`, the
-project list) and the centre (`main.centre`) beside it, where the child route shows; at the narrow width, a window
-from 744px and below 1200px on a screen that is no phone's (`useNarrow()`, `src/hooks/use-narrow.ts`), the side
-column is the drawer over the centre instead (below), the rest as on a wide window. On a phone, `PhoneFrame`
+`(max-width: 743px), (max-device-width: 599px), (max-device-height: 599px)`, so that a phone on its side stays one
+and a desktop window takes the phone's layout only below 744px. That query is every phone rule's, the stylesheets'
+`@media` blocks and the library's `phone:` variant of a utility, and off a phone is its negation, `@media not (…)`
+or `off-phone:`, never a width of its own; `isPhone()` reads it outside a component. The shell's frame is as wide as
+the window, so both pages go by it alike. The breakpoints of the template's own primitives are not the phone's. Off
+a phone, `DeskFrame` (`components/shell/desk-frame.tsx`): in `.app`'s grid the side column (`nav.tabs`, the project
+list) and the centre (`main.centre`) beside it, where the child route shows; at the narrow width, a window from
+744px and below 1200px on a screen that is no phone's (`useNarrow()`, `src/hooks/use-narrow.ts`), the side column is
+the drawer over the centre instead (below), the rest as on a wide window. On a phone, `PhoneFrame`
 (`phone-frame.tsx`): no drawer, and the centre alone, which holds the home at the bare address or a screen opened
 from it (below). A screen whose phone use differs draws a phone component of its own under the same address, as a
 project's does ([`projects-screen.md`](projects-screen.md)). The layout has the signed-in person of the shell
 (`useToldPerson()`, `src/hooks/use-person.ts`), at each change of them too, asks nobody for them, and runs
 `useAppPage`, the page's beat, and `useNotificationClosing`, its closing of the device's notifications
 ([`notifications.md`](notifications.md)). A screen in it reads the person with `usePerson()`, whose handle, name and
-avatar slot are never null: the shell opens no app before [the handle is
-chosen](../../core/docs/shell.md#the-bar).
+avatar slot are never null: the shell opens no app before [the handle is chosen](../../core/docs/shell.md#the-bar).
 
 Off a phone the app has three screens: Projects, the frame and its routes; Chat
 ([`chat-screen.md`](chat-screen.md)); and the dashboard ([`dashboard-screen.md`](dashboard-screen.md)), each [by its
@@ -157,33 +155,29 @@ and the module is never loaded. Chat shows on a phone too, a view over the home 
 frame's loading bar standing over both, the centre `.away` and inert under it.
 
 - **The drawer**, at the narrow width alone: the side column over the centre, at the lists' width, `--tabs`
-  ([`chat-screen.md`](chat-screen.md#the-list)), on the project list's tint (`--side`) with no rule at its right edge
-  and no divider. Its button, "Projects" (`DrawerToggle`, `components/shell/drawer.tsx`, test id
+  ([`chat-screen.md`](chat-screen.md#the-list)), on the project list's tint (`--side`) with no rule at its right
+  edge and no divider. Its button, "Projects" (`DrawerToggle`, `components/shell/drawer.tsx`, test id
   `shell.drawer-toggle`), stands at the start of a project's head, which leaves it the room, and alone in the same
-  place on a screen with no head (D420), opens it, and carries the amber dot (below). It is the frame's, one for every
-  screen, and the drawer slides over it. The drawer's
-  scrim closes it, and so does any change of address, and the shell's hiding of the frame, so that coming back finds it
-  closed. Behind it, the
-  scrim darkens the page, `--scrim`, 30% black in the light theme and 80% in the dark, its opacity
-  the share of its way the drawer has come: the slide and the darkening follow one number,
-  `@property --drawer`, over 160ms. Under reduced motion (`prefers-reduced-motion: reduce`) the
-  drawer comes and goes at once. Closed, the drawer and the scrim are hidden once out of sight, so
-  that they take no focus and no press.
+  place on a screen with no head (D420), opens it, and carries the amber dot (below). It is the frame's, one for
+  every screen, and the drawer slides over it. The drawer's scrim closes it, and so does any change of address, and
+  the shell's hiding of the frame, so that coming back finds it closed. Behind it, the scrim darkens the page,
+  `--scrim`, 30% black in the light theme and 80% in the dark, its opacity the share of its way the drawer has come:
+  the slide and the darkening follow one number, `@property --drawer`, over 160ms. Under reduced motion
+  (`prefers-reduced-motion: reduce`) the drawer comes and goes at once. Closed, the drawer and the scrim are hidden
+  once out of sight, so that they take no focus and no press.
 - **The home**, on a phone, in the drawer's place (`PhoneHome`, `components/projects/phone-home.tsx`),
   at the bare address: the project list as the side column has it, on the page's colour
   ([`projects-screen.md`](projects-screen.md)), between [the shell's bar and its navigation](#on-a-phone). Every other
   screen a phone shows lies over the home's entry in the browser's history (`hooks/use-phone-home.ts`), and
   the arrow to the home, "All projects" (`HomeButton`, test id `shell.home-button`), is the first
   part of a screen's head.
-- **The amber dot** on the way back to the list: on the arrow to the home and on the drawer's
-  button, at its icon's corner (`.list-dot`, `shell.home-button.dot` and `shell.drawer-toggle.dot`),
-  while any unarchived project's badge is tinted ([`projects-screen.md`](projects-screen.md#the-project-list)), in
-  the badge's urgent colour. It reads the list's own query,
-  `GET /api/projects/ui/projects` (`useListTinted()`, `src/hooks/use-projects.ts`), from any screen; a badge
-  that is a ring is not tinted, and brings none. It is drawn, not announced: the buttons keep their
-  names. A view's arrow back, as the list's Finished and Archived views on a phone have, is no
-  arrow to the home and carries none, and neither does [the shell's on the profile
-  page](../../core/docs/shell.md#the-profile-page).
+- **The amber dot** on the way back to the list: on the arrow to the home and on the drawer's button, at its icon's
+  corner (`.list-dot`, `shell.home-button.dot` and `shell.drawer-toggle.dot`), while any unarchived project's badge
+  is tinted ([`projects-screen.md`](projects-screen.md#the-project-list)), in the badge's urgent colour. It reads
+  the list's own query, `GET /api/projects/ui/projects` (`useListTinted()`, `src/hooks/use-projects.ts`), from any
+  screen; a badge that is a ring is not tinted, and brings none. It is drawn, not announced: the buttons keep their
+  names. A view's arrow back, as the list's Finished and Archived views on a phone have, is no arrow to the home and
+  carries none, and neither does [the shell's on the profile page](../../core/docs/shell.md#the-profile-page).
 - **The page fills its frame.** The app is as tall as its window, `h-window` on the app's frame (`WindowFrame`,
   `components/shell/window-frame.tsx`), `100dvh` over the page's zoom ([below](#the-uis-size)), and scrolls inside
   itself, so that a phone's browser never hides its bar.
@@ -274,16 +268,14 @@ the page stands at, which the page's root says (`useListMost()`, `src/hooks/use-
 ## Motion
 
 What the reduced-motion setting makes instant, and what goes on under it, is
-[`pilot-ui`'s](../../../docs/pilot-ui.md#motion) (D175, D176): every transition is at its end at once,
-the drawer's slide and darkening among them, and the chat's fades
-stand on their last frame from the start. `app-theme.css` has a streamed text's deltas
-(`.delta-fresh`) stand so too. An arrival's flash holds its ring for its 1.6 s with no fade, and a
-jump's for its 2 s, each end still clearing it (`timeline.css` redefines `@keyframes fresh` and
-`@keyframes jump` under the setting). A smooth scroll a script asks for jumps (`smoothly()`): the
-timeline's, the overlay's and the clarification box's. The pulses, on a work item, Pilot's jobs and
-the project list's glyphs, the dancing dots, which run by script (`el.animate(…)`) and no style rule
-reaches, a running step's spinner, a busy button's, and the loading bar's stretch keep moving: no rule names
-them.
+[`pilot-ui`'s](../../../docs/pilot-ui.md#motion) (D175, D176): every transition is at its end at once, the drawer's
+slide and darkening among them, and the chat's fades stand on their last frame from the start. `app-theme.css` has a
+streamed text's deltas (`.delta-fresh`) stand so too. An arrival's flash holds its ring for its 1.6 s with no fade,
+and a jump's for its 2 s, each end still clearing it (`timeline.css` redefines `@keyframes fresh` and
+`@keyframes jump` under the setting). A smooth scroll a script asks for jumps (`smoothly()`): the timeline's, the
+overlay's and the clarification box's. The pulses, on a work item, Pilot's jobs and the project list's glyphs, the
+dancing dots, which run by script (`el.animate(…)`) and no style rule reaches, a running step's spinner, a busy
+button's, and the loading bar's stretch keep moving: no rule names them.
 
 **The loading bar** (`components/shell/loading-bar.tsx`, `shell.loading`) shows while the router
 keeps a screen showing for what its successor reads ([`projects-screen.md`](projects-screen.md)), once the wait
@@ -292,12 +284,11 @@ lines, a stretch of the primary running along its track.
 
 ## In a page that is hidden
 
-What measures a box in the app does so by [`pilot-ui`'s
-piece](../../../docs/pilot-ui.md#measuring-a-box), wherever it can run with nobody acting, since a
-page hidden whole with `display: none`, as [the shell hides an app's
-frame](../../core/docs/shell.md#the-frames), has no size and is scrolled to 0. Lint refuses
-a `ResizeObserver` in `src/` (`eslint.app.config.js`), but in the template's `segmented-tabs`, which
-nothing draws. So the page, shown again, is as it was left, or as what came meanwhile makes it:
+What measures a box in the app does so by [`pilot-ui`'s piece](../../../docs/pilot-ui.md#measuring-a-box), wherever
+it can run with nobody acting, since a page hidden whole with `display: none`, as [the shell hides an app's
+frame](../../core/docs/shell.md#the-frames), has no size and is scrolled to 0. Lint refuses a `ResizeObserver` in
+`src/` (`eslint.app.config.js`), but in the template's `segmented-tabs`, which nothing draws. So the page, shown
+again, is as it was left, or as what came meanwhile makes it:
 
 - **What was measured stands**, and is measured anew as the page is shown: the charts, the drawer's
   width, the folded texts, a text field's height and the heads.
@@ -417,45 +408,39 @@ Beside [`pilot-ui`'s](../../../docs/pilot-ui.md), in `src/components/shared/`:
   take `testId` with `.popover` and `.icon`. A work item's head on the timeline draws none at 600px
   and below ([`work.md`](work.md)).
 - `LinkedText`: below.
-- `Markdown({text, className?, deltas?, documentLink?, chat?, typed?})`: GFM (react-markdown with
-  remark-gfm) inside `.prose`, only a double `~` striking text out, a single one drawn as written
-  (`singleTilde: false`, here, in `HeadingWords`, in the dashboard's reader and in `quotes.ts`'s
-  parser alike: `markdown-syntax.ts` holds the syntax they share), its text linked as the record's
-  words are except in code and inside a link, every link opening in a new tab but a dashboard's,
-  `#dash/<state>` as a reply writes one: off a phone a link, drawn with [the dashboard's own
-  address](#the-addresses), which opens
-  the dashboard over the page in a view tab of its own or the one showing that state, a press with a
-  key held the browser's own; on a phone its words alone. Given `documentLink`, as the Draft tab
-  gives it ([`documents.md`](documents.md)), it draws every link through that component and links
-  nothing else; given `materialLink`, as the project document, the handbook and the journal give it,
-  it draws a link to a path in the project's `attachments/` through that component, and every other
-  link as without it. A link of Pilot's own is a `Reference`, its words the thing's name, at 80
-  characters with its icon where `chat` says the text is a chat message's, at 40 elsewhere;
-  `[D2](#D2)` is the block of the document the text is in (`ProseOfContext`, `prose-of.ts`). With
-  `typed`, a person's chat message, a single line break stays a break and HTML shows as typed, a
-  block of it a paragraph (`remarkTyped`). A quote tag ([`chats.md`](chats.md) has its forms) is a
-  chip (`QuoteChip`) that goes to what it quotes, from any screen under a project's address
-  (`useOpenQuote`): an item to its address, a block to its own, which opens its document where it is
-  a card, a draft's ask, `project.md/<local id>`, to the ask in the Draft tab, past Create to the
-  project document, the handbook, the journal and the project document to their addresses, and an
-  attachment to its address, under its item's where it hangs on one, found in the timeline's read by
-  its batch and its filename, a folder's keeping its slashes; a path naming no attachment there goes
-  nowhere. Where no project is shown, as in Chat's chats and on the dashboard, the tag is its icon
-  and its label, and goes nowhere. Inside a code span or fence, or raw HTML, as the text's own
+- `Markdown({text, className?, deltas?, documentLink?, chat?, typed?})`: GFM (react-markdown with remark-gfm) inside
+  `.prose`, only a double `~` striking text out, a single one drawn as written (`singleTilde: false`, here, in
+  `HeadingWords`, in the dashboard's reader and in `quotes.ts`'s parser alike: `markdown-syntax.ts` holds the syntax
+  they share), its text linked as the record's words are except in code and inside a link, every link opening in a
+  new tab but a dashboard's, `#dash/<state>` as a reply writes one: off a phone a link, drawn with [the dashboard's
+  own address](#the-addresses), which opens the dashboard over the page in a view tab of its own or the one showing
+  that state, a press with a key held the browser's own; on a phone its words alone. Given `documentLink`, as the
+  Draft tab gives it ([`documents.md`](documents.md)), it draws every link through that component and links nothing
+  else; given `materialLink`, as the project document, the handbook and the journal give it, it draws a link to a
+  path in the project's `attachments/` through that component, and every other link as without it. A link of Pilot's
+  own is a `Reference`, its words the thing's name, at 80 characters with its icon where `chat` says the text is a
+  chat message's, at 40 elsewhere; `[D2](#D2)` is the block of the document the text is in (`ProseOfContext`,
+  `prose-of.ts`). With `typed`, a person's chat message, a single line break stays a break and HTML shows as typed,
+  a block of it a paragraph (`remarkTyped`). A quote tag ([`chats.md`](chats.md) has its forms) is a chip
+  (`QuoteChip`) that goes to what it quotes, from any screen under a project's address (`useOpenQuote`): an item to
+  its address, a block to its own, which opens its document where it is a card, a draft's ask,
+  `project.md/<local id>`, to the ask in the Draft tab, past Create to the project document, the handbook, the
+  journal and the project document to their addresses, and an attachment to its address, under its item's where it
+  hangs on one, found in the timeline's read by its batch and its filename, a folder's keeping its slashes; a path
+  naming no attachment there goes nowhere. Where no project is shown, as in Chat's chats and on the dashboard, the
+  tag is its icon and its label, and goes nowhere. Inside a code span or fence, or raw HTML, as the text's own
   Markdown parse reads it, or behind a backslash escape, the tag shows as written (`quotesToLinks`,
-  `lib/chat/quotes.ts`). With `deltas`, a streamed text's, its new text fades in (`.delta-fresh`);
-  the chat's view code draws its text through it ([`work.md`](work.md)). A code block (`CodeBlock`,
-  a `pre` inside `div.code-block`) has a copy button at its top right, "Copy the code", which copies
-  its source without the newline that ends it: off a phone with a mouse it shows under the mouse or
-  with the keyboard's focus, on a phone always, the code keeping 36px clear of it. It is every prose
-  surface's, a document's, an action's, a chat's reply, the project document, the handbook and the
-  journal, and not a tool call's detail or a text attachment's. A prose heading is bold and sized by
-  the type scale (above), h1 2xl, h2 xl, h3 lg and h4 to h6 the body's size, with its space above,
-  1.4em for h1 and h2 and 1.2em for the rest, wherever it falls: a heading that opens a later prose
-  part keeps it, after a part, a block, an item's ask or a reply's steps, and only a text's first
-  part starts flush. A writer's reply to a clarification takes the same headings.
-  `HeadingWords({text})` is a heading's inline Markdown alone, for inside a button: emphasis, code
-  and links as the heading shows them, each link nested as `LinkedText`'s are.
+  `lib/chat/quotes.ts`). With `deltas`, a streamed text's, its new text fades in (`.delta-fresh`); the chat's view
+  code draws its text through it ([`work.md`](work.md)). A code block (`CodeBlock`, a `pre` inside `div.code-block`)
+  has a copy button at its top right, "Copy the code", which copies its source without the newline that ends it: off
+  a phone with a mouse it shows under the mouse or with the keyboard's focus, on a phone always, the code keeping
+  36px clear of it. It is every prose surface's, a document's, an action's, a chat's reply, the project document,
+  the handbook and the journal, and not a tool call's detail or a text attachment's. A prose heading is bold and
+  sized by the type scale (above), h1 2xl, h2 xl, h3 lg and h4 to h6 the body's size, with its space above, 1.4em
+  for h1 and h2 and 1.2em for the rest, wherever it falls: a heading that opens a later prose part keeps it, after a
+  part, a block, an item's ask or a reply's steps, and only a text's first part starts flush. A writer's reply to a
+  clarification takes the same headings. `HeadingWords({text})` is a heading's inline Markdown alone, for inside a
+  button: emphasis, code and links as the heading shows them, each link nested as `LinkedText`'s are.
 - `Clamp({lines, children, testId})`: a text cut after its first `lines` lines, Show more over the
   end of the last, and once opened Show less after its last word; the one pressed hands the focus
   to the other, and a text that fits shows whole, with neither. The session log's sent message is
@@ -520,14 +505,13 @@ Keep, the status icon's pause and resume, the project's menu, and the buttons of
 only ask.
 
 **A pane's drawn scrollbar.** Every pane that scrolls a page's content draws [`pilot-ui`'s
-bar](../../../docs/pilot-ui.md#a-panes-drawn-scrollbar) in place of the browser's: the timeline, the
-overlay's body (a document's tab, a phone's view and the session log), the side panel's tabs and the
-chat's transcript, the desktop's side column, the phone's home and its Finished and Archived views,
-the phone's plan page, and every popover, which scrolls in its
-body (`.popover-body`). It stands over the pins and the ready box and under a tab. A press on it lets
-go of the chat's and the session log's end, and of the place the chat's *Load previous* or *In the
-chat* keeps, as a press in the pane does. A code block, a tool call's detail, a menu and a text field
-keep the browser's bar, and `src/index.css`'s thin bar stands for them.
+bar](../../../docs/pilot-ui.md#a-panes-drawn-scrollbar) in place of the browser's: the timeline, the overlay's body
+(a document's tab, a phone's view and the session log), the side panel's tabs and the chat's transcript, the
+desktop's side column, the phone's home and its Finished and Archived views, the phone's plan page, and every
+popover, which scrolls in its body (`.popover-body`). It stands over the pins and the ready box and under a tab. A
+press on it lets go of the chat's and the session log's end, and of the place the chat's *Load previous* or *In the
+chat* keeps, as a press in the pane does. A code block, a tool call's detail, a menu and a text field keep the
+browser's bar, and `src/index.css`'s thin bar stands for them.
 
 `shared.css` has the find field (`.find`), `.chip`, the steps behind a button (`.plan-ring`, `.plan-pop`,
 `.plan-step`), `.empty-state`, `.mention`, `.prose` (its lists with their bullets and numbers, a task list's
@@ -538,15 +522,13 @@ confirmation's Details are drawn, and `.switch`, the head's auto pilot switch, a
 
 ### The one question
 
-An act that asks first in a popover asks in [`pilot-ui`'s one
-question](../../../docs/pilot-ui.md#the-one-question), `AskPop` with `useAsk()` (D326): a running work
-item's Stop, a stopped one's Close for good and a waiting run's Close on its done line
-([`work.md`](work.md)); Stop and take over and the run document's Cancel
+An act that asks first in a popover asks in [`pilot-ui`'s one question](../../../docs/pilot-ui.md#the-one-question),
+`AskPop` with `useAsk()` (D326): a running work item's Stop, a stopped one's Close for good and a waiting run's
+Close on its done line ([`work.md`](work.md)); Stop and take over and the run document's Cancel
 ([`documents.md`](documents.md)); Create project, and the status icon's pause and resume
-([`projects-screen.md`](projects-screen.md)); Retry on a failed or stopped job, on its item and on the
-setup's tile ([`timeline.md`](timeline.md)); and the Environments popup's Kill, Restart, Reset,
-Delete, Create and Stop under a warning ([`environments.md`](environments.md)), its questions alone in
-words.
+([`projects-screen.md`](projects-screen.md)); Retry on a failed or stopped job, on its item and on the setup's tile
+([`timeline.md`](timeline.md)); and the Environments popup's Kill, Restart, Reset, Delete, Create and Stop under a
+warning ([`environments.md`](environments.md)), its questions alone in words.
 
 **A modal dialog dims all of Pilot** (D505). It stays where an act asks in one (`ConfirmDialog`, `Dialog`): Finish,
 Reopen, Archive, Bring back and Take over of [a project's menu](projects-screen.md#the-projects-menu), auto pilot's, *Send
@@ -564,16 +546,14 @@ does](../../../docs/pilot-ui.md#the-page-around-a-frame). Specs reach the questi
 
 ## The keys
 
-Esc closes the top-most open thing, one per press, in [`pilot-ui`'s
-order](../../../docs/pilot-ui.md#esc). The app's own parts stand in it at `APP_LAYERS`
-(`src/lib/keys.ts`), so that the order is, bottom to top: `console`; `drawer`, the dashboard's drawer;
-the library's `sheet`, the session
-log's popover off a phone and a view on one, the environment picker's modal and the Environments
-popup, never a document's tab, which Esc does not close ([`documents.md`](documents.md)); its
-`popover`; `reference`, a reference's popover, which an Esc hides while its link keeps the focus
-([`permalinks.md`](permalinks.md#a-reference)); its `menu`, with the one question; and its `dialog`.
-What is open in the screen out of sight is passed over until its screen shows,
-but for a dialog, which stands over whichever screen shows.
+Esc closes the top-most open thing, one per press, in [`pilot-ui`'s order](../../../docs/pilot-ui.md#esc). The app's
+own parts stand in it at `APP_LAYERS` (`src/lib/keys.ts`), so that the order is, bottom to top: `console`; `drawer`,
+the dashboard's drawer; the library's `sheet`, the session log's popover off a phone and a view on one, the
+environment picker's modal and the Environments popup, never a document's tab, which Esc does not close
+([`documents.md`](documents.md)); its `popover`; `reference`, a reference's popover, which an Esc hides while its
+link keeps the focus ([`permalinks.md`](permalinks.md#a-reference)); its `menu`, with the one question; and its
+`dialog`. What is open in the screen out of sight is passed over until its screen shows, but for a dialog, which
+stands over whichever screen shows.
 
 **An Esc that closes nothing here is [the shell's](../../core/docs/shell.md#the-focus-the-keys-and-the-presses)**, which
 closes what is open on its own page with it, as the usage ring's popover. So one that closes something of the app's closes
@@ -686,12 +666,12 @@ stands in text.
 ## The page server
 
 The UI's nginx ([`nginx.conf`](../../../docs/deployment.md#the-sites-door), the template's, pinned by
-`src/nginx.test.ts`) has the page at `/ui/projects` and every address under it, and a `404` for any other but these. It
-caches the hashed files of `_assets` for a year and has the browser ask for the page itself and for its `version.json`
-at every load. It hands every path under `/api/` to the backend, whatever its extension, the sync's
+`src/nginx.test.ts`) has the page at `/ui/projects` and every address under it, and a `404` for any other but these.
+It caches the hashed files of `_assets` for a year and has the browser ask for the page itself and for its
+`version.json` at every load. It hands every path under `/api/` to the backend, whatever its extension, the sync's
 `/api/projects/sync/files/*.json` among them, and every path under `/code/` to the editors' proxy, with none of the
-headers it puts on the app's own answers ([`codeproxy.md`](codeproxy.md#a-requests-way)). The manifest, the icons, the
-service worker and the colours of a phone's browser bar are [the
+headers it puts on the app's own answers ([`codeproxy.md`](codeproxy.md#a-requests-way)). The manifest, the icons,
+the service worker and the colours of a phone's browser bar are [the
 shell's](../../core/docs/shell.md#the-installed-app-and-the-service-worker).
 
 ## Testing it
@@ -706,31 +686,27 @@ which this section is on, each of its tests under a tag that names why it is the
 ([`deployment.md`](../../../docs/deployment.md#the-build)): `frontend-unit`, the unit tests, and `frontend`,
 Playwright's.
 
-A whole run of the Playwright suite is on one production build in test mode (D278). The frontend
-test verb builds it with `VITE_TEST_MODE=true pnpm build-fast`, the lint verb running the check
-`pnpm build` adds, and `run-suite` with `VITE_TEST_MODE=true pnpm build`, its check included; then
-each runs the suite once on it under `PLAYWRIGHT_PREVIEW_MODE=true`, the whole suite, or for
-`run-suite` the selection `--frontend-args` gives it, its report `frontend.xml`. [The
-shell](../../../docs/suites.md#the-shell-around-todays-page), in whose frame every page of a spec has the app, each run
-builds by itself. Under that setting
-each worker's frontend is `vite preview` on `dist/` (`frontend/scripts/testing-server.sh`), which
-refuses a `dist/` without the Playwright bridges that `VITE_TEST_MODE` puts into the bundle; the
-image's own build stays plain. The build and the run are one statement of the verb, so that a failed
-build runs no test on the `dist/` an earlier build left. The statement before it builds the editors'
-proxy and the fake editor, which every worker runs beside its backend and its frontend
-(`startAppServices()`, [`codeproxy.md`](codeproxy.md#testing-it)), as it does a
-[Core](sign-in.md#testing-it); a run that finds a program missing ends before its first test. A
-phase's gate, and every gate after the full test run, has it run a selection of the suite on the
-same build, at as many workers: the tests a phase named and, where the work changed a file of the
-app's, the specs it changed, those that read a changed file and the core, the tests tagged `@core`,
-one a spec at most and at least one in every folder of screens
-([`suites.md`](../../../docs/suites.md#the-tests-a-gate-selects)). A direct `pnpm playwright test`,
-as on one spec, stays on the Vite dev server and builds nothing, the two programs included: `cexec
-go apps/projects/codeproxy/scripts/build.sh`, from the root, comes before the first such run and
-after a change to `codeproxy/`. The build is the lighter load: at four workers a run peaks at 4.8 to
-4.9 GiB on it. What the dev server alone shows, a direct run alone sees:
-React's StrictMode is inert in the build, so its development warnings never reach a spec's console
-check.
+A whole run of the Playwright suite is on one production build in test mode (D278). The frontend test verb builds it
+with `VITE_TEST_MODE=true pnpm build-fast`, the lint verb running the check `pnpm build` adds, and `run-suite` with
+`VITE_TEST_MODE=true pnpm build`, its check included; then each runs the suite once on it under
+`PLAYWRIGHT_PREVIEW_MODE=true`, the whole suite, or for `run-suite` the selection `--frontend-args` gives it, its
+report `frontend.xml`. [The shell](../../../docs/suites.md#the-shell-around-todays-page), in whose frame every page
+of a spec has the app, each run builds by itself. Under that setting each worker's frontend is `vite preview` on
+`dist/` (`frontend/scripts/testing-server.sh`), which refuses a `dist/` without the Playwright bridges that
+`VITE_TEST_MODE` puts into the bundle; the image's own build stays plain. The build and the run are one statement of
+the verb, so that a failed build runs no test on the `dist/` an earlier build left. The statement before it builds
+the editors' proxy and the fake editor, which every worker runs beside its backend and its frontend
+(`startAppServices()`, [`codeproxy.md`](codeproxy.md#testing-it)), as it does a [Core](sign-in.md#testing-it); a run
+that finds a program missing ends before its first test. A phase's gate, and every gate after the full test run, has
+it run a selection of the suite on the same build, at as many workers: the tests a phase named and, where the work
+changed a file of the app's, the specs it changed, those that read a changed file and the core, the tests tagged
+`@core`, one a spec at most and at least one in every folder of screens
+([`suites.md`](../../../docs/suites.md#the-tests-a-gate-selects)). A direct `pnpm playwright test`, as on one spec,
+stays on the Vite dev server and builds nothing, the two programs included:
+`cexec go apps/projects/codeproxy/scripts/build.sh`, from the root, comes before the first such run and after a
+change to `codeproxy/`. The build is the lighter load: at four workers a run peaks at 4.8 to 4.9 GiB on it. What the
+dev server alone shows, a direct run alone sees: React's StrictMode is inert in the build, so its development
+warnings never reach a spec's console check.
 
 The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
 
@@ -743,18 +719,16 @@ The Playwright suite's fixtures (`frontend/tests/support/fixtures.ts`):
   Core, `joinsCalls()` their switch for joining at the backend; `withoutRole({name?, subject?})`
   swaps the page's session for one without the `editor` role once the page's fetches have landed
   ([`sign-in.md`](sign-in.md)).
-- `shell` is the layout: `open(path)` opens an address, and `listening()` waits until the page that was loaded hears its
-  person's input, on which it beats, for a spec that opens it another way. `drawerToggle` is the drawer's button at the
-  narrow width and `scrim` its scrim, `home`, `homeList` and `homeButton` the phone's home, its list and the arrow to it,
-  and `loading` the loading bar. Every spec's page reduces motion
-  (`tests/support/fixtures-infrastructure.ts`), so
-  that the app's own rule makes its transitions and fades instant and its smooth scrolls jumps, the
-  drawer opening at once; a flash still runs its time, two seconds at most, so a spec that looks at
-  one holds it first ([`timeline.md`](timeline.md#testing-it)). The slide and the fades are the unit
-  suite's, which lets a transition run
-  ([`unit-tests.md`](unit-tests.md#the-window-the-theme-and-the-media)): the drawer's in
-  `src/components/shell/desk-frame.browser.test.tsx`, and that a phone's view is drawn at once in its
-  place in `src/components/overlay/phone-view.browser.test.tsx`.
+- `shell` is the layout: `open(path)` opens an address, and `listening()` waits until the page that was loaded hears
+  its person's input, on which it beats, for a spec that opens it another way. `drawerToggle` is the drawer's button
+  at the narrow width and `scrim` its scrim, `home`, `homeList` and `homeButton` the phone's home, its list and the
+  arrow to it, and `loading` the loading bar. Every spec's page reduces motion
+  (`tests/support/fixtures-infrastructure.ts`), so that the app's own rule makes its transitions and fades instant
+  and its smooth scrolls jumps, the drawer opening at once; a flash still runs its time, two seconds at most, so a
+  spec that looks at one holds it first ([`timeline.md`](timeline.md#testing-it)). The slide and the fades are the
+  unit suite's, which lets a transition run ([`unit-tests.md`](unit-tests.md#the-window-the-theme-and-the-media)):
+  the drawer's in `src/components/shell/desk-frame.browser.test.tsx`, and that a phone's view is drawn at once in
+  its place in `src/components/overlay/phone-view.browser.test.tsx`.
 - `around` is what the shell has around the app, on its own page (`AroundPage`): the entries of the navigation with
   Chat's dot, `projectsEntry`, `chatEntry`, `chatDot` and `dashboardEntry` off a phone and `projectsTab`, `chatTab` and
   `chatTabDot` on one; the gold bar, `goldBadge(code)` and `goldPopover`, and a phone's `goldLine(code)` and

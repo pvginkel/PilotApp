@@ -879,59 +879,49 @@ components in `frontend/src/components/timeline/`:
   wait, a conversation, the debrief's notice, Pilot's alert, a job's Retry, the ready box
   (`project-ready.browser.test.tsx`).
 
-A spec makes its project with `projects.makeWithSession`, places items with `projects.place`, a
-text written in the block DSL, and posts an agent's save with `projects.save`; `projects.answer`,
-`markDone`, `send`, `reviewed`, `undo`, `timeline` and `block` drive the routes above, and `endTurn` and
-`doneByPilot` end the session's turn and mark a document Done as Pilot ([`projects.md`](projects.md)
-has the testing endpoints they call). A text with one block makes its item that block's kind, so a
-spec's document carries two blocks or more. A spec measures where a jump lands with the page
-objects' `topOf(part)`, the timeline's, the `overlay`'s and the panel's, against `ITEM_MARGIN` or
-`BLOCK_MARGIN` (`tests/support/landing.ts`). The `timeline` page object
-(`tests/support/page-objects/timeline-page.ts`) opens a project's timeline (`open`), or an
-address (`openAt`), and reads its items, blocks, segments, cards, settled lines, attachments,
-the urgent banner (`banners`, one or none) and done lines, their title (`lineTitle`, a link), Open,
-Undo and Discuss, shown in a desktop spec only after `item.line.hover()` or the focus in the line,
-and *In the chat*, Pilot's job on an item (`item(id).job`: `root`, `pulse`, `retry`), an opened
-settled section's head (`settledHead(blockId)`), an item's head that says Pilot asked its writer
-(`item(id).writerAsked`, pinned in `src/components/timeline/writer-asked.browser.test.tsx`), a
-block's head that says so, a claimed action's line and its work item's link, and the mark of Pilot's
-work that left it undone (`writerAsked`, `claim`, `claimWork`, `undone`, pinned in
-`tests/work/clarification.spec.ts` and `claimed.spec.ts`), Pilot's line and its button
-(`item(id).pilots`, `data-doing` the API's `doing`), a held block's line (`held`), the auto pilot
-marks and chip
-(`autopilotMark`, `autopilotChip`), the archive question's
-buttons and Send (`archiveQuestion`), the ready box (`ready`, `{root,
-resume, line}`, its Resume's form event `timeline.ready.resume`, pinned in `create-project.spec.ts`),
-a block's Send (`block.answerSend`, `confirm.answerSend` on a confirmation's card), an open item's
-kind and its fold (`timeline.item.kind`, `item.fold`, the box's `data-folded`), a conversation's
-box and line (`conversation(id)`: `environment`, `session`, `live`, `running`,
-`stop`, `title`; `lineTitle`, `open`, `lineTime`) and a wait's
-button, what it waits on, its firings and its note (`item(id).wait`), the work
-items a debrief's notice carries with their stages' times, Pilot's lines and its Details
-(`item(id).stages`, `item(id).stage(workId)`, `item(id).notable`, `item(id).debriefDetails`) and the
-parts under it (`item(id).carried(workId)`), Pilot's note in
-a block (`pilotsNote`: `root`, `mark`, `text`, `answer`, `note`, `line`, `toggle`, `take`,
-`start`), on an inline document or a one-ask item (`item(id).pilotsNote`) and its alert
-(`item(id).alert`: `go`), which `projects.note(itemId, {block?, text?, suggested_answer?, suggested_note?,
-offer?})` and `projects.alert(itemId, {text, awaits})` write as the pass does
-(`tests/timeline/pilots-note.spec.ts`, `send-alert.spec.ts`); `slowNetwork`
-(`tests/support/network.ts`) holds a write on its way, to see what shows while it saves, or a read,
-until the call it returns, which lands it at once: made as soon as the held state is seen, it has the
-spec wait for no delay. `holdAnswers`, beside it, holds the answers of one address of the API's, `*`
-in it standing for any part, or of the requests there with one query, and lets every other request
-pass, for a spec that sees one answer come and the next not yet: a delay for that would be one to
-beat, which a busy host loses. A request held for over 8 s, the
-dashboard's aside, brings the connection's tint over the page, which takes every click, so what a
-spec presses while it holds one it presses by the keyboard; and a wait for one of the page's test
-events has 10 s from its call, so it is made just before the held answers are let go.
-What shows for a second or two only is held or noted as well. `holdFlashes(page)`
-(`tests/support/flash.ts`), called before the act, has every flash, a jump's (`flash`) and an
-arrival's (`fresh`), stand from its start until the call it returns, on the page as it is and on
-those it opens after; `endFlash(part)` ends a jump's, which a spec does before it looks for a second
-one on the same element, and `expectNoFlash(part)` sees that nothing at or in a part flashes, held
-too, since a look that comes late finds no flash anywhere. `pressCopy(page, button, words)`
-(`tests/support/clipboard.ts`) presses a copy button and sees its answer, the check, which the page
-notes as it comes, and the toast; `allowClipboard(context)` and `copied(page)`, beside it, read what
-was copied (`copy.spec.ts`). Whether an item counts for "N open above" is its article's
-`data-actionable`. A spec asserting a live update waits until the page hears its server first
+A spec makes its project with `projects.makeWithSession`, places items with `projects.place`, a text written in the
+block DSL, and posts an agent's save with `projects.save`; `projects.answer`, `markDone`, `send`, `reviewed`,
+`undo`, `timeline` and `block` drive the routes above, and `endTurn` and `doneByPilot` end the session's turn and
+mark a document Done as Pilot ([`projects.md`](projects.md) has the testing endpoints they call). A text with one
+block makes its item that block's kind, so a spec's document carries two blocks or more. A spec measures where a
+jump lands with the page objects' `topOf(part)`, the timeline's, the `overlay`'s and the panel's, against
+`ITEM_MARGIN` or `BLOCK_MARGIN` (`tests/support/landing.ts`). The `timeline` page object
+(`tests/support/page-objects/timeline-page.ts`) opens a project's timeline (`open`), or an address (`openAt`), and
+reads its items, blocks, segments, cards, settled lines, attachments, the urgent banner (`banners`, one or none) and
+done lines, their title (`lineTitle`, a link), Open, Undo and Discuss, shown in a desktop spec only after
+`item.line.hover()` or the focus in the line, and *In the chat*, Pilot's job on an item (`item(id).job`: `root`,
+`pulse`, `retry`), an opened settled section's head (`settledHead(blockId)`), an item's head that says Pilot asked
+its writer (`item(id).writerAsked`, pinned in `src/components/timeline/writer-asked.browser.test.tsx`), a block's
+head that says so, a claimed action's line and its work item's link, and the mark of Pilot's work that left it
+undone (`writerAsked`, `claim`, `claimWork`, `undone`, pinned in `tests/work/clarification.spec.ts` and
+`claimed.spec.ts`), Pilot's line and its button (`item(id).pilots`, `data-doing` the API's `doing`), a held block's
+line (`held`), the auto pilot marks and chip (`autopilotMark`, `autopilotChip`), the archive question's buttons and
+Send (`archiveQuestion`), the ready box (`ready`, `{root, resume, line}`, its Resume's form event
+`timeline.ready.resume`, pinned in `create-project.spec.ts`), a block's Send (`block.answerSend`,
+`confirm.answerSend` on a confirmation's card), an open item's kind and its fold (`timeline.item.kind`, `item.fold`,
+the box's `data-folded`), a conversation's box and line (`conversation(id)`: `environment`, `session`, `live`,
+`running`, `stop`, `title`; `lineTitle`, `open`, `lineTime`) and a wait's button, what it waits on, its firings and
+its note (`item(id).wait`), the work items a debrief's notice carries with their stages' times, Pilot's lines and
+its Details (`item(id).stages`, `item(id).stage(workId)`, `item(id).notable`, `item(id).debriefDetails`) and the
+parts under it (`item(id).carried(workId)`), Pilot's note in a block (`pilotsNote`: `root`, `mark`, `text`,
+`answer`, `note`, `line`, `toggle`, `take`, `start`), on an inline document or a one-ask item
+(`item(id).pilotsNote`) and its alert (`item(id).alert`: `go`), which
+`projects.note(itemId, {block?, text?, suggested_answer?, suggested_note?, offer?})` and
+`projects.alert(itemId, {text, awaits})` write as the pass does (`tests/timeline/pilots-note.spec.ts`,
+`send-alert.spec.ts`); `slowNetwork` (`tests/support/network.ts`) holds a write on its way, to see what shows while
+it saves, or a read, until the call it returns, which lands it at once: made as soon as the held state is seen, it
+has the spec wait for no delay. `holdAnswers`, beside it, holds the answers of one address of the API's, `*` in it
+standing for any part, or of the requests there with one query, and lets every other request pass, for a spec that
+sees one answer come and the next not yet: a delay for that would be one to beat, which a busy host loses. A request
+held for over 8 s, the dashboard's aside, brings the connection's tint over the page, which takes every click, so
+what a spec presses while it holds one it presses by the keyboard; and a wait for one of the page's test events has
+10 s from its call, so it is made just before the held answers are let go. What shows for a second or two only is
+held or noted as well. `holdFlashes(page)` (`tests/support/flash.ts`), called before the act, has every flash, a
+jump's (`flash`) and an arrival's (`fresh`), stand from its start until the call it returns, on the page as it is
+and on those it opens after; `endFlash(part)` ends a jump's, which a spec does before it looks for a second one on
+the same element, and `expectNoFlash(part)` sees that nothing at or in a part flashes, held too, since a look that
+comes late finds no flash anywhere. `pressCopy(page, button, words)` (`tests/support/clipboard.ts`) presses a copy
+button and sees its answer, the check, which the page notes as it comes, and the toast; `allowClipboard(context)`
+and `copied(page)`, beside it, read what was copied (`copy.spec.ts`). Whether an item counts for "N open above" is
+its article's `data-actionable`. A spec asserting a live update waits until the page hears its server first
 (`hearing.live()`, [`ui.md`](ui.md#testing-it)).

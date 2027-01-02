@@ -1,10 +1,9 @@
 # The shell's tests
 
-[The shell](shell.md) has two suites, both in `apps/core/frontend`: a unit suite with no backend, and
-Playwright's, which runs the real shell with a real Core and a tiny app in its frames (D426). What the shell does
-with today's app in the frame is [that app's suite](../../../docs/suites.md#the-shell-around-todays-page)'s, which has
-this shell. Which of the two a
-test belongs in is the change discipline's to say
+[The shell](shell.md) has two suites, both in `apps/core/frontend`: a unit suite with no backend, and Playwright's,
+which runs the real shell with a real Core and a tiny app in its frames (D426). What the shell does with today's app
+in the frame is [that app's suite](../../../docs/suites.md#the-shell-around-todays-page)'s, which has this shell.
+Which of the two a test belongs in is the change discipline's to say
 ([`change-discipline.md`](../../../docs/change-discipline.md#a-behaviour-is-proven-at-the-lowest-layer-that-can-show-it)).
 How long they take and when a gate runs them is in [`suites.md`](../../../docs/suites.md#cores-suites).
 

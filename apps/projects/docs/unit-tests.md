@@ -8,11 +8,11 @@ test. Which suite a test belongs in is the change discipline's to say
 This page is the unit suite as built: its projects, what a component gets there and what it
 never gets, how a test is written, and how the suite is run and its failures read.
 
-Its settings are `frontend/vitest.config.ts`. What a test needs as a tool, whatever app it is of, is
-the library `pilot-ui`'s, each by its name, as `pilot-ui/testing/clock`: a stopped clock, a held
-promise, a finger's tap, the boxes and the colours of what is drawn, what the page copies and [the
-rest](../../../docs/pilot-ui.md#the-tools-of-a-unit-suite). What is
-about this app stands in `frontend/src/testing/`:
+Its settings are `frontend/vitest.config.ts`. What a test needs as a tool, whatever app it is of, is the library
+`pilot-ui`'s, each by its name, as `pilot-ui/testing/clock`: a stopped clock, a held promise, a finger's tap, the
+boxes and the colours of what is drawn, what the page copies and [the
+rest](../../../docs/pilot-ui.md#the-tools-of-a-unit-suite). What is about this app stands in
+`frontend/src/testing/`:
 
 | File | Holds |
 |---|---|

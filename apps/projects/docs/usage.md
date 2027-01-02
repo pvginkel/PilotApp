@@ -141,15 +141,13 @@ overrule's end `Quota overrule <id> (<kind>) ended: …`, and what becomes of on
 overrule <id> (<kind>), made ahead, took hold in the week's halt's place`, `… lapsed: …` or `… ended
 unused: …`.
 
-Each halt that holds is a condition of the conditions service, `week_halt` and `five_hour_halt`,
-after the outage and the store's update ([`store-update.md`](store-update.md)), the week's first, with its `since`, its `share`, the reading's `taken_at`,
-whether it is `stale` and its `setting`, its window's halt setting, and the week's with the
-overrule it offers (`GET /api/projects/ui/conditions`,
-[`core.md`](core.md#the-conditions)); the week's halt alarms too, its notification standing until an overrule is made
-after it began, and the five-hour halt shows on the gold bar alone
-([`notifications.md`](notifications.md)).
-A halt's line gives the reading's age, "as of <time>", only while the reading is stale (D102): a
-fresh one is current to within the poll, and has no age to show.
+Each halt that holds is a condition of the conditions service, `week_halt` and `five_hour_halt`, after the outage
+and the store's update ([`store-update.md`](store-update.md)), the week's first, with its `since`, its `share`, the
+reading's `taken_at`, whether it is `stale` and its `setting`, its window's halt setting, and the week's with the
+overrule it offers (`GET /api/projects/ui/conditions`, [`core.md`](core.md#the-conditions)); the week's halt alarms
+too, its notification standing until an overrule is made after it began, and the five-hour halt shows on the gold
+bar alone ([`notifications.md`](notifications.md)). A halt's line gives the reading's age, "as of <time>", only
+while the reading is stale (D102): a fresh one is current to within the poll, and has no age to show.
 
 ## The overrule
 
@@ -225,11 +223,10 @@ to take hold.
 
 ## The week's usage
 
-**`GET /api/projects/ui/usage`** (`WeekUsageService`) answers the week's usage as the usage ring, its popover
-and its buttons show it ([`pilot-agents-ui.md`](../../agents/docs/pilot-agents-ui.md#the-ring)), which are [in the
-shell's bar](../../core/docs/shell.md#the-bar),
-`{share, stops_at, as_of, limits, products, ahead}`, all of the latest reading and every share a
-fraction:
+**`GET /api/projects/ui/usage`** (`WeekUsageService`) answers the week's usage as the usage ring, its popover and
+its buttons show it ([`pilot-agents-ui.md`](../../agents/docs/pilot-agents-ui.md#the-ring)), which are [in the
+shell's bar](../../core/docs/shell.md#the-bar), `{share, stops_at, as_of, limits, products, ahead}`, all of the
+latest reading and every share a fraction:
 
 - `share`, the week's, unclamped: null before the first reading, where the latest leaves the week
   out, and once a stale one's week counts as reset.
@@ -258,10 +255,9 @@ Where the reading came without an answer, or its answer lists no limit with a sh
 the week's alone, with the reading's own share and reset, and `products` is empty; with no week in
 the reading either, both are.
 
-**The event `usage_changed`**, on [a channel of its own at Core](core.md#its-events-on-cores-channels), carries the same
-body, read as it is
-sent and one at a time, so that the last sent is the last read, at each decision of the watcher that
-finds it moved ([above](#the-halts)).
+**The event `usage_changed`**, on [a channel of its own at Core](core.md#its-events-on-cores-channels), carries the
+same body, read as it is sent and one at a time, so that the last sent is the last read, at each decision of the
+watcher that finds it moved ([above](#the-halts)).
 
 ## What a halt does to running work
 
@@ -544,33 +540,30 @@ holding a real one, `backend/tests/fixtures/raw/turn_wall.jsonl` is an invented
 turn at the wall, and `turn_resumed.jsonl` beside it an invented turn that carries
 `turn_text.jsonl`'s conversation on.
 
-The browser suites are `frontend/tests/shell/gold-bar.spec.ts` and `quota-overrule.spec.ts`,
-`usage-ring.spec.ts`, `usage-popover.spec.ts` and `usage-ahead.spec.ts` beside them, on [the shell's
-page](../../../docs/suites.md#the-shell-around-todays-page), and
-`frontend/tests/work/usage-halts.spec.ts`, `hard-stop.spec.ts` and `nudge.spec.ts`. The words of the gold bar's lines are
-in the backend's `tests/services/test_condition_words.py`, and how the shell draws them and where the ring stands in [the
-shell's unit suite](../../core/docs/shell-tests.md#the-unit-suite). Today's frontend's has how a start that a halt holds reads
-(`src/lib/utils/status-labels.test.ts`), and that a job dead at the wall offers no Retry while its
-nudge is owed (`src/hooks/use-work-acts.test.ts`). How the ring, its popover and the pre-approvals are
-drawn is in [the suite of their library](../../agents/docs/pilot-agents-ui.md#its-suite). The
-`controller` fixture's `usage({seven_day?, five_hour?}, {answer?, weekLifted?})` has the fake's poll
-answer with those shares, taken now, a window given none left out, and with `answer`, by default an
-invented one that lists those shares (`usageAnswer()`, `frontend/tests/support/usage-answer.ts`). It
-returns once the backend's halts are those the shares make at the default limits
-(`conditions.halts(codes)`), the week's none with `weekLifted`, for a share at or over the first limit
-that an overrule lifts, and once `GET /api/projects/ui/usage`, which `conditions.usage()` reads, has
-the week's share, fresh. `usageStale()` has the latest poll fail, the figures going stale. After a
-spec that set the usage, `restore()` puts both shares at 0.1, under every limit, which also ends an
-overrule the spec left holding, and leaves nothing made ahead. A spec that makes one ahead sets the
-usage first, so that it is restored. `fileText(env, '/work/.quota-limit-halt-requested')` reads the
-halt file, `""` while it is written and null once deleted. Playwright's backends run the five-hour
-halt as the hard stop and the week's as the cooperative stop (`loadAppBackendEnv()`,
-[`controller.md`](controller.md)). A spec that needs another setting sets it on the running backend
-through `PUT /api/projects/testing/halt-settings` `{week_halt?, five_hour_halt?}`, in testing mode
-alone, which sets both holders of the setting, `UsageHalts` and `HaltFileService`, a setting left out
-the one the app booted with: before the reading that makes the halt, and back again once the usage is
-under the limits. None does: how a halt of no new work reads is in
-`src/lib/utils/status-labels.test.ts`.
+The browser suites are `frontend/tests/shell/gold-bar.spec.ts` and `quota-overrule.spec.ts`, `usage-ring.spec.ts`,
+`usage-popover.spec.ts` and `usage-ahead.spec.ts` beside them, on [the shell's
+page](../../../docs/suites.md#the-shell-around-todays-page), and `frontend/tests/work/usage-halts.spec.ts`,
+`hard-stop.spec.ts` and `nudge.spec.ts`. The words of the gold bar's lines are in the backend's
+`tests/services/test_condition_words.py`, and how the shell draws them and where the ring stands in [the shell's
+unit suite](../../core/docs/shell-tests.md#the-unit-suite). Today's frontend's has how a start that a halt holds
+reads (`src/lib/utils/status-labels.test.ts`), and that a job dead at the wall offers no Retry while its nudge is
+owed (`src/hooks/use-work-acts.test.ts`). How the ring, its popover and the pre-approvals are drawn is in [the suite
+of their library](../../agents/docs/pilot-agents-ui.md#its-suite). The `controller` fixture's
+`usage({seven_day?, five_hour?}, {answer?, weekLifted?})` has the fake's poll answer with those shares, taken now, a
+window given none left out, and with `answer`, by default an invented one that lists those shares (`usageAnswer()`,
+`frontend/tests/support/usage-answer.ts`). It returns once the backend's halts are those the shares make at the
+default limits (`conditions.halts(codes)`), the week's none with `weekLifted`, for a share at or over the first
+limit that an overrule lifts, and once `GET /api/projects/ui/usage`, which `conditions.usage()` reads, has the
+week's share, fresh. `usageStale()` has the latest poll fail, the figures going stale. After a spec that set the
+usage, `restore()` puts both shares at 0.1, under every limit, which also ends an overrule the spec left holding,
+and leaves nothing made ahead. A spec that makes one ahead sets the usage first, so that it is restored.
+`fileText(env, '/work/.quota-limit-halt-requested')` reads the halt file, `""` while it is written and null once
+deleted. Playwright's backends run the five-hour halt as the hard stop and the week's as the cooperative stop
+(`loadAppBackendEnv()`, [`controller.md`](controller.md)). A spec that needs another setting sets it on the running
+backend through `PUT /api/projects/testing/halt-settings` `{week_halt?, five_hour_halt?}`, in testing mode alone,
+which sets both holders of the setting, `UsageHalts` and `HaltFileService`, a setting left out the one the app
+booted with: before the reading that makes the halt, and back again once the usage is under the limits. None does:
+how a halt of no new work reads is in `src/lib/utils/status-labels.test.ts`.
 
 A run that stopped halfway is pinned in `test_halted_line.py`, what counts as the line and the reset
 it names; `test_nudge_clock.py`, the clock by itself; `session_start/test_session_start_resume_halted.py`

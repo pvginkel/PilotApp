@@ -106,36 +106,33 @@ focused and taking words.
   does. On an archived project it is the status alone, since the record
   refuses its pause and its resume.
 
-A project has its own address, `/projects/<address>`: its slug once Create project has given it
-one, a draft's `draft-<number>` (D173). An address names its one project for good: a slug is set
-once, a draft's number is never handed out again, and no slug starts `draft-` or reads as an id.
-Its id opens it too, and so does a created project's `draft-<number>`, a link copied while it was
-a draft; there the project's own address takes their place in the entry once its head is read, the
-rest of the path and the entry's state kept, on the same screen. `/projects/draft-new` is
-New project's, naming no project. The project's route resolves the address to the project's id
-(`useProjectIdAt`, `hooks/use-project-address.ts`): an id as it stands, else from the project
-lists' reads, else `GET /api/projects/ui/projects/lookup` ([`projects.md`](projects.md#reading-them)), read once; each resolution is kept for the
-page's life. The API and what the browser keeps name the project by that id, every link by the
-address (`useShownProject()`). The bare address is a phone's home (below); off a phone it opens the
-project the browser remembers while that project is in the list, else the list's first in the order
-shown; with no project the centre reads "No projects yet" and the address stays the bare one, [`/projects` in the
-address bar](ui.md#the-addresses). Under it are an item's
-address and a block's ([`timeline.md`](timeline.md)), a plan task's and a plan note's (below), and
-a document's, an attachment's, the handbook's, the journal's and the project document's
-([`documents.md`](documents.md)), at which the project's tab is current too: each a thing's link,
-which lands through one landing, the bar then holding the thing's full link
-([`permalinks.md`](permalinks.md#the-landing)). Off a phone the project's row in the list brings back the document's tab the
-project was left on, but for the row of the project on screen, which shows its timeline in the
-browser's entry's place, as every move within a project does, from a document's tab and from
-an item's address alike, so that Back leaves the project (D217); any other arrival at the project's own
-address, a fresh page's included, shows its timeline (D151). A tab of the line and a phone's view
-are kept by their path within the project, `documents/<id>`, their address built from the one the
-project is at (`pathWithin`, `addressUnder`, `lib/project-paths.ts`), so that a tab opened while
-drafting shows at the slug after Create and a reload with no lookup; a line or a view a browser kept
-by its address still opens. The project's screen is drawn afresh on each project, so whatever it opened (the plan, the
-notes, the menu, a dialog, the session log's popover) is closed on the next one, while its tab line and its
-side panel's tab come back as that project left them, and a phone shows its Timeline (below); the
-narrow width's drawer closes on any change of address ([`ui.md`](ui.md)).
+A project has its own address, `/projects/<address>`: its slug once Create project has given it one, a draft's
+`draft-<number>` (D173). An address names its one project for good: a slug is set once, a draft's number is never
+handed out again, and no slug starts `draft-` or reads as an id. Its id opens it too, and so does a created
+project's `draft-<number>`, a link copied while it was a draft; there the project's own address takes their place in
+the entry once its head is read, the rest of the path and the entry's state kept, on the same screen.
+`/projects/draft-new` is New project's, naming no project. The project's route resolves the address to the project's
+id (`useProjectIdAt`, `hooks/use-project-address.ts`): an id as it stands, else from the project lists' reads, else
+`GET /api/projects/ui/projects/lookup` ([`projects.md`](projects.md#reading-them)), read once; each resolution is
+kept for the page's life. The API and what the browser keeps name the project by that id, every link by the address
+(`useShownProject()`). The bare address is a phone's home (below); off a phone it opens the project the browser
+remembers while that project is in the list, else the list's first in the order shown; with no project the centre
+reads "No projects yet" and the address stays the bare one, [`/projects` in the address bar](ui.md#the-addresses).
+Under it are an item's address and a block's ([`timeline.md`](timeline.md)), a plan task's and a plan note's
+(below), and a document's, an attachment's, the handbook's, the journal's and the project document's
+([`documents.md`](documents.md)), at which the project's tab is current too: each a thing's link, which lands
+through one landing, the bar then holding the thing's full link ([`permalinks.md`](permalinks.md#the-landing)). Off
+a phone the project's row in the list brings back the document's tab the project was left on, but for the row of the
+project on screen, which shows its timeline in the browser's entry's place, as every move within a project does,
+from a document's tab and from an item's address alike, so that Back leaves the project (D217); any other arrival at
+the project's own address, a fresh page's included, shows its timeline (D151). A tab of the line and a phone's view
+are kept by their path within the project, `documents/<id>`, their address built from the one the project is at
+(`pathWithin`, `addressUnder`, `lib/project-paths.ts`), so that a tab opened while drafting shows at the slug after
+Create and a reload with no lookup; a line or a view a browser kept by its address still opens. The project's screen
+is drawn afresh on each project, so whatever it opened (the plan, the notes, the menu, a dialog, the session log's
+popover) is closed on the next one, while its tab line and its side panel's tab come back as that project left them,
+and a phone shows its Timeline (below); the narrow width's drawer closes on any change of address
+([`ui.md`](ui.md)).
 
 **A switch never blanks the screen** (`readFirst`, `lib/screen-reads.ts`): the project's route
 reads the project's head and its timeline, or a draft's chats, before the router swaps it in, and

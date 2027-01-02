@@ -273,11 +273,10 @@ shadow, with a head over what it holds. The head has `back`, the arrow back, the
 in the base size and semibold with a `.sub` line where its user wants one, then `acts`, the cross and
 `last`. `className` holds its place and its size, and its user pads what it holds.
 
-- **With `onClose` it is a dialog**: its cross, "Close (Esc)", Esc and a press outside it close it,
-  that press doing what it does, one in [the page around](#the-page-around-a-frame) too. A press on a toast is
-  not outside it. It takes the focus as it opens,
-  and again as `showing`, the key of what it shows, changes where the focus is not in it. As it closes
-  it gives the focus back, where it is lost then, to what had it.
+- **With `onClose` it is a dialog**: its cross, "Close (Esc)", Esc and a press outside it close it, that press doing
+  what it does, one in [the page around](#the-page-around-a-frame) too. A press on a toast is not outside it. It
+  takes the focus as it opens, and again as `showing`, the key of what it shows, changes where the focus is not in
+  it. As it closes it gives the focus back, where it is lost then, to what had it.
 - **`opener(target)` names what opened it**, whose press closes it, caught before that button's own
   handler hears it. A click with a modifier held passes through.
 - **Without `onClose` it stands on its page**: no cross, no Esc, no press outside, no focus taken and no
@@ -320,15 +319,14 @@ An act that asks first in a popover asks in one question (D326), `AskPop` with `
   (`label`, `icon`) is in the danger's colour where it stops work and leaves it stopped, the primary's
   where it starts or pauses work (`tone`), with Pilot's mark under the mouse where it starts Pilot's
   work (`starts`).
-- **Its dismissal.** Cancel has the focus as it opens. Cancel, Esc and a press anywhere outside it,
-  its button's included, drop it, the focus back on its button. While it stands a clear layer lies
-  over the page under it: a press there drops the question and reaches nothing else, the page does not
-  scroll under the wheel or a swipe, and nothing under the pointer shows its hover. A press, a click
-  or a key inside the question or on its layer stops at the page's body, so no ancestor of the button
-  that asks hears it. The layer doesn't reach [the page around](#the-page-around-a-frame), where a press drops the
-  question as well and does what it does. `onPressAway` is told once a press, Cancel's or one outside it, has
-  dropped it.
-  The layer lies over the page's bars and popovers, and under a dialog.
+- **Its dismissal.** Cancel has the focus as it opens. Cancel, Esc and a press anywhere outside it, its button's
+  included, drop it, the focus back on its button. While it stands a clear layer lies over the page under it: a
+  press there drops the question and reaches nothing else, the page does not scroll under the wheel or a swipe, and
+  nothing under the pointer shows its hover. A press, a click or a key inside the question or on its layer stops at
+  the page's body, so no ancestor of the button that asks hears it. The layer doesn't reach [the page
+  around](#the-page-around-a-frame), where a press drops the question as well and does what it does. `onPressAway`
+  is told once a press, Cancel's or one outside it, has dropped it. The layer lies over the page's bars and
+  popovers, and under a dialog.
 - **The act** is `onAct(button)`, given the act's button. While it is `pending`, Cancel is disabled
   and neither Cancel, Esc nor a press outside drops it, though its button gone or out of sight still
   does. What its landing does is its caller's: an act that takes its button away takes the question

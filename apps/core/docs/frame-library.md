@@ -39,11 +39,10 @@ createRoot(document.getElementById('root')!).render(<RouterProvider router={rout
 
 - **The two routes** are those of the app's entry in the list: what its addresses in the address bar begin with,
   and where its own page is. Its router has the first, and its assets the second.
-- **The second argument, `begin`, runs as the shell has answered and before anybody sees the page.** There the
-  app sets the theme and the size on its page, by
-  [`pilot-ui`'s](../../../docs/pilot-ui.md#the-theme-and-the-size), and says what it [wants of the
-  shell](#the-shells-page) from the first moment on. An app that sets them later is seen in the wrong ones for a
-  moment. It also shares its presses and its dialogs there with [the page
+- **The second argument, `begin`, runs as the shell has answered and before anybody sees the page.** There the app
+  sets the theme and the size on its page, by [`pilot-ui`'s](../../../docs/pilot-ui.md#the-theme-and-the-size), and
+  says what it [wants of the shell](#the-shells-page) from the first moment on. An app that sets them later is seen
+  in the wrong ones for a moment. It also shares its presses and its dialogs there with [the page
   around](../../../docs/pilot-ui.md#the-page-around-a-frame).
 - **The shell shows the page once `begin` is through.** It gives a page five seconds for all of that, and then
   says that the app doesn't answer. One that has come and whose files are still on their way has longer ([the

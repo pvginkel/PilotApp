@@ -60,12 +60,11 @@ The databases stay as they are. This section goes once no environment has the ol
   `run-suite` orchestrator (`tools/suite_runner/`, CI's entry point to the apps' suites and the
   libraries'); the `Procfile.dev` dev stack and its `scripts/dev.py` launcher; the `Jenkinsfile`; and
   the `Jenkinsfile.architecture` that publishes the hand-authored model in `docs/architecture/`.
-- **`apps/core/`** — Core, the app that Pilot's other apps stand on: its `frontend/`, the shell, the page
-  that Pilot's address leads to and that shows each app in a frame, and whose nginx passes each app's page
-  and API on to it; its `backend/`, on a database of its
-  own, which has the Users and signs them in; `libs/client/`, its client package (Python), which the
-  other apps take by path; `libs/frame/`, its library for an app's page in the shell's frame (TypeScript);
-  and its docs, in `docs/`. A path into it is written from the root.
+- **`apps/core/`** — Core, the app that Pilot's other apps stand on: its `frontend/`, the shell, the page that
+  Pilot's address leads to and that shows each app in a frame, and whose nginx passes each app's page and API on to
+  it; its `backend/`, on a database of its own, which has the Users and signs them in; `libs/client/`, its client
+  package (Python), which the other apps take by path; `libs/frame/`, its library for an app's page in the shell's
+  frame (TypeScript); and its docs, in `docs/`. A path into it is written from the root.
 - **`apps/mcp/`** — the fleet's MCP server, `server/` (Python, uv), the image `pilot-tools`: a small
   service on no template, with no database and no page, whose tools call today's app; and its docs, in
   `docs/`.

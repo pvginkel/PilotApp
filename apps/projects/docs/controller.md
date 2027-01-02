@@ -427,15 +427,14 @@ the claim's stop never stops what it started. It takes no lease, and no slot of 
   environment <id> for a person failed: <reason>`), waits on nobody, and leaves the environment's
   error KubeCoder's.
 
-`start(env_id)` returns the `StartUnderWay`, whose `accepted(timeout)` waits for KubeCoder's
-acceptance and `ended(timeout)` for the end, the environment `running`, each raising the failure; a
-start that failed at the ask, while the outage holds or for an environment the controller does not
-have, has ended already. `ask(env_id)`, the route's
-([`environments.md`](environments.md#the-routes)), waits for the acceptance up to
-`ACCEPTANCE_WAIT_SECONDS`, 10 s, and answers the start as it stands, `running`, `failed`, `accepted`
-or `waiting`. Every start's end is handed to whom `PersonStart` was given for it, before its askers
-learn it: the pages are told `environment_start_ended` (`EnvironmentPages`), since
-the popup's Start waits on it longer than a request is held; a folder's pick waits on nothing of it.
+`start(env_id)` returns the `StartUnderWay`, whose `accepted(timeout)` waits for KubeCoder's acceptance and
+`ended(timeout)` for the end, the environment `running`, each raising the failure; a start that failed at the ask,
+while the outage holds or for an environment the controller does not have, has ended already. `ask(env_id)`, the
+route's ([`environments.md`](environments.md#the-routes)), waits for the acceptance up to `ACCEPTANCE_WAIT_SECONDS`,
+10 s, and answers the start as it stands, `running`, `failed`, `accepted` or `waiting`. Every start's end is handed
+to whom `PersonStart` was given for it, before its askers learn it: the pages are told `environment_start_ended`
+(`EnvironmentPages`), since the popup's Start waits on it longer than a request is held; a folder's pick waits on
+nothing of it.
 
 ## The upkeep sweep
 

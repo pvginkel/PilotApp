@@ -72,19 +72,17 @@ for a reconcile: what waited, or held, while the person had no browser subscribe
 next reconcile ([below](#the-reconcile)).
 
 **This browser's notifications are turned on and off in [the
-shell](../../core/docs/shell.md#what-the-shell-has-of-todays-app)**, Core's page, which calls this app's endpoints for it
-(`src/exceptions/device-notifications.ts` of `apps/core/frontend/`, from which the paths of this section's three parts
-count; D509). It reads the browser alone: they are on while the
-browser holds a subscription (`pushManager.getSubscription()`) and the browser's storage says it
-was written for this person's handle ([`subscribedFor`](../../core/docs/shell.md#what-the-browser-keeps-for-the-shell)). A
-person who signs in where another's session ended without a sign-out reads them off, and turning
-them on makes the endpoint theirs. Turning them on asks the browser's permission, from that tap,
-where the person has not answered it, subscribes the browser with the stage's key and writes the
-subscription; with the permission refused, nothing is subscribed. Turning them off deletes the
-subscription, then unsubscribes the browser, and leaves the permission granted, so that on again
-asks nothing. A refused request is the query client's toast. A browser without a service worker,
-the Push API or notifications, as outside a secure context, and a stage with no key, cannot turn
-them on.
+shell](../../core/docs/shell.md#what-the-shell-has-of-todays-app)**, Core's page, which calls this app's endpoints
+for it (`src/exceptions/device-notifications.ts` of `apps/core/frontend/`, from which the paths of this section's
+three parts count; D509). It reads the browser alone: they are on while the browser holds a subscription
+(`pushManager.getSubscription()`) and the browser's storage says it was written for this person's handle
+([`subscribedFor`](../../core/docs/shell.md#what-the-browser-keeps-for-the-shell)). A person who signs in where
+another's session ended without a sign-out reads them off, and turning them on makes the endpoint theirs. Turning
+them on asks the browser's permission, from that tap, where the person has not answered it, subscribes the browser
+with the stage's key and writes the subscription; with the permission refused, nothing is subscribed. Turning them
+off deletes the subscription, then unsubscribes the browser, and leaves the permission granted, so that on again
+asks nothing. A refused request is the query client's toast. A browser without a service worker, the Push API or
+notifications, as outside a secure context, and a stage with no key, cannot turn them on.
 
 ### On the profile page
 
@@ -173,37 +171,33 @@ counts earliest, and an equal pair is kept, so that a list never closes a notifi
 it was read. It does so:
 
 - in the service worker, at each push that carries the list, before it shows the push (above);
-- in a page of Pilot, by the read above (`useNotificationClosing`,
-  `frontend/src/hooks/use-notification-closing.ts`, which the layout runs): when the page loads,
-  when it comes back into view, [in the browser or in the shell](ui.md#whether-the-page-is-in-view), when it hears
-  `project_changed`, its own write's
-  among them ([`projects-screen.md`](projects-screen.md)), or `conditions_changed` ([`core.md`](core.md)), and [as it
-  begins to hear these and each time the stream is back](ui.md#what-the-page-hears). It reads only where
-  the browser has granted Pilot the notifications permission and the service worker is registered.
-  One closing runs at a time, and one asked for while it is under way runs once after it, however
-  often it was asked; a closing the network lost is missed, the next load, return, change or push
-  closing.
+- in a page of Pilot, by the read above (`useNotificationClosing`, `frontend/src/hooks/use-notification-closing.ts`,
+  which the layout runs): when the page loads, when it comes back into view, [in the browser or in the
+  shell](ui.md#whether-the-page-is-in-view), when it hears `project_changed`, its own write's among them
+  ([`projects-screen.md`](projects-screen.md)), or `conditions_changed` ([`core.md`](core.md)), and [as it begins to
+  hear these and each time the stream is back](ui.md#what-the-page-hears). It reads only where the browser has
+  granted Pilot the notifications permission and the service worker is registered. One closing runs at a time, and
+  one asked for while it is under way runs once after it, however often it was asked; a closing the network lost is
+  missed, the next load, return, change or push closing.
 
 So the last item answered, Archive and Leave push nothing: each device closes theirs as it next
 checks. A page of a project closes nothing for being shown.
 
 ## Online
 
-A page of Pilot its person is active in beats, and the person is online while a page of theirs
-counts (`AppPageService`, `backend/app/services/app_page_service.py`; `app_pages` in
-[`record.md`](record.md)). Nothing reads it: every notification is pushed online or not, and a page
-showing a project holds nothing back. `useAppPage` (`frontend/src/hooks/use-app-page.ts`) of the page's layout
-beats while the page is [in view](ui.md#whether-the-page-is-in-view) and has had a key, a pointer, a touch or
-a wheel in the last two minutes (`keydown`, `pointerdown`, `pointermove`, `touchstart`, `wheel`,
-heard in the capture phase; not `scroll`, which the app's own scrolling fires too): at once as the
-page goes active, every thirty seconds after, and at once when the project the route shows changes.
-The project it beats with is the route's, by the id its address resolves to, whichever of the
-project's addresses the route is at ([`projects-screen.md`](projects-screen.md)), while the Projects screen
-shows: behind the dashboard or Chat, whose addresses keep the project's path, a page shows none and
-beats with none ([`ui.md`](ui.md#the-layout)). Hidden, by the browser or by the shell, as behind its profile page, or two
-minutes without input, it sends its away by
-beacon, at once, or once a beat in flight is answered, so that it gets out as the page hides. A beat
-the network lost is a beat missed, and the next goes at its time.
+A page of Pilot its person is active in beats, and the person is online while a page of theirs counts
+(`AppPageService`, `backend/app/services/app_page_service.py`; `app_pages` in [`record.md`](record.md)). Nothing
+reads it: every notification is pushed online or not, and a page showing a project holds nothing back. `useAppPage`
+(`frontend/src/hooks/use-app-page.ts`) of the page's layout beats while the page is [in
+view](ui.md#whether-the-page-is-in-view) and has had a key, a pointer, a touch or a wheel in the last two minutes
+(`keydown`, `pointerdown`, `pointermove`, `touchstart`, `wheel`, heard in the capture phase; not `scroll`, which the
+app's own scrolling fires too): at once as the page goes active, every thirty seconds after, and at once when the
+project the route shows changes. The project it beats with is the route's, by the id its address resolves to,
+whichever of the project's addresses the route is at ([`projects-screen.md`](projects-screen.md)), while the
+Projects screen shows: behind the dashboard or Chat, whose addresses keep the project's path, a page shows none and
+beats with none ([`ui.md`](ui.md#the-layout)). Hidden, by the browser or by the shell, as behind its profile page,
+or two minutes without input, it sends its away by beacon, at once, or once a beat in flight is answered, so that it
+gets out as the page hides. A beat the network lost is a beat missed, and the next goes at its time.
 
 - **`POST /api/projects/ui/people/self/app-pages`** `{"project_id": <uuid> | null}` is a page's first beat: it
   writes the page, showing the project or none, and answers `201` `{"id"}`.

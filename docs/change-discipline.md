@@ -96,11 +96,10 @@ with a `pyproject.toml` or a `package.json`, in the top-level `libs/` or in the 
 - **Which libraries it may take:** those of the top-level `libs/`,
   [`pilot-dsl`](../apps/projects/docs/block-dsl.md#the-package), [`pilot-platform`](events.md),
   [`pilot-scenario`](../apps/projects/docs/collection.md#testing-it) and [`pilot-ui`](pilot-ui.md), its own, as
-  Core's page takes [`pilot-core-frame`](../apps/core/docs/frame-library.md), and those of the apps that it
-  depends on by its line in `apps/dependencies.toml`, as today's app takes Core's client package and that same library
-  for its frame. Each app has a line there, and no app depends on
-  itself through others. A library is held to its own folder in the same way, and a top-level one takes from no
-  app.
+  Core's page takes [`pilot-core-frame`](../apps/core/docs/frame-library.md), and those of the apps that it depends
+  on by its line in `apps/dependencies.toml`, as today's app takes Core's client package and that same library for
+  its frame. Each app has a line there, and no app depends on itself through others. A library is held to its own
+  folder in the same way, and a top-level one takes from no app.
 - **How it takes one:** by the library's name, never by a path into its folder, and only where the
   project that imports it names it, with the path to it, in its own `pyproject.toml` or
   `package.json`. The build reads there which apps to test when a library changes

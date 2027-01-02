@@ -208,19 +208,16 @@ slug the one the draft's front matter names, and in the same transaction:
 - the definition chat closes, `created`, so the next message starts the project's chat
   ([`chats.md`](chats.md)).
 
-It is refused with its reason while a Turn of the definition chat is in flight ("Pilot is writing").
-It is refused while nothing is drafted ("nothing is drafted": `project.md` has no title and no body,
-or the definition chat has had no message). It is refused while the draft names no slug ("the draft
-names no slug"), or names one that is not lower-case letters, digits and hyphens, starts `draft-`,
-is another project's, or is `chat` or `dashboard`, "the address of one of Pilot's own screens" ("the draft's slug
-`<slug>` …", [`block-dsl.md`](block-dsl.md)), or one that
-reads as a project's id ("the draft's slug `<slug>` reads as a project's id"), so that every
-address a project is given names it alone. And it is
-refused with no controller configured or no store, which the setup needs. An ask the
-draft leaves open never refuses it: the ask stays open, and unanswerable, in the project document.
-The head's `create_refusal` gives each reason but the last. Two Creates racing to one slug end at
-the record's unique index, a `409`. Past Create the store's ingest reads `project.md` under the
-handbook's rules ([`engine.md`](engine.md)).
+It is refused with its reason while a Turn of the definition chat is in flight ("Pilot is writing"). It is refused
+while nothing is drafted ("nothing is drafted": `project.md` has no title and no body, or the definition chat has
+had no message). It is refused while the draft names no slug ("the draft names no slug"), or names one that is not
+lower-case letters, digits and hyphens, starts `draft-`, is another project's, or is `chat` or `dashboard`, "the
+address of one of Pilot's own screens" ("the draft's slug `<slug>` …", [`block-dsl.md`](block-dsl.md)), or one that
+reads as a project's id ("the draft's slug `<slug>` reads as a project's id"), so that every address a project is
+given names it alone. And it is refused with no controller configured or no store, which the setup needs. An ask the
+draft leaves open never refuses it: the ask stays open, and unanswerable, in the project document. The head's
+`create_refusal` gives each reason but the last. Two Creates racing to one slug end at the record's unique index, a
+`409`. Past Create the store's ingest reads `project.md` under the handbook's rules ([`engine.md`](engine.md)).
 
 **A new project is paused once its plan is ready** (D083). Its setup runs under Create's pause, a
 Retry of it too, writes the plan and places the first work items as it would in a running project,

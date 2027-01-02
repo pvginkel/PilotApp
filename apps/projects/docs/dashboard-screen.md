@@ -261,21 +261,19 @@ previous answer stays drawn while the next is on its way, but for the drawer's l
 names the new row at once.
 
 The collector's walk ends with `collection_changed` where it published something
-([`collection.md`](collection.md#a-walks-end)), and `useWalkReads` then marks every `FIGURES` query
-stale: those of the tab in view are read again in place, whichever screen shows, and the rest as a
-tab brings them into view; [a page that is out of view](ui.md#whether-the-page-is-in-view), its tab in the browser hidden
-or its frame in the shell, reads nothing until it shows. A read
-under way as the event comes lands, and is read again then, so walks closer together than a read
-never keep one from landing; a figure never answered waits for its Retry. As the page [begins to hear the
-event](ui.md#what-the-page-hears), and each time the stream is back, the figures are read again as on it. So a figure
-that was read before that is read twice as the dashboard opens cold. A count under way is asked again only as the stream
-is back, since its answer sent meanwhile never lands. As the page goes away (`pagehide`) it
-cancels every count it still waits on, By's and the quick filters', which nobody else tells the server of. One walk so
-reads, once each, the tab in
-view's rows, or its series with the events, and its quick filters' counts, with an open filter's
-pane's values and what the drawer shows, its list or its conversation; nothing of
-a tab out of sight, no By's counts, which the next opening of the list asks again, no label and no
-normal form (D288; `frontend/tests/dashboard/walk-reads.spec.ts`, priced in the engine's timing,
+([`collection.md`](collection.md#a-walks-end)), and `useWalkReads` then marks every `FIGURES` query stale: those of
+the tab in view are read again in place, whichever screen shows, and the rest as a tab brings them into view; [a
+page that is out of view](ui.md#whether-the-page-is-in-view), its tab in the browser hidden or its frame in the
+shell, reads nothing until it shows. A read under way as the event comes lands, and is read again then, so walks
+closer together than a read never keep one from landing; a figure never answered waits for its Retry. As the page
+[begins to hear the event](ui.md#what-the-page-hears), and each time the stream is back, the figures are read again
+as on it. So a figure that was read before that is read twice as the dashboard opens cold. A count under way is
+asked again only as the stream is back, since its answer sent meanwhile never lands. As the page goes away
+(`pagehide`) it cancels every count it still waits on, By's and the quick filters', which nobody else tells the
+server of. One walk so reads, once each, the tab in view's rows, or its series with the events, and its quick
+filters' counts, with an open filter's pane's values and what the drawer shows, its list or its conversation;
+nothing of a tab out of sight, no By's counts, which the next opening of the list asks again, no label and no normal
+form (D288; `frontend/tests/dashboard/walk-reads.spec.ts`, priced in the engine's timing,
 [`dashboard.md`](dashboard.md#the-timing)). The screen shows no age of its data and has no Refresh.
 
 What a write of the dashboard's changed is all it reads again (`use-view-writes.ts`): the

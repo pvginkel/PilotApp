@@ -113,11 +113,11 @@ event `work_moved`, `{project_id, item_id, work}`, `work` read after the commit,
 a Session with no work item: on [the channel of its project's feed at Core](core.md#its-events-on-cores-channels), and on
 [the stream for other programs](sign-in.md#the-stream-for-other-programs).
 
-`useProjectMoves` (`frontend/src/hooks/use-project-events.ts`) hears those of the project that the page shows, behind Chat
-and the dashboard too, and writes each `work`
-into the item in its project's timeline as read, and into each item's `job` and `after_turn` that is
-the same job (`moveWork`), with no read of its own, and the session log follows. A move heard while that timeline is being read goes over the read once it lands.
-Another project's moves go unheard, so its timeline is read again as it is shown.
+`useProjectMoves` (`frontend/src/hooks/use-project-events.ts`) hears those of the project that the page shows,
+behind Chat and the dashboard too, and writes each `work` into the item in its project's timeline as read, and into
+each item's `job` and `after_turn` that is the same job (`moveWork`), with no read of its own, and the session log
+follows. A move heard while that timeline is being read goes over the read once it lands. Another project's moves go
+unheard, so its timeline is read again as it is shown.
 
 ## On the timeline
 

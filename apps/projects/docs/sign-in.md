@@ -99,13 +99,12 @@ answers `401` to whoever it refuses, a signed-in account without `editor` includ
 
 ## The person on the record
 
-**The person is Core's**: who they are, their handle, their place in the colours and their alarms switch,
-and what each of the calls for them does ([Core's page](../../core/docs/people.md#a-persons-calls)). [The handle
+**The person is Core's**: who they are, their handle, their place in the colours and their alarms switch, and what
+each of the calls for them does ([Core's page](../../core/docs/people.md#a-persons-calls)). [The handle
 step](../../core/docs/shell.md#the-bar) and [the profile page](../../core/docs/shell.md#the-profile-page) are the
-shell's, on the shell's address. This
-app's record names people by [its copy of Core's Users](core.md#the-copy-of-cores-users), and has one
-thing of a person that is its own, the switch *Join projects started on my behalf*
-([`projects.md`](projects.md)).
+shell's, on the shell's address. This app's record names people by [its copy of Core's
+Users](core.md#the-copy-of-cores-users), and has one thing of a person that is its own, the switch *Join projects
+started on my behalf* ([`projects.md`](projects.md)).
 
 **A write in a person's name** needs a User who is a person: an endpoint that writes one refuses a
 caller without a handle with `409`, "Cannot … because you have not chosen your handle yet", and the

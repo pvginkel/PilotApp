@@ -108,27 +108,24 @@ is back](ui.md#what-the-page-hears), and as the window regains the focus.
 size, the whole its tooltip, and under it, muted, the row's second line; no time, no status words,
 no person and no button.
 
-**Its messages** stand across a column of the timeline's width (`ChatColumn`, on `chats.chat`): the
-chat's whole history from its first message, one transcript per run in their order, each run's
-records drawn as a project chat's are (`ChatRecords`, [`chats.md`](chats.md#the-chat-tab)). The
-transcript across runs (`useChatTranscript`, `frontend/src/lib/chat/transcript.ts`) is one view of
-the chat's live frames and its records read by page across its runs
-([`standalone-chats.md`](standalone-chats.md#the-transcript-and-live-frames)), read again from its
-position on the chat's `made`, `turn_began`, `turn_ended` and `closed`. A run that begins is heard from that event on,
-which names it, so that its first words come as they are written; a frame of a run no read has
-given is dropped, the read again bringing that run's records. Where a run closed, "Stopped · <time>",
-and where the next resumed the conversation, "Resumed · <time>" under its first message, at the
-run's `opened_at` (`RunDivider`, `session-separator.tsx`): the clock today, else the weekday, the
-day, the month and the clock, "Mon 23 Nov 02:07" (`dividerFormat`). A failed start and a Stop before
-come-up write no close's record, so draw no Stopped divider. The date dividers fall over the first
-message and where the day turns, a run's carrying the day of the run before it, so that a resume on
-the same day draws none. **Whose face answers**: Claude in a chat in an environment, its replies
-closing on Claude's mark (`ClaudeMark`, `CLAUDE` in `party.ts`, its field "Message Claude" to a
-screen reader), and Pilot in a chat with Pilot, on Pilot's avatar (`PILOT`, "Message Pilot"). Every
-viewer streams it, another person's message and its reply coming to them as to the sender, and the
-column sticks to its end while a reply grows. Until the chat and its transcript are first read
-nothing stands in the column but this page's messages on their way, and "The chat did not load."
-stands while the latest read of either failed.
+**Its messages** stand across a column of the timeline's width (`ChatColumn`, on `chats.chat`): the chat's whole
+history from its first message, one transcript per run in their order, each run's records drawn as a project chat's
+are (`ChatRecords`, [`chats.md`](chats.md#the-chat-tab)). The transcript across runs (`useChatTranscript`,
+`frontend/src/lib/chat/transcript.ts`) is one view of the chat's live frames and its records read by page across its
+runs ([`standalone-chats.md`](standalone-chats.md#the-transcript-and-live-frames)), read again from its position on
+the chat's `made`, `turn_began`, `turn_ended` and `closed`. A run that begins is heard from that event on, which
+names it, so that its first words come as they are written; a frame of a run no read has given is dropped, the read
+again bringing that run's records. Where a run closed, "Stopped · <time>", and where the next resumed the
+conversation, "Resumed · <time>" under its first message, at the run's `opened_at` (`RunDivider`,
+`session-separator.tsx`): the clock today, else the weekday, the day, the month and the clock, "Mon 23 Nov 02:07"
+(`dividerFormat`). A failed start and a Stop before come-up write no close's record, so draw no Stopped divider. The
+date dividers fall over the first message and where the day turns, a run's carrying the day of the run before it, so
+that a resume on the same day draws none. **Whose face answers**: Claude in a chat in an environment, its replies
+closing on Claude's mark (`ClaudeMark`, `CLAUDE` in `party.ts`, its field "Message Claude" to a screen reader), and
+Pilot in a chat with Pilot, on Pilot's avatar (`PILOT`, "Message Pilot"). Every viewer streams it, another person's
+message and its reply coming to them as to the sender, and the column sticks to its end while a reply grows. Until
+the chat and its transcript are first read nothing stands in the column but this page's messages on their way, and
+"The chat did not load." stands while the latest read of either failed.
 
 **Seen.** Shown at its end, the page visible and Chat in view, the chat is marked seen whenever the
 server says it unread (`PUT /api/projects/ui/chat/<id>/read`; `useChatSeen` and `useChatRowDot`,
@@ -228,12 +225,11 @@ them.
 
 ## On a phone
 
-**The shell's navigation** stands at the foot of the home and of Chat's list, a page of the home,
-[where the app asks for it](ui.md#on-a-phone): Projects, and Chat with its dot. Chat sits over the home as a project's
-tabs over its Timeline. The app says [where a press leads](ui.md#the-addresses): Chat's on the home pushes `#chat/` over
-the home's entry (`overHome`), and Projects' on
-Chat's list is Back to the home, or the home in the list's place where the list lies on no home's
-entry. The dashboard has no entry on a phone.
+**The shell's navigation** stands at the foot of the home and of Chat's list, a page of the home, [where the app
+asks for it](ui.md#on-a-phone): Projects, and Chat with its dot. Chat sits over the home as a project's tabs over
+its Timeline. The app says [where a press leads](ui.md#the-addresses): Chat's on the home pushes `#chat/` over the
+home's entry (`overHome`), and Projects' on Chat's list is Back to the home, or the home in the list's place where
+the list lies on no home's entry. The dashboard has no entry on a phone.
 
 **The list** at `#chat/` is a page across the screen on the page's background, its head in the
 home's form (`chats.list.head`), "Chat" with New chat and KubeCoder's icon, standing while the rows
@@ -300,20 +296,17 @@ The divider itself, its bounds and its arrow keys are in
 `src/components/shared/list-divider.browser.test.tsx`, and the composer's box and a message's words
 kept until the server takes them in `src/components/chat/composer.browser.test.tsx`.
 
-The fixture `chatScreen`
-(`frontend/tests/support/page-objects/chat-screen-page.ts`) opens Chat (`open()`, by the shell's navigation, on a phone
-landing on the list) and reads the head (`title`,
-`line`, `mark`, `back`), `list`, a `ChatListPage` (`row(id)`, `ids()`, `part(id, …)`, `newChat`,
-`envs`, `divider`, `more`), `chat`, a `ChatPage` on `chats.chat` with the composer and its `…` menu,
-the gone bar (`gone`, `gonePick`, `goneLine`) and the pickers; `live(chatId)` waits on the column's
-`chats.chat` ui_state, and `chat.acted('start' | 'send' | 'stop' | 'read' | 'bind')` on the
-`chats.*` form events. The fixture `standaloneChats` (`frontend/tests/support/standalone-chats.ts`)
-makes chats through Chat's own routes: `pilot()` and `inEnvironment()` answer the chat and its
-session's name once it works, the new session whose first message ends with the chat's words, since
-another chat's run may make one there meanwhile (`controller.prompts()`), `inEnvironment()` first putting the chat's folder on the fake
-environment's tree, since the fake holds a folder only while a file is in it; `post()` makes one
-and waits on nothing; `send()`, `close()`, `read()`, `get()` and `records()` do what they say.
-Another person starts, messages and binds a chat through `OtherPerson`'s `startChat()`,
-`sendChat()` and `bindChat()` (`frontend/tests/support/chats.ts`), and `controller.title()` sets
-the title the fake reports at a turn's end. Which chat is unread for whom is in
-`backend/tests/api/standalone_chats/`.
+The fixture `chatScreen` (`frontend/tests/support/page-objects/chat-screen-page.ts`) opens Chat (`open()`, by the
+shell's navigation, on a phone landing on the list) and reads the head (`title`, `line`, `mark`, `back`), `list`, a
+`ChatListPage` (`row(id)`, `ids()`, `part(id, …)`, `newChat`, `envs`, `divider`, `more`), `chat`, a `ChatPage` on
+`chats.chat` with the composer and its `…` menu, the gone bar (`gone`, `gonePick`, `goneLine`) and the pickers;
+`live(chatId)` waits on the column's `chats.chat` ui_state, and
+`chat.acted('start' | 'send' | 'stop' | 'read' | 'bind')` on the `chats.*` form events. The fixture
+`standaloneChats` (`frontend/tests/support/standalone-chats.ts`) makes chats through Chat's own routes: `pilot()`
+and `inEnvironment()` answer the chat and its session's name once it works, the new session whose first message ends
+with the chat's words, since another chat's run may make one there meanwhile (`controller.prompts()`),
+`inEnvironment()` first putting the chat's folder on the fake environment's tree, since the fake holds a folder only
+while a file is in it; `post()` makes one and waits on nothing; `send()`, `close()`, `read()`, `get()` and
+`records()` do what they say. Another person starts, messages and binds a chat through `OtherPerson`'s
+`startChat()`, `sendChat()` and `bindChat()` (`frontend/tests/support/chats.ts`), and `controller.title()` sets the
+title the fake reports at a turn's end. Which chat is unread for whom is in `backend/tests/api/standalone_chats/`.

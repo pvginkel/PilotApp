@@ -16,19 +16,17 @@ All that both show and do goes by [the calls of Agents' side](agents.md#the-call
 the folders, the acts and the start; the routes and the words for the browser are the rest of the
 app's.
 
-`FleetView` (`backend/app/agents/fleet_view.py`), the container's `fleet_view`, built at the
-server's start, is a listener of the fleet consumer
-([`controller.md`](controller.md#the-fleet-stream), `FleetConsumer.subscribe`). It keeps each
-environment of a status Pilot knows in the shape for a page (`fleet_shapes.py` beside it), which
-`Agents.fleet()` gives, and says what changed once for each list or frame that changed any of it, a
-frame that moves only KubeCoder's last use or the editor's address saying nothing.
-`EnvironmentPages` (`backend/app/services/environment_pages.py`) tells that to the pages, as `fleet_changed` on [the
-channel of the environments at Core](core.md#its-events-on-cores-channels), where the end of a start goes too. While
-KubeCoder's stream is down it keeps the environments as Pilot last
-read them, and the next connect's list replaces them, telling what changed meanwhile and what left.
-An environment carrying a value the browser's shape does not know, an issue's severity, a setup's
-status, a mode or an editor's state, is left out and logged, as the consumer leaves out a status it
-does not know.
+`FleetView` (`backend/app/agents/fleet_view.py`), the container's `fleet_view`, built at the server's start, is a
+listener of the fleet consumer ([`controller.md`](controller.md#the-fleet-stream), `FleetConsumer.subscribe`). It
+keeps each environment of a status Pilot knows in the shape for a page (`fleet_shapes.py` beside it), which
+`Agents.fleet()` gives, and says what changed once for each list or frame that changed any of it, a frame that moves
+only KubeCoder's last use or the editor's address saying nothing. `EnvironmentPages`
+(`backend/app/services/environment_pages.py`) tells that to the pages, as `fleet_changed` on [the channel of the
+environments at Core](core.md#its-events-on-cores-channels), where the end of a start goes too. While KubeCoder's
+stream is down it keeps the environments as Pilot last read them, and the next connect's list replaces them, telling
+what changed meanwhile and what left. An environment carrying a value the browser's shape does not know, an issue's
+severity, a setup's status, a mode or an editor's state, is left out and logged, as the consumer leaves out a status
+it does not know.
 
 - `GET /api/projects/ui/environments` → `{read, environments}`: `read` false until Pilot's first read of the
   fleet since it started; each environment `env_id`, `name`, `repo` (`owner/Name`), `ref`,
@@ -44,15 +42,14 @@ does not know.
   to say another name, another repository or that it is gone, which is a moment behind the fleet's own
   change.
 
-`useFleet()` (`frontend/src/hooks/use-fleet.ts`) is the read, `undefined` until it lands, followed
-on `fleet_changed` while a screen that shows it is mounted: the event is written over the cached
-read, and one heard while a read is under way reads again, so that the read it lands on holds it.
-The fleet is read again as a screen that shows it mounts, and [as it begins to hear the event and each time the page's
-stream is back](ui.md#what-the-page-hears).
-`frontend/src/lib/fleet.ts` holds what shows it: KubeCoder's order (`inOrder`, by the label, the
-name or else the id, then by the id), `splitFleet` (yours, those no client manages, apart from the
-managed ones, each in that order), `labelOf`, `matches` (the find text, trimmed and case-blind, in
-the name or the id), `patchFleet`, `cwdLabel()` and `whereText()`.
+`useFleet()` (`frontend/src/hooks/use-fleet.ts`) is the read, `undefined` until it lands, followed on
+`fleet_changed` while a screen that shows it is mounted: the event is written over the cached read, and one heard
+while a read is under way reads again, so that the read it lands on holds it. The fleet is read again as a screen
+that shows it mounts, and [as it begins to hear the event and each time the page's stream is
+back](ui.md#what-the-page-hears). `frontend/src/lib/fleet.ts` holds what shows it: KubeCoder's order (`inOrder`, by
+the label, the name or else the id, then by the id), `splitFleet` (yours, those no client manages, apart from the
+managed ones, each in that order), `labelOf`, `matches` (the find text, trimmed and case-blind, in the name or the
+id), `patchFleet`, `cwdLabel()` and `whereText()`.
 
 ## The routes
 

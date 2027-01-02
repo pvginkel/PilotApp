@@ -1,16 +1,16 @@
 # The shell
 
 Core's page is the shell: it has what every screen of Pilot's shares, and shows each app's page in a frame of
-its own (D415, D419). The bar with the navigation, the gold bar, the avatar's menu, the toasts, the profile
-page, the sign-in, the address bar and the one stream of events are the shell's. What stands under the bar is an
-app's.
+its own (D415, D419). The bar with the navigation, the gold bar, the usage ring, the avatar's menu, the
+toasts, the profile page, the sign-in, the address bar and the one stream of events are the shell's. What stands
+under the bar is an app's.
 
-**Pilot's address leads to it.** Core's page server answers every address with the shell, but for those of an
-API, of an app's own page and of what [stands outside the shell](#the-list-of-the-apps)
+**Pilot's address leads to it.** Core's page server answers every address with the shell, but for those of an API,
+of an app's own page and of what [stands outside the shell](#the-list-of-the-apps)
 ([`deployment.md`](../../../docs/deployment.md#the-sites-door)). One app stands in it, today's, as Projects, with
-Chat and the dashboard at entries of their own. [The dev
-stack](../../../docs/slice-test-plan.md#the-dev-stack) has the two together, and [one
-command](shell-tests.md#looking-at-the-shell) starts the shell with a tiny app in place of today's.
+Chat and the dashboard at entries of their own. [The dev stack](../../../docs/slice-test-plan.md#the-dev-stack) has
+the two together, and [one command](shell-tests.md#looking-at-the-shell) starts the shell with a tiny app in place
+of today's.
 
 A path here that begins with `src/`, `tests/` or `other-apps/` counts from `apps/core/frontend/`, and one that
 begins with `backend/` from `apps/core/`. These have pages of their own:
@@ -87,7 +87,9 @@ app's address is one of the page server's, of the shell's or of another app's ou
 - the two settings for [what Enter does](#what-enter-does-in-a-chat) in a chat;
 - what the browser [kept for these before the page was Core's](#what-the-browser-keeps-for-the-shell).
 
-**These call today's app's own API**, under `/api/projects/ui/`, by one client (`projects-client.ts`). The calls
+**These call today's app's own API**, under `/api/projects/ui/`, by one client (`projects-client.ts`), an exception to
+the rule that a page calls [the internal API of its own app](api.md#the-addresses) alone (D427, D450). The devices whose
+notifications are turned on are that app's too, so the shell asks it about this browser's (D509). The calls
 and their shapes are a part of that app's description, `projects-api.json`: `scripts/regenerate-openapi.py
 --frontend` writes it anew for the calls that it names, and the shell's types are made from it. So a change of one
 of them over there fails [today's backend's suite](../../projects/docs/change-rules.md#the-apis-addresses) until
@@ -159,9 +161,9 @@ names no other time.
 ## The bar
 
 - **Off a phone, the top bar** (`src/components/shell/bars.tsx`): Pilot's mark and name, the navigation as an
-  icon for each entry, the gold bar's badges, the usage ring, and the avatar.
+  icon for each entry, its name the tooltip (D347), the gold bar's badges, the usage ring, and the avatar.
 - **On a phone** the navigation is a tab line at the foot, with the entries that are for one, and the gold bar a
-  line for each condition at the top. Pilot's name, the usage ring and the avatar stand in the head of its home,
+  line for each condition at the top (D193). Pilot's name, the usage ring and the avatar stand in the head of its home,
   where the app in view asks for that bar.
 - **The usage ring** is the week's share of the subscription's quota
   ([`usage.md`](../../projects/docs/usage.md#the-weeks-usage)). [Agents'
@@ -177,7 +179,7 @@ names no other time.
   out first takes [this browser's push subscription](../../projects/docs/notifications.md#a-browsers-subscription) away.
 
 **At a first sign-in the shell asks for the handle** (`src/components/people/handle-step.tsx`), under the bar,
-and on a phone under the home's head. The step starts anew as the window crosses a phone's width, without what
+and on a phone under the home's head, whose menu works there too, so that a person can leave before they choose (D013). The step starts anew as the window crosses a phone's width, without what
 was typed. Until the person [has a handle](people.md#a-persons-calls) no frame is made, and neither the
 navigation, the ring, the offer nor Profile is there. The step has the handle that Core proposes in its field, a
 refusal of Core's is a toast that leaves what was typed, and the address that the person asked for opens once it is
@@ -252,9 +254,9 @@ its page:
 ## The theme and the size
 
 **Both are kept in the browser, in [the entry `pilot.shell`](#what-the-browser-keeps-for-the-shell)** of its local
-storage (`src/lib/browser-state.ts`), and are
-[`pilot-ui`'s](../../../docs/pilot-ui.md#the-theme-and-the-size) to set on the page. An app is told both before
-it draws anything and at each change, the system's theme too, as it is to be drawn.
+storage (`src/lib/browser-state.ts`), and are [`pilot-ui`'s](../../../docs/pilot-ui.md#the-theme-and-the-size) to
+set on the page. An app is told both before it draws anything and at each change, the system's theme too, as it is
+to be drawn.
 
 **Each page sets the size for itself.** The shell's zoom is on its own parts and not on its root
 (`src/components/shell/shell.css`), or a frame would be sized twice. So a frame is as wide as the window in the
@@ -285,10 +287,10 @@ blues on white, for the bars (D020), and `badge.png` its silhouette, for a phone
   internal API, `/api/<app>/ui/`, as an attachment. It asks again once the sign-in is renewed, and where that is over
   it leads the tab to the form and back, its query with it.
 - **It shows a push, and leads to its address at a tap**
-  ([`notifications.md`](../../projects/docs/notifications.md#the-service-worker)). It picks the page of the shell's that
-  was used last, never a frame nor a tab outside the shell, and tells it the address. The page goes there as by a
-  link, with nothing loaded anew, and says so. Where none says so within three seconds the worker loads the address
-  in that page, and where no page is open it opens one.
+  ([`notifications.md`](../../projects/docs/notifications.md#the-service-worker)). It picks the page of the shell's
+  that was used last, never a frame nor a tab outside the shell, and tells it the address. The page goes there as by
+  a link, with nothing loaded anew, and says so. Where none says so within three seconds the worker loads the
+  address in that page, and where no page is open it opens one.
 
 **It names no app's address** (D427). The `outside` of the list is put before its text as it is served, by
 `vite-service-worker.ts`, so a build and a dev server have that of their own list.
