@@ -2,7 +2,8 @@
  * The composer's field (chat-field.tsx, F44.1): each link of this stage's among its words a chip, the
  * thing's icon and its name, its cross leaving it out and nothing else with it; a paste's links chips
  * at the caret and the rest of it plain text; a link that names nothing, or what is gone, its words
- * again; its text as Send writes it, each chip the thing's link set apart from the words; its
+ * again; a copy and a cut of its words their text, a chip's link among them; its text as Send writes
+ * it, each chip the thing's link set apart from the words; its
  * width, which a chip never makes it scroll; and what Enter does in it, as the person has it (D508).
  * What a link names is the server's to say: that it draws
  * the chip, that the words outlive a reload and that the message sent carries the links is
@@ -87,6 +88,14 @@ function paste(text: string, html = '') {
   expect(refused).toBe(true);
 }
 
+/** What a copy or a cut takes of what is selected, asked for as the browser asks for one, whose own must be refused. */
+function taken(by: 'copy' | 'cut'): string {
+  const clipboardData = new DataTransfer();
+  const refused = !document.activeElement!.dispatchEvent(new ClipboardEvent(by, { clipboardData, bubbles: true, cancelable: true }));
+  expect(refused).toBe(true);
+  return clipboardData.getData('text/plain');
+}
+
 test('draws each link among its words as a chip where it stands, the thing’s icon, its name and a cross, “Leave it out”; the cross takes that chip out with the space after it, and nothing else, the focus in the field', async () => {
   const [dome, tunnel, tarp] = [linkTo('1-dome'), linkTo('2-tunnel'), linkTo('3-tarp')];
   const { field, chips, labels, crosses, words } = await fieldOf(`${dome} Dome, or ${tunnel} this one? Not ${tarp} at least.`, WordsOfLink);
@@ -134,6 +143,22 @@ test.each<[string, Thing | null]>([
   await userEvent.keyboard(' Thanks.');
   expect(words()).toBe(`Pilot: is ${LINK}, settled? Thanks.`);
   await expect.element(field).toHaveTextContent(`Pilot: is ${LINK}, settled? Thanks.`);
+});
+
+test('a copy and a cut of words with a chip among them give their text, the thing’s link in the chip’s place; the copy leaves them in the field, and the cut takes them out', async () => {
+  const line = `Is ${LINK} settled?`;
+  const { field, chips, words } = await fieldOf(`${line}\nBen asks.`, drawing(DECISION));
+  await field.click();
+  await userEvent.keyboard('{Control>}{Home}{/Control}{Shift>}{End}{/Shift}');
+
+  expect(taken('copy')).toBe(line);
+  await expect.element(chips).toHaveLength(1);
+  await expect.element(field).toHaveTextContent('Is Which tent? settled? Ben asks.');
+
+  expect(taken('cut')).toBe(line);
+  await expect.element(chips).not.toBeInTheDocument();
+  expect(words()).toBe('\nBen asks.');
+  await expect.element(field).toHaveTextContent('Ben asks.');
 });
 
 describe('Its text, as Send writes it, sets a chip’s link apart from the words', () => {
