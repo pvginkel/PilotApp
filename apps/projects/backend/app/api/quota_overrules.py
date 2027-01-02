@@ -1,7 +1,6 @@
 """A person's overrule of the week's usage halt (F135.2, F135.11; DB Quota
-Overrule): the gold bar's button, which today's page presses with a body and a page
-of Core's conditions without one, and the usage ring's popover's, which make one
-ahead of its halt and take it back."""
+Overrule): the button of Core's gold bar, which is pressed without a body, and the
+usage ring's popover's, which make one ahead of its halt and take it back."""
 
 from typing import Any
 

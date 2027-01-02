@@ -580,8 +580,8 @@ handing the focus to the other (`Clamp`, `components/shared/clamp.tsx`): a work
   own scrolling up, by the wheel, a key or a drag, lets go, and scrolling back down to the end
   picks it up again (`useStickyBottom`, as the chat's, [`chats.md`](chats.md)).
 
-The records come through `useChatStream` on `sessionTransport`
-(`frontend/src/lib/chat/transport.ts`): it reads the records by page from the first and follows [the session's
+The records come through `useChatStream` (`hooks/use-chat-stream.ts`, over
+`frontend/src/lib/chat/session-view.ts`): it reads the records by page from the first and follows [the session's
 channel](sessions.md#the-stream), a record it got both ways once. A read that fails drops the view, which opens again
 after its last record. The stream's `end` ends nothing here: the tail follows `work`. What
 each turn was sent is read apart, from `GET /api/projects/ui/sessions/<id>/turns` (`useSessionTurns`,

@@ -8,7 +8,7 @@ person's own doing. This page is the limits as built: the reading, the week's an
 halts and their settings, the week's overrule, at its halt and ahead of it, the week's usage as the
 app reads it, what a halt does to running work, a run halted or paused at its turn's end, the nudge,
 the quota wall, the quota weeks, and each turn's tokens. The halts show on the gold bar
-([`ui.md`](ui.md)) and the week's usage on the usage ring
+([`core.md`](core.md#the-conditions)) and the week's usage on the usage ring
 ([`pilot-agents-ui.md`](../../agents/docs/pilot-agents-ui.md)), a held or stopped work item's line says why, a
 job's session log ([`work.md`](work.md)), the tables are in [`record.md`](record.md), and the loops
 and timers run as [`jobs.md`](jobs.md) says.
@@ -145,7 +145,7 @@ Each halt that holds is a condition of the conditions service, `week_halt` and `
 after the outage and the store's update ([`store-update.md`](store-update.md)), the week's first, with its `since`, its `share`, the reading's `taken_at`,
 whether it is `stale` and its `setting`, its window's halt setting, and the week's with the
 overrule it offers (`GET /api/projects/ui/conditions`,
-[`ui.md`](ui.md)); the week's halt alarms too, its notification standing until an overrule is made
+[`core.md`](core.md#the-conditions)); the week's halt alarms too, its notification standing until an overrule is made
 after it began, and the five-hour halt shows on the gold bar alone
 ([`notifications.md`](notifications.md)).
 A halt's line gives the reading's age, "as of <time>", only while the reading is stale (D102): a

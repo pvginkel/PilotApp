@@ -115,7 +115,7 @@ The hold is the same whatever the update's act, the server's restart's included:
 - **The gold bar** shows the condition `store_update` from `made_at`, after the outage and before
   the halts: the badge "Pilot is updating since <time>", the line "Pilot is updating its store
   since <time>. No chat answers and no job of Pilot's starts until it is done; work items go on."
-  ([`ui.md`](ui.md)). It alarms nobody ([`notifications.md`](notifications.md)).
+  ([`core.md`](core.md#the-conditions)). It alarms nobody ([`notifications.md`](notifications.md)).
 
 The make tells no one. The timer asks the gate again and tells the conditions at its tick's commit
 when the unlifted update is not the one this process last told of, so that a held job's, Chat's or
@@ -323,11 +323,9 @@ gives:
 
 The fixture also lifts an update a spec left standing. The cases are `tests/chat/composer.spec.ts`
 (a message refused, its words kept), `tests/projects/new-project.spec.ts` and
-`tests/chats/new-chat.spec.ts` (a first message refused, nothing made). How the update reads is the
-unit suite's: the condition before the week's halt in
-`src/components/shell/gold-bar.browser.test.tsx`, its badge among all the others in
-`usage-ring.browser.test.tsx` beside it, and a held job's button and its log's cue, and a stopped
-job's and its log's tail, in `src/lib/utils/status-labels.test.ts`. The backend's are
+`tests/chats/new-chat.spec.ts` (a first message refused, nothing made). How a held job's button and its log's cue read, and
+a stopped job's and its log's tail, is the unit suite's, in `src/lib/utils/status-labels.test.ts`. The words of the
+condition are in the backend's `tests/services/test_condition_words.py`. The backend's others are
 `tests/services/store_updater/`, its `test_store_updater_lift.py` the retry of each stopped job at
 the lift, `test_store_updater_cut.py` an app that ends on the way and
 `test_store_updater_at_agents.py` the calls to Agents that get no answer,

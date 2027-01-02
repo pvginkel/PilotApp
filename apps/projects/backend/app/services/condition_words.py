@@ -1,9 +1,8 @@
 """The words of the conditions that hold all work, and of the week's halt's overrule, as Core
 is told them and a press is answered.
 
-They are to the letter those that today's page writes by itself
-(`frontend/src/lib/utils/status-labels.ts`). A moment is left to the page, which writes it in
-the clock of whoever reads.
+The gold bar, which is the page of Core's, has no other words for them. A moment is left to
+that page, which writes it in the clock of whoever reads.
 """
 
 from dataclasses import dataclass

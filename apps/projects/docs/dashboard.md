@@ -167,7 +167,8 @@ the outside's words ([`data-tools.md`](data-tools.md#the-master-data)).
 
 ## A view's state
 
-A view is one form, its state, as the URL carries it after `#dash/` (`state.py`), in the mockup's
+A view is one form, its state, as [an address of the dashboard's](dashboard-screen.md#the-address-and-its-history)
+carries it, behind `#dash/` in a link (`state.py`), in the mockup's
 grammar with what the record adds to it:
 
 ```text

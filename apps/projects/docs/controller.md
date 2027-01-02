@@ -205,7 +205,7 @@ the start service releases the held starts at the off, and `ConditionService`
 (`backend/app/services/condition_service.py`) starts its loop `conditions` ([`jobs.md`](jobs.md)),
 whose run, `tell()`, tells its own listeners, the alarms' reconcile among them
 ([`notifications.md`](notifications.md)), then sends the conditions to the browsers, the gold
-bar's (`GET /api/projects/ui/conditions`, [`ui.md`](ui.md)). A turn during the loop's run has it run once more,
+bar's (`GET /api/projects/ui/conditions`, [`core.md`](core.md#the-conditions)). A turn during the loop's run has it run once more,
 so a blip's two turns may be told as its last alone, the state that stands. A listener subscribes
 with `ConditionService.subscribe(listener)` and runs in the thread that told: the loop
 `conditions` for the outage's turn, and for a halt's and the store update's turn the thread that
