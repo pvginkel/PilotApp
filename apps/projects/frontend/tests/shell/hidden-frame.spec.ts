@@ -120,7 +120,8 @@ test('a tap on a notification that shows the app again leads to its own item, an
     items.push(await projects.place(id, { kind: 'notice', title, text: paragraphs(title, 8) }));
   }
   const [first, last] = [items[1]!, items[5]!];
-  // The timeline comes while the page is hidden, which can go to the item only once it is shown.
+  // The timeline comes while the page is hidden, which can go to the item only once it is shown, and has no width then
+  // until the side panel, drawn in the same moment, has its own.
   const land = await holdAnswers(page, '/api/projects/ui/projects/*/timeline');
   await page.goto(addressOf(id, first));
   await away(page);

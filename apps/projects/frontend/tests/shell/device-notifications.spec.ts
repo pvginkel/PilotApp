@@ -4,10 +4,10 @@
  * status bar shows and no desktop's Chromium draws, and before it shows closes every notification
  * on the device that is not on the push's list of what may stand and was pushed before that list
  * was read. A page of Pilot closes the same by what may stand as it reads it: when it loads, when
- * it comes back to the foreground and when it hears that what waits on its person changed. Nothing
- * closes for being shown. A notification from before decision 88, under a project's id or `alarms`,
- * carries no `read_at` and goes at the first check. Run in Chromium's full build with the
- * notifications permission granted, where a push shows.
+ * it comes back to the foreground or from behind the shell's own page, and when it hears that what
+ * waits on its person changed. Nothing closes for being shown. A notification from before decision 88,
+ * under a project's id or `alarms`, carries no `read_at` and goes at the first check. Run in Chromium's
+ * full build with the notifications permission granted, where a push shows.
  */
 
 import { randomUUID } from 'crypto';
@@ -78,6 +78,31 @@ test.describe("A device's notifications", () => {
       await expect.poll(() => device.tags()).toEqual([waits, handled, ALARMS].sort());
 
       await device.foreground();
+
+      await expect.poll(() => device.tags()).toEqual([waits]);
+    });
+
+    test('the app shown again after the shell’s own page closes what may no longer stand', { tag: '@platform' }, async ({
+      page,
+      people,
+      projects,
+      shell,
+      around,
+      profile,
+      device,
+    }) => {
+      const me = await people.signIn();
+      const project = await projects.makeWithSession({ name: makeUnique('Lake'), members: [me.handle!] });
+      const waits = await projects.place(project, { kind: 'question', title: 'Which lake?', text: QUESTION });
+      const handled = randomUUID();
+      await shell.open(projectAddress(project));
+      await around.user.click();
+      await around.profileItem.click();
+      await expect(profile.root).toBeVisible();
+      for (const push of [pushUnder(page, waits), pushUnder(page, handled)]) await device.deliver(push);
+      await expect.poll(() => device.tags()).toEqual([waits, handled].sort());
+
+      await page.goBack();
 
       await expect.poll(() => device.tags()).toEqual([waits]);
     });

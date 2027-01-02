@@ -241,6 +241,26 @@ describe('In a page hidden and shown again', () => {
     await expect.poll(() => flashing(screen)).toContain('tent');
   });
 
+  test.each([
+    { comes: 'then', late: true },
+    { comes: 'meanwhile', late: false },
+  ])('one that comes $comes lands where it does on a page in sight, where the timeline has no width yet as the page is shown, as beside a panel that has still to take its own', async ({ late }) => {
+    await hidePage();
+    const { screen, item: box, root, topOf, redraw } = await feedOf({ data, address: at('opening') });
+    if (!late) await redraw({ address: at('tent') });
+    const stage = screen.css('.stage').element() as HTMLElement;
+    stage.style.width = '0px';
+    const shown = showPage();
+    if (late) await redraw({ address: at('tent') });
+    await shown;
+    expect(boxOf(root)).toMatchObject({ width: 0 });
+    expect(boxOf(root).height).toBeGreaterThan(0);
+    stage.style.width = '';
+    await frames();
+    expect(topOf(box('tent'))).toBe(ITEM_MARGIN);
+    await expect.poll(() => flashing(screen)).toEqual(['tent']);
+  });
+
   test('an address left again before the page is shown is not gone to', async () => {
     const { screen, fromEnd, redraw } = await feedOf({ data });
     await expect.poll(fromEnd).toBeLessThan(2);
