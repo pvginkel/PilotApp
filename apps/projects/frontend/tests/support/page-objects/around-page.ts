@@ -11,9 +11,10 @@ type ConditionCode = components['schemas']['ConditionsSchema.6c014b4.ConditionCo
  * app's. The usage ring is a `UsagePage`, and the profile page a `ProfilePage`.
  */
 export class AroundPage {
-  /** The offer of this browser's notifications, across the page's top, and its Turn on. */
+  /** The offer of this browser's notifications, across the page's top, its Turn on and its Not now. */
   readonly offer: Locator;
   readonly offerOn: Locator;
+  readonly offerNotNow: Locator;
   readonly topBar: Locator;
   /** The navigation in the top bar, and the app's three entries there (F160.1, F175.1); Chat's dot (F175.4). */
   readonly entries: Locator;
@@ -56,6 +57,7 @@ export class AroundPage {
     this.page = page;
     this.offer = page.getByTestId('shell.notifications-offer');
     this.offerOn = page.getByTestId('shell.notifications-offer.on');
+    this.offerNotNow = page.getByTestId('shell.notifications-offer.not-now');
     this.topBar = page.getByTestId('app-shell.topbar');
     this.entries = page.getByTestId('shell.entries');
     this.projectsEntry = this.entries.getByRole('link', { name: 'Projects', exact: true });

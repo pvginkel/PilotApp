@@ -7,8 +7,11 @@
  * menu gives it back to its button and a dialog to what had it before.
  *
  * Whoever comes to the page's own parts by the keyboard keeps it there. Where a key opened something from one of them and
- * no press came since, that part has it again as the thing closes, or the one that they went on to meanwhile. Once the
- * part that has it then is gone, the app gets it.
+ * no press came since, that part has it again as the thing closes, or the one that they went on to meanwhile.
+ *
+ * Once the part that has it is gone, the app that shows gets it, as with the offer of the notifications, which goes as it
+ * is answered, and with a gold badge, which goes a moment after its button let the work go. Over the page's own screen
+ * nothing is given it, and Tab goes on from where the part stood.
  */
 
 import { useEffect, useRef, type RefObject } from 'react';
@@ -47,11 +50,7 @@ export function useFocusPlace(screen: RefObject<HTMLElement | null>, showing: st
       opener.current = null;
       if (from !== null) {
         if (focusLost()) from.focus({ preventScroll: true });
-        if (partBeside(screen.current!) !== null) {
-          // A gold badge goes by itself, a moment after its button let the work go.
-          parts.observe(document.body, { childList: true, subtree: true });
-          return;
-        }
+        if (partBeside(screen.current!) !== null) return;
       }
       const frame = shownFrame();
       const { activeElement } = document;
@@ -64,14 +63,22 @@ export function useFocusPlace(screen: RefObject<HTMLElement | null>, showing: st
       clearTimeout(timer);
       timer = setTimeout(give);
     };
+    // The browser says nothing as a part is taken out that has the focus.
+    let part = partBeside(screen.current!);
+    const byFocus = () => {
+      part = partBeside(screen.current!);
+    };
     const parts = new MutationObserver(() => {
-      if (focusLost()) soon();
+      if (part?.isConnected === false && focusLost() && shownFrame()) soon();
     });
     soon();
+    parts.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('focusin', byFocus);
     window.addEventListener('mouseup', soon, true);
     return () => {
       clearTimeout(timer);
       parts.disconnect();
+      window.removeEventListener('focusin', byFocus);
       window.removeEventListener('mouseup', soon, true);
     };
   }, [screen, showing, open]);

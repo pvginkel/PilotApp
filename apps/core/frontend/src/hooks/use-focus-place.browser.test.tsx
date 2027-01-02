@@ -9,12 +9,17 @@ import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { KeysList } from '@/components/shell/keys-list';
+import { OFFERED } from '@/exceptions/device-notifications';
+import { Offer } from '@/exceptions/notifications-offer';
 import { useFocusPlace } from '@/hooks/use-focus-place';
 import { useKeysListKey } from '@/lib/keys';
 import { AppPage, insideOf } from '@/testing/app-page';
 
-/** A bar with a button, the list of keys, a badge with a popover and a menu, over an app's frame, one that opens, or the page's own screen. */
-function Page({ frame = 'shown', fog = true }: { frame?: 'shown' | 'opening' | 'away'; fog?: boolean }) {
+/**
+ * The offer of the notifications and a bar with a button, the list of keys, a badge with a popover and a menu, over an
+ * app's frame, one that opens, or the page's own screen.
+ */
+function Page({ frame = 'shown', fog = true, offer = false }: { frame?: 'shown' | 'opening' | 'away'; fog?: boolean; offer?: boolean }) {
   const own = frame !== 'shown';
   const screen = useRef<HTMLElement>(null);
   useFocusPlace(screen, own ? 'own' : 'harbour');
@@ -22,6 +27,7 @@ function Page({ frame = 'shown', fog = true }: { frame?: 'shown' | 'opening' | '
   useKeysListKey(() => setKeys(true));
   return (
     <>
+      {offer && <Offer available on={false} blocked={false} onTurnOn={() => {}} />}
       <div style={{ display: 'flex', gap: 16, height: 60 }}>
         <span>Pilot</span>
         <button type="button">Harbour</button>
@@ -99,6 +105,13 @@ async function closeThePopover() {
   await userEvent.keyboard('{Escape}');
   await expect.element(pop).not.toBeInTheDocument();
   await givenBy();
+}
+
+/** Presses `key` on a button of the offer, which goes at it. */
+async function answerTheOffer(answer: string, key: string) {
+  (button(answer).element() as HTMLElement).focus();
+  await userEvent.keyboard(key);
+  await expect.element(button(answer)).not.toBeInTheDocument();
 }
 
 describe('With an app’s frame', () => {
@@ -225,6 +238,38 @@ describe('With an app’s frame', () => {
     await expect.poll(() => document.activeElement).toBe(page.getByTitle('Harbour').element());
   });
 
+  test('a badge that somebody came to by the keyboard, and that goes by itself, gives it to the app', async () => {
+    const { rerender } = await render(<Page />);
+    await isAt('Harbour');
+    (button('Keys').element() as HTMLElement).focus();
+    await userEvent.keyboard('{Tab}');
+    expect(focused()).toBe('Fog');
+    await rerender(<Page fog={false} />);
+    await expect.poll(() => document.activeElement).toBe(page.getByTitle('Harbour').element());
+  });
+
+  test('a badge that goes while a press on the bar is under way leaves it to the end of that', async () => {
+    const { rerender } = await render(<Page />);
+    await isAt('Harbour');
+    // As the start of a press does where nothing takes it.
+    page.getByTitle('Harbour').element().blur();
+    await rerender(<Page fog={false} />);
+    await givenBy();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  test.each(['Turn on', 'Not now'])('the offer of the notifications gives it to the app as a key on %s answers it', async (answer) => {
+    OFFERED.keep(false);
+    await render(<Page offer />);
+    await isAt('Harbour');
+    for (const key of ['{Enter}', ' ']) {
+      await answerTheOffer(answer, key);
+      await expect.poll(() => document.activeElement).toBe(page.getByTitle('Harbour').element());
+      OFFERED.keep(false);
+      await expect.element(button(answer)).toBeVisible();
+    }
+  });
+
   test('an app that comes in sight while the list of keys is open has it as that closes', async () => {
     const { rerender } = await render(<Page frame="opening" />);
     await isAt('MAIN');
@@ -268,5 +313,16 @@ describe('With the page’s own screen', () => {
     await intoThePopoverByKeys();
     await closeThePopover();
     expect(focused()).toBe('Fog');
+  });
+
+  test('Tab goes on in the bar after the offer of the notifications was answered with a key', async () => {
+    OFFERED.keep(false);
+    await render(<Page frame="away" offer />);
+    await isAt('MAIN');
+    await answerTheOffer('Not now', '{Enter}');
+    await givenBy();
+    expect(document.activeElement).toBe(document.body);
+    await userEvent.keyboard('{Tab}');
+    expect(focused()).toBe('Harbour');
   });
 });
