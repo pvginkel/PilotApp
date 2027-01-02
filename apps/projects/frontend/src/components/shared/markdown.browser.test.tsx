@@ -110,7 +110,7 @@ test('A code block’s copy stands at its top right under the mouse or with the 
   await expect.element(button).toHaveAttribute('data-copy-state', 'success');
   expect(coloursOf(button.css('.lucide-check').element()).text).toEqual(computedColour('hsl(var(--success))'));
   expect(await copied.text()).toBe(command);
-  expect(toasts.showSuccess.mock.calls).toEqual([['Code copied']]);
+  expect(toasts.showSuccess.mock.calls).toEqual([['Code copied', 'copy']]);
 
   // The keyboard's focus shows it with the mouse away.
   await userEvent.unhover(button);

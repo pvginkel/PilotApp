@@ -44,6 +44,7 @@ test.describe('A link of Pilot’s own', () => {
     projects,
     timeline,
     projectHead,
+    around,
   }) => {
     const me = await people.signIn();
     const otherName = makeUnique('Wood');
@@ -99,7 +100,7 @@ test.describe('A link of Pilot’s own', () => {
 
     await drawn.nth(2).click();
     await expect(projectHead.plan).toBeVisible();
-    const toast = page.getByTestId('app-shell.toast.item');
+    const toast = around.toasts;
     await expect(toast).toHaveText(/That task is no longer in the plan/);
     await expect(toast).toHaveAttribute('data-toast-type', 'error');
     await page.keyboard.press('Escape');

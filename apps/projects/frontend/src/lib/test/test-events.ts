@@ -10,7 +10,6 @@ export const TestEventKind = {
   ROUTE: 'route',
   FORM: 'form',
   API: 'api',
-  TOAST: 'toast',
   ERROR: 'error',
   QUERY_ERROR: 'query_error',
   UI_STATE: 'ui_state',
@@ -63,22 +62,6 @@ export interface ApiTestEvent extends BaseTestEvent {
   status: number;
   correlationId: string;
   durationMs: number;
-}
-
-/**
- * Toast notification event
- */
-export interface ToastTestEvent extends BaseTestEvent {
-  kind: 'toast';
-  level: 'success' | 'error' | 'warning' | 'info';
-  code?: string;
-  message: string;
-  action?: string;
-  exception?: {
-    name?: string;
-    message?: string;
-    stack?: string;
-  };
 }
 
 /**
@@ -149,7 +132,6 @@ export type TestEvent =
   | RouteTestEvent
   | FormTestEvent
   | ApiTestEvent
-  | ToastTestEvent
   | ErrorTestEvent
   | QueryErrorTestEvent
   | UiStateTestEvent

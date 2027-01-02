@@ -11,6 +11,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../support/fixtures';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { historyLength } from '../support/history';
+import { AroundPage } from '../support/page-objects/around-page';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -21,7 +22,7 @@ const BY_MODEL = 't=qw&by=model&m=cost.sum&col=none';
 const LOOKING = 't=all&by=project&m=cost.sum&col=none&d=items&rel=1&z=1763600000,1763686400.5';
 const SYSTEM_VIEW = 'Work types';
 
-const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
+const toast = (page: Page) => new AroundPage(page).toasts;
 const open = (dashboard: DashboardPage, list: Locator, name: string) => dashboard.view(list, name).getByTestId('dashboard.panel.view.open').click();
 
 async function aProject(people: People, projects: Projects) {
@@ -147,7 +148,7 @@ test.describe('Save view and Reset', () => {
     }
   });
 
-  test('fails a save into the banner alone, with no toast, the pane staying open', { tag: '@wire' }, async ({ page, people, projects, shell, dashboard }) => {
+  test('fails a save into the banner alone, with no toast, the pane staying open', { tag: '@wire' }, async ({ page, people, projects, shell, dashboard, toastHelper }) => {
     await aProject(people, projects);
     await expectConsoleError(page, /400/);
     await shell.open(dashboardAddress('t=qw&by=projekt&m=cost.sum&col=none'));
@@ -160,7 +161,7 @@ test.describe('Save view and Reset', () => {
     await dashboard.save.click();
     await expect(dashboard.bannerText).toContainText('"projekt" is no dimension');
     await expect(dashboard.retry).toHaveCount(0);
-    await expect(toast(page)).toHaveCount(0);
+    await toastHelper.expectNoToast();
     await expect(dashboard.savePane).toBeVisible();
   });
 });

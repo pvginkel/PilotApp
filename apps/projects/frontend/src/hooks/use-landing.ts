@@ -235,16 +235,13 @@ export function planLandingOf(landing: Landing, path: string, press: number | un
   return { place: plan, key: gone === undefined ? `${plan.step} ${plan.note}` : path, press };
 }
 
-/** The toast the last landing on what is gone showed: one at a time, a landing's taking the last's place. */
-let goneToast: string | null = null;
+/** The toast of a landing on what is gone, by its name: one shows at a time, a landing's taking the last's place. */
+const GONE_TOAST = 'gone';
 
 /** Says in a toast, in the destructive colour, that what a landing's address names is gone, or nothing (F185.6, F186.5). */
 export function useSayGone(): (words: string) => void {
-  const { showError, removeToast } = useToast();
-  return (words) => {
-    if (goneToast !== null) removeToast(goneToast);
-    goneToast = showError(words);
-  };
+  const { showError } = useToast();
+  return (words) => showError(words, GONE_TOAST);
 }
 
 /**

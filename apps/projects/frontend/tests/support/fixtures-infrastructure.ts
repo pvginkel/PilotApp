@@ -20,7 +20,6 @@ import { ToastHelper, createToastHelper } from './helpers/toast-helpers';
 import { FileUploadHelper, createFileUploadHelper } from './helpers/file-upload';
 import { AuthFactory } from './helpers/auth-factory';
 import { cloneSeed, databaseUrl, dropDatabase, RUN_PREFIX_VARIABLE } from './helpers/pg-admin';
-import { AppShellPage } from './page-objects/app-shell-page';
 import type { AppServices } from './app-services-extensions';
 import { startServices } from './process/servers';
 import {
@@ -53,7 +52,6 @@ export type InfrastructureFixtures = {
   toastHelper: ToastHelper;
   fileUploadHelper: FileUploadHelper;
   auth: AuthFactory;
-  appShell: AppShellPage;
 };
 
 type InternalFixtures = {
@@ -250,10 +248,6 @@ export const infrastructureFixtures = base.extend<InfrastructureFixtures, Intern
     fileUploadHelper: async ({ page }, use) => {
       const fileUploadHelper = createFileUploadHelper(page);
       await use(fileUploadHelper);
-    },
-
-    appShell: async ({ page }, use) => {
-      await use(new AppShellPage(page));
     },
 
     auth: async ({ _serviceManager, page }, use) => {

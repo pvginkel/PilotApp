@@ -328,6 +328,7 @@ test.describe('A link of Pilot’s into the plan', () => {
     projects,
     timeline,
     projectHead,
+    around,
   }) => {
     const me = await people.signIn();
     const cook = { id: 't2', title: 'Cook', status: 'in_progress' as const, notes: [] };
@@ -337,7 +338,7 @@ test.describe('A link of Pilot’s into the plan', () => {
       tasks: [{ id: 't1', title: 'Pitch the tent', status: 'done', notes: [] }, cook],
     });
     await projects.savePlan(id, { tasks: [cook], notes: [] });
-    const toast = page.getByTestId('app-shell.toast.item');
+    const toast = around.toasts;
 
     await timeline.openAtPath(`${projectAddress(id)}/plan/t1-pitch-the-tent`);
     await expect(projectHead.plan).toBeVisible();
@@ -361,6 +362,7 @@ test.describe('A link of Pilot’s into the plan', () => {
     timeline,
     projectHead,
     hearing,
+    around,
   }) => {
     const me = await people.signIn();
     const id = await projects.makeWithSession({
@@ -392,7 +394,7 @@ test.describe('A link of Pilot’s into the plan', () => {
     await expect(reference).toHaveText('Pitch the tent');
     await reference.click();
     await expect(projectHead.plan).toBeVisible();
-    const toast = page.getByTestId('app-shell.toast.item');
+    const toast = around.toasts;
     await expect(toast).toHaveText(/That task is no longer in the plan/);
     await expect(toast).toHaveAttribute('data-toast-type', 'error');
     await expect(projectHead.planSteps).toHaveText(['Cook']);
@@ -407,6 +409,7 @@ test.describe('A press on a link of Pilot’s', () => {
     timeline,
     projectHead,
     linkReads,
+    around,
   }) => {
     const me = await people.signIn();
     const { id, decision, said } = await pressable(projects, me.handle!);
@@ -452,15 +455,18 @@ test.describe('A press on a link of Pilot’s', () => {
       await expect(projectHead.plan).toHaveCount(0);
     }
 
-    const toast = page.getByTestId('app-shell.toast.item');
-    for (let press = 0; press < 2; press += 1) {
+    const toast = around.toasts;
+    const raised = new Set<string | null>();
+    for (let press = 1; press <= 2; press += 1) {
       await references.nth(2).click();
       await expect(projectHead.plan).toBeVisible();
+      // The second press's takes the place of the first's.
+      await expect.poll(async () => raised.add(await toast.getAttribute('data-toast-id')).size).toBe(press);
       await expect(toast).toHaveText(/That task is no longer in the plan/);
-      // Esc closes the plan and the toast alike.
+      // Esc closes the plan, and leaves the toast.
       await page.keyboard.press('Escape');
       await expect(projectHead.plan).toHaveCount(0);
-      await expect(toast).toHaveCount(0);
+      await expect(toast).toHaveCount(1);
     }
   });
 
@@ -562,6 +568,7 @@ test.describe('A link of Pilot’s on a phone', () => {
     timeline,
     projectHead,
     phoneTabs,
+    around,
   }) => {
     const me = await people.signIn();
     const id = await projects.make({ name: makeUnique('Phone plan'), members: [me.handle!], tasks: STEPS, notes: [note('n2', 'Weather')] });
@@ -586,7 +593,7 @@ test.describe('A link of Pilot’s on a phone', () => {
 
     await timeline.openAtPath(`${projectAddress(id)}/plan/t1`);
     await expect(phoneTabs.tab('plan')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('app-shell.toast.item')).toHaveText(/That task is no longer in the plan/);
+    await expect(around.toasts).toHaveText(/That task is no longer in the plan/);
     await expect(page).toHaveURL(`${projectAddress(id)}/plan/t1`);
   });
   test('pressed again lands again: the Timeline at the item, the Plan tab at its step, a block of a document in its view', { tag: '@flow' }, async ({

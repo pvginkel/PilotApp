@@ -17,6 +17,7 @@ import { TALLY, type Collection } from '../support/collection';
 import { NONE_LEFT } from '../support/dashboard-bounds';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { historyLength } from '../support/history';
+import { AroundPage } from '../support/page-objects/around-page';
 import { dashboardAddress, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import { projectAddress, type Projects } from '../support/projects';
@@ -24,7 +25,7 @@ import { setDesktopViewport } from '../support/screen';
 
 const SCRATCH = 't=qw&by=project&m=cost.sum&col=none';
 
-const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
+const toast = (page: Page) => new AroundPage(page).toasts;
 
 /** A project of the person's, signed in. */
 async function aProject(people: People, projects: Projects) {
@@ -136,6 +137,7 @@ test.describe('The new tab’s panel', () => {
     shell,
     dashboard,
     savedViews,
+    toastHelper,
   }) => {
     await aProject(people, projects);
     const name = makeUnique('Gone');
@@ -163,7 +165,7 @@ test.describe('The new tab’s panel', () => {
     await dashboard.removeDialog.getByTestId('dashboard.panel.remove-dialog.confirm').click();
     await expect(dashboard.bannerText).toHaveText(`Saved view ${id} was not found`);
     await expect(dashboard.retry).toHaveCount(0);
-    await expect(toast(page)).toHaveCount(0);
+    await toastHelper.expectNoToast();
     await expect(dashboard.view(dashboard.savedViews, name)).toHaveCount(0);
     expect(reads()).toEqual([]);
 

@@ -330,7 +330,7 @@ test('its copy, before the link icon and Discuss, copies its text as written, th
   await expect.element(at.copy).toHaveAttribute('data-copy-state', 'success');
   expect(coloursOf(at.copy.css('.lucide-check').element()).text).toEqual(computedColour('hsl(var(--success))'));
   expect(await copied.text()).toBe(text);
-  expect(toasts.showSuccess.mock.calls).toEqual([['Document’s text copied']]);
+  expect(toasts.showSuccess.mock.calls).toEqual([['Document’s text copied', 'copy']]);
   await advance(1_500);
   await expect.element(at.copy).toHaveAttribute('data-copy-state', 'idle');
 });

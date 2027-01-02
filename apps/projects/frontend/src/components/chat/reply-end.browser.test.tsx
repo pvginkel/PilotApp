@@ -80,7 +80,7 @@ test('an ended reply has its copy beside its time, in the row’s own height: wh
   stopClock();
   await copy!.click();
   await expect.element(copy!).toHaveAttribute('data-copy-state', 'success');
-  expect(toasts.showSuccess.mock.calls).toEqual([['Reply copied']]);
+  expect(toasts.showSuccess.mock.calls).toEqual([['Reply copied', 'copy']]);
   expect(await copied.text()).toBe(`${first}\n\n${second}`);
   await advance(1_500);
   await expect.element(copy!).toHaveAttribute('data-copy-state', 'idle');

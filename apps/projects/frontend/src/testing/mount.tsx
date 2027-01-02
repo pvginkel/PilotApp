@@ -1,7 +1,7 @@
 /**
  * A component drawn as the app draws it, with no backend: inside a router on memory history, whose
  * links go nowhere, with what links in text as the test gives it and its toasts as calls the test
- * reads, since the app's toast itself reads who is signed in. It holds no query client, so a
+ * reads, since the shell draws them, whom no unit test has. It holds no query client, so a
  * component that reads or writes for itself does not draw here: its presentational part does.
  */
 
@@ -10,7 +10,7 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Router
 import { vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { LinksContext } from '@/components/shared/links-context';
-import { ToastContext, type ToastContextValue } from '@/contexts/toast-context-base';
+import { ToastContext, type Toasts } from '@/contexts/toast-context';
 import { unlinked, type Linker } from '@/lib/links';
 
 const Drawn = createContext<ReactNode>(null);
@@ -34,20 +34,16 @@ function newRouter(at: string) {
 /** The app's toasts as calls a test reads. */
 export const newToasts = () =>
   ({
-    showToast: vi.fn(),
     showSuccess: vi.fn(),
     showError: vi.fn(),
-    showWarning: vi.fn(),
-    showInfo: vi.fn(),
     showException: vi.fn(),
-    removeToast: vi.fn(),
-  }) satisfies ToastContextValue;
+  }) satisfies Toasts;
 
 interface Around {
   /** The address the router stands at. */
   at?: string;
   link?: Linker;
-  toasts?: ToastContextValue;
+  toasts?: Toasts;
 }
 
 export function mount(ui: ReactNode, { at = '/', link = unlinked, toasts = newToasts() }: Around = {}) {

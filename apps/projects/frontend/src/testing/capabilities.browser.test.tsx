@@ -89,7 +89,7 @@ test('a copy goes to the clipboard, and its toast says so', async () => {
   await screen.getByTestId('copy').click();
   await expect.element(screen.getByTestId('copy')).toHaveAttribute('data-copy-state', 'success');
   expect(await copied.text()).toBe('Plug it in.');
-  expect(toasts.showSuccess.mock.calls).toEqual([['Action’s text copied']]);
+  expect(toasts.showSuccess.mock.calls).toEqual([['Action’s text copied', 'copy']]);
 });
 
 test('a write is a promise the test settles: until then its button waits', async () => {

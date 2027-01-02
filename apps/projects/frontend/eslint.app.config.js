@@ -70,7 +70,6 @@ export default [
                 '**/providers/**',
                 '**/contexts/auth-*',
                 '**/lib/channels',
-                '**/contexts/toast-context-provider',
                 '**/lib/query-client',
                 'msw/*',
               ],

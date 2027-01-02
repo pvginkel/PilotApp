@@ -341,7 +341,7 @@ describe('An action’s copy', () => {
     await copy.click();
     await expect.element(copy).toHaveAttribute('data-copy-state', 'success');
     expect(getComputedStyle(copy.css('.lucide-check').element()).color).toBe(`rgb(${computedColour('hsl(var(--success))').join(', ')})`);
-    expect(toasts.showSuccess.mock.calls).toEqual([['Action’s text copied']]);
+    expect(toasts.showSuccess.mock.calls).toEqual([['Action’s text copied', 'copy']]);
     expect(await copied.text()).toBe(`${BEFORE}\n\n${AFTER}`);
     await advance(1_500);
     await expect.element(copy).toHaveAttribute('data-copy-state', 'idle');

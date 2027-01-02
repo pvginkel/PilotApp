@@ -3,7 +3,7 @@
  * browser has it, a check in the button's icon's place for 1.5 s and a toast that it was copied; a
  * copy the browser refuses, an error toast and no check. A link goes as plain text and, as HTML,
  * under its thing's name, so that a card or a document takes the name as a link and a terminal the
- * link. One such toast shows at a time, a new copy's taking the last one's place.
+ * link. One such toast shows at a time, a new copy's taking the last one's place by its name.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -15,8 +15,8 @@ export type Copied = string | { link: string; name: string };
 /** How long the check stands once copied. */
 const CHECKED_MS = 1500;
 
-/** The copy's toast showing, which the next takes the place of. */
-let copyToast: string | null = null;
+/** The copy's toast, by its name. */
+const COPY_TOAST = 'copy';
 
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -36,17 +36,10 @@ function write(content: Copied): Promise<void> {
  * what is copied in the toasts: "link", "action’s text".
  */
 export function useCopy(noun: string) {
-  const { showSuccess, showError, removeToast } = useToast();
+  const { showSuccess, showError } = useToast();
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const say = useCallback(
-    (show: (words: string) => string, words: string) => {
-      if (copyToast !== null) removeToast(copyToast);
-      copyToast = show(words);
-    },
-    [removeToast],
-  );
   const copy = useCallback(
     (content: Copied) => {
       void write(content).then(
@@ -54,12 +47,12 @@ export function useCopy(noun: string) {
           clearTimeout(timer.current);
           setCopied(true);
           timer.current = setTimeout(() => setCopied(false), CHECKED_MS);
-          say(showSuccess, `${noun.charAt(0).toUpperCase()}${noun.slice(1)} copied`);
+          showSuccess(`${noun.charAt(0).toUpperCase()}${noun.slice(1)} copied`, COPY_TOAST);
         },
-        () => say(showError, `The browser refused to copy the ${noun}`),
+        () => showError(`The browser refused to copy the ${noun}`, COPY_TOAST),
       );
     },
-    [noun, say, showSuccess, showError],
+    [noun, showSuccess, showError],
   );
   return { copied, copy };
 }

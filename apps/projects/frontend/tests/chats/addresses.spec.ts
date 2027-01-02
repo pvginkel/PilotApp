@@ -138,7 +138,7 @@ test.describe("Chat's addresses", () => {
     await expect(page).toHaveURL(`/projects/chat/${chat.id}`);
     await expect(chatScreen.chat.texts).toHaveText(['The blue one.']);
     await expect(chatScreen.root.getByTestId('chat.failed')).toHaveCount(0);
-    expect(await toastHelper.getAllToastTexts()).toEqual([]);
+    await toastHelper.expectNoToast();
   });
 
   test('a Chat address opened cold loads Chat with the Projects screen behind it, the project the browser remembers; a reload keeps the address', { tag: ['@core', '@flow'] }, async ({

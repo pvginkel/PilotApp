@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { Page, Locator, expect } from '@playwright/test';
+import { shellHeard, topPage } from '../framed-page';
 
 /**
  * Toast types supported by the application
@@ -17,12 +18,16 @@ export interface ToastData {
 }
 
 /**
- * Helper class for working with toast notifications
+ * Helper class for working with toast notifications, which the shell draws for the app
  */
 export class ToastHelper {
   private toastHistory: ToastData[] = [];
 
-  constructor(private readonly page: Page) {}
+  private readonly page: Page;
+
+  constructor(appPage: Page) {
+    this.page = topPage(appPage);
+  }
 
   /**
    * Gets the toast container element
@@ -242,9 +247,10 @@ export class ToastHelper {
   }
 
   /**
-   * Asserts no toast is currently visible
+   * Asserts no toast is currently visible, and that the app has raised none
    */
   async expectNoToast(): Promise<void> {
+    await shellHeard(this.page);
     const toast = this.getToastContainer();
     await expect(toast).not.toBeVisible();
   }

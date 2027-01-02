@@ -108,6 +108,7 @@ test.describe('Resume', () => {
     timeline,
     page,
     hearing,
+    around,
   }) => {
     const { project } = await setUp({ people, projects });
     const work = await startIn(projects, project);
@@ -128,7 +129,7 @@ test.describe('Resume', () => {
 
     await item.resume.click();
     await expect(
-      page.getByTestId('app-shell.toast.item').filter({ hasText: `Cannot resume ${TITLE} because its stopped turn is still ending` }),
+      around.toasts.filter({ hasText: `Cannot resume ${TITLE} because its stopped turn is still ending` }),
     ).toBeVisible();
     await expect(item.resume).toBeEnabled();
     await expect(item.resume).toBeFocused();

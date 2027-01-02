@@ -369,7 +369,7 @@ test('a table’s Copy puts every row on the clipboard tab-separated, the All ro
   await copy.click();
   await expect.element(copy).toHaveAttribute('data-copy-state', 'success');
   await expect.element(copy.css('.lucide-check')).toHaveStyle({ color: cssColour('hsl(var(--success))') });
-  expect(toasts.showSuccess.mock.calls).toEqual([['Rows copied']]);
+  expect(toasts.showSuccess.mock.calls).toEqual([['Rows copied', 'copy']]);
   expect(await copied.text()).toBe(lines.map((line) => line.join('\t')).join('\n'));
 
   // The file is caught at its link, which would leave it in the browser's downloads.

@@ -163,7 +163,7 @@ test.describe("The profile page's notifications switch", () => {
     browserPush,
     frontendUrl,
   }) => {
-    const toasts = createToastHelper(topPage(page));
+    const toasts = createToastHelper(page);
     const subject = randomUUID();
     await browserPush.install();
     await people.signIn({ subject });

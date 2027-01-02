@@ -75,7 +75,7 @@ test('of a wait opens the menu of its actions under it, Copy link, which stays f
         <div className="phone-page">
           <OnTimeline discuss={discuss}>{drawn(wait)}</OnTimeline>
         </div>
-        <PhoneTabs draft={false} tab="timeline" count={0} unread={false} onTab={onTab} />
+        <PhoneTabs draft={false} tab="timeline" count={0} unread={false} onTab={onTab} keyboardUp={false} />
       </div>
     </div>,
     { toasts },
@@ -116,7 +116,7 @@ test('of a wait opens the menu of its actions under it, Copy link, which stays f
   await press(part('wait-note'));
   await press(copy);
   await expect.element(copy).toHaveAttribute('data-copy-state', 'success');
-  expect(toasts.showSuccess.mock.calls).toEqual([['Link copied']]);
+  expect(toasts.showSuccess.mock.calls).toEqual([['Link copied', 'copy']]);
   expect(await copied.text()).toBe(wait.link);
   await expect.element(menu).toBeVisible();
   await press(part('menu.discuss'));

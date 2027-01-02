@@ -7,6 +7,7 @@
 
 import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { cssColour } from './contrast';
+import { AroundPage } from './page-objects/around-page';
 
 export async function allowClipboard(context: BrowserContext): Promise<void> {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -38,7 +39,7 @@ export async function pressCopy(page: Page, button: Locator, words: string): Pro
   });
   await button.click();
   await expect.poll(() => button.evaluate((element, noted) => noted.get(element), checks)).toEqual({ state: 'success', colour });
-  const toast = page.getByTestId('app-shell.toast.item');
+  const toast = new AroundPage(page).toasts;
   await expect(toast).toContainText(words);
   await expect(toast).toHaveAttribute('data-toast-type', 'success');
 }

@@ -23,18 +23,18 @@ const ARCHIVE_LINE = 'It leaves the project list for Archived, at the list’s f
 
 test.describe('Join and Leave', () => {
   test('act at once, each with its toast, the project moving between the person’s projects and Other projects', { tag: '@wire' }, async ({
-    page,
     people,
     projects,
     projectHead,
     projectList,
+    around,
   }) => {
     const me = await people.signIn({ name: 'Test Person' });
     const name = makeUnique('Joining');
     const id = await projects.make({ name, members: ['ada'] });
     await projectList.open(id);
     const others = projectList.group('others').root;
-    const toast = (text: string) => page.getByTestId('app-shell.toast.item').getByText(text, { exact: true });
+    const toast = (text: string) => around.toasts.getByText(text, { exact: true });
     await expect(projectList.tab(name, others)).toBeVisible();
 
     await projectHead.choose('join');
@@ -63,6 +63,7 @@ test.describe('Finish', () => {
     projectHead,
     projectList,
     links,
+    toastHelper,
   }) => {
     const me = await people.signIn();
     const environment = makeUnique('env');
@@ -90,10 +91,10 @@ test.describe('Finish', () => {
     // The tab's badge counts the archive question, its one open item.
     await expect(projectList.tab(name, finished).getByTestId('projects.tab.status')).toHaveText(`Finished ${day}`);
     await expect(projectList.badge(name)).toHaveText('1');
-    await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
+    await toastHelper.expectNoToast();
   });
 
-  test('refused, shows the reason and stays open', { tag: '@wire' }, async ({ page, people, projects, projectHead }) => {
+  test('refused, shows the reason and stays open', { tag: '@wire' }, async ({ people, projects, projectHead, around }) => {
     const me = await people.signIn();
     const name = makeUnique('Raced');
     const id = await projects.make({ name, members: [me.handle!] });
@@ -103,7 +104,7 @@ test.describe('Finish', () => {
     await projectHead.choose('finish');
     await projects.transition(id, 'finished');
     await dialog.confirm.click();
-    await expect(page.getByTestId('app-shell.toast.item').filter({ hasText: `Cannot finish ${name} because it is finished already` })).toBeVisible();
+    await expect(around.toasts.filter({ hasText: `Cannot finish ${name} because it is finished already` })).toBeVisible();
     await expect(dialog.root).toBeVisible();
     await expect(dialog.confirm).toBeEnabled();
     await dialog.cancel.click();
@@ -113,11 +114,11 @@ test.describe('Finish', () => {
 
 test.describe('Reopen', () => {
   test('confirmed, the project is back in its group with auto pilot off, no toast', { tag: '@wire' }, async ({
-    page,
     people,
     projects,
     projectHead,
     projectList,
+    toastHelper,
   }) => {
     const me = await people.signIn();
     const name = makeUnique('Reopening');
@@ -131,7 +132,7 @@ test.describe('Reopen', () => {
     await expect(projectList.tab(name, projectList.mine)).toBeVisible();
     const head = await projects.head(id);
     expect([head.state, head.autopilot]).toEqual(['open', false]);
-    await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
+    await toastHelper.expectNoToast();
   });
 });
 
@@ -142,6 +143,7 @@ test.describe('Archive', () => {
     projects,
     projectHead,
     projectList,
+    toastHelper,
   }) => {
     const me = await people.signIn();
     const name = makeUnique('Archiving');
@@ -163,7 +165,7 @@ test.describe('Archive', () => {
     expect((await projects.work(id, held)).state).toBe('stopped');
     await projectHead.menuButton.click();
     await expect(projectHead.menuItems).toHaveText(['Bring back']);
-    await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
+    await toastHelper.expectNoToast();
 
     await page.keyboard.press('Escape');
     await projectList.row('archived').root.click();
@@ -178,6 +180,7 @@ test.describe('Take the project over', () => {
     projects,
     projectHead,
     projectList,
+    toastHelper,
   }) => {
     const me = await people.signIn();
     const cases: Spec[] = [
@@ -201,18 +204,18 @@ test.describe('Take the project over', () => {
       await projectHead.menuButton.click();
       await expect(projectHead.menuItem('take-over')).toHaveCount(0);
       await page.keyboard.press('Escape');
-      await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
+      await toastHelper.expectNoToast();
     }
   });
 });
 
 test.describe('Bring back', () => {
   test('confirmed, the project returns to the list where it was, no toast', { tag: '@cache' }, async ({
-    page,
     people,
     projects,
     projectHead,
     projectList,
+    toastHelper,
   }) => {
     const me = await people.signIn();
     const [first, middle, last] = [makeUnique('First'), makeUnique('Middle'), makeUnique('Last')];
@@ -233,7 +236,7 @@ test.describe('Bring back', () => {
     await expect(projectHead.archived).toHaveCount(0);
     await expect(projectList.tab(middle, projectList.view('archived').root)).toHaveCount(0);
     expect((await projects.head(ids[1])).archived).toBe(false);
-    await expect(page.getByTestId('app-shell.toast.item')).toHaveCount(0);
+    await toastHelper.expectNoToast();
 
     await projectList.view('archived').back.click();
     await expect(mine).toHaveText([first, middle, last]);

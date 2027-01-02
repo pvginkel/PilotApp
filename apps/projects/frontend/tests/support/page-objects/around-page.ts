@@ -41,7 +41,7 @@ export class AroundPage {
   readonly profileItem: Locator;
   readonly signOut: Locator;
   readonly keys: Locator;
-  /** A toast of the shell's own. */
+  /** The toasts, the shell's own and the app's, which it draws too. */
   readonly toasts: Locator;
   /** The tint of a connection that is down or slow, over the shell's page and the app in it (F149), and its badge. */
   readonly connection: Locator;

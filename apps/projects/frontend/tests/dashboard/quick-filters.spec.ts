@@ -19,6 +19,7 @@ import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
 import { historyLength } from '../support/history';
+import { AroundPage } from '../support/page-objects/around-page';
 import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -38,7 +39,7 @@ async function tally(people: People, projects: Projects, collection: Collection)
   };
 }
 
-const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
+const toast = (page: Page) => new AroundPage(page).toasts;
 
 const isMade = (request: Request) => request.method() === 'POST' && new URL(request.url()).pathname === '/api/projects/ui/dashboard/quick-filters';
 

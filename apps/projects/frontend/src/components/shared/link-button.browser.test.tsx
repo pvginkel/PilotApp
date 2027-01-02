@@ -36,7 +36,7 @@ describe('A press on the link icon', () => {
       await expect.element(button).toHaveAttribute('data-copy-state', 'success');
       expect(await copied.text()).toBe(LINK);
       expect(await copied.html()).toBe(`<a href="${LINK}">${words}</a>`);
-      expect(toasts.showSuccess.mock.calls).toEqual([['Link copied']]);
+      expect(toasts.showSuccess.mock.calls).toEqual([['Link copied', 'copy']]);
     });
   }
 
@@ -59,7 +59,7 @@ describe('A press on the link icon', () => {
     await commands.refuseClipboard();
     const { toasts, button } = await drawn();
     await button.click();
-    await expect.poll(() => toasts.showError.mock.calls).toEqual([['The browser refused to copy the link']]);
+    await expect.poll(() => toasts.showError.mock.calls).toEqual([['The browser refused to copy the link', 'copy']]);
     expect(toasts.showSuccess).not.toHaveBeenCalled();
     await expect.element(button).toHaveAttribute('data-copy-state', 'idle');
     await expect.element(button.css('svg')).toHaveClass('lucide-link');

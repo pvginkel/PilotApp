@@ -95,7 +95,7 @@ test.describe('Auto pilot', () => {
     people,
     projects,
     projectHead,
-    appShell,
+    toastHelper,
   }) => {
     const me = await people.signIn();
     const id = await projects.make({ name: makeUnique('Stale'), members: [me.handle!] });
@@ -112,7 +112,7 @@ test.describe('Auto pilot', () => {
       await projectHead.autopilot.click();
       expect((await flipAnswered(page)).phase).toBe('success');
       await expect(projectHead.autopilot).toHaveAttribute('aria-checked', shown);
-      await expect(appShell.toastItems).toHaveCount(0);
+      await toastHelper.expectNoToast();
     }
   });
 
@@ -122,7 +122,7 @@ test.describe('Auto pilot', () => {
     people,
     projects,
     projectHead,
-    appShell,
+    around,
   }) => {
     const me = await people.signIn();
     const name = makeUnique('Refused');
@@ -138,8 +138,8 @@ test.describe('Auto pilot', () => {
     await projectHead.autopilot.click();
     expect((await flipAnswered(page)).phase).toBe('error');
     await expect(projectHead.finished).toBeVisible();
-    await expect(appShell.toastItems).toHaveCount(1);
-    await expect(appShell.toastItems).toContainText(`Cannot turn auto pilot on for ${name} because it is finished`);
+    await expect(around.toasts).toHaveCount(1);
+    await expect(around.toasts).toContainText(`Cannot turn auto pilot on for ${name} because it is finished`);
   });
 });
 

@@ -1,13 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
+import { toasts } from '@/lib/toasts'
 import { parseApiError, is404Error } from '@/lib/utils/error-parsing'
 import { setupQueryInstrumentation } from '@/lib/test/query-instrumentation'
-
-// Store the toast function reference to avoid circular dependencies
-let toastFunction: ((message: string, error?: unknown) => void) | null = null
-
-export function setToastFunction(handler: (message: string, error?: unknown) => void) {
-  toastFunction = handler
-}
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -34,13 +28,8 @@ export const queryClient = new QueryClient({
     },
     mutations: {
       retry: false, // Don't retry mutations by default
-      onError: (error: any) => {
-        // Always show mutation errors to the user
-        if (toastFunction) {
-          const message = parseApiError(error)
-          toastFunction(message, error)
-        }
-      }
+      // Always show mutation errors to the user
+      onError: (error) => toasts.showException(parseApiError(error), error)
     }
   }
 })

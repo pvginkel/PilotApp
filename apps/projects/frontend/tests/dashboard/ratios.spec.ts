@@ -15,6 +15,7 @@ import { test, expect } from '../support/fixtures';
 import type { Collection } from '../support/collection';
 import { makeUnique } from '../support/helpers';
 import { historyLength } from '../support/history';
+import { AroundPage } from '../support/page-objects/around-page';
 import { dashboardAddress, stateOf, type DashboardPage } from '../support/page-objects/dashboard-page';
 import type { People } from '../support/people';
 import type { Projects } from '../support/projects';
@@ -35,7 +36,7 @@ async function openPanel(dashboard: DashboardPage, name: string): Promise<void> 
   await dashboard.measure(name).menu.click();
 }
 
-const toast = (page: Page) => page.getByTestId('app-shell.toast.item');
+const toast = (page: Page) => new AroundPage(page).toasts;
 
 const isWrite = (method: string) => (request: Request) => request.method() === method && new URL(request.url()).pathname.startsWith('/api/projects/ui/dashboard/custom-ratios');
 
