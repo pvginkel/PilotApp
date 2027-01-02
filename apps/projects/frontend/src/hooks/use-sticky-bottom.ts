@@ -11,8 +11,8 @@
  * stands, so what they opened grows downward, and it goes on pinning only if the end is still in
  * reach; their close that puts the view at the end again, of an open that let go of it, pins
  * again. A change of the wrapper's width is a reflow, never the reader's own. A second observer
- * watches the container's own height: a pinned view that gets shorter — a phone's keyboard opening
- * under `interactive-widget=resizes-content`, a window made shorter — keeps its scroll offset, which
+ * watches the container's own height: a pinned view that gets shorter — a phone's keyboard opening,
+ * for which the shell's page makes room, a window made shorter — keeps its scroll offset, which
  * leaves its end below the view, so it is pinned again; a view not pinned keeps its place.
  *
  * Only the reader's own input lets go of the bottom: the wheel or a key moving up, a key only while

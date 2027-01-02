@@ -32,6 +32,7 @@ import { ProjectFrame } from '@/components/projects/project-frame';
 import { HomeButton } from '@/components/shell/home-button';
 import { useNewProjectRunsOn, useStartProject } from '@/hooks/use-chats';
 import { composerField, discussIn } from '@/hooks/use-discuss';
+import { useKeyboardUp } from '@/hooks/use-keyboard';
 import { usePhoneTab } from '@/hooks/use-phone-tab';
 import { knowAt } from '@/hooks/use-project-address';
 import { usePerson } from '@/hooks/use-person';
@@ -69,6 +70,7 @@ function DeskNewProject() {
 
 function PhoneNewProject() {
   const { tab, show, home } = usePhoneTab(true, false);
+  const keyboardUp = useKeyboardUp();
   return (
     <div className="project">
       <div className="project-main">
@@ -77,7 +79,7 @@ function PhoneNewProject() {
           <NewChat covered={tab !== 'timeline'} />
           {(tab === 'draft' || tab === 'documents') && <NewPhonePanel tab={tab} />}
         </div>
-        <PhoneTabs draft tab={tab} count={0} unread={false} onTab={show} />
+        <PhoneTabs draft tab={tab} count={0} unread={false} onTab={show} keyboardUp={keyboardUp} />
       </div>
     </div>
   );

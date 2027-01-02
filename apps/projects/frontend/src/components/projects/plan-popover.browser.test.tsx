@@ -40,7 +40,7 @@ const Phone = ({ tasks }: { tasks: Task[] }) => (
     <div className="phone-page" data-tab="plan">
       <PlanPage projectId={projectId()} tasks={tasks} />
     </div>
-    <PhoneTabs draft={false} tab="plan" count={0} unread={false} onTab={() => undefined} />
+    <PhoneTabs draft={false} tab="plan" count={0} unread={false} onTab={() => undefined} keyboardUp={false} />
   </div>
 );
 

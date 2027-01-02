@@ -45,7 +45,7 @@ function Screen() {
             Open the trip
           </button>
         </div>
-        <PhoneTabs draft={false} tab="documents" count={1} unread={false} onTab={nothing} />
+        <PhoneTabs draft={false} tab="documents" count={1} unread={false} onTab={nothing} keyboardUp={false} />
       </div>
       {open && (
         <PhoneViewContext value={{ back: () => setOpen(false), under: null, scroll: 0, keep: nothing }}>

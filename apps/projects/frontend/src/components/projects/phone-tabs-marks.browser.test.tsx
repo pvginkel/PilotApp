@@ -18,7 +18,7 @@ const nothing = () => undefined;
 
 test('Chat carries the unread dot and Documents its count on the icon’s top right corner', async () => {
   await page.viewport(390, 844);
-  const screen = await mount(<PhoneTabs draft={false} tab="timeline" count={1} unread onTab={nothing} />);
+  const screen = await mount(<PhoneTabs draft={false} tab="timeline" count={1} unread onTab={nothing} keyboardUp={false} />);
   const [chat, documents] = ['chat', 'documents'].map((key) => screen.getByTestId(`project.tabs.${key}`));
   const [dot, count] = [screen.getByTestId('project.tabs.chat.unread'), screen.getByTestId('project.tabs.documents.count')];
   await expect.element(dot).toBeVisible();
@@ -38,7 +38,7 @@ test('the tabs are the side’s tint in either theme, one colour with the head�
   const screen = await mount(
     <>
       <header className="feed-head phone-head" data-testid="head" />
-      <PhoneTabs draft={false} tab="timeline" count={0} unread={false} onTab={nothing} />
+      <PhoneTabs draft={false} tab="timeline" count={0} unread={false} onTab={nothing} keyboardUp={false} />
     </>,
   );
   const colourOf = (testId: string) => getComputedStyle(screen.getByTestId(testId).element()).backgroundColor;
@@ -64,7 +64,7 @@ test('the side panel’s tab fills the space between the head and the tabs, acro
           </div>
           <NewPhonePanel tab="documents" />
         </div>
-        <PhoneTabs draft={false} tab="documents" count={0} unread={false} onTab={nothing} />
+        <PhoneTabs draft={false} tab="documents" count={0} unread={false} onTab={nothing} keyboardUp={false} />
       </div>
     </div>,
   );

@@ -1,8 +1,9 @@
 /**
  * The app in the shell's frame, where the two meet: a press on an entry of the shell's navigation, which leads where the
  * app says (src/hooks/use-entry-presses.test.ts has each way), the title of the browser's tab, a page of the app's that
- * somebody opens by itself, the theme, the size and the signed-in person, which the app's page has of the shell, the keys
- * that the app leaves to the shell, and the one press that writes at a time over both pages.
+ * somebody opens by itself, the theme, the size, the signed-in person and whether a phone's keyboard is up, which the
+ * app's page has of the shell, the keys that the app leaves to the shell, and the one press that writes at a time over both
+ * pages.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -198,6 +199,41 @@ test('the signed-in person is whom the shell names, and where Core says somethin
   await expect(mine).toHaveAttribute('title', 'Ada of the Harbour');
 });
 
+test('a project’s own tab line on a phone gives way to the keyboard by the shell’s word, and the chat has its room', { tag: '@platform' }, async ({
+  page,
+  people,
+  projects,
+  timeline,
+  phoneTabs,
+  chat,
+}) => {
+  const KEYBOARD = 320;
+  await page.setViewportSize(PHONE);
+  const me = await people.signIn();
+  const project = await projects.make({ name: makeUnique('Keyboard'), members: [me.handle!] });
+  await timeline.open(project);
+  await phoneTabs.tab('chat').click();
+  await chat.field.click();
+  await expect(phoneTabs.root).toBeVisible();
+
+  // Headless there is no keyboard, for which a phone's browser makes the page shorter.
+  await page.setViewportSize({ ...PHONE, height: PHONE.height - KEYBOARD });
+  await expect(phoneTabs.root).toHaveCount(0);
+  const foot = async () => {
+    const { y, height } = (await page.getByTestId('project.phone-page').boundingBox())!;
+    return y + height;
+  };
+  await expect.poll(foot).toBeCloseTo(PHONE.height - KEYBOARD, 0);
+  await page.setViewportSize(PHONE);
+  await expect(phoneTabs.root).toBeVisible();
+
+  // As short, and nobody types: no keyboard.
+  await chat.field.blur();
+  await page.setViewportSize({ ...PHONE, height: PHONE.height - KEYBOARD });
+  await expect.poll(foot).toBeLessThan(PHONE.height - KEYBOARD - 1);
+  await expect(phoneTabs.root).toBeVisible();
+});
+
 test('? in the app opens the shell’s list of keys, over a dialog of the app’s too, whose Esc closes the list first; in a text field it is a letter', { tag: '@flow' }, async ({
   page,
   people,
@@ -224,6 +260,8 @@ test('? in the app opens the shell’s list of keys, over a dialog of the app’
   await page.keyboard.press('Escape');
   await expect(around.keys).toHaveCount(0);
   await expect(dialog).toBeVisible();
+  // The focus comes back into the app's frame a moment after the list is gone.
+  await expect(topPage(page).getByTestId('shell.frame.projects')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });

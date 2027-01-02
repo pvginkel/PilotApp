@@ -30,7 +30,7 @@ test('a project’s tabs end the screen, each its icon over its name, the Timeli
       <div className="project-main">
         <header className="feed-head phone-head" data-testid="head" />
         <div className="phone-page" data-tab="timeline" data-testid="page" />
-        <PhoneTabs draft={false} tab="timeline" count={0} unread={false} onTab={() => undefined} />
+        <PhoneTabs draft={false} tab="timeline" count={0} unread={false} onTab={() => undefined} keyboardUp={false} />
       </div>
     </div>,
   );

@@ -61,6 +61,7 @@ export function PhoneProject({ projectId, project, overlaid: opens, goneTo, draf
   const { address } = useShownProject();
   const documents = usePanelDocuments(projectId);
   const unread = useChatDot(projectId);
+  const keyboardUp = useKeyboardUp();
   const navigate = useNavigate();
   const chatTab = draft ? 'timeline' : 'chat';
   const discuss = (link: string) => {
@@ -112,7 +113,7 @@ export function PhoneProject({ projectId, project, overlaid: opens, goneTo, draf
                   )}
                   {tab === 'plan' && <PlanPage projectId={projectId} tasks={project.tasks} />}
                 </div>
-                <PhoneTabs draft={draft} tab={tab} count={documents.count} unread={unread} onTab={show} />
+                <PhoneTabs draft={draft} tab={tab} count={documents.count} unread={unread} onTab={show} keyboardUp={keyboardUp} />
               </div>
             )}
             <PhoneViewContext.Provider value={{ back, under: views.at(-2) ?? null, scroll, keep }}>{children}</PhoneViewContext.Provider>
@@ -139,15 +140,17 @@ interface PhoneTabsProps {
   /** The unread dot stands on the Chat tab (F43). */
   unread: boolean;
   onTab: (tab: PhoneTab) => void;
+  /** The phone's keyboard is up, to which they give way. */
+  keyboardUp: boolean;
 }
 
 /** The tabs at the bottom; a new project's too (`new-project.tsx`), a draft's. */
-export function PhoneTabs({ draft, tab, count, unread, onTab }: PhoneTabsProps) {
+export function PhoneTabs({ draft, tab, count, unread, onTab, keyboardUp }: PhoneTabsProps) {
   const tabs = (draft ? DRAFT_TABS : PROJECT_TABS).map((key) => ({
     key,
     ...(key === 'timeline' && draft ? TABS.chat : TABS[key]),
     dot: key === 'chat' && unread ? 'a reply unread' : undefined,
     count: key === 'documents' ? count : 0,
   }));
-  return <TabLine label="The project" tabs={tabs} shown={tab} onTab={onTab} keyboardUp={useKeyboardUp()} testId="project.tabs" />;
+  return <TabLine label="The project" tabs={tabs} shown={tab} onTab={onTab} keyboardUp={keyboardUp} testId="project.tabs" />;
 }
