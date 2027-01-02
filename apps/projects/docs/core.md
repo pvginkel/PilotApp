@@ -3,9 +3,9 @@
 Core has the Users of Pilot ([its page](../../core/docs/people.md)), and today's backend keeps a copy of
 them, so that its record points at rows of its own. The backend calls Core for that as itself, follows
 Core's events, asks about a caller whom the copy doesn't have, and tells Core how it is. It also sends Core
-what a page of Pilot shows of it: [each event](#its-events-on-cores-channels) as it happens, and [what stands
-now](#what-stands-now), the dot of Chat and the conditions of the gold bar. This app's own page reads none of
-that from Core: its stream, its dot and its gold bar are this backend's. How the backend checks a sign-in,
+what a page of Pilot shows of it: [each event](#its-events-on-cores-channels) as it happens, by which this app's own
+page hears of everything, and [what stands now](#what-stands-now), the dot of Chat and the conditions of the gold bar,
+which [the shell](../../core/docs/shell.md) draws. How the backend checks a sign-in,
 which is Core's too, is in [`sign-in.md`](sign-in.md#what-the-backend-checks), and what is the same for every
 app that follows another one on [the root's page](../../../docs/events.md).
 
@@ -82,8 +82,9 @@ the log, `Cannot tell Core how this app is: …`, and no trouble of its own.
 
 ## Its events on Core's channels
 
-**Whatever this backend tells its page at once goes on [a channel of Core's](../../core/docs/channels.md)
-too**, with the same name and the same data, for any page of Pilot that asks for the channel:
+**Whatever this backend tells a page at once goes on [a channel of Core's](../../core/docs/channels.md)**, to every
+page of Pilot that asks for the channel. [Each part of this app's page](ui.md#what-the-page-hears) asks for those of
+what it shows:
 
 | Channel | Its events | The page that wants them |
 |---|---|---|
@@ -93,16 +94,18 @@ too**, with the same name and the same data, for any page of Pilot that asks for
 | `projects/chats` | `standalone_chat_changed`, but for a read mark's ([`standalone-chats.md`](standalone-chats.md#chats-event)) | one that shows Chat's list or a chat |
 | `projects/chats/<handle>` | `standalone_chat_changed` with the change `read`, of that person's marks | the person's own |
 | `projects/usage` | `usage_changed` ([`usage.md`](usage.md#the-weeks-usage)) | one with the usage ring |
-| `projects/conditions` | `conditions_changed` ([`ui.md`](ui.md#the-shell)) | one that shows what holds all work, or closes notifications by it |
+| `projects/conditions` | `conditions_changed`, [the conditions as they stand](#the-conditions) | one that closes notifications by it |
 | `projects/environments` | `fleet_changed` and `environment_start_ended` ([`environments.md`](environments.md#the-fleet-in-the-browser)) | one that shows the environments |
 | `projects/collection` | `collection_changed` ([`collection.md`](collection.md)) | the dashboard's |
 | `projects/page-<request_id>/tasks` | `task_event`, of the tasks that were asked for with that id ([`dashboard.md`](dashboard.md#the-two-counts)) | the one that asked |
 
-- **`PageEvents.send` (`backend/app/services/page_events.py`) is the one place that hands on an event**, to
-  the connections of this app's own stream and to Core. Whoever has one names its channel there, or says that
-  it is for none, as with a task that was asked for without an id. Core gets it once, however many
-  connections hear it here, and also where there are none.
-- **The frontend's version is on no channel.** The template's own code tells it, to this app's page alone.
+- **Whoever has an event sends it by `CoreChannels.send(channel, name, payload)`** and names its channel there. It goes
+  out once, whether a page has the channel or not. Two of them, `project_changed` and `work_moved`, go on [the stream
+  for other programs](sign-in.md#the-stream-for-other-programs) too, and nothing else does.
+- **A task's events go by the `request_id` that the page gave as it asked** (`TaskEvents`,
+  `backend/app/services/task_events.py`), and to nobody without one.
+- **An event over 1 MiB isn't sent**, which is more than Core takes, and `send()` says so. Of [a session's
+  record](sessions.md#the-stream) that is as large its number goes in its place.
 - **Whoever is signed in may ask for any of them** ([a channel](../../core/docs/channels.md#a-channel)). So
   the one with a handle in it tells whoever asks that this person read a chat to its end, and which one, and
   no more. What a task found goes to its own page alone, since the page drew its `request_id` at random and
@@ -123,7 +126,7 @@ Core has [two whole lists](../../core/docs/what-stands.md#a-list) of this app's,
 | Source | What is in it | When it goes |
 |---|---|---|
 | `projects/chats` | a badge at the entry `chat` for each person for whom [a chat is unread](standalone-chats.md#the-list-and-a-chat) | at each `standalone_chat_changed`, for a read mark that person's list alone |
-| `projects/holding` | the conditions that hold all work, as [the gold bar](ui.md#the-shell) has them | whenever the page is told of the conditions |
+| `projects/holding` | the conditions that hold all work, for the gold bar | whenever the pages are told of the conditions |
 
 Both go at STARTUP and every three minutes too, and end at SHUTDOWN. One that Core doesn't take, or that can't
 be read, is a line in the log and no problem of the app's. The client package [sends it
@@ -140,9 +143,30 @@ gold bar's order: `outage` 40, `store_update` 30, `week_halt` 20 and `five_hour_
 goes as a moment, which the page writes in its reader's clock. The week's halt has the button of the overrule
 that it offers, whose [press has an address of its own](usage.md#the-overrule).
 
-**The words are in the code twice**, to the letter: there, and in the frontend for the app's own page
-(`conditionLine()` in `src/lib/utils/status-labels.ts`, and `overruleWords()`, `sharePercent()` and `asOf()` of
-[`pilot-agents-ui`](../../agents/docs/pilot-agents-ui.md)). A change of the one is a change of the other.
+### The conditions
+
+**Four things hold all work**, and each stands for as long as it does:
+
+| The code | The badge | The whole line |
+|---|---|---|
+| `outage` | "Controller unreachable" | "The controller has been unreachable since <time>. Nothing starts until it answers." ([`controller.md`](controller.md)) |
+| `store_update` | "Pilot is updating" | "Pilot is updating its store since <time>. No chat answers and no job of Pilot's starts until it is done; work items go on." ([`store-update.md`](store-update.md)) |
+| `week_halt` | "Halted at the week's limit" | "Work items have been halted at the week's usage limit since <time>. 92% of the week's quota is used. …", with what the halt does to running work by its window's halt setting, and ", as of <time>" after the share while the reading is stale ([`usage.md`](usage.md#the-halts)) |
+| `five_hour_halt` | "Halted at the five-hour limit" | the week's words for the five-hour window |
+
+The button of the week's halt says "Go on to 97%" for the allowance and "Run it out" at the second limit. What it does is
+its tooltip, and the toast once it is done: "Work items go on until 97% of the week's quota is used." or "Work items go
+on until the week's quota runs out."
+
+**`GET /api/projects/ui/conditions`** answers them as this app has them, `{conditions: [{code, since, share, taken_at,
+stale, setting, offer, target}]}`, in the order of the table: `since` when it began, as this server met the controller, as
+the update was made, or as it received the readings; a halt's `share` of its window's quota, its reading's `taken_at`,
+whether it is `stale` and its `setting`, `no_new_work`, `cooperative_stop` or `hard_stop`, each null for the two others;
+and the week's halt's `offer`, `allowance` or `run_out`, with the allowance's `target`, a fraction, null at the wall and for
+the other conditions. The event `conditions_changed` has the same body at each turn of a condition and as a halt's figures
+move. No screen draws them from here: the app's page hears of a turn, by which it [closes
+notifications](notifications.md#what-may-stand-on-a-device), and asks this read [whether its server
+answers](ui.md#what-the-page-hears).
 
 ## In the dev stack
 
@@ -167,9 +191,9 @@ fit, whichever of them was loaded first.
   the caller whom it doesn't have, and `test_core_telling.py` the telling.
 - **What goes to the pages** is looked at where a page gets it. `tests/support/core_pages.py` has an app with
   its web socket open, `SendingApp`, and a page on Core's stream, `page_of_core()`.
-  `tests/services/test_page_events.py` has each event on its channel, and fails where another module sends on
-  the app's own stream; `test_session_channel.py` has a session's, and `test_core_channels.py` the web socket
-  and its problem.
+  `tests/services/test_page_channels.py` has each event on its channel, and that the stream for other programs has the
+  projects' two alone; `test_session_channel.py` has a session's, and `test_core_channels.py` the web socket
+  and its problem. What the app sends and when is read without a page by `tests/support/heard.py`, which keeps it.
 - **The lists** are read as Core has them, in `test_core_badges.py`, whose seconds pass by a clock that the
   test moves, and `test_core_conditions.py`. The sentences are written out in `test_condition_words.py`.
 - **In the browser suite** each worker's backend follows the worker's Core ([`ui.md`](ui.md#testing-it)).

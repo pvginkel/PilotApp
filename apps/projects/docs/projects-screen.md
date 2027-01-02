@@ -80,7 +80,7 @@ focused and taking words.
   strong blue, orange while `badge.urgent`, and a ring in that blue, its number blue on no fill,
   urgent or not, while the only item it counts is folded on the timeline (`isRing()`, `src/hooks/use-projects.ts`,
   `data-ring`), which the timeline's "N open above" mutes with ([`timeline.md`](timeline.md)). A
-  ring is not tinted, so it brings no amber dot ([`ui.md`](ui.md#the-shell)). A fold's
+  ring is not tinted, so it brings no amber dot ([`ui.md`](ui.md#the-layout)). A fold's
   `project_changed` reads the list again, so the ring follows it live.
 - **The grid** is Chat's list's: a tile's status icon centred 21.5px in, on the column of a chat
   row's status mark, on the name's line, and the name and the status
@@ -118,7 +118,8 @@ lists' reads, else `GET /api/projects/ui/projects/lookup` ([`projects.md`](proje
 page's life. The API and what the browser keeps name the project by that id, every link by the
 address (`useShownProject()`). The bare address is a phone's home (below); off a phone it opens the
 project the browser remembers while that project is in the list, else the list's first in the order
-shown; with no project the centre reads "No projects yet" and the address stays `/`. Under it are an item's
+shown; with no project the centre reads "No projects yet" and the address stays the bare one, [`/projects` in the
+address bar](ui.md#the-addresses). Under it are an item's
 address and a block's ([`timeline.md`](timeline.md)), a plan task's and a plan note's (below), and
 a document's, an attachment's, the handbook's, the journal's and the project document's
 ([`documents.md`](documents.md)), at which the project's tab is current too: each a thing's link,
@@ -138,7 +139,7 @@ narrow width's drawer closes on any change of address ([`ui.md`](ui.md)).
 
 **A switch never blanks the screen** (`readFirst`, `lib/screen-reads.ts`): the project's route
 reads the project's head and its timeline, or a draft's chats, before the router swaps it in, and
-until they are in the router keeps the screen showing, another project's, the profile's or the new
+until they are in the router keeps the screen showing, another project's or the new
 project's chat, the loading bar telling of a wait past 200 ms ([`ui.md`](ui.md)). Its address
 moves at once. An address gone to while another's reads are under way replaces it, the first never
 shown. A project's tab preloads its route on hover or touch (`preload="intent"`), so that its reads
@@ -149,14 +150,15 @@ they give up.
 
 The list and the head are read again when the window regains focus, after each of the page's own
 writes, which invalidate every query but the dashboard's figures, on the server's `project_changed` event but the one such a
-write committed, and whenever the event stream comes up ([`timeline.md`](timeline.md)).
+write committed, and [as the page begins to hear that and each time the stream is back](ui.md#what-the-page-hears).
 
 ## The head
 
 `project-head.tsx` draws the head off a phone in two rows, 10px above and below its tallest part,
 its name at `--text-lg` as a phone's is: the name, its chip and the ticket and the
 repo, then the auto pilot switch; below them the unattended icon while it shows, the step button, the
-members, the plan's notes button and the project's menu. The two rows share one line. Nothing in it opens or closes the side panel,
+members, the plan's notes button and the project's menu. The two rows share one line. At the narrow width [the button of
+the project list](ui.md#the-layout) stands at its start, and its parts begin 60px in (D420). Nothing in it opens or closes the side panel,
 which stands open beside it: the chat is the panel's Chat tab, the documents, the handbook and the
 journal its Documents tab ([`documents.md`](documents.md)). While a document is open, the tab line stands under
 it as its last row. A phone's head is its own, in one line (below). On both sizes the head, a new
@@ -324,18 +326,17 @@ comes back as the request's error, the query client's toast.
 ## A project on a phone
 
 **The home** (`PhoneHome`, `components/projects/phone-home.tsx`) is the bare address on a phone:
-under the gold bar its head ([`ui.md`](ui.md)), and under it the project list as the side
+between [the shell's bar and its navigation](ui.md#on-a-phone) the project list as the side
 column has it, the find field and New project at its head and Finished and Archived at its foot,
-*Other projects* closed until opened and no row marked as on screen; at its foot the home's tab line, Projects and Chat, whose Chat tab opens Chat's list
+*Other projects* closed until opened and no row marked as on screen. Chat of the navigation opens Chat's list
 over the home ([`chat-screen.md`](chat-screen.md#on-a-phone)). A row opens its project's Timeline over the home, never the tab it was left on. The
 home's entry lies under every other screen a phone shows (`use-phone-home.ts`): what opens from the
 home says so in its entry's state (`overHome`, `OVER_HOME`), and a screen's first entry that does
 not — its address reached cold, a notification's link among them, a link from another project, a
 window narrowed to a phone's width — has the home's entry put under it. Back from a project's
-Timeline, and the head's arrow from any tab of a project's, a draft's or a new project's, and alone
-on the profile page, show the home, never the project before; a draft made from a new project keeps
+Timeline, and the head's arrow from any tab of a project's, a draft's or a new project's, show the home, never the project before; a draft made from a new project keeps
 its place over the home. A reload keeps where you were. Finished and Archived, from their rows at the
-list's foot, are each a view of their own over the home and its head, an entry of its own
+list's foot, are each a view of their own over the home, without the shell's bar and navigation, an entry of its own
 (`homeView`, `finished` or `archived`), so that Back from a project opened there shows it again:
 the view's name in its head after its arrow back, which is no arrow to the home and carries no
 amber dot, and its find field the first row of the list under it; its arrow back, Esc outside the
@@ -457,7 +458,7 @@ New project in `new-project.spec.ts`, Create project, the setup's Retry and the 
 `phone-views.spec.ts`, and its home in `phone-home.spec.ts`, where the bare address is the home
 (`shell.home`, `shell.homeList`, the arrow `shell.homeButton`), `projectList.tab()` reading the home's
 list where no side column shows, and a project's address reached by `page.goto` has the home under it,
-so that Back from its Timeline is `/`.
+so that Back from its Timeline is the home.
 
 What the screens draw of what they read, and what a press on them calls, is the unit tests', beside
 the components in `frontend/src/components/projects/`:

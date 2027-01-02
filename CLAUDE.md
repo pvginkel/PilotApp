@@ -60,9 +60,9 @@ The databases stay as they are. This section goes once no environment has the ol
   `run-suite` orchestrator (`tools/suite_runner/`, CI's entry point to the apps' suites and the
   libraries'); the `Procfile.dev` dev stack and its `scripts/dev.py` launcher; the `Jenkinsfile`; and
   the `Jenkinsfile.architecture` that publishes the hand-authored model in `docs/architecture/`.
-- **`apps/core/`** — Core, the app that Pilot's other apps are to stand on: its `frontend/`, the shell,
-  a page that shows each app in a frame and that no address leads to, and whose nginx is the page server
-  that Pilot's address leads to, passing the site on to today's app; its `backend/`, on a database of its
+- **`apps/core/`** — Core, the app that Pilot's other apps stand on: its `frontend/`, the shell, the page
+  that Pilot's address leads to and that shows each app in a frame, and whose nginx passes each app's page
+  and API on to it; its `backend/`, on a database of its
   own, which has the Users and signs them in; `libs/client/`, its client package (Python), which the
   other apps take by path; `libs/frame/`, its library for an app's page in the shell's frame (TypeScript);
   and its docs, in `docs/`. A path into it is written from the root.
@@ -76,7 +76,7 @@ The databases stay as they are. This section goes once no environment has the ol
   path from the root. In a file under `apps/projects/`, `docs/ui.md` counts from here too, and a doc of
   the root is named as the root's: "the root's `docs/suites.md`".
 - **`apps/agents/`** — Agents, of which there is its React library alone, `pilot-agents-ui` in `libs/ui/`,
-  the usage ring that today's frontend takes by path; and its docs, in `docs/`. Its backend is built inside
+  the usage ring that Core's frontend takes by path; and its docs, in `docs/`. Its backend is built inside
   today's app first, as `apps/projects/backend/app/agents/`, which [nothing else there imports but by its
   calls](apps/projects/docs/change-rules.md#agents-side-and-the-rest-import-nothing-of-each-other).
 - **`backend/`** — the Flask API (Python, uv), on PostgreSQL; `pilot_mcp/`, Pilot's MCP server,
@@ -89,7 +89,8 @@ The databases stay as they are. This section goes once no environment has the ol
   backend's suite, `backend/tests/collector/`.
 - **`frontend/`** — the React + Vite SPA (TypeScript, pnpm) with TanStack Router/Query, an
   OpenAPI-generated client, and two test suites: a Vitest unit suite beside the source, with no
-  backend and none faked, and a Playwright E2E suite that boots the backend and a Core per worker.
+  backend and none faked, and a Playwright E2E suite that boots the backend and a Core per worker, the app
+  in the frame of the real shell.
 - **`sidecar/`** — `pilot-sync`, the store environment's sync sidecar (Go), app-owned.
 - **`codeproxy/`** — the editors' proxy (Go), app-owned, the image `pilot-codeproxy`, and the fake
   editor the dev stack and the browser suite run it on.
@@ -102,12 +103,13 @@ projects, each with its own `uv.lock`, and every lock is committed, because CI a
 `--locked`; a lock names the dependencies of what its project takes by path too, so one that a library,
 a client package or the collector gains is locked in that of each project that takes it as well, and one
 that a React library gains in the `pnpm-lock.yaml` of each project that takes it.
-`scripts/dev.py` starts the dev stack, today's app and Core's backend, and `scripts/dev.py stop`
-stops it from another shell. After a backend API change, `scripts/regenerate-openapi.py --frontend`,
+`scripts/dev.py` starts the dev stack, Core and today's app in its frame, all at `http://localhost:3520`, and
+`scripts/dev.py stop` stops it from another shell. After a backend API change, `scripts/regenerate-openapi.py --frontend`,
 with `--app core` for Core's, refreshes the OpenAPI cache, the backend's two files in
 `backend/openapi-cache/`, and the client, which is made from `openapi.json` through the symlink
-`frontend/openapi-cache`; Core has two such files too, and today's frontend a copy of one
-([`apps/core/docs/api.md`](apps/core/docs/api.md)). A backend test fails while a committed one is
+`frontend/openapi-cache`; Core has two such files too ([`apps/core/docs/api.md`](apps/core/docs/api.md)), and its
+frontend the part of today's that [the shell calls](apps/core/docs/shell.md#what-the-shell-has-of-todays-app), which
+today's script writes. A backend test fails while a committed one is
 stale. `cexec modern-app python3 scripts/check_updates.py` reports the dependencies with a newer
 release, major, minor and patch, in every component it finds.
 
@@ -271,7 +273,7 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`apps/core/docs/channels.md`](apps/core/docs/channels.md): the channels, by which an app's backend tells the open pages at once of a change.
 - [`apps/core/docs/what-stands.md`](apps/core/docs/what-stands.md): the badges and the conditions, which the apps send Core as whole lists.
 - [`apps/core/docs/client-package.md`](apps/core/docs/client-package.md): Core's client package, by which another app checks a sign-in, calls Core and sends to the pages.
-- [`apps/core/docs/shell.md`](apps/core/docs/shell.md): the shell, Core's page: the list of the apps, their frames, the bars, the profile page, the focus and the reloads.
+- [`apps/core/docs/shell.md`](apps/core/docs/shell.md): the shell, Core's page: the list of the apps, their frames, what it has of today's app, the bars, the profile page, the focus, the service worker and the reloads.
 - [`apps/core/docs/shell-address.md`](apps/core/docs/shell-address.md): the address bar and the browser's history under the shell, and a press on an entry of the navigation.
 - [`apps/core/docs/frame-library.md`](apps/core/docs/frame-library.md): `pilot-core-frame`, what an app's page does to stand in the shell's frame, and what the two say to each other.
 - [`apps/core/docs/shell-tests.md`](apps/core/docs/shell-tests.md): the shell's two suites, the tiny app in its frames, and the shell started by hand.
@@ -279,9 +281,9 @@ Issue tracking follows the host convention: this project is **`PilotApp`** on th
 - [`apps/mcp/docs/server.md`](apps/mcp/docs/server.md): the fleet's MCP server: its tools, how one calls today's app, what an agent is told where that goes wrong, its wait for Pilot, its suite.
 - [`apps/projects/docs/external-api.md`](apps/projects/docs/external-api.md): the app's external API: what the other apps and the tools call as a service, who gets in, and how a work item stands now.
 - [`apps/projects/docs/client-package.md`](apps/projects/docs/client-package.md): the app's client package, by which they make those calls.
-- [`apps/projects/docs/core.md`](apps/projects/docs/core.md): Core as today's app uses it: its copy of the Users, and what it sends there, its events on their channels, its badge and its conditions.
-- [`apps/projects/docs/sign-in.md`](apps/projects/docs/sign-in.md): who can use Pilot, what today's app checks, how its page stays signed in and the handle step.
-- [`apps/projects/docs/ui.md`](apps/projects/docs/ui.md): the UI's shell, theme, size, keys, a page that is hidden, and the app's shared pieces.
+- [`apps/projects/docs/core.md`](apps/projects/docs/core.md): Core as today's app uses it: its copy of the Users, and what it sends there, its events on their channels, its badge and the conditions of the gold bar.
+- [`apps/projects/docs/sign-in.md`](apps/projects/docs/sign-in.md): who can use Pilot, what today's app checks, and the stream for other programs.
+- [`apps/projects/docs/ui.md`](apps/projects/docs/ui.md): what the page has of the shell around it, its addresses, its layout, how it hears its server, size, keys, a page that is hidden, and the app's shared pieces.
 - [`apps/projects/docs/projects.md`](apps/projects/docs/projects.md): the projects' API: their reads, transitions and members, and the record's testing endpoints.
 - [`apps/projects/docs/projects-screen.md`](apps/projects/docs/projects-screen.md): the Projects screen: the project list, a project's head, Create project, a project on a phone and the menu.
 - [`apps/projects/docs/timeline.md`](apps/projects/docs/timeline.md): a project's timeline.

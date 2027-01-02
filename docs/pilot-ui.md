@@ -118,7 +118,9 @@ does mono: `code` at 0.86em, `.mono` at 0.92em, `pre` at 13 px and `kbd` at 11 p
 
 **A phone is told by its screen** in the variants `phone:` and `off-phone:`, the second the negation of the
 first: a window under 744 px, or a screen under 600 px either way. A phone on its side so stays one. In code
-`usePhone()` answers it, and `isPhone()` outside a component (`src/use-phone.ts`).
+`usePhone()` answers it, and `isPhone()` outside a component (`src/use-phone.ts`). As a window crosses over, all
+that go by it hear of it in one go, so that no part of a page goes by the new width while what it stands in still
+goes by the old one.
 
 **A link**, an `<a>`, underlines under the mouse. `.link`, a button that reads as one, never does
 (D196): only what goes somewhere underlines.
@@ -185,7 +187,9 @@ refuses a `ResizeObserver` beside it (`noOwnObservers` of `pilot-ui/lint`), in a
   without a size, and hands on everything else as the browser gives it: the first call too, and the
   one as an element is shown again, also at the size it had before. It keeps hold of what it watches, so
   that an element that leaves the page is told of too, which Chromium's own observer misses where it collects
-  the element as garbage first.
+  the element as garbage first. `told` gets beside the entries whether an element among them had no size
+  until then, `new SizeObserver((entries, shown) => …)`. By its size alone, one that is shown again at
+  another size reads as one that was resized in sight.
 - **`hasSize(element)`**, for a measure that is taken as something else comes: a scroll's event, a
   mutation, a draw.
 - **`onceSized(element, then)`** calls `then` at once where the element has a size, and else once it is
@@ -247,6 +251,7 @@ on a press outside them and on Esc.
   keyboard's focus, as a press on a field does. A press that ends in no click, the right button's or a
   touch that turns into a scroll, closes it too and leaves the next press its own. That is
   `useDismiss(layer, open, close)`, for whatever else is to close so.
+- **A press in [the page around](#the-page-around-a-frame) closes it too**, and does there what it does.
 - **A menu** takes the focus on its first item as it opens, ↓ and ↑ moving it over the items, and as
   it closes gives it back, where the focus is lost then, to what had it: Esc, or an item that opens a
   dialog, hands it back to the menu's button. Choosing a `MenuItem` closes the menu. A `MenuSwitch`, a
@@ -269,7 +274,8 @@ in the base size and semibold with a `.sub` line where its user wants one, then 
 `last`. `className` holds its place and its size, and its user pads what it holds.
 
 - **With `onClose` it is a dialog**: its cross, "Close (Esc)", Esc and a press outside it close it,
-  that press doing what it does. A press on a toast is not outside it. It takes the focus as it opens,
+  that press doing what it does, one in [the page around](#the-page-around-a-frame) too. A press on a toast is
+  not outside it. It takes the focus as it opens,
   and again as `showing`, the key of what it shows, changes where the focus is not in it. As it closes
   it gives the focus back, where it is lost then, to what had it.
 - **`opener(target)` names what opened it**, whose press closes it, caught before that button's own
@@ -290,6 +296,10 @@ or else the first thing in it that takes the focus, and gives it back as it clos
 `ConfirmDialog({title, lines, note?, act, pending, onConfirm, onCancel, returnFocus?, testId})` asks
 before an act. Cancel takes the focus first, so that Enter pressed again cancels, and while `pending`,
 nothing closes it.
+
+**In an app's frame it lies over the page around too**, where the page said so by
+[`shareDialogs()`](#the-page-around-a-frame): that page is dimmed while the dialog is open, and a press there is one
+beside it.
 
 ## The one question
 
@@ -315,7 +325,9 @@ An act that asks first in a popover asks in one question (D326), `AskPop` with `
   over the page under it: a press there drops the question and reaches nothing else, the page does not
   scroll under the wheel or a swipe, and nothing under the pointer shows its hover. A press, a click
   or a key inside the question or on its layer stops at the page's body, so no ancestor of the button
-  that asks hears it. `onPressAway` is told once a press, Cancel's or one outside it, has dropped it.
+  that asks hears it. The layer doesn't reach [the page around](#the-page-around-a-frame), where a press drops the
+  question as well and does what it does. `onPressAway` is told once a press, Cancel's or one outside it, has
+  dropped it.
   The layer lies over the page's bars and popovers, and under a dialog.
 - **The act** is `onAct(button)`, given the act's button. While it is `pending`, Cancel is disabled
   and neither Cancel, Esc nor a press outside drops it, though its button gone or out of sight still
@@ -325,6 +337,22 @@ An act that asks first in a popover asks in one question (D326), `AskPop` with `
 
 Test ids: `<testId>` the popover, a `dialog` named by `label`, `<testId>.yes`, `<testId>.cancel`,
 `<testId>.layer`, and in words `<testId>.head` and `<testId>.line`.
+
+## The page around a frame
+
+An app's page stands in [the shell's frame](../apps/core/docs/shell.md#the-frames), and what is open in it goes by
+the page around as well (`src/page-around.ts`). A page in no frame has none, and nothing of this does anything there.
+
+- **A press there is one outside whatever is open here**: a menu, a popover, a question and a sheet close at it, all
+  that are open at once. Nothing here can take that press, so it does there what it does. One on a toast there closes
+  nothing, and neither does going to another program.
+- **The library listens for the press in the page around**, while something is open and no longer, by
+  `onPressAround(close)`, which is for whatever else is to close so. That this page lost the focus doesn't say enough:
+  a press on a toast, another program and the keyboard's way out of the page all take it too.
+- **`shareDialogs(tell)` has each `Dialog` tell the page around that it is open.** `tell(pressedBeside)` is called as one
+  opens and answers with its end, and `pressedBeside` is called at a press there, as
+  [`dialogOpen()`](../apps/core/docs/frame-library.md#the-shells-page) of the shell's library has it. It runs once,
+  before the first render.
 
 ## Buttons
 
@@ -370,7 +398,8 @@ a press does is the page's.
 - **A tab's `dot` is the words that a screen reader has after the tab's name**, as "a reply unread", and without
   them there is no dot. Its `count` stands on the icon's corner too, none at 0.
 - **The line isn't drawn while `keyboardUp`**, and its page takes the room. Whether a phone's keyboard is up,
-  the page has to know by itself.
+  the page has to say: the library doesn't look. An app in a frame [hears it of the
+  shell](../apps/core/docs/frame-library.md#what-the-app-has).
 - **The dot and the count are the classes `unread` and `ptab-count`** (`src/marks.css`), for whatever else has
   one.
 
@@ -478,6 +507,7 @@ What the tests of any unit suite need stands once, in `src/testing/`, and an app
 | `held` | `held()`, a promise the test settles |
 | `hiding` | `hidePage()` and `showPage()`, the page hidden whole, as a frame is with `display: none`, and shown again; each answers once the page has been told of it |
 | `page` | `startAfresh()`, by which a suite's setup puts back, before each test, what the one before it can have left |
+| `page-around` | `barAround()`, a bar in the page that Vitest's own frame stands in, with words, a button and a toast: `press(words)` presses the mouse on a part of it, and `pressed` is what heard a press there |
 | `touch` | a finger's `tap()` and `pan()` on the page, and `tapOn()`, a tap on an element |
-| `settings` | for the settings of Vitest: `commands`, what a test asks of Playwright's page, `emulateMedia()`, `desktopScreen()`, a small window on a desktop's screen, and `refuseClipboard()`, for a copy the browser refuses, among them; and `noTimersModule`, what the clock's library needs of the build |
+| `settings` | for the settings of Vitest: `commands`, what a test asks of Playwright's page, `emulateMedia()`, `desktopScreen()`, a small window on a desktop's screen, `refuseClipboard()`, for a copy the browser refuses, and `pressAt()`, a press at a place in the window, whichever page stands there, among them; and `noTimersModule`, what the clock's library needs of the build |
 | `lint` | `noStandIns`, what lint refuses in a unit test: a module replaced, a stand-in for the backend, and Vitest's own clock |

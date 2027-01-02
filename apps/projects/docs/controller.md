@@ -434,7 +434,7 @@ have, has ended already. `ask(env_id)`, the route's
 ([`environments.md`](environments.md#the-routes)), waits for the acceptance up to
 `ACCEPTANCE_WAIT_SECONDS`, 10 s, and answers the start as it stands, `running`, `failed`, `accepted`
 or `waiting`. Every start's end is handed to whom `PersonStart` was given for it, before its askers
-learn it: every person's connections are told `environment_start_ended` (`EnvironmentPages`), since
+learn it: the pages are told `environment_start_ended` (`EnvironmentPages`), since
 the popup's Start waits on it longer than a request is held; a folder's pick waits on nothing of it.
 
 ## The upkeep sweep

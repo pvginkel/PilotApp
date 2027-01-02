@@ -75,6 +75,12 @@ browser's history, without the note that the old one had (`src/hooks/use-entry-p
 each entry and each tab of the browser, through a reload too (`src/lib/last-places.ts`). A press on the entry
 that the page is in does nothing.
 
+**An old address that the app writes anew is no such place.** An address that the page is led to, as by a link, can be
+one of which the app knows a newer form, and that can be in another entry. So where the app's first word there is an
+address in its place, the entry of the one before leads to where the person was before that, and for this the last two
+places of each entry are kept. What an app writes itself is a place as any other: today's app writes [the project's
+address first](../../projects/docs/ui.md#the-addresses) where Chat or the dashboard lies over one.
+
 **An app can name another way.** Where its app has a frame, the shell asks it first, and waits a second at most.
 The app answers with an address, which adds an entry or takes the place of the one that is there, or with Back.
 Without an answer the press goes to the last place. The shell knows nothing of why an app has a way of its own.
@@ -95,5 +101,6 @@ lead there. Where it was opened cold, by its address, the shell puts that entry 
 
 In `tests/shell/`, `address.spec.ts` has the moves of an app in its frame, `entries.spec.ts` the presses on an
 entry, and `races.spec.ts` what crosses on the way: a press or a Back while a page still loads, or while a word
-of a frame's is under way. `src/lib/address.browser.test.tsx` has the shell's side without a frame, and [the
+of a frame's is under way. `kept-page.spec.ts` has Back to a page of Pilot's that the browser kept whole, with the
+app in its frame as it was left. `src/lib/address.browser.test.tsx` has the shell's side without a frame, and [the
 library's suite](frame-library.md#its-suite) the frame's.

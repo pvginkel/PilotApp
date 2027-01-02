@@ -4,7 +4,7 @@ A Session is a run of a Claude Code conversation that Pilot drives, headless, in
 the KubeCoder fleet, through the controller ([`controller.md`](controller.md)). Each message sent to
 it is a Turn. Everything the session does is a list of Session Records that the server appends to as
 the controller's raw response stream comes in, numbered from 1; a browser reads the list by REST
-from any record number and follows it live on its SSE connection. This page is the sessions as
+from any record number and follows it live on [its channel](#the-stream). This page is the sessions as
 built: a Session's use, the start through the gate, what a create is handed, the send and a Turn's cause, the relay, Stop, Resume, a work item's close for good and a
 job's Retry, the holds, an environment restarted or stopped under a turn, the current line, the records and
 their stream, and the recovery after a restart. A work item is a Session on the timeline, and what
@@ -840,10 +840,12 @@ it.
 
 ## The stream
 
-A browser follows a Session on the one SSE connection it holds, `/api/projects/ui/sse/stream?request_id=<id>`
-([`sign-in.md`](sign-in.md)), and reads its history by REST. A view subscribes first, then reads the
-records by page: what it subscribed after comes live, what came before it reads, and a record it
-gets both ways is the same `seq`. The routes are behind the API's `editor` gate and the Session's
+A page follows a Session on the Session's channel at [Core](core.md#its-events-on-cores-channels),
+`projects/session-<id>`, and reads its history by REST. A view reads the records by page as it opens, and on from its last
+record once it hears the channel, each time [the stream is back](ui.md#what-the-page-hears) and where a record comes as its
+number alone. What it hears meanwhile waits for that read, and a record it
+gets both ways is the same `seq`, so that none is missed and none stands twice (`LiveView`,
+`frontend/src/lib/chat/live-view.ts`). The routes are behind the API's `editor` gate and the Session's
 use's reader check (`SessionRecordService.require_reader`, `SessionUse.admit_reader`), which the
 project's uses pass for whoever the gate admits, and each answers `404` for an unknown Session.
 
@@ -855,45 +857,35 @@ project's uses pass for whoever the gate admits, and each answers `404` for an u
   null for the server's own, and what was sent, the server's own message, such as a work item's
   brief or its continuation, or a person's words as the agent read them. No record carries what a
   Turn of the server's own was sent; the session log reads it here ([`work.md`](work.md)).
-- `POST /api/projects/ui/sessions/<id>/stream` `{request_id, view}` opens a view of the Session's live frames on
-  the caller's connection: `204`; `409` `NOT_CONNECTED` when this process holds no connection under
-  `request_id`, the browser's stream just dropped and its next not open yet, to retry; `403` for
-  another user's connection.
-- `DELETE /api/projects/ui/sessions/<id>/stream`, the same body, closes the view, `204`, and the connection
-  leaves the Session's channel once it holds no view of it; `403` for another user's connection, and
-  a request id with no connection answers `204`.
 
 A record has one shape on the pages and in the live frames: `seq`, `at`, `turn` (its Turn's
 number, null outside one) and `kind`; then a `claude` record's `payload` (the line's JSON, or its
 text) and `raw_offset`, a `result` or `server` record's `payload`, a `send` record's `author` (a
 handle) and `message`, the Turn's `words`.
 
-The live frames travel as the SSE event `session`, `{session, frame, data}`, to the views, on the
-stream's channel `session:<id>`, and on `projects/session-<id>` at
-[Core](core.md#its-events-on-cores-channels), there whether anybody looks at the Session or not:
+The live frames travel as the event `session`, `{session, frame, data}`, on that channel, whether anybody looks at the
+Session or not:
 
 - `record`: a record, in the shape above;
 - `partial`: a forwarded `stream_event` line, as `claude` printed it, or a text delta holding the
   text of several, joined (below);
-- `end`, with no `data`: after the last record, when the Session is `ended` or `failed`. A view has it
-  once. At Core it comes at each end, after a Resume too, and behind a record that is written later;
-- `too_large`, `{"seq": <its number>}`, at Core alone, in the place of a record whose event is over the
-  1 MiB that Core takes: a page reads that record by REST. The views have it whole.
+- `end`, with no `data`: after the last record, when the Session is `ended` or `failed`. It comes at each end, after a
+  Resume too, and behind a record that is written later;
+- `too_large`, `{"seq": <its number>}`, in the place of a record whose event is over the
+  1 MiB that Core takes: a page reads that record by REST.
 
-**The hub.** Only the process that holds a connection delivers to it. With a Core, a Session has a hub
-from its first frame on this process to its `end`, and a new one where a Resume brings it up again;
-without one, while a connection has a view of it. The hub sends what comes from a queue, in order:
+**The hub** (`SessionStreamService`, `backend/app/services/session_stream_service.py`). With a Core, a Session has a hub
+from its first frame on this process to its `end`, and a new one where a Resume brings it up again. Without one it has
+none, and nothing goes out. The hub sends what comes from a queue, in order:
 
 - **A record comes from its writer** (`session_writes.py`), with no read of it. Just before its
   transaction commits it takes its place in the queue, and what comes behind it there, a text too,
   waits until the commit is over. One that did not go through gives its place up.
 - **The cursor** is the last record sent. A new hub begins right before the first record that this
-  process writes, or, where a view comes first, at the Session's last one: what is before, a page reads.
+  process writes: what is before, a page reads.
 - **A record is read back** through the one read only where its writer did not have it whole, a `send`'s
   words and author among it, or where one before it is missing here, as one that another process wrote.
   So no text costs a read, and a relayed line none but its own write's.
-
-A connection that goes, or is replaced, drops its views.
 
 **The text's window.** A Session's text goes out as one `partial` frame per 200 ms at most (D191,
 `PARTIAL_WINDOW_SECONDS`), the chat's and the session log's alike. A text delta that comes 200 ms
@@ -948,7 +940,6 @@ turn and the fleet stream only its watchdog (D004).
 - `pilot_records_written_total{kind}`: the records written, by kind.
 - `pilot_relays_running`, a gauge: the turns this process is relaying now.
 - `pilot_partials_forwarded_total`: the partials forwarded to the hubs.
-- `pilot_stream_views`, a gauge: the open views on this process's connections.
 
 ## Testing it
 

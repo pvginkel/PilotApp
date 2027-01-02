@@ -16,17 +16,16 @@ editors' proxy, which carries the environments' VS Codes, `pilot-sync`, the stor
 and the collector, which reads the fleet's Claude Code transcripts. It is built on the ModernAppTemplate stack
 (Flask on PostgreSQL, React + Vite, Playwright), with Vitest for the frontend's unit tests. It is one of three
 apps that run from this repository, in `apps/projects/`. Another is Core, in `apps/core/`, the app that Pilot's
-other apps are to stand on, from the same stack: its page server, an nginx, stands in front of the app, where
-Pilot's address leads, and passes the site on to it, and its Flask backend has Pilot's users and signs them in,
+other apps stand on, from the same stack. Pilot's address leads to its page, in React, the shell, which has the bar,
+the sign-in and the address bar and shows each app's page in a frame, that of the app in `apps/projects/` so far. Its
+page server, an nginx, passes each app's page and API on to it, and its Flask backend has Pilot's users and signs them in,
 through Keycloak. It also hands what another app's backend has for the open pages on to them, and keeps what
 such an app says stands now, the dots in the navigation and the conditions of the gold bar. The app in
-`apps/projects/` sends it all of that. Core's own page, in React, is the shell, which has the bar, the sign-in
-and the address bar and shows each app's page in a frame. No address leads to it, and the app in
-`apps/projects/` has its own. An app that needs the users keeps a copy, which follows Core's events. The third,
+`apps/projects/` sends it all of that. An app that needs the users keeps a copy, which follows Core's events. The third,
 in `apps/mcp/`, is the fleet's MCP server, a small Python service with no database and no page: its tools let
 any Claude session of the fleet read Pilot's projects and what their work cost, start one and talk with Pilot,
 each a call to the app. Of a further app, Agents, there is one React library, in `apps/agents/`: the usage ring,
-which today's page mounts. Its backend is built inside the app in `apps/projects/` first, behind a line of its
+which the shell mounts. Its backend is built inside the app in `apps/projects/` first, behind a line of its
 own: it has the fleet's environments, and a lease keeps each one that is needed. What the apps share is in
 `libs/`: `pilot-platform`, by which one follows another's events, `pilot-ui`, the React parts that every app's screen needs, its colours and type, buttons, menus, dialogs
 and toasts, `pilot-dsl`, which reads and writes the documents, and `pilot-scenario`, the invented fleet that the

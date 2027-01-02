@@ -36,7 +36,7 @@ programs written before it call:
 
 | Address | Who calls it | Registered on |
 |---|---|---|
-| `/api/projects/ui` | the app's own screen | `ui_bp` |
+| `/api/projects/ui` | the app's own screen, and [the shell](../../core/docs/shell.md#what-the-shell-has-of-todays-app) for the few things that it has of this app | `ui_bp` |
 | `/api/projects` | another app or a tool, as a service and by [the client package](client-package.md) | `external_bp`, a [gate of its own](external-api.md#who-gets-in) over it |
 | `/api/projects` | another program, in the old form: this app's own MCP server and the status-matrix glue, and [the fleet's MCP server](../../mcp/docs/server.md#the-six-calls-that-no-package-has) for the repositories and the dashboard; and the collector, the store's sidecar and the tracker | `api_bp`, or the app itself where the route checks a bearer of its own ([`sign-in.md`](sign-in.md#what-the-backend-checks)) |
 | `/api/projects/testing` | the suites, and the checks on `pilot-dev` | none of it answers on production |
@@ -44,8 +44,8 @@ programs written before it call:
 - **A new call of another app or a tool goes into the external API**, whose page says [what one
   needs](external-api.md#a-new-call).
 - **In the old form, what the screen and another program both call stands at the address of each**, one
-  handler with a decorator of both blueprints. There are four: the project list, one project's head, the
-  start of a project and the event stream.
+  handler with a decorator of both blueprints. There are three: the project list, one project's head and
+  the start of a project.
 - **A new route of another program's is a line in `apps/projects/backend/tests/api/test_addresses.py`**,
   which lists them all, the external API's by themselves, and is red without it and where two routes have
   one address.

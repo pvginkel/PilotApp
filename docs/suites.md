@@ -232,12 +232,14 @@ real Core behind it, in the gate, in the build and in a targeted check (D426). N
   the page's own `goto()`, `reload()`, `goBack()` and `goForward()` come after what the app did. A spec that
   reads the address or the history itself waits for `shellHeard(page)` first, which `historyLength()`
   (`frontend/tests/support/history.ts`) does for it.
+- **What the shell has around the app is the fixture `around`**, and whether the app's page hears its server `hearing`
+  ([`ui.md`](../apps/projects/docs/ui.md#testing-it)).
 - **The guard on the tests' calls** tells the two apart as well, by the frame that a request comes from
   (`frontend/tests/support/route-guard.ts`).
 
 **A targeted check** is a plain run of the spec, once `cexec go apps/projects/codeproxy/scripts/build.sh` has
 built the two programs of the workers'. The first line has the app on its dev server, and the second on a build
-in test mode, as the gate has it, for a spec tagged `@preview` and for several files:
+in test mode, as the gate has it, for several files:
 
 ```bash
 cexec modern-app sh -c 'cd apps/projects/frontend && pnpm playwright test tests/shell/beat.spec.ts'
@@ -618,15 +620,15 @@ by the test client or over HTTP, the test's own or that of a thread a test befor
 in an id's place, `expect_no_id("camp")`.
 
 A Playwright test fails at its end for one that a page of its made, and for a request that is not
-the page's to make: any outside the screen's own address, `/api/projects/ui/`, but the seven that it
-[asks Core for, for the sign-in and the
-person](../apps/projects/docs/sign-in.md#the-page-and-its-sign-in). The fixture `routeGuard`
+the page's to make. The app's own page makes those under the screen's address, `/api/projects/ui/`, and no other. The
+shell's makes those of Core's screen, [the few that it has of today's
+app](../apps/core/docs/shell.md#what-the-shell-has-of-todays-app), and those of the gold bar's button. The fixture
+`routeGuard`
 (`frontend/tests/support/route-guard.ts`) holds each, the service worker's too, to its method and
 its path in the committed descriptions, the API's own, `openapi-cache/openapi.json`, and that of
-Core's screen, `openapi-core/ui.json`. A spec whose page gets something that is no id in an id's
-place says so, `routeGuard.givenForAnId('no-such-chat')`. The guard sees no request of the
-SharedWorker's, whose stream's address `tests/infrastructure/sse/sse-connectivity.spec.ts` reads off
-the backend's request metrics. A spec names an address of the API's by `apiPath()`, `apiParts()` or
+Core's screen, `apps/core/backend/openapi-cache/ui.json`. A spec whose page gets something that is no id in an id's
+place says so, `routeGuard.givenForAnId('no-such-chat')`. The guard sees no request of the worker that has [the
+shell's stream](../apps/core/docs/channels.md#the-shells-stream). A spec names an address of the API's by `apiPath()`, `apiParts()` or
 `isRequestTo()` (`frontend/tests/support/api-routes.ts`), which throw where no route has it, so that
 one that says a request was not made cannot pass on an address that is gone.
 

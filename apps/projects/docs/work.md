@@ -108,13 +108,16 @@ equal events of one transaction go out once. A call of the progress tools that c
 steps' codes, labels, whys, kinds, marks, states or order emits none. A Chat's Session has no work item: its state's move
 raises `ProjectChanged` alone. A pause and a resume move the reason on the project's held items
 and those whose nudge is owed, each a `WorkMoved`, and the release of the held starts tells every work item it still holds,
-since the outage's turn or the slot's count may have moved its reason. `ProjectEventService` sends a `WorkMoved` to every person's and every service user's connections as the
-SSE event `work_moved`, `{project_id, item_id, work}`, `work` read after the commit, and nothing for
-a Session with no work item.
+since the outage's turn or the slot's count may have moved its reason. `ProjectEventService` sends a `WorkMoved` as the
+event `work_moved`, `{project_id, item_id, work}`, `work` read after the commit, and nothing for
+a Session with no work item: on [the channel of its project's feed at Core](core.md#its-events-on-cores-channels), and on
+[the stream for other programs](sign-in.md#the-stream-for-other-programs).
 
-`useProjectEvents` (`frontend/src/hooks/use-project-events.ts`) writes each `work_moved`'s `work`
+`useProjectMoves` (`frontend/src/hooks/use-project-events.ts`) hears those of the project that the page shows, behind Chat
+and the dashboard too, and writes each `work`
 into the item in its project's timeline as read, and into each item's `job` and `after_turn` that is
 the same job (`moveWork`), with no read of its own, and the session log follows. A move heard while that timeline is being read goes over the read once it lands.
+Another project's moves go unheard, so its timeline is read again as it is shown.
 
 ## On the timeline
 
@@ -578,11 +581,9 @@ handing the focus to the other (`Clamp`, `components/shared/clamp.tsx`): a work
   picks it up again (`useStickyBottom`, as the chat's, [`chats.md`](chats.md)).
 
 The records come through `useChatStream` on `sessionTransport`
-(`frontend/src/lib/chat/transport.ts`, `hooks/use-session-transport.ts`): it subscribes a view of
-the session on the browser's SSE connection, reads the records by page from the first, then takes
-the frames that came meanwhile, a record it got both ways once ([`sessions.md`](sessions.md) has the
-routes). A read or a subscribe that fails drops the stream, which reopens after its last record, and
-so does a new SSE connection. The stream's `end` ends nothing here: the tail follows `work`. What
+(`frontend/src/lib/chat/transport.ts`): it reads the records by page from the first and follows [the session's
+channel](sessions.md#the-stream), a record it got both ways once. A read that fails drops the view, which opens again
+after its last record. The stream's `end` ends nothing here: the tail follows `work`. What
 each turn was sent is read apart, from `GET /api/projects/ui/sessions/<id>/turns` (`useSessionTurns`,
 `hooks/use-session-turns.ts`), since no record carries a server's turn's message, and read again once
 a record names a turn the last read did not hold, at each move of the work item's state, whose event

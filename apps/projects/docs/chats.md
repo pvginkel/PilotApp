@@ -613,7 +613,8 @@ service" with Pilot's mark in salute over the empty field whoever answers (`.com
 at the foot's right the model and effort the chat runs on, "Opus · Extra" (`runsOnName`,
 `lib/chat/runs-on.ts`: a model by its family, an effort by the name claude.ai gives it, `xhigh`
 "Extra", one with no name there shown as it is set), its tooltip "The model and effort of your
-next message", then Send, "Send (Ctrl+Enter)", or Stop in its place. The project chat's and the
+next message", then Send, its tooltip naming the key that sends, "Send (Ctrl+Enter)" or "Send (Enter)", or Stop in its
+place. The project chat's and the
 definition chat's foot reads the chats read's `runs_on`, a new project's `GET
 /api/projects/ui/projects/chat-model`; nothing stands at the foot's left, the project chat having no menu. It lies over the transcript's foot, across it, with no divider, the
 transcript's drawn scrollbar ([`ui.md`](ui.md)) ending at its top: the transcript scrolls under its frosted glass, three backdrop blurs, each masked to a
@@ -631,9 +632,15 @@ paste brings plain text alone, each link of the stage's in it a chip at the care
 the field from outside, the words kept in the browser or a link Discuss puts, is drawn with each
 link of the stage's as a chip; a link typed by hand stays words until the field is drawn again from
 its kept text. A chip whose link names nothing or what is gone turns back into its words. A copy or
-a cut from the field gives its text, a chip its link. It grows to five lines, Enter breaking the
-line and Ctrl+Enter, Cmd+Enter on a Mac, sending, and Send at the foot, disabled while the field is
-empty and while a message is on its way.
+a cut from the field gives its text, a chip its link. It grows to five lines, and Send stands at the foot, disabled while
+the field is empty and while a message is on its way.
+
+**What Enter does is the person's pick** (D508, `hooks/use-enter-sends.ts`), which they make [on the shell's profile
+page](../../core/docs/shell.md#what-enter-does-in-a-chat), once for the chat of a project or a draft and once for Chat,
+each browser for itself. At first Enter breaks the line and Ctrl+Enter, Cmd+Enter on a Mac, sends. Picked, Enter sends and
+Ctrl+Enter breaks the line. Shift+Enter breaks it under either, and an Enter that ends a word of an input method is that
+word's alone. An open chat goes by a pick at once.
+
 A message with no chat open starts one, which the tab shows where it opens.
 
 **A sent message shows at once** (D200, `hooks/use-stand-ins.ts`). Send takes the words out of the field,

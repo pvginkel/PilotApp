@@ -97,8 +97,8 @@ with a `pyproject.toml` or a `package.json`, in the top-level `libs/` or in the 
   [`pilot-dsl`](../apps/projects/docs/block-dsl.md#the-package), [`pilot-platform`](events.md),
   [`pilot-scenario`](../apps/projects/docs/collection.md#testing-it) and [`pilot-ui`](pilot-ui.md), its own, as
   Core's page takes [`pilot-core-frame`](../apps/core/docs/frame-library.md), and those of the apps that it
-  depends on by its line in `apps/dependencies.toml`, as today's app takes Core's client package and [Agents'
-  React library](../apps/agents/docs/pilot-agents-ui.md). Each app has a line there, and no app depends on
+  depends on by its line in `apps/dependencies.toml`, as today's app takes Core's client package and that same library
+  for its frame. Each app has a line there, and no app depends on
   itself through others. A library is held to its own folder in the same way, and a top-level one takes from no
   app.
 - **How it takes one:** by the library's name, never by a path into its folder, and only where the
@@ -118,7 +118,8 @@ read, and no docs folder.
 
 **An exception is one folder that takes one library more**, by a line in the table `[exceptions]` of
 `apps/dependencies.toml`. There is one: `apps/core/frontend/src/exceptions/`, the one place in Core's
-page with code that knows of another app, takes `pilot-agents-ui`, Agents' React library. The lint
+page with [code that knows of another app](../apps/core/docs/shell.md#what-the-shell-has-of-todays-app), takes
+`pilot-agents-ui`, [Agents' React library](../apps/agents/docs/pilot-agents-ui.md). The lint
 refuses that library anywhere else in Core, and any other app's library in that folder. Core still
 counts as an app that depends on no other, so Agents may come to depend on it.
 

@@ -40,8 +40,8 @@ Core begins with everybody there is.
 
 ## A person's calls
 
-A page calls these for the person who is signed in, [the shell](shell.md#the-bar) as today's app's
-(`backend/app/api/people_self.py`):
+[The shell](shell.md#the-bar) calls these for the person who is signed in (`backend/app/api/people_self.py`), and
+tells the apps in its frames [who that is](frame-library.md#what-the-app-has):
 
 - **`GET /api/core/ui/people/self`** answers `{handle, handle_prefill, name, initials, avatar_slot,
   alarms}`, and records the sign-in: the email becomes the token's, or none, `last_seen_at` this moment,

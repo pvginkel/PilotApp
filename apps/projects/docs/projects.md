@@ -151,8 +151,8 @@ and nobody's switch on, is a `409`, "Cannot start an unattended project because 
 reach: name a person for it, or start it attended", and nothing is written. The create's other
 refusals refuse the call. At Create project the opening is the service user's, its words the brief.
 
-**The switch** *Join projects started on my behalf*, on the profile page under "Projects"
-([`sign-in.md`](sign-in.md)), is the person's `join_calls`, on by default
+**The switch** *Join projects started on my behalf*, on [the shell's profile
+page](../../core/docs/shell.md#the-profile-page), which calls this app for it, is the person's `join_calls`, on by default
 ([`record.md`](record.md)). It is this app's own, and Core, which has the rest of the person, knows
 nothing of it. **`GET /api/projects/ui/people/self/join-calls`** answers `{join_calls}`, and
 **`PUT`** at the same address with that body turns it and answers the same; each refuses a caller
@@ -211,8 +211,9 @@ slug the one the draft's front matter names, and in the same transaction:
 It is refused with its reason while a Turn of the definition chat is in flight ("Pilot is writing").
 It is refused while nothing is drafted ("nothing is drafted": `project.md` has no title and no body,
 or the definition chat has had no message). It is refused while the draft names no slug ("the draft
-names no slug"), or names one that is not lower-case letters, digits and hyphens, starts `draft-` or
-is another project's ("the draft's slug `<slug>` …", [`block-dsl.md`](block-dsl.md)), or one that
+names no slug"), or names one that is not lower-case letters, digits and hyphens, starts `draft-`,
+is another project's, or is `chat` or `dashboard`, "the address of one of Pilot's own screens" ("the draft's slug
+`<slug>` …", [`block-dsl.md`](block-dsl.md)), or one that
 reads as a project's id ("the draft's slug `<slug>` reads as a project's id"), so that every
 address a project is given names it alone. And it is
 refused with no controller configured or no store, which the setup needs. An ask the

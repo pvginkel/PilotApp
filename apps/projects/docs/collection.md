@@ -139,10 +139,10 @@ end that passed the gate spoke a version Pilot takes.
 **Its event.** A walk wrote a row where a Transcript was collected since the Walk before it ended,
 `collected_at` at or after that Walk's `ended_at`, or where no Walk ended before and the record
 holds a Transcript: every publication Pilot takes writes its Transcript's row. Such a walk's end is
-told to every person's connections once the call has committed, as one SSE event:
+told once the call has committed, as one event on [a channel of its own at
+Core](core.md#its-events-on-cores-channels):
 `collection_changed`, `{"as_of": "<the walk's end, UTC, to the microsecond>"}`
-(`CollectionChangedSchema` in `backend/app/schemas/walk.py`, `EVENT_NAME` in `walk_service.py`),
-sent to each person by subject as `conditions_changed` is. A walk that wrote nothing raises none, so
+(`CollectionChangedSchema` in `backend/app/schemas/walk.py`, `EVENT_NAME` in `walk_service.py`). A walk that wrote nothing raises none, so
 one walk raises one event however many transcripts it published. `latest_walk_end(db)` is the
 latest Walk's end, how fresh the record's facts of the transcripts are.
 

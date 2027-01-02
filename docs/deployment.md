@@ -65,11 +65,10 @@ alone. Its stages, in order, those with no part named being of `projects`, today
 
 1. **`Checkout`** makes the tree whole, since nothing may write into it while the suites take their copies, and
    judges which parts run. It writes the commit to `git-rev` in each app's `frontend/`, which the suites' tree,
-   which holds no `.git`, and the page's image read, so that Pilot's profile menu
-   ([`ui.md`](../apps/projects/docs/ui.md)) and [the shell](../apps/core/docs/shell.md#reloads-and-versions),
-   with its `/version.json`, name the commit the page is built from. That is the commit of the build that made
-   the image, which a later build or a promotion only tags again: production's menu names the commit of the
-   build it promoted, or, where that one did not run today's app's part, of the earlier build that did.
+   which holds no `.git`, and the page's image read. Each page so has the commit that it is built from in it, and its
+   page server has the same in a file, `/version.json` and `/ui/projects/version.json`, by which an open page finds [a
+   newer one](#an-open-page-on-a-new-version). That is the commit of the build that made the image, which a later build or
+   a promotion only tags again. No screen of Pilot's names it (D506).
 2. **`Build codeproxy`** builds the editors' proxy and the fake editor into `codeproxy/bin/`
    (`codeproxy/scripts/build.sh`, in the `golang` container). Every worker of the browser suite runs
    both, and the suite's Job has no Go to build them with, so they go to it with the tree
@@ -77,7 +76,8 @@ alone. Its stages, in order, those with no part named being of `projects`, today
 3. **`Test and build images`** starts twenty-one stages at once, of which the unit suite's waits for
    Playwright's to end. A red one stops no other, so a build's page names every failure:
    - `Test frontend`, the Playwright suite, once on a test-mode build under `vite preview`
-     ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), at four workers;
+     ([`ui.md`](../apps/projects/docs/ui.md#testing-it)), at four workers, in the frame of [the
+     shell](suites.md#the-shell-around-todays-page), which the run builds too;
    - `Test frontend-unit`, the frontend's unit suite ([`unit-tests.md`](../apps/projects/docs/unit-tests.md)), with no build
      of the app, on the config's four workers. It starts its Job once `Test frontend` is over, green or
      red, so the time a build's page gives the stage has that wait in it;
@@ -130,8 +130,9 @@ package and `pilot-platform`, which both backends take by path, `pilot-core` for
 apps](../apps/core/docs/shell.md#the-list-of-the-apps) too, which stands with Core's page, and `pilot` for
 today's app's client package and two more of the top-level libraries, the collector's for the packages it takes
 so, `pilot-tools` for the client packages of both apps, `pilot-ui` for the library of the same name
-([`pilot-ui.md`](pilot-ui.md)), Agents' `pilot-agents-ui` and the backend's OpenAPI documents, and
-`pilot-core-ui` for `pilot-ui`, Core's `pilot-core-frame` and the OpenAPI documents of Core's backend (D438).
+([`pilot-ui.md`](pilot-ui.md)), Core's `pilot-core-frame` and the backend's OpenAPI documents, and
+`pilot-core-ui` for `pilot-ui`, `pilot-core-frame`, Agents' `pilot-agents-ui` and the OpenAPI documents of Core's
+backend (D438).
 What such an image takes of the root is listed in the `Dockerfile.dockerignore` beside its `Dockerfile`, which
 kaniko goes by. The other two are built from their own folders. Lint holds what an image copies to its app and
 the libraries that the app uses
@@ -222,9 +223,9 @@ owed too. What changed asks for:
   | A change of | What runs for it |
   |---|---|
   | Core's client package | `core-libs`, and `core`, `projects` and `mcp`, which all take it |
-  | `pilot-core-frame` | `core-libs`, and `core`, whose frontend takes it |
+  | `pilot-core-frame` | `core-libs`, and `core` and `projects`, whose frontends take it |
   | today's app's client package | `projects-libs`, and `projects` and `mcp`, which take it |
-  | `pilot-agents-ui` | `agents-libs`, and `projects`, whose frontend takes it |
+  | `pilot-agents-ui` | `agents-libs`, and `core`, whose frontend takes it |
   | `pilot-platform` | the root's part, `core` and `projects` |
   | `pilot-dsl` or `pilot-scenario` | the root's part and `projects` |
   | `pilot-ui` | the root's part, `agents-libs`, `core-libs`, `core` and `projects` |
@@ -270,29 +271,24 @@ Which paths count, and how such a push is followed, is in
 
 ### An open page on a new version
 
-This is today's app's page. What the shell does is on [a page of its
-own](../apps/core/docs/shell.md#reloads-and-versions).
+**Each of Pilot's two pages is loaded again for a newer version of its own, by itself**, with no banner and no press of
+anybody's, [once that takes nothing from the person](../apps/core/docs/shell.md#reloads-and-versions): the shell's with
+the apps in it, and today's app's alone, in another frame at its place.
 
-A page hears of a new deployment over its live stream
-(`use-version-sse.ts`, the template's) and does what `NEW_VERSION` in
-`frontend/src/lib/config/new-version.ts` says: `banner`, the template's banner offering a reload,
-or `reload`, Pilot's. Under `reload` the page reloads itself, with no banner, at the first look
-that finds the reload takes nothing being typed in: no field holding words it would put out of
-sight, any field but one marked `data-survives-reload`, as the composer's, a question's and an
-action's paste-back are, and never a console's; no write on its way; and no field with the focus,
-but as the tab comes back into view. It looks at once, every second after, and on
-`visibilitychange`, and while it waits the page reports why, the ui state `deployment.reload`
-`loading`, its `metadata.held` `words`, `write` or `focus` (`src/hooks/use-owed-reload.ts`). Outside
-a local stage the backend also sends a page, at each connect of its stream, the version the
-frontend's `/version.json` names (`backend/app/services/frontend_version_service.py`), and a build
-under `vite preview` names its commit there; so every Playwright backend runs a local stage,
-`local-tst`, whatever the run's own, CI's `STAGE=tst` included (`loadAppBackendEnv()`), and a page
-takes the version a spec posts. `tests/shell/new-version.spec.ts` pins the reload and its wait for a
-console's words and for their answer on its way, and `src/hooks/use-owed-reload.browser.test.tsx`
-what of a field holds it; the template's banner spec skips under `reload`.
+- **Each finds its version by the stream.** A roll of Core's or of today's app's ends the stream of every open page. As it
+  stands again a page compares the commit in it with the one that its page server names, the shell's in `/version.json`
+  (`use-newer-version.ts`) and today's app's in `/ui/projects/version.json` (`src/lib/own-version.ts`). Today's page asks
+  the shell for the reload then, once for each newer version.
+- **Today's page asks until it has an answer**, after 1, 2, 4 and then every 5 seconds, since the stream is back some
+  seconds before its page server is. It takes no answer and a status of 500 or more for a server that is away, and an
+  answer that is no JSON, as a dev server's page, for one that names no version.
+
+`tests/shell/new-version.spec.ts` of today's browser suite has the reload of its page, with what holds it back: a
+console's words, their answer on its way, a write that no press made, and the focus in a field. `src/lib/own-version.test.ts`
+has when it looks and what it asks for.
 
 **A page hears of nothing once a release has moved its stream's address**, since nothing answers at the
-old one. "Retrying…" then covers it ([`ui.md`](../apps/projects/docs/ui.md)) until the person reloads
+old one. "Retrying…" then covers it until the person reloads
 it by hand, once on each stage (D454).
 
 ## How a change gets to production
@@ -346,9 +342,11 @@ two is the one to promote.
 
 The site needs two pods, Pilot's own, today's app's, and Core's, whose page server stands in front of
 it ([below](#the-sites-door)). A sync that changes one of them replaces it, under the strategy
-`Recreate` on both stages: the old pod is gone before the new one starts, so Pilot is down from when
-the old pod stops serving until the new one has run its migrations and is ready, about a minute. The
-roll of either takes the site down, and where a sync rolls both, it is back once both are ready.
+`Recreate` on both stages: the old pod is gone before the new one starts, so what it serves is down from when
+the old pod stops serving until the new one has run its migrations and is ready, about a minute. Core's roll takes the
+whole site down. While Pilot's own rolls alone the shell stands, and its page, its API and the editors are away: [an app
+that opens then doesn't answer](../apps/core/docs/shell.md#the-frames), and a press in an open one fails. A build rolls
+both, and Core's is back some seconds ahead of Pilot's.
 Where a migration fails, the stage stays down until a commit that mends it has rolled. So it does
 after a rollback past a release that added a migration, since the older image's `migrate` stops on a
 revision it does not know.
@@ -480,7 +478,7 @@ objects into each stage's namespace, and the status-matrix glue into production'
   them, starts the stage's store where it is stopped, and the chat's session there
   ([`chats.md`](../apps/projects/docs/chats.md)), and Create project starts the setup's there ([`work.md`](../apps/projects/docs/work.md)), on
   production as on dev. On either stage a controller that does not answer shows on the gold bar,
-  a badge in the top bar or a line on a phone ([`ui.md`](../apps/projects/docs/ui.md)), as does the store's update
+  a badge in the top bar or a line on a phone ([`core.md`](../apps/projects/docs/core.md#the-conditions)), as does the store's update
   ([`store-update.md`](../apps/projects/docs/store-update.md)); `kubecoder-dev` runs on the prd
   cluster beside `pilot-dev`, as `kubecoder-prd` does beside `pilot-prd`. The idle stop's
   threshold comes from `environments` in the values, `idleStopAfterSeconds` as
@@ -575,7 +573,7 @@ objects into each stage's namespace, and the status-matrix glue into production'
   certificate. Dev's `is-public: "false"` and `enable-ssl: "yes"` have the front door serve
   `pilot-dev.home` as an internal site, over HTTPS with a certificate from the homelab step-ca
   (D023), and the homelab DNS publish the name, with no hand step.
-- **Service `pilot`**, port 80 to the UI, is what Core's page server passes the site on to. The
+- **Service `pilot`**, port 80 to the UI, is what Core's page server passes Pilot's page, its API and the editors on to. The
   collector, the fleet's MCP server and YouTrack's webhook, inside the cluster, call it by its name,
   past Core. Prometheus scrapes the backend's `/metrics` on port 3501 by its annotations. It has the
   front door's only on a stage whose values leave out either of Core's images: the chart renders nothing
@@ -586,39 +584,44 @@ objects into each stage's namespace, and the status-matrix glue into production'
   both stages: the front door serves it as an internal site over HTTPS from the homelab step-ca, and
   the homelab DNS publishes the name. A bearer is the whole of a caller's authentication, a session's
   own at `/mcp` and `/mcp/store` and the surface's shared token at `/mcp/projects`, so it is never
-  public. Neither stage's site reaches the tools' routes: of the site's paths the UI's nginx proxies
-  `/api/` and `/code/` alone, and `/tools/` is in neither.
+  public. Neither stage's site reaches the tools' routes: what Core's page server passes on, and what the UI's nginx
+  proxies to the backend of that, has no `/tools/` in it.
 - The secrets below.
 
 ### The site's door
 
 Every request to the site comes to Core's page server, the nginx of `apps/core/frontend/nginx.conf`,
-which stands in front of the apps and passes on what is theirs (D416). Behind it are Core's own backend,
-in the same pod, and today's app, at the UI's nginx, `http://pilot`.
+which has Pilot's page, [the shell](../apps/core/docs/shell.md), stands in front of the apps and passes on what is theirs
+(D416). Behind it are Core's own backend, in the same pod, and today's app, at the UI's nginx, `http://pilot`.
 
+- **Every address is the shell's but those below**, an app's addresses in the address bar among them, and so is one that
+  nobody has. Its page is never cached, its hashed files in `/assets/` are for a year, and what stands beside them, the
+  icons, the manifest, `/version.json` and [the service
+  worker](../apps/core/docs/shell.md#the-installed-app-and-the-service-worker), is asked for anew at each load.
+- **What is today's app's goes to the UI's nginx:** its page with each file of it, `/ui/projects`, which the shell loads
+  into its frame, its API under `/api/projects/`, and the editors under `/code/`. [That
+  nginx](../apps/projects/docs/ui.md#the-page-server) has the page there and nowhere else, or a page that somebody opens by
+  itself would load itself again and again.
 - **What is under `/api/core/` is Core's API**, and goes to that backend ([the
   addresses](../apps/core/docs/api.md)), an app's web socket and a page's stream among it. A connection
   there on which nothing was said for a minute is cut, so each of the two has [a sign of
   life](../apps/core/docs/channels.md) far more often.
-- **It passes every other address on to today's app but the few it answers itself:** the API under
-  `/api/projects/`, the page with each file of it, and the editors under `/code/`.
-- **It answers two things itself:** `/health`, its own health check, and a JSON `404`, `No app has
+- **It answers three things itself:** `/health`, its own health check; a JSON `404`, `No app has
   this address`, for `/api/core` and `/api/projects` with nothing behind them and for whatever else is
-  under `/api/`. An address under one of the two that no route has gets that app's backend's
+  under `/api/`; and a plain `404` for whatever else is under `/ui/`, where the shell would load inside its own frame. An
+  address under one of the two APIs that no route has gets that app's backend's
   `404`, `Resource not found`.
 - **Of Core's backend its API is all that an address leads to**, and never its health, its metrics or its drain.
-  To Core's page, [the shell](../apps/core/docs/shell.md), which the image carries, none does.
 - **What it passes on goes through as it is.** The answer gets no header of Core's and is compressed
   only where the UI's nginx did, a stream comes line by line, and an editor's WebSocket may be quiet
   for an hour, as at the UI's nginx.
 - **Its routes are written by hand in one folder**, `apps/core/frontend/other-apps/`, where all that Core's
   settings say of another app stands, beside [the list of the
   apps](../apps/core/docs/shell.md#the-list-of-the-apps) (D427): each an address and the Service it goes to, all
-  of them passed on by one snippet, `snippets/pass-on.conf`. The page and the editors go by the route for
-  whatever has none of its own, `/`.
-- **The site is up only while both pods are ready.** A Service leads to a pod only while all its
+  of them passed on by one snippet, `snippets/pass-on.conf`.
+- **The site is up only while Core's pod is ready.** A Service leads to a pod only while all its
   containers are, so where Core's backend or its database fails, Pilot's site is gone with it. Where
-  Pilot's own pod is not ready, Core's page server stays up and answers `502` for what it would pass
+  Pilot's own pod is not ready, the shell stands, and Core's page server answers `502` for what it would pass
   on.
 
 `apps/core/frontend/tests/nginx.spec.ts` pins the routes, that they fit the list, and how they pass on, and

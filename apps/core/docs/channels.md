@@ -73,8 +73,7 @@ GET /api/core/ui/sse/stream?request_id=<id>&channel=<name>&channel=<name>
 ```
 
 `request_id` is the page's own id for it, any text without a colon. A stream with the id of an open one
-takes its place, and has the channels of its own address alone. It is SSE, and speaks as [that of today's
-app](../../projects/docs/sign-in.md#the-event-stream) does, with the channel on top:
+takes its place, and has the channels of its own address alone. It is SSE:
 
 | What it says | What it means |
 |---|---|

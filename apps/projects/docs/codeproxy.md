@@ -16,10 +16,12 @@ A request to the site comes to Core's page server, which passes it on to the UI'
 `/code/` to the proxy over the pod's loopback, on port 3504, whatever the path's extension
 (`frontend/nginx.conf`). An editor's answer gets none of the headers that either puts on pages of its
 own, and is changed in one way, its compression, by the UI's nginx. A WebSocket may be quiet for an
-hour before either ends it. `/code` with no slash is the app's, as any path it does
-not know. In the dev stack and the browser suite Vite's proxy stands in nginx's place
-(`frontend/vite-proxy-extensions.ts`). Pilot's service worker answers nothing under `/code/`, so a
-page load there that the network fails shows the browser's own error ([`ui.md`](ui.md#the-pwa)).
+hour before either ends it. `/code` with no slash is no editor's: the shell answers it, as any address that nobody has.
+In the dev stack and the browser suite Vite's proxy stands in nginx's place
+(`frontend/vite-proxy-extensions.ts`), and that of Core's page, which passes `/code/` on to it, in the place of
+Core's page server. Pilot's service worker answers nothing under `/code/`, so a
+page load there that the network fails shows the browser's own error
+([`shell.md`](../../core/docs/shell.md#the-installed-app-and-the-service-worker)).
 
 `Proxy.ServeHTTP` (`codeproxy/internal/proxy/proxy.go`) takes each request in this order:
 
@@ -70,8 +72,8 @@ among the realm's roles or the client's. It differs in four ways:
 
 - **It reads the cookie alone**, never a bearer, which is how a service user and a session call.
 - **It renews nothing.** The access cookie lasts as long as Keycloak's access token, minutes, and
-  only Core renews it, when a page of Pilot's in use asks it to
-  ([`sign-in.md`](sign-in.md#the-page-and-its-sign-in)), which nothing does for someone who works in an
+  only Core renews it, which [the shell asks it for](../../core/docs/sign-in.md#the-shell-and-its-sign-in) for as long as
+  a page of Pilot's is open, and nothing does for someone who works in an
   editor alone. Their open WebSockets carry on, and the first load after the cookie has lapsed reads the
   sign-in line, whose *Open Pilot* brings the sign-in back.
 - **A WebSocket opens from Pilot's own origin alone**, since another site's page could open one

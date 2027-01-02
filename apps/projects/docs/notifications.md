@@ -71,10 +71,12 @@ Both writes refuse a caller with no handle with `409` ([`sign-in.md`](sign-in.md
 for a reconcile: what waited, or held, while the person had no browser subscribed alerts at the
 next reconcile ([below](#the-reconcile)).
 
-**This browser's notifications** (`useDeviceNotifications`,
-`frontend/src/hooks/use-device-notifications.ts`) read the browser alone: they are on while the
+**This browser's notifications are turned on and off in [the
+shell](../../core/docs/shell.md#what-the-shell-has-of-todays-app)**, Core's page, which calls this app's endpoints for it
+(`src/exceptions/device-notifications.ts` of `apps/core/frontend/`, from which the paths of this section's three parts
+count; D509). It reads the browser alone: they are on while the
 browser holds a subscription (`pushManager.getSubscription()`) and the browser's storage says it
-was written for this person's handle (`subscribedFor`, `frontend/src/lib/browser-state.ts`). A
+was written for this person's handle ([`subscribedFor`](../../core/docs/shell.md#what-the-browser-keeps-for-the-shell)). A
 person who signs in where another's session ended without a sign-out reads them off, and turning
 them on makes the endpoint theirs. Turning them on asks the browser's permission, from that tap,
 where the person has not answered it, subscribes the browser with the stage's key and writes the
@@ -84,17 +86,18 @@ asks nothing. A refused request is the query client's toast. A browser without a
 the Push API or notifications, as outside a secure context, and a stage with no key, cannot turn
 them on.
 
-**On the profile page** (`frontend/src/components/people/profile-notifications.tsx`), under the
-handle:
+### On the profile page
 
-- *Notify me on this device*, a switch, turns this browser's notifications on and off. It is
+[The profile page](../../core/docs/shell.md#the-profile-page) has two switches for the notifications:
+
+- *Notify me on this device* (`src/exceptions/device-row.tsx`) turns this browser's notifications on and off. It is
   disabled while the browser cannot turn them on, while it reads them and while a turn is under
   way. Its note says "This deployment of Pilot sends no notifications.", "This browser cannot show
   Pilot's notifications." or, with the permission refused, "This browser blocks Pilot's
   notifications: its site settings for Pilot unblock them."; else what they are. With the
   permission refused it stays enabled, since a tap reads the permission afresh, so that an unblock
   in the site settings takes at the next tap.
-- *Send me alarms*, a switch, the person's on every browser of theirs and on by default, whatever
+- *Send me alarms*, the person's on every browser of theirs and on by default, whatever
   this browser's notifications. Its note names what alarms: KubeCoder out of reach for five
   minutes, or the week's usage limit halting the work. The switch is Core's, with the person, and the
   page turns it there, by **`PUT /api/core/ui/people/self/alarms`** ([Core's
@@ -103,10 +106,9 @@ handle:
   the person no alarm; on again, a condition begun after their last alarm alerts at the alarms' next
   reconcile ([below](#the-alarms)).
 
-Each is the shared `.switch` ([`pilot-ui.md`](../../../docs/pilot-ui.md#buttons)), as is the page's
-third, *Join projects started on my behalf*, under "Projects" ([`projects.md`](projects.md)).
+### The offer
 
-**The offer** (`frontend/src/components/shell/notifications-offer.tsx`) is a gold bar of its own
+The offer (`src/exceptions/notifications-offer.tsx`) is a gold bar of its own
 across the full width of the page's top, on every browser (D154): over the top bar off a phone,
 and over the conditions' gold bar on one. "Turn on notifications on this device?", with Turn on,
 which asks the browser's permission from its tap, and Not now. It shows for a person with a handle
@@ -115,27 +117,26 @@ its notifications are not this person's, and it has not been offered before. Tur
 each write `notificationsOffered` to the browser's storage, and so does the profile page's switch
 once it has turned them on, and the offer never shows in that browser again.
 
-**Signing out.** A person's Sign out, in the profile menu, deletes this browser's subscription,
+### Signing out
+
+A person's Sign out, in the avatar's menu, deletes this browser's subscription,
 unsubscribes it, and then signs out, so that a signed-out browser is pushed nothing. A refused
 delete is the query client's toast and leaves them signed in. At the handle step, with no row and
 so no subscription, Sign out signs out at once.
 
 ## The service worker
 
-`frontend/public/sw.js` shows each push under its `tag`, replacing what stands there,
-`showNotification(title, {body, tag, renotify: true, icon: '/icon-192.png', badge: '/badge.png',
-data: {url, read_at}})`: every push alerts, a second one under a tag replacing the first and alerting
-again, with Pilot's logo as its icon and the tower's silhouette as its badge, what Android shows in
-the status bar, drawing its alpha alone in the bar's colour. The badge is `tower-badge-96.png` in
-`frontend/assets/icon/`, 96px square and white on a transparent ground, rendered from
-`tower-badge.svg` beside it as that folder's `README.txt` says, and `frontend/vite-icons.ts` serves
-it under its root name, as it does the icons. Before it shows a push that carries `standing`, it closes every
-notification on the device that the list does not name and that was pushed before the list was
+[The shell's service worker](../../core/docs/shell.md#the-installed-app-and-the-service-worker) shows each push under
+its `tag`, replacing what stands there, `showNotification(title, {body, tag, renotify: true, icon: '/icon-192.png',
+badge: '/badge.png', data: {url, read_at}})`: every push alerts, a second one under a tag replacing the first and
+alerting again, with Pilot's logo as its icon and the tower's silhouette as its badge, what Android shows in
+the status bar, drawing its alpha alone in the bar's colour. Before it shows a push that carries `standing`, it closes
+every notification on the device that the list does not name and that was pushed before the list was
 read ([below](#what-may-stand-on-a-device)); a push with no list closes nothing. It takes the
 pushes one after another, each waiting for the one before it, failed or not.
 
-A tap closes nothing: it focuses the window last focused and loads the push's `url` in it, or, with
-no window open, opens the app at the `url`. The window is focused first, while the tap allows it.
+A tap closes nothing: it brings the page of Pilot that was used last to the front and has it go to the push's `url`, with
+nothing loaded again, or, with no page open, opens the app at the `url`.
 
 ## What may stand on a device
 
@@ -173,9 +174,11 @@ it was read. It does so:
 
 - in the service worker, at each push that carries the list, before it shows the push (above);
 - in a page of Pilot, by the read above (`useNotificationClosing`,
-  `frontend/src/hooks/use-notification-closing.ts`, which the shell runs): when the page loads,
-  when it comes back to the foreground, and when it hears `project_changed`, its own write's
-  among them ([`projects-screen.md`](projects-screen.md)), or `conditions_changed` ([`ui.md`](ui.md)). Only a person with a handle reads, where
+  `frontend/src/hooks/use-notification-closing.ts`, which the layout runs): when the page loads,
+  when it comes back into view, [in the browser or in the shell](ui.md#whether-the-page-is-in-view), when it hears
+  `project_changed`, its own write's
+  among them ([`projects-screen.md`](projects-screen.md)), or `conditions_changed` ([`core.md`](core.md)), and [as it
+  begins to hear these and each time the stream is back](ui.md#what-the-page-hears). It reads only where
   the browser has granted Pilot the notifications permission and the service worker is registered.
   One closing runs at a time, and one asked for while it is under way runs once after it, however
   often it was asked; a closing the network lost is missed, the next load, return, change or push
@@ -189,15 +192,16 @@ checks. A page of a project closes nothing for being shown.
 A page of Pilot its person is active in beats, and the person is online while a page of theirs
 counts (`AppPageService`, `backend/app/services/app_page_service.py`; `app_pages` in
 [`record.md`](record.md)). Nothing reads it: every notification is pushed online or not, and a page
-showing a project holds nothing back. The shell's `useAppPage` (`frontend/src/hooks/use-app-page.ts`)
-beats for a person with a handle while the page is visible and has had a key, a pointer, a touch or
+showing a project holds nothing back. `useAppPage` (`frontend/src/hooks/use-app-page.ts`) of the page's layout
+beats while the page is [in view](ui.md#whether-the-page-is-in-view) and has had a key, a pointer, a touch or
 a wheel in the last two minutes (`keydown`, `pointerdown`, `pointermove`, `touchstart`, `wheel`,
 heard in the capture phase; not `scroll`, which the app's own scrolling fires too): at once as the
 page goes active, every thirty seconds after, and at once when the project the route shows changes.
 The project it beats with is the route's, by the id its address resolves to, whichever of the
 project's addresses the route is at ([`projects-screen.md`](projects-screen.md)), while the Projects screen
 shows: behind the dashboard or Chat, whose addresses keep the project's path, a page shows none and
-beats with none ([`ui.md`](ui.md#the-shell)). Hidden, or two minutes without input, it sends its away by
+beats with none ([`ui.md`](ui.md#the-layout)). Hidden, by the browser or by the shell, as behind its profile page, or two
+minutes without input, it sends its away by
 beacon, at once, or once a beat in flight is answered, so that it gets out as the page hides. A beat
 the network lost is a beat missed, and the next goes at its time.
 
@@ -330,7 +334,7 @@ transaction holds its lock alone, no row or table locked, and no request or comm
 `AlarmService` (`backend/app/services/alarm_service.py`) pushes each person a notification of its
 own for each condition that alarms, begun since they were last alerted of the conditions, online or
 not, while their alarms switch is on. Pilot has none. The conditions that hold are the conditions
-service's, which the gold bar shows ([`controller.md`](controller.md), [`ui.md`](ui.md)), taken by
+service's, which the gold bar shows ([`controller.md`](controller.md), [`core.md`](core.md#what-stands-now)), taken by
 their codes (D089). Two of them alarm: the outage, due once it has held `OUTAGE_ALARM_AFTER_SECONDS`
 from its `since`, so that a shorter blip buzzes nobody, and the week's usage halt
 ([`usage.md`](usage.md)), due at once. The five-hour halt and the store's update
@@ -384,6 +388,12 @@ The metric, on the backend's `/metrics`: `pilot_web_push_sends_total{outcome}`, 
 browser's push service, `sent`, `gone`, `refused` or `unanswered`.
 
 ## Testing it
+
+What the service worker shows of a push and where a tap leads is in [the shell's
+suite](../../core/docs/shell-tests.md#the-browser-suite), `tests/shell/pushes.spec.ts` and `service-worker.spec.ts`. This
+app's own, in `frontend/tests/`, has what goes through its backend: `shell/device-notifications.spec.ts`, the closing of
+what may no longer stand, `shell/notifications-offer.spec.ts` and `people/profile.spec.ts`, the offer and the switch, and
+`shell/beat.spec.ts`.
 
 No suite reaches a real push service. `FakePushService`
 (`backend/app/services/fake_push_service.py`) is a WSGI app the real `WebPushService` reaches by a

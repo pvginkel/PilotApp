@@ -128,15 +128,16 @@ and only that, before it runs again: step 1's seed recreates the database step 8
 
 2. **Two projects, and the first work item placed by repository.** The record's testing route `POST
    /api/projects/testing/projects` makes two open projects of `ada`'s, each with a slug of its own,
-   `project-<12 hex>`, the name its environment takes. The SSE stream is held first, as a browser
-   holds it. The record's testing route `POST /api/projects/testing/projects/<id>/work` places a
+   `project-<12 hex>`, the name its environment takes. [A page's stream at
+   Core](../../core/docs/channels.md#a-pages-stream) is held first, as Pilot's page holds it, once today's backend has its web
+   socket to Core again, whose opening ends every stream. The record's testing route `POST /api/projects/testing/projects/<id>/work` places a
    work item in the first by repository, as the brain places one: its Work keeps `repo`, and its
    Session is `starting` with no Environment. Once the request commits, its start finds no free
    environment of Pilot's own made from the repository and creates one (`POST /environments`,
    `managed: true`, named the project's slug), commits its row, Pilot's own (`server_created_at`,
    `repo`), and then the Session's Environment, and awaits its bring-up; then the headless create in
-   `cwd`, then the brief as Turn 1. The route answers the work item's id, its Session's too; the
-   subscribe follows its `201`:
+   `cwd`, then the brief as Turn 1. The route answers the work item's id, its Session's too; the stream
+   gets the Session's channel behind its `201`:
 
    ```bash
    for n in 1 2; do
@@ -144,15 +145,16 @@ and only that, before it runs again: step 1's seed recreates the database step 8
        -d '{"members": ["ada"]}' | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' > tmp/fleet/project-$n
      psql "$(cat tmp/fleet/db)" -Atc "select slug from projects where id = '$(cat tmp/fleet/project-$n)'" | tee tmp/fleet/slug-$n   # project-<12 hex>
    done
-   timeout 1500 curl -sN 'http://localhost:3501/api/projects/ui/sse/stream?request_id=fleet-check' > tmp/fleet/sse &
+   timeout 60 sh -c 'while curl -s -m 5 http://localhost:3501/health/readyz | grep -q core_channels; do sleep 1; done'
+   timeout 1500 curl -sN 'http://localhost:3520/api/core/ui/sse/stream?request_id=fleet-check&channel=projects/projects' > tmp/fleet/sse &
    timeout 30 sh -c 'until grep -q "^event: ready" tmp/fleet/sse; do sleep 0.5; done'
    printf '{"repo": "pvginkel/KubeCoderTestRepo", "cwd": "/work/KubeCoderTestRepo", "title": "Fleet check", "brief": "%s"}' \
      "List the files at the root of this repository, then say in one sentence how many there are." > tmp/fleet/start.json
    curl -s -m 30 -w '\n%{http_code}\n' -X POST "http://localhost:3501/api/projects/testing/projects/$(cat tmp/fleet/project-1)/work" \
      -H 'Content-Type: application/json' -d @tmp/fleet/start.json | tee tmp/fleet/started-1   # {"id": ...} 201
    sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' tmp/fleet/started-1 > tmp/fleet/session-1
-   curl -s -m 10 -o /dev/null -w '%{http_code}\n' -X POST "http://localhost:3501/api/projects/ui/sessions/$(cat tmp/fleet/session-1)/stream" \
-     -H 'Content-Type: application/json' -d '{"request_id": "fleet-check", "view": "fleet-check"}'   # 204
+   curl -s -m 10 -o /dev/null -w '%{http_code}\n' -X POST http://localhost:3520/api/core/ui/sse/channels \
+     -H 'Content-Type: application/json' -d "{\"request_id\": \"fleet-check\", \"add\": [\"projects/session-$(cat tmp/fleet/session-1)\"]}"   # 204
    ```
 
    The environment is the Session's as soon as the create has answered, while it still provisions.
@@ -242,8 +244,9 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    belonged, and fails the check.
 
 5. **The first turn's records, read back and seen live.** The records route pages them from `seq`
-   1; the SSE stream carried the ones written after the subscribe as `record` frames, and the main
-   thread's block starts and text deltas as `partial` frames:
+   1; Core's stream carried the ones written since it had the channel as `record` frames, and the main
+   thread's block starts and text deltas as `partial` frames. One that is larger than an event may be comes as
+   `too_large` with its number, and is left out of the comparison:
 
    ```bash
    curl -s -m 10 "http://localhost:3501/api/projects/ui/sessions/$(cat tmp/fleet/session-1)/records?limit=1000" > tmp/fleet/records.json
@@ -259,7 +262,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    frames = [json.loads(line[6:]) for line in open("tmp/fleet/sse") if line.startswith("data: {")]
    frames = [f["payload"] for f in frames if f.get("type") == "session"]
    live = [f["data"] for f in frames if f["frame"] == "record"]
-   seqs = [r["seq"] for r in live]
+   seqs = [f["data"]["seq"] for f in frames if f["frame"] in ("record", "too_large")]
    print("live records", len(live), "| consecutive to the last:", bool(seqs) and seqs == list(range(seqs[0], max(records) + 1)))
    print("live as read back:", all((r["kind"], r.get("payload")) == (records[r["seq"]]["kind"], records[r["seq"]].get("payload")) for r in live))
    print("partials", sum(f["frame"] == "partial" for f in frames), "| end", sum(f["frame"] == "end" for f in frames))
@@ -343,8 +346,8 @@ and only that, before it runs again: step 1's seed recreates the database step 8
    environment that has stood unused for two hours, and whose own starts make room at the cap.
 
 8. **The backend put back, and what the check created deleted**, whatever happened before:
-   `apps/projects/backend/.env`'s original bytes written back and the backend restarted on them, which ends the
-   SSE stream and leaves it no controller; then every environment of Pilot's own in the check's
+   `apps/projects/backend/.env`'s original bytes written back and the backend restarted on them, which ends Core's
+   streams and leaves it no controller; then every environment of Pilot's own in the check's
    database (`server_created_at` set, with `tmp/fleet/db` there) that the controller still has and
    reports managed is deleted through it, as cleanup only, never as a step's pass: after a whole run
    it answers `404`. The operator's environments are in neither set, and nothing else is deleted.
@@ -366,7 +369,7 @@ and only that, before it runs again: step 1's seed recreates the database step 8
 
 ## An editor in the dev stack
 
-An editor opens in the stack, at `http://localhost:3500/code/example-1`, once its backend serves the
+An editor opens in the stack, at `http://localhost:3520/code/example-1`, once its backend serves the
 fake controller: `Procfile.dev` has the two settings, put into `apps/projects/backend/.env` for the check and
 taken out after it, and the two calls that make the environment and its editor. Until then every
 editor "does not answer".

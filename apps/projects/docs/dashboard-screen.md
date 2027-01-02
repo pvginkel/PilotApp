@@ -12,31 +12,35 @@ and draws what the server answers, computing no figure. Its code is
 `frontend/src/lib/dashboard/`, the parts with no DOM: the state's grammar, its moves, its words and
 the charts' geometry.
 
-## The screen in the shell
+## The screen in the layout
 
-The top bar's tabs, Projects, Chat and Dashboard, say which screen shows, and the address's hash
-says it too: the dashboard shows where the hash is `#dash` or begins `#dash/`, over the app's path at
+Dashboard is an entry of [the shell's navigation](../../core/docs/shell.md#the-bar), beside Projects and Chat. The
+address says which screen shows: `/projects/dashboard` in the address bar, and in the page, as on this one, [the app's
+path with a hash](ui.md#the-addresses), `#dash` or what begins `#dash/`, over the path at
 hand, so that the project behind stays matched by the router. The screens share one box, those out
 of sight laid out of the flow, their visibility off and inert, and the dashboard, no route, is
 loaded at its first opening and never taken down, so that each keeps its place, its scroll and what
 it has read; behind the dashboard the Projects screen shows nothing to what reads "this page shows
-a project", and on a phone there is no dashboard ([`ui.md`](ui.md#the-shell)). The bare address
-keeps its hash through its step to the remembered project, and sign-in's redirect carries the hash
-too (`auth-redirect.ts`), so a dashboard link opened cold loads the page behind it as well.
+a project", and on a phone there is no dashboard ([`ui.md`](ui.md#the-layout)). A
+dashboard's address opened cold has the home behind it, which goes on to the remembered project, and a sign-in comes back
+to the address whole, so the page behind is loaded as well.
 
 Out of sight the dashboard still hears the walk's event and reads again what it shows
 ([below](#kept-current)).
 
 ## The address and its history
 
-What the hash names (`placeOf`, `lib/dashboard/address.ts`), read off the address as the browser
+In the address bar the dashboard is `/projects/dashboard#<tab>/<state>`, and a link of the older form, `#dash/…` behind
+any path of Pilot's, [gives way to it](ui.md#the-addresses). In the page the hash has `dash/` before the two, and this is
+what it names (`placeOf`, `lib/dashboard/address.ts`), read off the address as the browser
 holds it, never the router's decoded hash, in which a value's `%26` would read as `&`:
 
 - `#dash/<tab>/<state>`: a view tab and the state it shows, in the engine's grammar
   ([`dashboard.md`](dashboard.md#a-views-state));
 - `#dash/<tab>`: a tab on the new tab's panel;
 - `#dash`: no tab named, the tab at hand as it was left, the panel at the first opening;
-- `#dash/<state>`: a link, which names no tab. A tab's id holds no `=` and a state always does.
+- `#dash/<state>`: a link, which names no tab. A tab's id holds no `=` and a state always does. No tab is called `chat`
+  or `dash`, which would read as an older address in the bar.
 
 **An entry of the dashboard's own** carries its tab in the history's state, `dash: {tab, view,
 opened}`, the tab's id, the saved view it is of and the state it opened with, and none of the
@@ -49,7 +53,7 @@ entry is written back in place as that tab's own, its id kept where it is free.
 
 Which move adds an entry:
 
-- **a new entry**: a press on a screen's tab, showing another tab, a new tab, a view opened from
+- **a new entry**: a press on an entry of the navigation, showing another tab, a new tab, a view opened from
   the panel, a time set, a drill or a step back up the path, a chip's change, a quick filter turned
   on or off, a threshold added, a By, a presentation, a grain or a color picked, a view opened on a
   thing by its ring, the focus dropped, and Reset;
@@ -259,13 +263,15 @@ names the new row at once.
 The collector's walk ends with `collection_changed` where it published something
 ([`collection.md`](collection.md#a-walks-end)), and `useWalkReads` then marks every `FIGURES` query
 stale: those of the tab in view are read again in place, whichever screen shows, and the rest as a
-tab brings them into view; a browser page that is hidden reads nothing until it shows. A read
+tab brings them into view; [a page that is out of view](ui.md#whether-the-page-is-in-view), its tab in the browser hidden
+or its frame in the shell, reads nothing until it shows. A read
 under way as the event comes lands, and is read again then, so walks closer together than a read
-never keep one from landing; a figure never answered waits for its Retry. As the stream comes back
-up the figures are read again as on the event, and a task's read under way is asked again at once,
-since its answer sent while no stream stood never lands. As the page goes away (`pagehide`) it
-cancels every count it still waits on, By's and the quick filters', since the stream they were
-asked on may stand on for another of the person's tabs. One walk so reads, once each, the tab in
+never keep one from landing; a figure never answered waits for its Retry. As the page [begins to hear the
+event](ui.md#what-the-page-hears), and each time the stream is back, the figures are read again as on it. So a figure
+that was read before that is read twice as the dashboard opens cold. A count under way is asked again only as the stream
+is back, since its answer sent meanwhile never lands. As the page goes away (`pagehide`) it
+cancels every count it still waits on, By's and the quick filters', which nobody else tells the server of. One walk so
+reads, once each, the tab in
 view's rows, or its series with the events, and its quick filters' counts, with an open filter's
 pane's values and what the drawer shows, its list or its conversation; nothing of
 a tab out of sight, no By's counts, which the next opening of the list asks again, no label and no

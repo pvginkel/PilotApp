@@ -285,9 +285,10 @@ which the console does not have. A stage of a part that the build did not run is
 
 **Every roll of a pod that the site needs is watched from before its push until the new pod
 serves.** `pilot-dev` has two such pods: Core's, whose page server is what the site's address leads
-to, and Pilot's own, today's app's, which that page server passes the site on to. Either one going
-takes the site down. Each rolls under the strategy `Recreate`, as on production: the old pod is gone
-before the new one starts, so every roll has a gap in which the site answers nothing, from when the
+to and has [the shell](../apps/core/docs/shell.md), and Pilot's own, today's app's, whose page, API and editors that page
+server passes on. Core's going takes the site down, and Pilot's own going all that is today's app's. Each rolls under the
+strategy `Recreate`, as on production: the old pod is gone
+before the new one starts, so every roll has a gap in which the site, or that part of it, answers nothing, from when the
 old pod stops serving until the new one is ready ([`deployment.md`](deployment.md#the-roll)). A push
 rolls both at once, as a PilotApp build does, or one alone, and either way there is one gap.
 Measured with Pilot's own pod alone, it lasted 27 s and 70 s on `pilot-dev` and 57 s on production.
@@ -341,9 +342,10 @@ such run wipes:
    watch: the ready one, or the only one there is. Where either has neither it stops, the push not
    run. A first deploy has no pod and no roll check.
 2. **It probes the site** every half second, with reads that write nothing, and runs the push only
-   once both URLs have answered, so that the roll is measured from its start. A push that fails, or
-   takes over two minutes, ends the check. Each read goes through Core's page server and Pilot's
-   own. `/` answers `200`, today's page. `/api/projects/no-such-address`, which no route has and
+   once each of three URLs has answered, so that the roll is measured from its start. A push that fails, or
+   takes over two minutes, ends the check. `/` answers `200`, the shell, which Core's page server has itself, whatever
+   today's app does. `/ui/projects/` answers `200`, today's page, by Pilot's own page server behind Core's.
+   `/api/projects/no-such-address`, which no route has and
    which needs no session, answers `404` with the error `Resource not found`, the backend's own. Any
    other answer is a failed read:
    - a `502` or `504` is nothing answering behind a proxy;
@@ -391,7 +393,7 @@ The check tells them apart:
 The check makes no exception for [a push that moves the site's
 name](#a-push-that-moves-a-sites-name), whose failed reads before the gap Acceptance rules.
 
-It prints how long the site was down, from when the first failed read in the gap began until both
+It prints how long the site was down, from when the first failed read in the gap began until all three
 URLs were back. Two minutes hold an old pod's longest drain, 55 s of its grace, and a start of the
 new one of a minute, and two pods that roll at once do so side by side. A longer gap is a finding of
 its own.

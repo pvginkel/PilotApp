@@ -1,7 +1,9 @@
 # The shell's tests
 
 [The shell](shell.md) has two suites, both in `apps/core/frontend`: a unit suite with no backend, and
-Playwright's, which runs the real shell with a real Core and a tiny app in its frames (D426). Which of the two a
+Playwright's, which runs the real shell with a real Core and a tiny app in its frames (D426). What the shell does
+with today's app in the frame is [that app's suite](../../../docs/suites.md#the-shell-around-todays-page)'s, which has
+this shell. Which of the two a
 test belongs in is the change discipline's to say
 ([`change-discipline.md`](../../../docs/change-discipline.md#a-behaviour-is-proven-at-the-lowest-layer-that-can-show-it)).
 How long they take and when a gate runs them is in [`suites.md`](../../../docs/suites.md#cores-suites).
@@ -18,8 +20,8 @@ cexec modern-app sh -c 'cd apps/core/frontend && pnpm by-hand'
 **One command starts the shell with a Core and the tiny app**, as a worker of the browser suite has them
 (`tests/support/by-hand.ts`), on free ports and a database of its own, and says where the shell is. Whoever
 fills in [the form of its sign-in](sign-in.md#the-test-mode) is who they say, and needs the role `editor`. It
-stands until Ctrl+C, and leaves nothing behind. It is no part of the dev stack
-([`slice-test-plan.md`](../../../docs/slice-test-plan.md#the-dev-stack)), which has today's page.
+stands until Ctrl+C, and leaves nothing behind. The shell with today's app in it is [the dev
+stack's](../../../docs/slice-test-plan.md#the-dev-stack), where nobody signs in.
 
 ## The unit suite
 
@@ -45,6 +47,7 @@ suite](../../projects/docs/unit-tests.md).** Of its own it has:
 - **`src/testing/`** has `person()` and `newcomer()` (`people.ts`), the conditions of the gold bar
   (`conditions.ts`), and `AppPage`, a plain page in a frame for a test of what the shell does about one
   (`app-page.tsx`).
+- **What the shell has of today's app** has its unit tests in `src/exceptions/`, beside it.
 - **No test takes what fetches or has the stream.** Beside the query client, the API's client and the providers,
   lint refuses `src/lib/event-stream.ts`, `src/lib/stream/core-stream.ts` and the worker
   (`eslint.app.config.js`).
@@ -65,22 +68,37 @@ browser's tabs share](channels.md#the-shells-stream), and a test that needs that
 `withoutSharedWorker()` (`tests/support/shared-worker.ts`) has the stream in the page on the build too.
 
 **The page server is not in it.** The image that the suite runs in has no nginx, so Core's configuration of it
-is held as text, by `tests/nginx.spec.ts`. In its place Vite passes the apps' pages and their APIs on to the
-tiny app's program (`vite-proxy-extensions.ts`).
+is held as text, by `tests/nginx.spec.ts`. In its place Vite passes the apps' pages, what they have [outside the
+shell](shell.md#the-list-of-the-apps) and their APIs on to the tiny app's program, by `APPS_URL`
+(`vite-proxy-extensions.ts`). The web sockets of the pages go along.
+
+**A browser in its full build** is for what the headless one doesn't have: a push shows there, and a page is kept for
+Back. Such a test asks for it by `test.use({ channel: 'chromium' })`, and the suites' install brings it.
 
 ### The tiny app
 
 **One page is every app of the suite's list**, the harbour and the lighthouse of `tests/tiny-app/apps.json`, so
 that there is more than one and each can go wrong by itself. In test mode that list stands in the place of [the
-shell's own](shell.md#the-list-of-the-apps) (`vite-plugin-extensions.ts`), and the Core of a worker is started
+shell's own](shell.md#the-list-of-the-apps) (`vite-apps-list.ts`), and the Core of a worker is started
 with it, by `TESTING_APPS_LIST` of `backend/scripts/testing-server.sh`. No setting of Core's own names another
 list, and nothing of the tiny app is in a build outside test mode.
+
+**A build in test mode with the shell's own list is for an app's suite**, which has that app in the real shell:
+`pnpm build:own-apps` makes it, in `node_modules/.tmp/own-apps`, beside the `dist/` that this suite is served from. A
+preview with `TEST_MODE_APPS=own` serves it, and `tests/infrastructure/own-apps.spec.ts` holds the two apart.
 
 **The harbour has a backend**, the tiny app of [Core's own suite](channels.md#testing-it), which sends events,
 badges and conditions as another app does. `backend/tests/support/tiny_site.py` runs it, serves both apps' page,
 and is told by the specs how each answers: `well`, `not`, `late`, `halfway` where its page comes at once and
 what that page loads is late, `unchecked` where it can't check a sign-in yet, `refusing` where it takes
-nobody's, and `strangely` where its page speaks another version.
+nobody's, and `strangely` where its page speaks another version. The harbour also has a picture behind a sign-in,
+`/api/harbour/ui/chart`, and a page outside the shell, `/radar/`. An old address of one of its charts,
+`/harbour#chart/<name>`, is written anew by its page, as today's app does with its own.
+
+**Nothing of today's app runs there**, so each of [the shell's calls to it](shell.md#what-the-shell-has-of-todays-app)
+finds nothing. `apps.answers('projects', 'not')`, or `'late'`, has it away, for `tests/shell/no-projects.spec.ts`.
+What the ring, the switch and this browser's notifications do with that app is shown by [its own
+suite](../../../docs/suites.md#the-shell-around-todays-page).
 
 ### What a spec has
 
@@ -92,7 +110,8 @@ nobody's, and `strangely` where its page speaks another version.
 | `outage` | `drop()` ends every page's stream and `silence()` has them say nothing more, until the spec's end at the latest |
 | `pageServer` | `release()` has the page server name a newer version of the shell |
 | `handleStep`, `profile` | the two pages of the shell's own |
-| `auth` | the worker's Core and its Keycloak, `keycloakAway()` and `endSignIns()` among it |
+| `device` | the page as its device: `controlled()` waits for the service worker, `worker()` gives it, in which a spec calls what it does at a tap, since no test can make one. `deliver(push)` hands it a push, and `notifications()` and `tags()` say what stands there. `hasSubscription(endpoint)` has the browser say that it has a push subscription, for no push service can be had headless |
+| `auth` | the worker's Core and its Keycloak, `keycloakAway()` and `endSignIns()` among it. Away with `{ silent: true }`, Keycloak answers Core not at all |
 
 `startSecondCore()` (`tests/support/second-core.ts`) gives a test a Core and a shell of its own beside the
 worker's, with settings of its own, as `STAGE`.

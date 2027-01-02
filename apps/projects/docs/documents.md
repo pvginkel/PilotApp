@@ -317,8 +317,8 @@ attachment is its words alone, and every other link opens in a new browser tab.
 ### Live
 
 What a tab or a view shows is read again on its project's `project_changed`, but for the one the
-page's own write committed, on every rise of the event stream, when the window regains focus and
-after the page's own writes ([`timeline.md`](timeline.md)). A save of the handbook, the journal or the project document raises one where it
+page's own write committed, [as the page begins to hear that and each time the stream is back](ui.md#what-the-page-hears),
+when the window regains focus and after the page's own writes ([`timeline.md`](timeline.md)). A save of the handbook, the journal or the project document raises one where it
 changes the published text or makes its session the one writing it, and a turn's end raises one for
 each document it lets go ([`engine.md`](engine.md)), so an open document shows Pilot's new text, and
 its dots come and go, as they happen.
@@ -352,7 +352,7 @@ page under 760px wide, as the narrow width's is from 744px, it stands at its 320
 rest, its widest never under its least. A width held in for want of room stays kept as it was. The divider sets `--panel` on the project's page (`.project`), which the panel's
 width reads.
 
-**A phone** ([`ui.md`](ui.md#the-shell)) has no panel beside the timeline: its Chat, Documents and Draft
+**A phone** ([`ui.md`](ui.md#the-layout)) has no panel beside the timeline: its Chat, Documents and Draft
 tabs are among the tabs at the bottom, each between the head and the tabs, drawn without the panel's head
 (`PhonePanel`), and neither the tab kept per project nor the width is read or written there
 ([`projects-screen.md`](projects-screen.md)).

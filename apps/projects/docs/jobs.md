@@ -45,7 +45,7 @@ the job, never its work.
 | `agents` | a job with one loop | follows Agents' events, and keeps the copies of the environments by them ([`agents.md`](agents.md#its-events)) |
 | `agents-event-clean-up` | a job with one loop | deletes Agents' old events, by how Core says every app is ([the rule](../../../docs/events.md#the-clean-up)) |
 | `core-telling` | a job with one loop | tells Core once a minute for how long the app has been without trouble ([`core.md`](core.md#how-this-app-is)) |
-| `conditions` | a job with one loop | tells the outage's turn, off the thread of the call that met it: the conditions' listeners, then every person's connections ([`controller.md`](controller.md)) |
+| `conditions` | a job with one loop | tells the outage's turn, off the thread of the call that met it: the conditions' listeners, then the pages ([`controller.md`](controller.md)) |
 | `notification:<project id>` | a loop of the job `notification` | reconciles each member of the project: pushes their browsers a notification of each item that waits on them that they have not been alerted of ([`notifications.md`](notifications.md)) |
 | `alarm` | a job with one loop | pushes each person a notification of each condition that alarms, begun since they were last alerted of the conditions ([`notifications.md`](notifications.md)) |
 | `app-page-expiry` | a timer | deletes the pages of Pilot whose beat is ninety seconds old, and tells what that turns ([`notifications.md`](notifications.md)) |

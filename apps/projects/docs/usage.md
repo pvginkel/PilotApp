@@ -226,7 +226,8 @@ to take hold.
 ## The week's usage
 
 **`GET /api/projects/ui/usage`** (`WeekUsageService`) answers the week's usage as the usage ring, its popover
-and its buttons show it ([`pilot-agents-ui.md`](../../agents/docs/pilot-agents-ui.md#the-ring)),
+and its buttons show it ([`pilot-agents-ui.md`](../../agents/docs/pilot-agents-ui.md#the-ring)), which are [in the
+shell's bar](../../core/docs/shell.md#the-bar),
 `{share, stops_at, as_of, limits, products, ahead}`, all of the latest reading and every share a
 fraction:
 
@@ -257,7 +258,8 @@ Where the reading came without an answer, or its answer lists no limit with a sh
 the week's alone, with the reading's own share and reset, and `products` is empty; with no week in
 the reading either, both are.
 
-**The SSE event `usage_changed`** carries the same body to every person's connections, read as it is
+**The event `usage_changed`**, on [a channel of its own at Core](core.md#its-events-on-cores-channels), carries the same
+body, read as it is
 sent and one at a time, so that the last sent is the last read, at each decision of the watcher that
 finds it moved ([above](#the-halts)).
 
@@ -543,13 +545,11 @@ turn at the wall, and `turn_resumed.jsonl` beside it an invented turn that carri
 `turn_text.jsonl`'s conversation on.
 
 The browser suites are `frontend/tests/shell/gold-bar.spec.ts` and `quota-overrule.spec.ts`,
-`usage-ring.spec.ts`, `usage-popover.spec.ts` and `usage-ahead.spec.ts` beside them, and
-`frontend/tests/work/usage-halts.spec.ts`, `hard-stop.spec.ts` and `nudge.spec.ts`. The unit suite
-has, in `frontend/src/components/shell/`, the gold bar's lines as their conditions give them
-(`gold-bar.browser.test.tsx`), the outage and both halts on it together
-(`gold-bar-halts.browser.test.tsx`), the week's overrule in its popover and its flyout
-(`week-overrule.browser.test.tsx`) and the usage ring's place in the two heads
-(`usage-ring.browser.test.tsx`); and it has how a start that a halt holds reads
+`usage-ring.spec.ts`, `usage-popover.spec.ts` and `usage-ahead.spec.ts` beside them, on [the shell's
+page](../../../docs/suites.md#the-shell-around-todays-page), and
+`frontend/tests/work/usage-halts.spec.ts`, `hard-stop.spec.ts` and `nudge.spec.ts`. The words of the gold bar's lines are
+in the backend's `tests/services/test_condition_words.py`, and how the shell draws them and where the ring stands in [the
+shell's unit suite](../../core/docs/shell-tests.md#the-unit-suite). Today's frontend's has how a start that a halt holds reads
 (`src/lib/utils/status-labels.test.ts`), and that a job dead at the wall offers no Retry while its
 nudge is owed (`src/hooks/use-work-acts.test.ts`). How the ring, its popover and the pre-approvals are
 drawn is in [the suite of their library](../../agents/docs/pilot-agents-ui.md#its-suite). The

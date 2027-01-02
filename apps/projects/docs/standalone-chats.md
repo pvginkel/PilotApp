@@ -18,7 +18,6 @@ Environments popup [`environments.md`](environments.md)'s.
 | `StandaloneChatUse` (`standalone_chat_use.py`) | Chat's use on the seam, for both kinds ([`sessions.md`](sessions.md#a-sessions-use)) |
 | `StandaloneChatTitles` (`standalone_chat_title.py`) | the title KubeCoder reports for a chat's session, read at its turns' ends |
 | `StandaloneChatReadService` (`standalone_chat_read_service.py`) | the list and a chat as a person reads them, their read mark, and a chat's transcript |
-| `StandaloneChatStreams` (`standalone_chat_stream.py`) | a view of a chat's live frames that follows it into each new run |
 | `CoreBadges` (`core_badges.py`) | the dot of Chat, as Core is told it ([`core.md`](core.md#what-stands-now)) |
 
 All are in `backend/app/services/`; the routes are `backend/app/api/standalone_chats.py`.
@@ -280,14 +279,11 @@ gone}` as above, null for a chat with Pilot.
 
 **Unread and the read mark.** A chat is unread for a person only while they are among its people
 and a Turn of it ended after their read mark, or, with none, after their first message to it.
-**`GET /api/projects/ui/chat/unread`** answers `{unread}`, whether any chat is unread for the
-signed-in person, over every chat by that rule, whatever page of the list a browser holds, for
-Chat's tab; false for a caller with no handle.
 **`PUT /api/projects/ui/chat/<id>/read`**, no body, writes their mark, one per person and chat, at
-now, and answers `{read_at, unread}`; their own connections alone are told `read`, so that their
+now, and answers `{read_at, unread}`; their own pages alone are told `read`, so that their
 other devices drop the dot at once. It is a `409` for a caller with no handle, `404` for an unknown
-chat. [Core has the dot too](core.md#what-stands-now), by the same rule and two seconds after a
-reply's end, for every person for whom a chat is unread.
+chat. [The dot of Chat's entry in the navigation](core.md#what-stands-now) is Core's, by the same rule and two seconds
+after a reply's end, for every person for whom a chat is unread.
 
 ## The transcript and live frames
 
@@ -302,29 +298,21 @@ Session's `started_at` set: a resume closed at a failed start or by a Stop befor
 nothing. A chat's runs go in their Sessions' `created_at` order. An unknown chat, or a run not the
 chat's, is a `404`.
 
-**`POST /api/projects/ui/chat/<id>/stream`** `{request_id, view}` opens a view of the chat's live
-frames on the caller's connection, across its runs: its latest run's and those with a Turn in flight
-from now on, then each new run's once the transaction that made it commits, before the browsers
-hear of the turn it began. They travel as every Session's frames do, the SSE event `session`, its
-`session` naming the run, each run's hub keyed `standalone-chat:<chat id>:<view>`. A view reads what
-came before by the records route, again from its position when it hears `made` or `turn_began`, and a
-record it gets both ways is the same run and `seq`. It answers `204`, `409` `NOT_CONNECTED` where
-this process holds no connection under `request_id`, `403` for another user's connection and `404`
-for an unknown chat. **`DELETE`** on the same path closes the view, `204`, `403` for another user's
-connection. A view's close and the follow of a new run exclude each other: the close drops the view
-and reads its runs in one step, and a follow that took the run before it looks again once it has
-subscribed, letting the run's hub go where the view went meanwhile, so that a closed view follows
-nothing.
+**The live frames** of a chat are those of its runs, each on [the channel of its own Session](sessions.md#the-stream). A
+page's view of a chat (`frontend/src/lib/chat/transcript.ts`) hears every run that a read gives as open, and a run that
+begins later from [the chat's event](#chats-event) on, which names it, so that its first words come as they are written. It
+reads on from its position by the records route at `made`, `turn_began`, `turn_ended` and `closed`, and where a session's
+view would: a record it gets both ways is the same run and `seq`.
 
 ## Chat's event
 
-What the browsers are told of a chat is the SSE event `standalone_chat_changed`, `{chat_id,
-change}`, to every person's connections once the transaction commits: `made` (its first Send),
+What the pages are told of a chat is the event `standalone_chat_changed`, `{chat_id, change, run_id}`, once the
+transaction commits: `made` (its first Send),
 `turn_began` (a later message), `turn_ended` (a turn ended, however it ended, a failed send among
 them), `closed` (a run closed), `titled` (its title changed) and `bound` (bound to another
-environment, by a pick, the bind back or the store's switch); and `read`, a person's mark moved, to
-that person's connections alone. At Core it goes on [a channel for all but `read`, and on one of the
-person's for that](core.md#its-events-on-cores-channels).
+environment, by a pick, the bind back or the store's switch); and `read`, a person's mark moved. `run_id` is the run that
+the change is about, a Session, and null for the last three, which are of the chat itself. All go on [one channel at
+Core](core.md#its-events-on-cores-channels) but `read`, which goes on the person's own.
 
 ## Who calls
 

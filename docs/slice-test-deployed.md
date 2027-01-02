@@ -20,9 +20,9 @@ read Secrets, exec, port-forward or proxy; step 6 signs in, and step 7 may write
 and none of the steps can be made. [What is done then](#a-stage-that-is-held-down) comes before
 everything else here.
 
-Two pods serve the site: Core's, whose page server is what `https://pilot-dev.home` leads to and
-whose backend signs people in, and Pilot's own, today's app's, which Core's page server passes the
-site on to. The collector and the fleet's MCP server have a pod each beside them (step 2). Each has a
+Two pods serve the site: Core's, whose page server is what `https://pilot-dev.home` leads to and has [the
+shell](../apps/core/docs/shell.md), and whose backend signs people in; and Pilot's own, today's app's, whose page, API and
+editors Core's page server passes on. The collector and the fleet's MCP server have a pod each beside them (step 2). Each has a
 label of its own, and the Application is `Healthy` (step 1) only with all of
 them ready. Once the slice is delivered and [the roll check](slice-delivery.md#the-roll-check) has ended,
 every old pod that the push rolled is gone and its new one ready, so each label names one running
@@ -97,7 +97,8 @@ readiness, beside the diagnosis the follow left in its folder. No result they ex
 granted then.
 
 - **One of the two does not run the slice's images or its chart, or is not ready**: steps 4 to 7
-  show nothing of the slice, and are not run. With either pod not ready the site is down. What the
+  show nothing of the slice, and are not run. With Core's pod not ready the site is down. With Pilot's the shell
+  stands, and says in the app's place that Projects doesn't answer. What the
   operator has to read of it is the cause, what the stage runs meanwhile, and what mends it, as [a
   sync run again](slice-delivery.md#a-sync-run-again).
 - **Both run the slice's images and its chart, and are ready**, as after a sync that failed on
@@ -240,9 +241,8 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      ends are in the one backend, so neither is ever Core's doing or the network's.
 
    Never through `https://pilot-dev.home/health/readyz`: `/health/` is registered at the app root,
-   outside `/api/`, and the UI's nginx, which Core's page server passes the path on to, answers
-   every such path with `index.html` and `200`, ready backend or not. This pod reaches pod IPs
-   directly.
+   outside `/api/`, and Core's page server answers every such path with the shell and `200`, ready backend or not.
+   This pod reaches pod IPs directly.
 
    The controller's `/readyz` asks for no token. What shows the token works is the fleet
    consumer's connect line in the backend's log, `Fleet stream connected; <n> environments listed`,
@@ -384,9 +384,9 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    an `mcp` container that started without the surface's settings
    ([`deployment.md`](deployment.md)), and the Service `pilot-mcp` carries
    `server-name: pilot-dev-mcp.home`, `is-public: "false"` and `enable-ssl: "yes"`. The site never
-   reaches the worker's routes: Core's page server knows nothing of them and passes a `POST` to
-   `https://pilot-dev.home/tools/pilot-work/documents` on as any other, and the UI's nginx answers
-   it itself, `405` `text/html` ([`mcp.md`](../apps/projects/docs/mcp.md)). Everything under
+   reaches the worker's routes: Core's page server knows nothing of them and answers a `POST` to
+   `https://pilot-dev.home/tools/pilot-work/documents` itself, `405` `text/html`, as one to any address that is the
+   shell's ([`mcp.md`](../apps/projects/docs/mcp.md)). Everything under
    `/code/` is the editors' proxy's: with no sign-in it answers `401`, an empty body to curl, where
    the UI's nginx's own `502` page is a proxy that does not run
    ([`codeproxy.md`](../apps/projects/docs/codeproxy.md#when-an-editor-cannot-answer)):
@@ -412,31 +412,37 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    cexec iac kubectl -n pilot-dev get service pilot-tools -o jsonpath='{.metadata.annotations}{"\n"}'
    ```
 
-   **Core's page server passes every address on to today's app but these:**
+   **Core's page server answers every address with [the shell](../apps/core/docs/shell.md) but these:**
 
-   - `/health`, its own health check, which it answers itself: `200` and `healthy`;
+   - what is under `/ui/projects`, `/api/projects/` and `/code/`, the page, the API and the editors of today's app, which
+     it passes on to Pilot's own pod;
    - what is under `/api/core/`, Core's API, which it passes on to Core's backend beside it;
-   - `/api/core` and `/api/projects` with nothing behind them, and whatever else is under `/api/` and
-     not under `/api/projects/`, which it answers itself: a JSON `404` whose `error` is `No app has
-     this address`.
+   - `/health`, its own health check: `200` and `healthy`;
+   - `/api/core` and `/api/projects` with nothing behind them, and whatever else is under `/api/`: a JSON `404` whose
+     `error` is `No app has this address`;
+   - whatever else is under `/ui/`: a plain `404`;
+   - the files beside the shell's page, as `/sw.js`, `/manifest.json`, `/version.json` and the icons.
 
    An address under `/api/projects/` or `/api/core/` that no route has gets a JSON `404` too, that app's
-   backend's, whose `error` is `Resource not found`. A `502` of Core's page server is the backend behind the
-   address not answering: Pilot's own pod, or, under `/api/core/`, Core's. **Of Core's backend its API is all
-   that an address leads to, and to Core's own page none does**, though its image carries it: `/metrics` and
-   `/health/readyz` are today's page here, `200` `text/html`, as every path that the UI's nginx does not know,
-   and `/` is today's page and never Core's, [the shell](../apps/core/docs/shell.md). The two have the same
-   title and the same head, so the script that `/` names tells them apart: today's has `pilot.unsent` in it, by
-   which that page keeps a field's words in the browser, and the shell's `pilot.shell`:
+   backend's, whose `error` is `Resource not found`. A `502` of Core's page server is what is behind the
+   address not answering: Pilot's own pod, or, under `/api/core/`, Core's backend. **Of Core's backend its API is all
+   that an address leads to**: `/metrics` and `/health/readyz` are the shell here, `200` `text/html`, as every address
+   that is nobody's.
+
+   The shell and today's page have the same title, so the script that a page names tells them apart: the shell's is in
+   `/assets/`, and today's in `/ui/projects/_assets/`. The service worker names the addresses outside the shell, from the
+   list that the image was built with:
 
    ```bash
-   for path in /health /api/core /api/projects /api/tasks/1 /api/core/no-such-address /api/core/metrics /api/projects/no-such-address; do
+   for path in /health /api/core /api/projects /api/tasks/1 /ui/no-such-app /api/core/no-such-address /api/core/metrics /api/projects/no-such-address; do
      echo "$path"
      curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -w '\n%{http_code} %{content_type}\n' "https://pilot-dev.home$path"
    done
    curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none -o /dev/null -w '%{http_code} %{content_type}\n' https://pilot-dev.home/metrics   # 200 text/html
-   SCRIPT=$(curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none https://pilot-dev.home/ | grep -o '/assets/index-[^"]*\.js'); echo "$SCRIPT"
-   curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none "https://pilot-dev.home$SCRIPT" | grep -oE 'pilot\.(unsent|shell)' | sort | uniq -c   # pilot.unsent alone
+   for page in / /projects/no-such-project /ui/projects/; do     # twice the one of /assets/, and one of /ui/projects/_assets/
+     echo "$page $(curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none "https://pilot-dev.home$page" | grep -oE 'src="[^"]*/index-[^"]*\.js"')"
+   done
+   curl -s -m 10 --cacert /usr/local/share/ca-certificates/homelab-root.crt --capath tmp/ca-none https://pilot-dev.home/sw.js | grep '^const OUTSIDE'   # const OUTSIDE = ["/code/"];
    ```
 
    **Core's API checks its caller at every route but a few.** What a sign-in is checked with, the
@@ -532,11 +538,10 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    which the script writes to `tmp/dev-session/`, readable by this user alone: `cookies.txt` for curl
    and `state.json` for Playwright (step 7).
 
-   **In a browser, the page itself signs in, out and in again, and stays signed in.** The page takes
+   **In a browser, the shell signs in, out and in again, and stays signed in, with today's app in its frame.** It takes
    whoever has no session to Keycloak's form, and there the script fills in the test account's
    credentials, which the `modern-app` container has in its environment too. It prints the cookies as
-   the browser has them, without their values. Then it keeps the page in use, which a pointer moved
-   or a key pressed in the last two minutes makes it, for six minutes, past the five that an access
+   the browser has them, without their values. Then it keeps the page open for six minutes, past the five that an access
    token lives. It takes seven minutes in all:
 
    ```bash
@@ -564,6 +569,8 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      await page.goto(`${SITE}/`);
      await signIn();
      console.log('signed in:', await self());
+     await page.getByTestId('shell.frame.projects').contentFrame().getByTestId('shell.app').waitFor();
+     console.log('the app in its frame, at:', new URL(page.url()).pathname);
      for (const { name, domain, path, secure, httpOnly, sameSite, expires } of await context.cookies(SITE))
        console.log(' ', name, domain, path, { secure, httpOnly, sameSite }, Math.round((expires - Date.now() / 1000) / 60), 'minutes');
 
@@ -577,10 +584,7 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
 
      const first = await accessToken();
      [renewals, loads] = [[], 0];
-     for (let turn = 0; turn < 36; turn += 1) {
-       await page.mouse.move(200 + 40 * (turn % 10), 300);
-       await page.waitForTimeout(10_000);
-     }
+     await page.waitForTimeout(360_000);
      console.log('six minutes later:', await self(), '| renewals', renewals, '| page loads', loads, '| a new access token', (await accessToken()) !== first);
      await browser.close();
    })().catch((error) => { console.log('FAIL:', error.message.split('\n')[0]); process.exit(1); });
@@ -592,6 +596,8 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      would be a cookie for more hosts than this one; the path `/`; `secure` and `httpOnly` `true` and
      `sameSite` `Lax`; and 30 minutes to live for `refresh_token`, five for `access_token` and
      `id_token`.
+   - `the app in its frame, at: /projects`, or that with a project's address behind it, which the app goes on to by
+     itself.
    - `signed out, at Keycloak's form: 401`, the form asking for the credentials again, so that
      Keycloak's own session is over too. A sign-out more than five minutes after the sign-in, when
      `id_token` is gone, first shows Keycloak's page "Logging out" with its button `Logout`.
@@ -624,7 +630,7 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    ([`collection.md`](../apps/projects/docs/collection.md#testing-it)) on two testing projects of
    its own, the people its Turns are by, `ada` and `ben`, made at Core and waited for
    first, as below, and reads one view through `GET
-   /api/projects/ui/dashboard/rows` and on the page opened after the load at `#dash/<tab>/<state>`,
+   /api/projects/ui/dashboard/rows` and on the page opened after the load at `/projects/dashboard#<tab>/<state>`,
    the engine reading the record at the query; the tally's figures are known on its own projects
    alone. A data tool's answer on them is read through dev's projects surface, one JSON-RPC
    `tools/call` POSTed to `https://pilot-dev-mcp.home/mcp/projects` under `Authorization: Bearer
@@ -748,8 +754,9 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    Through the UI, a Playwright script loads the session as its context's `storageState`. It runs in
    the `modern-app` container, whose Chromium does not trust the homelab root that curl does, so
    `ignoreHTTPSErrors` stands in for it, step 5 having checked the certificate; `NODE_PATH` lets a
-   script under `tmp/` resolve `@playwright/test`. The page renews its session by itself, ahead of the
-   end while it is in use and else at its next call. What the script asks on its own, by
+   script under `tmp/` resolve `@playwright/test`. The page is the shell's, and **what today's app draws is in its
+   frame**, `app` below, while the address, the history, the bar with the navigation and the toasts are the shell's, on
+   `page`. The shell renews the session by itself for as long as the page is open. What the script asks on its own, by
    `page.request`, renews nothing, and a `401` there asks for
    `page.request.post('https://pilot-dev.home/api/core/ui/auth/renew')`, whose cookies the page gets
    too:
@@ -762,6 +769,8 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
      const context = await browser.newContext({ storageState: 'tmp/dev-session/state.json', ignoreHTTPSErrors: true });
      const page = await context.newPage();
      await page.goto('https://pilot-dev.home/');
+     const app = page.getByTestId('shell.frame.projects').contentFrame();
+     await app.getByTestId('shell.app').waitFor();
      // The check's own steps; its screenshots go into tmp/dev-ui/.
      await browser.close();
    })();
@@ -804,7 +813,7 @@ git -C ../PilotDeploy merge-base --is-ancestor <the slice's last push of PilotDe
    ```
 
    On the page the reader opens at
-   `#dash/t=all&by=psession&c=psession:<id>&m=cost.sum&col=none&d=items&it=conversation,<C>`: its
+   `/projects/dashboard#t=all&by=psession&c=psession:<id>&m=cost.sum&col=none&d=items&it=conversation,<C>`: its
    title names the work item, its rail has a line a call (`dashboard.reader.rail.call`), and its
    texts stand under each call's bar (`dashboard.reader.call.texts`). A real chat is read the same
    way, its Session the `chat` that a message to it answers: each message a person sent stands in

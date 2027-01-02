@@ -13,7 +13,7 @@ The API is under `/api/core`, and who calls a route decides where under it the r
 
 | Address | Who calls it | What it asks for | Registered on |
 |---|---|---|---|
-| `/api/core/ui` | Core's own screen, and [today's app's page](../../projects/docs/sign-in.md#the-page-and-its-sign-in) for the sign-in and the person | the access cookie of a person who has the role `editor` | `ui_bp` |
+| `/api/core/ui` | Core's own screen, [the shell](shell.md), and no app's page | the access cookie of a person who has the role `editor` | `ui_bp` |
 | `/api/core` | another app or program | a service's token in the `Authorization` header, with `editor` among its roles | `api_bp` |
 | `/api/core/public` | anyone | nothing | `public_bp` |
 | `/api/core/testing` | the suites | nothing; it answers `400` outside [the test mode](sign-in.md#the-test-mode), and on `STAGE=prd` whatever the mode. [Two routes that make somebody](people.md#the-dev-seed-and-the-testing-routes) have a rule of their own | `testing_bp`, and those two on `testing_people_bp` |
@@ -70,13 +70,10 @@ Each of the two APIs has an OpenAPI description of its own (`backend/app/utils/s
   suites' endpoints are in neither.
 - **Anyone may read both**, with the pages that show them, at `/api/core/docs` and
   `/api/core/ui/docs`.
-- **Core's page is made from `ui.json`**, and so are the types by which today's page calls Core:
-  today's frontend has a copy, `apps/projects/frontend/openapi-core/ui.json`, since an app takes
-  nothing from another's folder but [a
-  library](../../../docs/change-discipline.md#what-an-app-takes-from-outside-its-folder).
-- **`scripts/regenerate-openapi.py --app core`** writes the two files and the copy, and with
-  `--frontend` Core's client after them. `backend/tests/test_openapi_cache.py` is red while one of the
-  three is stale.
+- **Core's page is made from `ui.json`.** What it calls of today's app has [a file of its
+  own](shell.md#what-the-shell-has-of-todays-app), which that app's description fills.
+- **`scripts/regenerate-openapi.py --app core`** writes the two files, and with `--frontend` Core's client
+  after them. `backend/tests/test_openapi_cache.py` is red while one of the two is stale.
 
 ## A new route
 

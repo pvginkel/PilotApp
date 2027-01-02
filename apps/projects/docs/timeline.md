@@ -232,23 +232,19 @@ and the brain sees none. A request on an item that is no wait, or on a wait that
 ## Live
 
 Once a change to what a project's timeline, head or tab shows commits, the engine's
-`ProjectChanged` ([`engine.md`](engine.md)) goes to every person's and every service user's
-connections as the SSE event `project_changed`, `{"project_id": "<id>"}`, the writer's own browser
-included, with `"sender": "<page>"` where the request that committed it named its page in
+`ProjectChanged` ([`engine.md`](engine.md)) goes out as the event `project_changed`, `{"project_id": "<id>"}`, the
+writer's own browser included, with `"sender": "<page>"` where the request that committed it named its page in
 `X-Sender` (`ProjectEventService`, `backend/app/services/project_event_service.py`;
-`backend/app/utils/sender.py`). A person is a user with a handle, so a connection whose user has
-none hears nothing; a service user's is a client's outside the browser, on the stream under its
-bearer ([`sign-in.md`](sign-in.md#the-service-user)). Only the process that holds a connection
-delivers to it, and [Core's channels](core.md#its-events-on-cores-channels) have it beside that. A
+`backend/app/utils/sender.py`): on [the channel of the projects at Core](core.md#its-events-on-cores-channels), for
+every page, and on [the stream for other programs](sign-in.md#the-stream-for-other-programs). A
 work item's status moves on an event of its own, `work_moved`, which carries it and moves nothing
 else ([`work.md`](work.md)).
 
-`useProjectEvents` (`frontend/src/hooks/use-project-events.ts`), called by the shell, reads again,
-on the event, the project lists and the named project's head, timeline, handbook, journal, project document,
+`useProjectEvents` (`frontend/src/hooks/use-project-events.ts`), called by the layout, hears it of every project for as
+long as the page is open, and reads again, on the event, the project lists and the named project's head, timeline, handbook, journal, project document,
 chats ([`chats.md`](chats.md)), and every document read of an item of it
-([`documents.md`](documents.md)), events that arrive together once after them; and on every rise of
-the stream's `isConnected`, the first included, every one of those reads, which covers an event sent
-from a process that does not hold the browser's stream. A read the event finds under way, which may
+([`documents.md`](documents.md)), events that arrive together once after them; and [as it begins to hear them and each
+time the stream is back](ui.md#what-the-page-hears), every one of those reads. A read the event finds under way, which may
 predate it, is left to land, and its query is read again once it has: a read made over it would
 cancel it, and events closer together than a read takes would then let none land, nor end what
 awaits the query's read, as Create project's success does ([`projects-screen.md`](projects-screen.md)). A
@@ -261,8 +257,8 @@ the page skips the event that names it, so a click reads each query once. A call
 runs beside that read, and the hook returns both, so that the write stays pending until the read
 ends; `UNTIL_READ` (`lib/api/until-read.ts`) is the options of a write whose button must take no
 second press before the screen shows the first, and adds nothing more. Another page reads on it,
-the same person's included. Each `work_moved`'s status it writes into the timeline as read, with no
-read.
+the same person's included. The `work_moved` of the project that the page shows it writes into the timeline as read, with
+no read ([`work.md`](work.md#live)).
 
 ## The timeline
 
@@ -937,5 +933,5 @@ too, since a look that comes late finds no flash anywhere. `pressCopy(page, butt
 (`tests/support/clipboard.ts`) presses a copy button and sees its answer, the check, which the page
 notes as it comes, and the toast; `allowClipboard(context)` and `copied(page)`, beside it, read what
 was copied (`copy.spec.ts`). Whether an item counts for "N open above" is its article's
-`data-actionable`. A spec asserting a live update waits for the stream first
-(`deploymentSse.ensureConnected()`).
+`data-actionable`. A spec asserting a live update waits until the page hears its server first
+(`hearing.live()`, [`ui.md`](ui.md#testing-it)).

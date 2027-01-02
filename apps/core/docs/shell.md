@@ -5,10 +5,12 @@ its own (D415, D419). The bar with the navigation, the gold bar, the avatar's me
 page, the sign-in, the address bar and the one stream of events are the shell's. What stands under the bar is an
 app's.
 
-**No address of a stage leads to it.** Core's page server carries the page in its image and passes the whole
-site on to today's app ([`deployment.md`](../../../docs/deployment.md#the-sites-door)), whose page has a bar, a
-stream and a sign-in of its own. [One command](shell-tests.md#looking-at-the-shell) starts the shell for whoever
-wants to look at it.
+**Pilot's address leads to it.** Core's page server answers every address with the shell, but for those of an
+API, of an app's own page and of what [stands outside the shell](#the-list-of-the-apps)
+([`deployment.md`](../../../docs/deployment.md#the-sites-door)). One app stands in it, today's, as Projects, with
+Chat and the dashboard at entries of their own. [The dev
+stack](../../../docs/slice-test-plan.md#the-dev-stack) has the two together, and [one
+command](shell-tests.md#looking-at-the-shell) starts the shell with a tiny app in place of today's.
 
 A path here that begins with `src/`, `tests/` or `other-apps/` counts from `apps/core/frontend/`, and one that
 begins with `backend/` from `apps/core/`. These have pages of their own:
@@ -20,6 +22,8 @@ begins with `backend/` from `apps/core/`. These have pages of their own:
 | How a person is signed in, and stays so | [`sign-in.md`](sign-in.md#the-shell-and-its-sign-in) |
 | The one stream, and who hears what | [`channels.md`](channels.md#the-shells-stream) |
 | The dots of the navigation and the gold bar | [`what-stands.md`](what-stands.md#what-the-shell-draws) |
+| This browser's notifications, and how a push shows | [`notifications.md`](../../projects/docs/notifications.md#a-browsers-subscription) of today's app |
+| The usage ring | [`pilot-agents-ui.md`](../../agents/docs/pilot-agents-ui.md) |
 | The two suites, and the tiny app that stands in the frames there | [`shell-tests.md`](shell-tests.md) |
 
 ## The list of the apps
@@ -36,6 +40,7 @@ app running, and has no code about one. As the invented harbour of the tests has
   "title": "Harbour",
   "address": "/harbour",
   "page": "/ui/harbour",
+  "outside": ["/radar/"],
   "entries": [
     {
       "title": "Harbour",
@@ -55,6 +60,7 @@ app running, and has no code about one. As the invented harbour of the tests has
 | `title` | the app's name for a person, where it doesn't answer, and its frame's |
 | `address` | what the app's addresses in the address bar begin with |
 | `page` | where the app's own page is, which its frame loads |
+| `outside` | the app's addresses whose pages stand outside the shell, in tabs of their own, as the editors' `/code/` of today's app. An app with none has no such field |
 | `entries` | its entries in the navigation: each a title, the first address in it, whether a phone's navigation has it, its icon, and the badge that it may have |
 | `badge` | `entry`, the word by which [the app's list](what-stands.md#a-badge) names it, and how a screen reader is told of the dot: `dot` in the top bar, `says` after the entry's name on a phone |
 | `icon` | an SVG, whole, in the colour of the text around it, and never an address in the app |
@@ -65,13 +71,32 @@ its own folder, and the image's build is red without it.
 **Another app is an entry there, its routes at the page server and, where it has a backend, its client's setting
 on each stage.** The routes are written by hand in `routes.conf`, in the same folder
 ([`deployment.md`](../../../docs/deployment.md#the-sites-door)). `tests/nginx.spec.ts` is red where the two
-don't fit, as where an app's page and its API don't go to one server, and where an app's address is one of the
-shell's own.
+don't fit, as where an app's page, its API and what it has outside the shell don't go to one server, and where an
+app's address is one of the page server's, of the shell's or of another app's outside it.
 
-**What else the shell knows of an app stands in `src/exceptions/`**: the two settings for [what Enter
-does](#what-enter-does-in-a-chat) in the chats of today's app. It is also the one folder of Core's that may take
-Agents' library
-([`change-discipline.md`](../../../docs/change-discipline.md#what-an-app-takes-from-outside-its-folder)).
+## What the shell has of today's app
+
+**What else the shell knows of an app stands in `src/exceptions/`**, all of it today's app's:
+
+- [the usage ring](#the-bar), which is Agents' library's. This is the one folder of Core's that may take it
+  ([`change-discipline.md`](../../../docs/change-discipline.md#what-an-app-takes-from-outside-its-folder)), its
+  stylesheet by `exceptions.css`;
+- this browser's notifications: [the offer](#the-bar), [the row of the profile page](#the-profile-page) and what
+  a sign-out does with them;
+- the row *Join projects started on my behalf*;
+- the two settings for [what Enter does](#what-enter-does-in-a-chat) in a chat;
+- what the browser [kept for these before the page was Core's](#what-the-browser-keeps-for-the-shell).
+
+**These call today's app's own API**, under `/api/projects/ui/`, by one client (`projects-client.ts`). The calls
+and their shapes are a part of that app's description, `projects-api.json`: `scripts/regenerate-openapi.py
+--frontend` writes it anew for the calls that it names, and the shell's types are made from it. So a change of one
+of them over there fails [today's backend's suite](../../projects/docs/change-rules.md#the-apis-addresses) until
+the file is written anew, and the shell's type check where the shell doesn't fit it.
+
+**The shell stands without what it can't read there.** Where today's app doesn't answer, a read is made again every
+five seconds until it does, since nobody says that it is back. One that the app refused isn't. Such a read neither
+counts as [a slow connection](#a-connection-that-is-down-or-slow) nor has a write at Core wait for it. A press does
+count as one.
 
 ## The frames
 
@@ -88,11 +113,14 @@ Agents' library
 - **A page that goes out of its frame by itself is out of sight from that moment on**, as one that the browser's
   menu loads again there. Whatever comes in its place has to connect before anybody sees it, as the first did.
 - **An app that hasn't done so within five seconds counts as one that doesn't answer**, whatever page the frame
-  got, as the page server's error where the app is away. The seconds begin anew once that page has loaded. The
-  bar and the navigation stay (D507). In the app's place stands "Harbour doesn't answer", by its title, and
-  "Pilot tries again until it does." A new frame takes the place of the old one a second later, and the next
-  ones 2, 4 and then every 5 seconds after the page before has loaded, or after 30 seconds where none came,
-  until the app answers. It opens at the address of that moment, and nobody has to press anything.
+  got, as the page server's error where the app is away. The seconds begin anew once that page has loaded. **A page
+  that has come and whose files are still on their way has 30 seconds**, as over a slow line: that one answers. How
+  much of a file is there nobody can read from outside it, so the shell goes by the page alone.
+- **Where an app doesn't answer the bar and the navigation stay** (D507). In its place stands "Harbour doesn't
+  answer", by its title, and "Pilot tries again until it does." A new frame takes the place of the old one a second
+  later, and the next ones 2, 4 and then every 5 seconds after the page before has loaded, or after 30 seconds
+  where it hasn't, until the app answers. It opens at the address of that moment, and nobody has to press
+  anything.
 - **What a page in a frame has asked for goes with it.** Where the app's page is loaded again in the same frame,
   or another frame takes its place, its wishes, its dialog and its presses are gone at once, so that no dialog
   of a page that is gone keeps the shell dark. The new page connects as a new one, and asks for its channels
@@ -113,6 +141,10 @@ another app or a page of its own shows, and puts it back with the frame. The app
 
 Off a phone the top bar with the navigation always stands.
 
+**Nothing covers an open page while its app's server alone is away** (D511). The shell isn't told of it: a press in
+the app then fails with its message, and the app reads its data again once its server is back. [The
+tint](#a-connection-that-is-down-or-slow) is for the connection to Core and for a call that is slow.
+
 **Under a modal dialog of an app's the shell's own parts are as dark as the app's page** (D505), so that the two
 look like one page under it (`src/components/shell/dimmed.tsx`). A press there is one beside the dialog: the app
 hears of it and does what it does at any such press, and nothing else happens. The shell's parts are `inert`
@@ -127,24 +159,44 @@ names no other time.
 ## The bar
 
 - **Off a phone, the top bar** (`src/components/shell/bars.tsx`): Pilot's mark and name, the navigation as an
-  icon for each entry, the gold bar's badges, and the avatar.
+  icon for each entry, the gold bar's badges, the usage ring, and the avatar.
 - **On a phone** the navigation is a tab line at the foot, with the entries that are for one, and the gold bar a
-  line for each condition at the top. Pilot's name and the avatar stand in the head of its home, where the app
-  in view asks for that bar.
+  line for each condition at the top. Pilot's name, the usage ring and the avatar stand in the head of its home,
+  where the app in view asks for that bar.
+- **The usage ring** is the week's share of the subscription's quota
+  ([`usage.md`](../../projects/docs/usage.md#the-weeks-usage)). [Agents'
+  library](../../agents/docs/pilot-agents-ui.md) draws it with its popover, and the shell mounts it
+  (`src/exceptions/usage-ring.tsx`) with a client of the app that has the usage, with the one press that writes, and
+  with its place in Esc's order, under all else of the shell's. It follows the channel `projects/usage` for as long
+  as the page is open, so that a phone's ring stands at the newest figure as the home is back.
+- **Over all of it stands the offer of this browser's notifications**, a gold line across the page's top, until the
+  person has answered it in that browser ([`notifications.md`](../../projects/docs/notifications.md#the-offer)).
 - **The avatar's menu** has the person's name, the theme, the size of the UI, Profile and Sign out. It names no
-  commit of Pilot's (D506).
+  commit of Pilot's (D506). Its slider for the size (`src/components/shell/size-slider.tsx`) zooms the page at once by
+  the keys and by a tap, and once let go where it is dragged, so that the page doesn't scale under the pointer. Sign
+  out first takes [this browser's push subscription](../../projects/docs/notifications.md#a-browsers-subscription) away.
 
 **At a first sign-in the shell asks for the handle** (`src/components/people/handle-step.tsx`), under the bar,
 and on a phone under the home's head. The step starts anew as the window crosses a phone's width, without what
 was typed. Until the person [has a handle](people.md#a-persons-calls) no frame is made, and neither the
-navigation nor Profile is there.
+navigation, the ring, the offer nor Profile is there. The step has the handle that Core proposes in its field, a
+refusal of Core's is a toast that leaves what was typed, and the address that the person asked for opens once it is
+chosen.
 
 ## The profile page
 
 **It is at `/profile`, opened from the avatar's menu, and stands alone** (D507; `src/routes/profile.tsx`): the
-person's name and handle, the switch for [the alarms](people.md#a-persons-calls), which Core has, and the two
-for Enter, which the browser has. Back leads to the app as it was. On a phone it lies over the home, with an
-arrow back alone at the top-left, which has no dot for what waits in an app.
+person's name and their handle, which never changes, and under them a row for each switch:
+
+| Switch | Who has it |
+|---|---|
+| *Notify me on this device* | this browser and today's app ([`notifications.md`](../../projects/docs/notifications.md#a-browsers-subscription)) |
+| *Send me alarms* | [Core](people.md#a-persons-calls) |
+| *Join projects started on my behalf* | today's app ([`projects.md`](../../projects/docs/projects.md)). Its place is empty until it is read |
+| the two for [Enter](#what-enter-does-in-a-chat) | this browser |
+
+Back leads to the app as it was. On a phone it lies over the home, with an arrow back alone at the top-left, which
+has no dot for what waits in an app.
 
 ### What Enter does in a chat
 
@@ -160,8 +212,8 @@ The shell writes the pick into the browser's local storage, as `pilot.enter-send
 
 **The name and the fields are what an app's chats are written against.** True is where Enter sends. An entry or
 a field that is missing is false. An app reads it by itself, and hears of a pick by the browser's `storage`
-event on its own window. Nothing of it goes by the frame's connection. Today's app doesn't read it: its chats
-send with Ctrl+Enter whatever is picked.
+event on its own window. Nothing of it goes by the frame's connection. [The chats of today's
+app](../../projects/docs/chats.md) go by it.
 
 **The list of keys, which `?` opens, says what holds in this browser** (`src/components/shell/keys-list.tsx`).
 
@@ -177,6 +229,9 @@ The shell and the apps in its frames share them as one page would (D475).
   (`src/components/shell/clear-layer.tsx`). A press there closes what is open and does nothing in the app, and
   the next press acts again. What counts as open is whatever goes by
   [`useEscape`](../../../docs/pilot-ui.md#esc).
+- **A press on the shell's own parts closes what is open in the app**, and does there what it does, one on a toast
+  apart. The app sees to it by itself, by the parts of [`pilot-ui`](../../../docs/pilot-ui.md#the-page-around-a-frame),
+  and the shell does nothing for it.
 - **Esc and `?` work with the focus in a frame too** (`src/lib/keys.ts`). The shell acts on neither where the
   app used the key, so Esc closes what is open in the app first and then what is open in the shell, nor where a
   text field has the focus.
@@ -184,25 +239,59 @@ The shell and the apps in its frames share them as one page would (D475).
   waits in the shell or in an app, another does nothing in any of them. A write that no press made keeps no
   press waiting.
 
-**The shell looks into an app's page for three things** (`src/lib/app-frames.ts`), and each further use is named
+**The shell looks into an app's page for four things** (`src/lib/app-frames.ts`), and each further use is named
 here, so that none spreads unseen. It listens and looks. It calls nothing of the app's and changes nothing in
 its page:
 
 - the Esc or the `?` that the app left;
 - the words in the app's fields that a reload would take;
 - whether a text field has the focus there, for that reload and for a phone's keyboard. A frame inside the app's
-  that has the focus counts as one, and the shell looks no deeper.
+  that has the focus counts as one, and the shell looks no deeper;
+- whether a page has come into the frame at all, for [how long it may take](#the-frames).
 
 ## The theme and the size
 
-**Both are kept in the browser, in the entry `pilot.shell`** of its local storage,
-`{ "theme": "system", "size": null }` (`src/lib/browser-state.ts`), and are
+**Both are kept in the browser, in [the entry `pilot.shell`](#what-the-browser-keeps-for-the-shell)** of its local
+storage (`src/lib/browser-state.ts`), and are
 [`pilot-ui`'s](../../../docs/pilot-ui.md#the-theme-and-the-size) to set on the page. An app is told both before
 it draws anything and at each change, the system's theme too, as it is to be drawn.
 
 **Each page sets the size for itself.** The shell's zoom is on its own parts and not on its root
 (`src/components/shell/shell.css`), or a frame would be sized twice. So a frame is as wide as the window in the
 window's own pixels, and the app finds itself on a phone exactly where the shell does.
+
+**The browser's own bar on a phone has the tint of the tab line** (D194), and off one the top bar's blue. The page's
+head (`index.html`) has three `theme-color`s by their `media`, and the browser takes the first that holds. A theme
+that the person chose over the system's gives both of a phone's that theme's tint (`src/lib/look.ts`).
+
+## The installed app and the service worker
+
+**Chrome installs Pilot by three things that never change their address**: the manifest (`public/manifest.json`), the
+icons beside it, and the service worker at `/sw.js`, whose scope is all of Pilot's address. Another address of one of
+them would lose the Pilots that are installed, and their notifications with them.
+
+**The icons** are renders of one mark, the operator's control tower, modelled in `assets/icon/ATC-tower.blend`, whose
+`README.txt` says how one is made. Each in `public/` is a copy of its render, and `tests/support/icons.test.ts` is
+red where one isn't: `favicon.png` and the `icon-*.png` are the white tower on blue, `logo.png` the same tower in
+blues on white, for the bars (D020), and `badge.png` its silhouette, for a phone's status bar.
+
+**The worker** (`src/workers/service-worker.js`) is registered as the page starts, signed in or not
+(`src/lib/service-worker.ts`). It caches nothing, and does these:
+
+- **It answers a navigation to the shell that the network doesn't**, with one line, "Pilot is unreachable. Try again
+  when you are back on the network." Under `/api/`, under `/ui/` and where an app stands outside the shell it leaves
+  the browser to itself, so that an editor that can't be reached shows the browser's own error.
+- **It has the sign-in renewed for what no page's code asks for**: a picture, or a tab of its own, of an app's
+  internal API, `/api/<app>/ui/`, as an attachment. It asks again once the sign-in is renewed, and where that is over
+  it leads the tab to the form and back, its query with it.
+- **It shows a push, and leads to its address at a tap**
+  ([`notifications.md`](../../projects/docs/notifications.md#the-service-worker)). It picks the page of the shell's that
+  was used last, never a frame nor a tab outside the shell, and tells it the address. The page goes there as by a
+  link, with nothing loaded anew, and says so. Where none says so within three seconds the worker loads the address
+  in that page, and where no page is open it opens one.
+
+**It names no app's address** (D427). The `outside` of the list is put before its text as it is served, by
+`vite-service-worker.ts`, so a build and a dev server have that of their own list.
 
 ## A connection that is down or slow
 
@@ -251,9 +340,11 @@ version](channels.md#the-shells-stream).
 
 | Entry | In | What it is |
 |---|---|---|
-| `pilot.shell` | local storage | the theme and the size |
+| `pilot.shell` | local storage | `theme` and `size`; `notificationsOffered`, whether [the offer](../../projects/docs/notifications.md#the-offer) was answered here; and `subscribedFor`, the handle of whoever this browser's push subscription is |
 | `pilot.enter-sends` | local storage | [what Enter does in a chat](#what-enter-does-in-a-chat) |
-| `pilot.shell.places` | the tab's session storage | [where the person was last](shell-address.md#a-press-on-an-entry) in each entry of the navigation |
+| `pilot.shell.places` | the tab's session storage | [where the person was last](shell-address.md#a-press-on-an-entry) in each entry of the navigation, and the place before that |
 | `pilot.shell.reloaded-for` | the tab's session storage | the versions for which the whole page was loaded again |
 
-It reads and writes nothing of what today's app keeps, `pilot` and `pilot.unsent`.
+**The four fields of `pilot.shell` come over once from the entry `pilot`**, where today's app kept them
+(`src/exceptions/before-the-shell.ts`), as the page first opens in a browser that has no `pilot.shell`. Beyond that the
+shell reads nothing of what today's app keeps, `pilot` and `pilot.unsent`, and it writes nothing there.

@@ -5,8 +5,9 @@ What an app's page has of [the shell](shell.md) around it, and what it says to i
 two speak over Penpal and over nothing else, and the shell takes the shapes of what they say from here too
 (D431, D453, D475).
 
-Two pages take it: the shell, and the tests' [tiny app](shell-tests.md#the-tiny-app),
-`apps/core/frontend/tests/tiny-app/`, which is a whole example of an app under the shell. Today's app doesn't.
+Three pages take it: the shell, today's app (`apps/projects/frontend/src/main.tsx`, [its page on the
+frame](../../projects/docs/ui.md#the-shell-around-the-app)), and the tests' [tiny app](shell-tests.md#the-tiny-app),
+`apps/core/frontend/tests/tiny-app/`, which is a whole small example of an app under the shell.
 
 On this page a path that begins with `src/` counts from the library's folder.
 
@@ -25,10 +26,11 @@ stands there, with its assets under it.
 An app connects as its page starts, and draws nothing before it has the answer:
 
 ```tsx
-const frame = await connectToShell({ address: '/harbour', page: '/ui/harbour' }, ({ theme, size, presses }) => {
+const frame = await connectToShell({ address: '/harbour', page: '/ui/harbour' }, ({ theme, size, presses, dialogOpen }) => {
   startTheme(theme);
   startSize(size);
   sharePresses(presses);
+  shareDialogs(dialogOpen);
   return { title: 'Harbour', homeBar: true };
 });
 const router = createRouter({ routeTree, history: frame.history });
@@ -41,13 +43,20 @@ createRoot(document.getElementById('root')!).render(<RouterProvider router={rout
   app sets the theme and the size on its page, by
   [`pilot-ui`'s](../../../docs/pilot-ui.md#the-theme-and-the-size), and says what it [wants of the
   shell](#the-shells-page) from the first moment on. An app that sets them later is seen in the wrong ones for a
-  moment.
+  moment. It also shares its presses and its dialogs there with [the page
+  around](../../../docs/pilot-ui.md#the-page-around-a-frame).
 - **The shell shows the page once `begin` is through.** It gives a page five seconds for all of that, and then
-  says that the app doesn't answer ([the frames](shell.md#the-frames)).
+  says that the app doesn't answer. One that has come and whose files are still on their way has longer ([the
+  frames](shell.md#the-frames)).
 - **A page that somebody opened by itself leads the browser to the same address under the shell**, and the
-  promise never settles. Nor does it where the two [don't fit each other](#the-words-and-their-version).
+  promise never settles. So the app's page server gives the page at its own address and nowhere else: one that
+  answered with it at the address under the shell too would have it load itself without an end. Nor does the promise
+  settle where the two [don't fit each other](#the-words-and-their-version).
+- **A unit test's page is in a frame too, and has no shell**, so a module that connected as it loads would wait there
+  without an end. An app connects in its `main.tsx` alone, and hands what it has of the frame to whoever needs it.
 - **A page that opens out of view can't take the focus**, in a field that has it from the start either: the
-  library has its root `inert` until it is shown for the first time.
+  library has its root `inert` until it is shown for the first time. An app gives it then, as today's does
+  (`src/lib/first-focus.ts` of its frontend).
 
 ## What the app has
 
@@ -92,7 +101,8 @@ needn't look whether it is on one. All that changed in one go reaches the shell 
 
 **`dialogOpen(pressedBeside)`** says that a modal dialog of the app's is open, and returns its end. The shell
 dims its own page meanwhile. `pressedBeside` is called at a press there, and does what a press beside the dialog
-does. Of several that are open the last hears of it.
+does. Of several that are open the last hears of it. An app whose dialogs are `pilot-ui`'s calls it nowhere: it hands
+it to [`shareDialogs()`](../../../docs/pilot-ui.md#the-page-around-a-frame).
 
 **`toast({ name, kind, words, detail, lasts })`** raises a toast, which the shell draws, in view or not. With a
 `name` it takes the place of the app's last one of that name, and `dropToast(name)` takes it away. `detail` is
@@ -106,7 +116,9 @@ that it misses no change. An event comes with its `channel`, its `name` and its 
 can listen to one channel, which the library asks for once.
 
 **`stream` says whether the page's stream stands.** What came while it was broken is lost, so an app reads its
-data again each time it is back.
+data again each time it is back. **The stream can be back before the app's own server answers**: Core ends it as the
+app's backend opens its web socket, which after a roll is ahead of the first call that gets through. So an app asks
+until it has an answer, for its data as for [its own version](#the-presses-the-saving-and-the-reload).
 
 ### A call to the app's own backend
 

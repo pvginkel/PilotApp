@@ -44,8 +44,9 @@ at: 2026-10-12T09:40:00Z
 - `urgent`, `true` or `false`;
 - `for`, a handle;
 - `slug`, read in the draft only: the slug the project takes when it is created. Lower-case
-  letters, digits and hyphens, not starting with `draft-`, and no other project's. A draft without
-  one is no fault. `slug_problem(slug, taken)` is that check alone, which Create project runs again
+  letters, digits and hyphens, not starting with `draft-`, no other project's, and neither `chat` nor
+  `dashboard`, which are [the addresses of two screens of Pilot's](ui.md#the-addresses) beside the projects'. A draft
+  without one is no fault. `slug_problem(slug, taken)` is that check alone, which Create project runs again
   on the draft's slug ([`projects.md`](projects.md)).
 
 Any other key is ignored.
@@ -173,7 +174,7 @@ The faults against the record, which `validate()` finds with the `Facts` the eng
   confirmation reason, the message listing them;
 - `to` naming neither `plan` nor a task in the plan, unless the published text carries that same
   `to` on that block: a task removed after the deferral leaves it standing;
-- in the draft, a `slug` that is malformed, starts with `draft-` or is another project's;
+- in the draft, a `slug` that is malformed, starts with `draft-`, is another project's or is `chat` or `dashboard`;
 - a save Pilot makes of an item with no title: ``the item has no title: give it `title` in the
   front matter or a first heading``.
 

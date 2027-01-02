@@ -63,8 +63,7 @@ alone, and its answer says what became of it:
   this process's alone, and where a token lives less than twenty seconds, it is half that life. A
   failure is not remembered.
 - **When to ask is the page's to decide**, by `renew_in`, which `self` has too: [the
-  shell's](#the-shell-and-its-sign-in), and [today's
-  page's](../../projects/docs/sign-in.md#the-page-and-its-sign-in), which asks for itself.
+  shell's](#the-shell-and-its-sign-in), for itself and for every app in its frames.
 
 ## The shell and its sign-in
 
@@ -87,7 +86,10 @@ alone, and its answer says what became of it:
   seconds. What waits lies under [the tint](shell.md#a-connection-that-is-down-or-slow) once it has waited for
   long.
 - **Only a refusal leads to the form**, Core's `401` to a renewal.
-- **Sign out** is in the avatar's menu, at the handle step too, and goes to Core's sign-out.
+- **What no code of a page's asks for**, a picture of an app's or a tab of its own, as an attachment, has its
+  sign-in renewed by [the service worker](shell.md#the-installed-app-and-the-service-worker).
+- **Sign out** is in the avatar's menu, at the handle step too, and goes to Core's sign-out, once [this browser is
+  off the notifications](../../projects/docs/notifications.md#a-browsers-subscription).
 
 ## What a sign-in is checked with
 

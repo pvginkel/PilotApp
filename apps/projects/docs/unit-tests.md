@@ -11,8 +11,7 @@ never gets, how a test is written, and how the suite is run and its failures rea
 Its settings are `frontend/vitest.config.ts`. What a test needs as a tool, whatever app it is of, is
 the library `pilot-ui`'s, each by its name, as `pilot-ui/testing/clock`: a stopped clock, a held
 promise, a finger's tap, the boxes and the colours of what is drawn, what the page copies and [the
-rest](../../../docs/pilot-ui.md#the-tools-of-a-unit-suite). A week's usage for the usage ring is
-`pilot-agents-ui/testing/usage`'s ([`pilot-agents-ui.md`](../../agents/docs/pilot-agents-ui.md)). What is
+rest](../../../docs/pilot-ui.md#the-tools-of-a-unit-suite). What is
 about this app stands in `frontend/src/testing/`:
 
 | File | Holds |
@@ -20,7 +19,9 @@ about this app stands in `frontend/src/testing/`:
 | `mount.tsx` | `mount()`, which draws a component as the app does, and `newToasts()` |
 | `setup.browser.ts` | the page a browser test starts on, with the app's stylesheet, theme and size, and what of the app is put back before each, beside what the library puts back (`startAfresh()`) and what fails a test (`failOnFaults()`); its own are `tester.html`, that page, and `empty-storage.ts`, which empties the browser's storage before a module of the app's reads it |
 | `own.ts` | `own()`, a key or an id of the test's own |
-| `size.ts` | `pickSize()`, the UI's size as the person picks it |
+| `size.ts` | `pickSize()`, the UI's size as the person picks it in the shell |
+| `enter.ts` | `pickEnter()`, what Enter does in the chats, as the person picks it there |
+| `in-view.tsx` | `SaysInView`, which says of where it is drawn whether that is in view |
 | `prose.ts` | a size of the type scale, and a heading's own size and room: `scaleOf()`, `headingOf()` |
 | `lines.ts` | `iconOf()`, a step line's icon against its words |
 | `chips.ts` | `lift()`, a chip's words against its pill's middle |
@@ -38,7 +39,6 @@ about this app stands in `frontend/src/testing/`:
 | `env-picker.tsx` | `PagePicker` and `ModalPicker`, the environment picker in its two forms, and `pickerIn()`, either by its parts |
 | `env-popup.tsx` | `envPopup()`, the Environments popup opened over its screen, by its parts, on the fleet and the calls the test gives; `EnvsOn` and `openedPopup()` for one that holds its starts itself, and `envActs()`, what its rows read and write |
 | `item-line.tsx` | an item drawn on its timeline with the parts of its line, for the tests on both kinds of page |
-| `heads.tsx` | `WholeTopBar` and `WholeHomeHead`, the top bar and a phone's home's head with their parts in place, Chat's dot and the usage ring among them |
 | `project-list.tsx` | `WholeProjectList`, the project list with its tiles, `Tile`, one of them with its status icon, `Column`, the side column around either, and `projectTab()`, a project as the list has it |
 | `project-head.tsx` | `WholeProjectHead` and `WholePhoneHead`, a project's head off a phone and on one, with its switch and its menu in place, on the writes the test gives |
 | `documents-tab.tsx` | `documentsTab()`, the side panel's Documents tab by its parts, on the reads the test gives, `DocumentsOn`, its body alone, and `CAMP`, a timeline with files attached, each by `attached()` |
@@ -50,7 +50,7 @@ about this app stands in `frontend/src/testing/`:
 | `chart-pointer.ts` | the mouse over a chart of the dashboard's: `placeOn()`, a place on a series' plot, `pointAt()`, `drag()`, `dragOn()` and `letGo()`; the pointer's panel as text, `tipHeads()` and `tipLines()`; and `changesOfCard()`, what the view's card changes but what is drawn by hand |
 | `plot.ts` | a series' plot as it is painted: `panelOf()`, a panel by its parts, and the marks, the hues and the strengths of its paths, `drawn()`, `fills()`, `strengths()` |
 | `tip-lines.ts` | `said()`, the lines of the pointer's panel as text, for the rules in Node that give them |
-| `timeline.ts`, `document.ts`, `alert.ts`, `pilots-work.ts`, `things.ts`, `project.ts`, `draft.ts`, `plan.ts`, `people.ts`, `conditions.ts`, `chat-lines.ts`, `dashboard.ts`, `dashboard-series.ts`, `items.ts`, `reader.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a document and Pilot's alert on one, each with its parts, an action Pilot claimed and the work item that does it, what a link of Pilot's own names, a project's head and the work that runs in it, a draft's text and the writes of its asks, a plan's steps and notes, with the look of a step's sign, who is signed in, what holds all work, a chat's records by who sent them and in which turn, the dashboard's answers, its series and their events apart, each with the catalogue's words it is read with, the items of its drawer's list, a conversation's calls, its reading and its texts, and one whole, `SPICES`, the fleet's environments |
+| `timeline.ts`, `document.ts`, `alert.ts`, `pilots-work.ts`, `things.ts`, `project.ts`, `draft.ts`, `plan.ts`, `people.ts`, `chat-lines.ts`, `dashboard.ts`, `dashboard-series.ts`, `items.ts`, `reader.ts`, `fleet.ts` | an area's data, invented, by builders: the timeline's items, a document and Pilot's alert on one, each with its parts, an action Pilot claimed and the work item that does it, what a link of Pilot's own names, a project's head and the work that runs in it, a draft's text and the writes of its asks, a plan's steps and notes, with the look of a step's sign, who is signed in, a chat's records by who sent them and in which turn, the dashboard's answers, its series and their events apart, each with the catalogue's words it is read with, the items of its drawer's list, a conversation's calls, its reading and its texts, and one whole, `SPICES`, the fleet's environments |
 | `listed-tests.ts` | the names a gate lists and runs again ([`suites.md`](../../../docs/suites.md#the-tests-that-went-red-run-again-alone)) |
 
 `capabilities.browser.test.tsx` and `capabilities.touch.test.tsx` there are the suite's own proof:
@@ -103,10 +103,24 @@ on every machine.
 - **The toasts**, `toasts`, each kind a call the test reads (`newToasts()`), as
   `toasts.showSuccess.mock.calls`.
 
-The setup gives the page the app's stylesheet, theme and size as the shell starts them, and React's
-strict mode, so a length, a font and a colour are the app's own. What a parent in the app hands down
+The setup gives the page the app's stylesheet, its theme and its size, as `main.tsx` starts them but by no shell's word,
+and React's strict mode, so a length, a font and a colour are the app's own. What a parent in the app hands down
 by another context, the project shown or its Discuss, the test hands down by that context's
 provider, around the component ([which ones](#what-a-component-may-be-handed)).
+
+### What the shell gives
+
+**A test has no shell** (D390): its page stands in a frame of Vitest's own, and `frame()` (`src/lib/frame.ts`), by which the
+app has its connection, throws. So what a component or a hook needs of [the shell](ui.md#the-shell-around-the-app) it is
+given as a value, a function or a `told()` of `pilot-core-frame`, as `useBeat()` is given whether the page is in view.
+Neither a made-up connection nor a context that is there for tests stands in for it. What the two do together is a spec's
+to show. Three things a person picks or sees there have a helper:
+
+- **`pickSize(4)`** (`src/testing/size.ts`) is a size picked, from 0, 97 %, to 4, 110 %, and `null` for none;
+- **`pickEnter({ chat: true })`** (`enter.ts`) is a pick for Enter, written as the shell's page writes it, so that the page
+  hears of it;
+- **`barAround()`** of `pilot-ui/testing/page-around` is a bar in the page around, with words, a button and a toast, for
+  what [a press there](../../../docs/pilot-ui.md#the-page-around-a-frame) closes.
 
 **A component is drawn in the markup its styles are keyed on.** The rules of a timeline's item hold
 inside its `<article className="item open">` alone, and a head drawn outside it is laid out as no
@@ -149,7 +163,7 @@ later still on a loaded node, so that a value read straight after the act is the
 ## What no test gets
 
 **A test has no query client, no API client and no stream**, and the app's own toast is out of its
-reach too, since that one reads who is signed in. An empty query client counts as one (D389), so that
+reach too, since [the shell](#what-the-shell-gives) draws that one. An empty query client counts as one (D389), so that
 nobody has to judge a use of it and no later test fills it. A component with a hook that reads or
 writes therefore does not draw, though the hook may do nothing before a press: `No QueryClient set`
 is its error, and the component is first split into a part that fetches and a part that draws, and
@@ -157,8 +171,8 @@ the test takes the second. Two guards hold the line:
 
 - **Lint**, by a block of `frontend/eslint.app.config.js` over the test files and `src/testing/`, with
   the library's list of stand-ins in it (`noStandIns` of `pilot-ui/testing/lint`). It refuses an
-  import of the query client, of the API's client and hooks, of the providers that fetch and of a
-  request interceptor, `vi.mock()`, `vi.doMock()` and `vi.stubGlobal()`, and anything put in the place
+  import of the query client, of the API's client and hooks, of what follows the channels (`lib/channels`), of the
+  providers that fetch and of a request interceptor, `vi.mock()`, `vi.doMock()` and `vi.stubGlobal()`, and anything put in the place
   of `fetch` or `EventSource`. The API's types may be imported: the data is typed by them.
 - **The setup**, as a browser test runs, by the library's `failOnFaults()`. A request, a stream or an
   image of an address under `/api/` fails the test, and the error names the address. The suite's
@@ -280,12 +294,14 @@ awaited, and a component drawn after it stands in it:
   until the next `page.viewport()`.
 - **`commands.emulateMedia({ colorScheme: 'dark' })`** sets the scheme the page reads, and the theme
   with it.
-- **`pickSize(4)`** is a size the person picked, from 0, 97 %, to 4, 110 %.
 - **`commands.emulateMedia({ reducedMotion: 'no-preference' })`** lets a transition run.
 - **`await hidePage()`** hides the page whole, as a frame of it is with `display: none`, until
   `showPage()` or the test's end. A role is found on it by `includeHidden: true` alone, and what is to
   come meanwhile is drawn by `screen.rerender()`. A scroll made right before it has its event after
-  the hiding.
+  the hiding. `<SaysInView />` (`src/testing/in-view.tsx`) says of where it is drawn whether that is in view, as all that
+  goes by `useInView()` has it.
+- **`commands.pressAt({ x, y })`** presses the mouse at a place in the window, whichever page stands there, the one around
+  the test's own too, which no locator reaches.
 
 **A touch screen is the page's, not a setting**: a test that needs one stands in a
 `*.touch.test.tsx`. There the media read a finger for the pointer and no hover, at every size of the
@@ -322,7 +338,8 @@ Some things have no counterpart here, and a test of them is a spec:
 - **A reload**, and so what a module reads as it loads. A test here can call the function that reads
   it, where the module exports it.
 - **Back, Forward and a journey over screens.**
-- **The page as it is served**: the service worker, a push, the SharedWorker, the production build.
+- **The page as it is served**, in the shell's frame, and the production build. The service worker, a push's showing and
+  the SharedWorker are [the shell's suite's](../../core/docs/shell-tests.md).
 - **The page objects** of `frontend/tests/support/`. A test here addresses one component by its
   roles, its texts and its test ids, not a page.
 

@@ -2,50 +2,44 @@
 
 Chat is the screen of the chats on no project ([`standalone-chats.md`](standalone-chats.md) is
 their server): a chat in an environment, where Claude answers, and a chat with Pilot, where Pilot
-does. This page is the screen as built: its place in the shell, its tab and its dot, its addresses,
+does. This page is the screen as built: its place in the layout, its entry and its dot, its addresses,
 the list of chats and its width, a conversation, a new chat up to its first Send, a chat whose
-environment is gone, what the browser keeps of it, Chat on a phone, and its tests. The shell and
-the top bar are [`ui.md`](ui.md)'s, the picker and the Environments popup the screen opens
+environment is gone, what the browser keeps of it, Chat on a phone, and its tests. The layout and [the shell
+around it](ui.md#the-shell-around-the-app) are [`ui.md`](ui.md)'s, the picker and the Environments popup the screen opens
 [`environments.md`](environments.md)'s, and the composer, the messages' forms and the seen rule it
 shares with a project's chat [`chats.md`](chats.md)'s.
 
-## The screen in the shell
+## The screen in the layout
 
 `ChatScreen` (`frontend/src/components/chats/chat-screen.tsx`) is a module of its own, which the
-shell loads as an address first names it and then never takes down (`_shell.tsx`,
-[`ui.md`](ui.md#the-shell)). It is drawn for a person alone, beside the frame on both sides of a
-phone's width, under the shell's `PersonProvider` and `LinksProvider`. Out of sight it lies under
+layout loads as an address first names it and then never takes down (`_shell.tsx`,
+[`ui.md`](ui.md#the-layout)). It is drawn beside the frame on both sides of a
+phone's width, under the layout's `PersonProvider` and `LinksProvider`. Out of sight it lies under
 the screen that shows, its visibility off and inert (`InView` false), never rebuilt, so that
 coming back finds it as it was left: the chat open, the list's find text, its pages and its scroll,
 and a new chat's pick, its model and effort and its typed text. The picker's modal, the gone
-environment's picker and the Environments popup close as it goes out of sight. While it is out of
-sight no chat is in view, so a reply that ends then is not seen. While Chat shows, the Projects
+environment's picker and the Environments popup close as it goes out of sight, and so they do as [the shell hides the
+app's frame](ui.md#whether-the-page-is-in-view), off a phone and on one. While it is out of
+sight by either no chat is in view, so a reply that ends then is not seen. While Chat shows, the Projects
 screen behind it shows no project to what reads "this page shows a project", as behind the
 dashboard.
 
 Off a phone the screen is the list at the left, its divider at the list's right edge, and the
 conversation's column (`chats.conversation`): the chat its address names, or a new chat's page.
 
-## The tab and its dot
+## The entry and its dot
 
-Chat's tab in the top bar ([`ui.md`](ui.md#the-shell)) is message-square-text, "Chat" its tooltip,
-and goes to `#chat/` at the app's path (`chatScreenHref`). Its dot, on the icon's corner, stands
-while any chat holds a reply the signed-in person has not seen (`useChatTabDot`,
-`frontend/src/hooks/use-chat-tab-dot.ts`): `GET /api/projects/ui/chat/unread`, read from the page's
-load whether Chat has shown or not, so the same on every device of the person's and each person's
-own. It is read again on `standalone_chat_changed` (a turn's end and a chat made, which every person
-hears, and the person's own read mark, which their own connections hear), as the stream comes up,
-and as the window regains the focus; meanwhile it stands as last read. A reply that ends in a chat
-this page shows at its end is read for only once that chat's mark lands, or once it no longer
-shows so, and so is what else moves the chat meanwhile, its title among it: a reply watched as it
-lands puts no dot on the tab. No project's event moves it, and it moves no project's dot. On a
-phone the same dot stands on the home's Chat tab (below). Core has a dot of its own by the same rule
-([`core.md`](core.md#what-stands-now)), which this page doesn't read.
+Chat is an entry of [the shell's navigation](../../core/docs/shell.md#the-bar), message-square-text, "Chat" its name. A
+press on it [leads to `#chat/`](ui.md#the-addresses) at the app's path (`chatScreenHref`). **Its dot is the shell's, and
+Core has it of this app's backend**: it stands while any chat holds a reply that the signed-in person has not seen, on
+every screen and every device of the person's, and comes two seconds after the reply's end, so that a reply watched as
+it lands gives none ([`core.md`](core.md#what-stands-now)). No project's event moves it, and it moves no project's dot.
 
 ## The addresses
 
-Chat's addresses are the app's path with a hash (`frontend/src/lib/screens.ts`): `#chat/new` a new
-chat, `#chat/<id>` that chat (`chatHref`), and `#chat/` alone, where Chat's tab enters, off a phone
+Chat's addresses in the address bar are `/projects/chat` and what is under it. In the page, and on this one, they are
+[the app's path with a hash](ui.md#the-addresses) (`frontend/src/lib/screens.ts`): `#chat/new` a new
+chat, `#chat/<id>` that chat (`chatHref`), and `#chat/` alone, where the navigation's entry leads, off a phone
 the chat last open in this browser, else a new chat, the entry replaced by that address, and on a
 phone the list. A row's press, and New chat's pick where a chat was open, is a new entry; a new
 chat's first Send replaces its entry with the chat's. The chat last open is a chat's id once its
@@ -69,8 +63,8 @@ matches over every chat, paged the same way, a change of the text starting again
 rows of the text before standing until its first read lands, and "No chat matches “<text>”" where
 it has none. Nothing stands in the rows' place while the first read is under way, and "The chats
 did not load." while the latest read failed. The pages shown are read again together on
-`standalone_chat_changed`, on `fleet_changed`, as the stream comes up and as the window regains
-the focus; a chat read on two pages stands once, where it was read first.
+`standalone_chat_changed`, on `fleet_changed`, as it begins to hear them and each time the stream is back, and as the
+window regains the focus; a chat read on two pages stands once, where it was read first.
 
 **A row** (`chats.list.row`), the project tile's flat form, is a link to its chat's address; a
 press with a key held or the middle button is the browser's own. Off a phone the open chat's row is
@@ -107,8 +101,8 @@ between alone, the page taking the width once the drag ends. A press that moved 
 
 `ChatConversation` (`frontend/src/components/chats/chat-conversation.tsx`) draws the chat at
 `#chat/<id>`, from `GET /api/projects/ui/chat/<id>` (`useOpenChat`, `use-open-chat.ts`), read
-again on the chat's `standalone_chat_changed`, on `fleet_changed`, as the stream comes up and as
-the window regains the focus.
+again on the chat's `standalone_chat_changed`, on `fleet_changed`, as [it begins to hear them and each time the stream
+is back](ui.md#what-the-page-hears), and as the window regains the focus.
 
 **Its head** (`chats.head`), on the side's tint: the title, semibold on one line in the list's title
 size, the whole its tooltip, and under it, muted, the row's second line; no time, no status words,
@@ -120,7 +114,8 @@ records drawn as a project chat's are (`ChatRecords`, [`chats.md`](chats.md#the-
 transcript across runs (`useChatTranscript`, `frontend/src/lib/chat/transcript.ts`) is one view of
 the chat's live frames and its records read by page across its runs
 ([`standalone-chats.md`](standalone-chats.md#the-transcript-and-live-frames)), read again from its
-position on the chat's `made`, `turn_began`, `turn_ended` and `closed`; a frame of a run no read has
+position on the chat's `made`, `turn_began`, `turn_ended` and `closed`. A run that begins is heard from that event on,
+which names it, so that its first words come as they are written; a frame of a run no read has
 given is dropped, the read again bringing that run's records. Where a run closed, "Stopped · <time>",
 and where the next resumed the conversation, "Resumed · <time>" under its first message, at the
 run's `opened_at` (`RunDivider`, `session-separator.tsx`): the clock today, else the weekday, the
@@ -233,13 +228,12 @@ them.
 
 ## On a phone
 
-**The home's tab line** (`HomeTabs`, `frontend/src/components/shell/home-tabs.tsx`, `home.tabs`)
-stands at the foot of the home and of Chat's list, a page of the home, in a project's tabs' form
-(`TabLine`, [`ui.md`](ui.md#the-shared-pieces)): Projects, with the project glyph, and Chat, with
-message-square-text and its dot. Chat sits over the home as a project's tabs over its Timeline:
-Chat's tab on the home pushes `#chat/` over the home's entry (`overHome`), and Projects' tab on
+**The shell's navigation** stands at the foot of the home and of Chat's list, a page of the home,
+[where the app asks for it](ui.md#on-a-phone): Projects, and Chat with its dot. Chat sits over the home as a project's
+tabs over its Timeline. The app says [where a press leads](ui.md#the-addresses): Chat's on the home pushes `#chat/` over
+the home's entry (`overHome`), and Projects' on
 Chat's list is Back to the home, or the home in the list's place where the list lies on no home's
-entry. Code and the dashboard have no tab on a phone.
+entry. The dashboard has no entry on a phone.
 
 **The list** at `#chat/` is a page across the screen on the page's background, its head in the
 home's form (`chats.list.head`), "Chat" with New chat and KubeCoder's icon, standing while the rows
@@ -269,8 +263,8 @@ and `#chat/` then opens a chat; coming to one closes the modals and the popup.
 
 ## Testing it
 
-The browser's specs are `frontend/tests/chats/`: `tab.spec.ts` (the tab and its dot),
-`addresses.spec.ts`, `found-as-left.spec.ts` (Chat left for another screen and come back to),
+The browser's specs are `frontend/tests/chats/`: `tab.spec.ts` (the entry's dot),
+`addresses.spec.ts`, `missed.spec.ts` (a record over the limit of an event, and a chat through a break of the stream), `found-as-left.spec.ts` (Chat left for another screen and come back to),
 `list.spec.ts` (the pages, the server's find, the rows following live and a read that fails),
 `list-width.spec.ts` (the one width the two lists share, kept in the browser), `conversation.spec.ts`
 (a row that opens its chat, and the replies and the runs as they stream), `composer.spec.ts` (a
@@ -301,17 +295,14 @@ components in `frontend/src/components/chats/`:
 - **The Environments popup** over the screen, how it opens and closes
   (`chat-screen-popup.browser.test.tsx`), and the gone environment's picker as the window crosses a
   phone's width (`chat-screen-crossing.browser.test.tsx`).
-- **The tabs**: Chat's dot in the top bar and the tab marked there
-  (`src/components/shell/screen-nav.browser.test.tsx` and `screen-nav-shown.browser.test.tsx`), and the home's
-  tab line (`home-tabs.browser.test.tsx` beside them), its dot in `pilot-ui`'s `tab-line.browser.test.tsx`.
 
 The divider itself, its bounds and its arrow keys are in
 `src/components/shared/list-divider.browser.test.tsx`, and the composer's box and a message's words
 kept until the server takes them in `src/components/chat/composer.browser.test.tsx`.
 
 The fixture `chatScreen`
-(`frontend/tests/support/page-objects/chat-screen-page.ts`) opens Chat (`open()`: off a phone by the
-top bar's tab, on one by the home's Chat tab, landing on the list) and reads the head (`title`,
+(`frontend/tests/support/page-objects/chat-screen-page.ts`) opens Chat (`open()`, by the shell's navigation, on a phone
+landing on the list) and reads the head (`title`,
 `line`, `mark`, `back`), `list`, a `ChatListPage` (`row(id)`, `ids()`, `part(id, …)`, `newChat`,
 `envs`, `divider`, `more`), `chat`, a `ChatPage` on `chats.chat` with the composer and its `…` menu,
 the gone bar (`gone`, `gonePick`, `goneLine`) and the pickers; `live(chatId)` waits on the column's
@@ -324,5 +315,5 @@ environment's tree, since the fake holds a folder only while a file is in it; `p
 and waits on nothing; `send()`, `close()`, `read()`, `get()` and `records()` do what they say.
 Another person starts, messages and binds a chat through `OtherPerson`'s `startChat()`,
 `sendChat()` and `bindChat()` (`frontend/tests/support/chats.ts`), and `controller.title()` sets
-the title the fake reports at a turn's end. The backend's tests of the unread route are in
+the title the fake reports at a turn's end. Which chat is unread for whom is in
 `backend/tests/api/standalone_chats/`.

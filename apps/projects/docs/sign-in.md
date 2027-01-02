@@ -2,7 +2,7 @@
 
 Pilot's people sign in at Core, through Keycloak ([Core's page](../../core/docs/sign-in.md)).
 Today's app renews no sign-in and knows nothing of Keycloak: its backend checks each call by what
-Core gives it, and its page asks Core. Only an account that holds one role gets in: `editor`, a
+Core gives it, and its page has the person of [the shell](#the-page-and-its-sign-in) around it. Only an account that holds one role gets in: `editor`, a
 client role of its stage's Keycloak client in the realm `homelab` at `https://auth.ginbov.nl`:
 production's client is `pilot-app`, and the dev stage has one of its own
 ([`deployment.md`](../../../docs/deployment.md#sign-in)). PilotDeploy's Terraform declares each
@@ -37,16 +37,7 @@ settings](core.md#as-whom-it-calls)).
   its Service. A caller whom this app doesn't know yet is the one it still [asks Core
   about](core.md#a-caller-whom-the-copy-doesnt-have).
 - **No answer sets or clears a cookie of the sign-in.** Only Core renews one.
-- **The event stream has the same gate**, at the browser's address, `/api/projects/ui/sse/stream`,
-  and at another program's, `/api/projects/sse/stream`, one handler for both. The backend serves it,
-  and the UI's nginx proxies it with the rest of `/api/`. It is the one route of the API that the gate
-  lets through to check its caller itself (`@public`, `backend/app/utils/auth.py`), since it refuses in
-  the stream: an `EventSource` does not reconnect a non-`200`. A refusal is a `200` with one `rejected`
-  event, status `401` with no valid token, one that has run out among them, and `403` to a token
-  without `editor`, the cookie's and the bearer's alike, and the stream ends, never registered. A
-  client outside the browser opens it with the bearer it calls the API with (`@reads_bearer`). The
-  check runs only when a stream opens, so a stream already open stays open after its token expires.
-  Before Core has answered, a connect fails with the `503`, and the browser tries again.
+- **[The stream for other programs](#the-stream-for-other-programs) has the same gate**, and checks its caller itself.
 - **The external API is a service's alone, and sits outside the API blueprint**, behind [a gate of its
   own](external-api.md#who-gets-in): it goes by what Core gives as this one does, but reads the
   `Authorization` header and never the cookie, and refuses a person's token with a `403`.
@@ -61,69 +52,41 @@ settings](core.md#as-whom-it-calls)).
 
 ## The page and its sign-in
 
-**Today's page asks Core for all that a sign-in needs**: who is signed in, the way to sign in, the sign-out and
-the renewal; and for [the person](#the-person-on-the-record), the handle they choose and their alarms switch. It
-asks nothing else of Core (D468). By Pilot's design [the
-shell](../../core/docs/sign-in.md#the-shell-and-its-sign-in) alone renews a sign-in and a screen calls its own
-app alone; for as long as no address leads to the shell, the page does both. An access token lasts five minutes,
-so an open page renews it again and again (`frontend/src/lib/sign-in.ts`):
+**[The shell](../../core/docs/sign-in.md#the-shell-and-its-sign-in) signs a person in and keeps them signed in**, and
+today's page, in its frame, does neither and asks Core for nothing. It is told who the person is, at each change of them
+too (`useToldPerson()`, `frontend/src/hooks/use-person.ts`), and the shell opens it for nobody without a handle.
 
-- **Ahead of the end while the page is in use**: at the page's beat, every thirty seconds while it
-  is visible and had input in the last two minutes ([`notifications.md`](notifications.md#online)),
-  once the time has come that Core's last answer named, a minute before the end. Nothing shows of
-  it.
-- **When a call comes too late.** A call that gets a `401`, as after a laptop's sleep, waits for a
-  renewal and is sent once more, its body with it (`appFetch`,
-  `frontend/src/lib/api/fetch-extensions.ts`). All that wait at that moment wait for the same renewal.
-  A second `401` right after one is the call's own answer.
-- **While nobody can say whether the sign-in is good**, since Keycloak, Core or the network is away, the
-  page asks again, after 1, 2, 4 and then every 5 seconds. What was opened or pressed waits, the page
-  lies under the tint of a slow connection ([`ui.md`](ui.md)), and it goes on by itself. A call that the
-  backend answers with the `503` of a check that it can't make yet is sent again in the same way.
-- **Only a refusal leads to the sign-in**: Core's `401`, that the sign-in is over. The browser then goes
-  to Keycloak's form and comes back to the address it had, its hash with it.
-- **An open page stays open** where the read of who is signed in alone fails later on.
-
-A page that nobody uses asks for nothing, so its sign-in runs out: at the next call it is renewed,
-for as long as Keycloak keeps the session, and after that the page leads to the form.
+**Each of its calls goes by `appFetch`** (`frontend/src/lib/api/fetch-extensions.ts`), which is the [`send()` of the
+shell's library](../../core/docs/frame-library.md#a-call-to-the-apps-own-backend): one that is answered `401`, as after a
+laptop's sleep, waits until the shell has renewed the sign-in and is sent once more, its body with it, and one that gets
+the `503` of a check that the backend can't make yet is asked again. What was opened or pressed waits meanwhile. Once it
+has waited for more than eight seconds the whole page lies under [the
+tint](../../core/docs/shell.md#a-connection-that-is-down-or-slow), and it goes on by itself.
 
 **An attachment as a picture, or in a tab of its own**, is asked for by the browser and by no code
-of the page's. The service worker does the same for it (`frontend/public/sw.js`): after a `401` it
-has the sign-in renewed and asks again, and once the sign-in is over it leads the tab to the form
-and back to the attachment. A browser without Pilot's service worker shows the `401`.
+of the page's. [The shell's service worker](../../core/docs/shell.md#the-installed-app-and-the-service-worker) does the
+same for it. A browser without Pilot's service worker shows the `401`.
 
-`auth/self`'s `403`, for an account without `editor`, shows the "No Access" screen, with signing out the
-only action. Signing out first takes the browser off the notifications, by today's backend
-([`notifications.md`](notifications.md)), and then goes to Core's sign-out.
+## The stream for other programs
 
-The page's client of Core is `frontend/src/lib/api/core.ts`, whose types come from a copy of the
-description of Core's screen's API, `frontend/openapi-core/ui.json` ([Core's
-page](../../core/docs/api.md#the-two-descriptions)). The hooks of the calls for the person,
-`src/hooks/use-self.ts`, are written by hand, since the generated ones are of this app's API alone.
+**`GET /api/projects/sse/stream?request_id=<id>`** is the stream of a client outside the browser
+(`backend/app/api/sse.py`). It has two events and no more, [`project_changed`](timeline.md#live) and
+[`work_moved`](work.md#live), of every project: each goes to every connection of every person and every service user.
+The app's own page hears everything on [Core's channels](core.md#its-events-on-cores-channels), and has no stream here.
 
-## The event stream
+**It is the one route of the API that the gate lets through to check its caller itself** (`@public`,
+`backend/app/utils/auth.py`), since it refuses in the stream: an `EventSource` does not reconnect a non-`200`. A client
+opens it with the bearer that it calls the API with (`@reads_bearer`). A refusal is a `200` with one `rejected`
+event, `{"status", "message"}`, and the end, never registered: `400` for a `request_id` that is missing or has a colon,
+`401` with no valid token, one that has run out among them, and `403` to a token without `editor`. The check runs only
+when a stream opens, so one that is open stays open after its token expires. Before Core has answered, a connect fails
+with the `503`, and the client tries again.
 
-The page hears everything on this one stream. What is told on it goes on [Core's
-channels](core.md#its-events-on-cores-channels) too, but for the frontend's version, and the page asks for none
-of them.
-
-On a `rejected` event the UI closes the stream and asks Core who is signed in, which has an expired
-sign-in renewed as any call of the page's: on `200` it opens a new stream, on `401` the page is on
-its way to the form, and on anything else it opens a new one after the backoff below, which checks
-the session again should it be refused; nothing asks for a reload. The shared worker and the plain
-`EventSource` that a browser without `SharedWorker` and the Vite dev server use both recover this
-way.
-
-An accepted stream opens with the named event `ready`, its data the heartbeat's cadence,
-`{"heartbeat": <seconds>}`, and only then is the page connected; it sends the named event
-`heartbeat` after each `SSE_HEARTBEAT_INTERVAL` seconds it was idle, 5 by default
-(`backend/app/api/sse.py`, `backend/app/config.py`). A stream that hears no frame for two cadences
-has died without saying so, and is closed and opened again; a `ready` that names no cadence leaves
-the stream untimed. A stream that fails is closed and opened again by the app's backoff, from 1 s
-doubling to at most 5 s, for as long as it takes, and at once when the browser comes back online,
-never by the browser's own reconnect, which a `502` or `503` ends for good. While it is down, the
-page lies under the dropped connection's tint ([`ui.md`](ui.md)), so a connection that died silently
-tints at most 13 s after its last frame.
+**An accepted stream opens with the named event `ready`**, its data the heartbeat's cadence, `{"heartbeat":
+<seconds>}`, and only then counts as connected. An event is an unnamed message, `{"type": …, "payload": …}`, and the
+named event `heartbeat` comes after each `SSE_HEARTBEAT_INTERVAL` seconds that the stream was idle, 5 by default, so
+that a client that heard nothing for longer knows that it is gone. A new stream with the `request_id` of an open one
+takes its place.
 
 ## What the editors' proxy checks
 
@@ -137,8 +100,9 @@ answers `401` to whoever it refuses, a signed-in account without `editor` includ
 ## The person on the record
 
 **The person is Core's**: who they are, their handle, their place in the colours and their alarms switch,
-and what each of the calls for them does ([Core's page](../../core/docs/people.md#a-persons-calls)). The
-page reads them there (`useSelf()`, `GET /api/core/ui/people/self`), which records the sign-in too. This
+and what each of the calls for them does ([Core's page](../../core/docs/people.md#a-persons-calls)). [The handle
+step](../../core/docs/shell.md#the-bar) and [the profile page](../../core/docs/shell.md#the-profile-page) are the
+shell's, on the shell's address. This
 app's record names people by [its copy of Core's Users](core.md#the-copy-of-cores-users), and has one
 thing of a person that is its own, the switch *Join projects started on my behalf*
 ([`projects.md`](projects.md)).
@@ -148,23 +112,8 @@ caller without a handle with `409`, "Cannot … because you have not chosen your
 service user with `409`, "Cannot … because you call as the service user '<handle>', which is no
 person" (below).
 
-**The handle step** (`frontend/src/components/people/handle-step.tsx`). Until the person has a
-handle, no screen opens: the step stands under the top bar, on a phone under the home's head, the
-top bar's block of colour ([`ui.md`](ui.md)), whose avatar's menu holds the name, the theme and
-Sign out, so a person can leave before choosing (D013). It reads "Choose your handle", "The short
-name that stands for you in Pilot's files." and "Lower-case letters, digits and hyphens. Once
-chosen, it cannot be changed.", over a one-line field prefilled from `handle_prefill`, where Enter
-chooses, and the Choose button. A refusal of Core's shows as a toast and keeps the typed text. Once the
-handle is chosen, the address the person asked for opens. The first call to this app's backend behind it
-has the person there already ([`core.md`](core.md#a-caller-whom-the-copy-doesnt-have)).
-
-**The profile page**, `/profile` (`frontend/src/routes/_shell/profile.tsx`), opened from Profile in
-the same menu, shows the person's avatar, their name and their handle, which never changes, and
-under it the page's only fields: under "Notifications" this browser's notifications switch and
-their alarms switch, on [`notifications.md`](notifications.md), and under "Projects" their switch
-*Join projects started on my behalf*, on [`projects.md`](projects.md). Where the alarms switch stands
-comes with the person, from Core. The switch for joining is read at this app's backend, and until it is,
-its place on the page is empty. What this browser's switch shows is the browser's own.
+**The first call of somebody who has just chosen their handle** has the person there already
+([`core.md`](core.md#a-caller-whom-the-copy-doesnt-have)).
 
 ## The service user
 
@@ -182,12 +131,8 @@ API's gate takes the token unchanged, as it takes a person's: the stage's client
   which the backend logs at every authenticated request ("Request authenticated: subject=…"), so the
   client's first call, before the User exists, shows it.
 - **Its reads** answer as a person's.
-- **Its stream**, opened under its bearer (above), hears every project's `project_changed` and
-  `work_moved` as a person's does ([`timeline.md`](timeline.md#live)), so that a client outside the
-  browser follows every project as a browser does. The other events every person hears,
-  `fleet_changed`, `conditions_changed`, `standalone_chat_changed`, `collection_changed` and
-  `environment_start_ended`, go to persons alone (`tell_every_person`,
-  `backend/app/services/every_person.py`).
+- **[The stream for other programs](#the-stream-for-other-programs)**, opened under its bearer, has every project's
+  `project_changed` and `work_moved`, so that a client outside the browser follows every project as a page does.
 - **Its two writes** are New project's create, which makes a call's draft ([`projects.md`](projects.md)),
   and a conversation with Pilot, whose routes are a service user's alone and refuse a person, `409`
   "Cannot … because you do not call as a service user" ([`conversations.md`](conversations.md)). The
@@ -204,7 +149,7 @@ API's gate takes the token unchanged, as it takes a person's: the stage's client
 ## Without sign-in
 
 With `SIGN_IN_ENABLED` false, as in the dev stack, or with no `CORE_URL`, every request is the local
-user's, with the subject `local-user`, and so is the event stream. Core's backend in the dev stack has
+user's, with the subject `local-user`, and so is the stream. Core's backend in the dev stack has
 its sign-in off too and gives the page the same person, `Local Admin` ([Core's
 page](../../core/docs/sign-in.md#the-settings)). The editors' proxy checks nobody where it is told the
 same, as the dev stack and the browser suite tell it; its own default is on
@@ -230,21 +175,17 @@ stage, and has no way of its own to let a test in.
   (`POST /api/core/testing/auth/session`), with no roles unless told, so a test that signs in passes
   `roles: ['editor']`. `auth.keycloakAway()`, `keycloakBack()` and `endSignIns()` have that Keycloak not
   answer, answer again and refuse to renew, and `people.signInRanOut()` is somebody whose access token
-  has run out. `tests/shell/sign-in.spec.ts` is a sign-in that runs out under an open page, against that
-  Core, and `frontend/src/lib/sign-in.test.ts` when the page renews and what a call does with each
-  answer.
+  has run out. `tests/shell/sign-in.spec.ts` has a call of the app's that comes too late, also while Keycloak doesn't
+  answer, and an attachment whose sign-in ran out. When the shell renews, the gate and the way to the form are in [its own
+  suite](../../core/docs/sign-in.md#testing-it).
 
 A spec that swaps a signed-in page's session for one without the role, to see a
 read refused, does it through `people.withoutRole()`, which waits for the page's fetches under the
 old session to land, swaps the session, then waits for every fetch sent during the swap
 (`PageFetches`, `frontend/tests/support/network.ts`), a fetch whose end goes unreported counted as
 landed 10 s past its response; a page that marks a chat seen is first left to make its mark
-(`chat.acted('read')`), whose answer reads the page's queries again. `POST
-/api/projects/testing/sse/force-callback-error?status=401` (or `403`) makes the next stream's
-connect callback refuse it, once, and `POST /api/projects/testing/sse/outage` answers every stream's
-connect `503`, with `?silent=true` the open streams sending nothing either, until `DELETE
-/api/projects/testing/sse/outage` (the `outage` fixture, [`ui.md`](ui.md)); the direct path's
-`heartbeat` is the test event `heartbeat` of `streamId` `connection`.
+(`chat.acted('read')`), whose answer reads the page's queries again. The stream for other programs is pinned by the
+backend's `tests/test_sse_stream.py`.
 
 A sign-in makes no person: a spec gets one with a handle the way production does, through
 `POST /api/core/ui/people/self/handle` at the worker's Core (the suite's `people.signIn()`,

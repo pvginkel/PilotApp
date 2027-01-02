@@ -3,15 +3,14 @@
 The React parts of Agents' that a page of any app can mount: the usage ring, with its popover and its
 pre-approvals (D431). It is the TypeScript library `pilot-agents-ui`, in `apps/agents/libs/ui`, on the parts of
 [`pilot-ui`](../../../docs/pilot-ui.md). There is nothing else of Agents: no backend, no database and no image.
-What the ring shows and what its presses do is [today's app's](../../projects/docs/usage.md). On this page a
+What the ring shows and what its presses do is [today's app's](../../projects/docs/usage.md). **One page mounts it,
+[the shell](../../core/docs/shell.md#the-bar)**, for which it is on every screen of Pilot's. On this page a
 path that begins with `src/` or `tests/` counts from the library's folder.
 
 | A page imports | What it is |
 |---|---|
 | `UsageRing` | the ring as a page mounts it |
 | `useUsageTold` | the following of the usage, for as long as the page is open |
-| `useToldRead` | the piece by which a read follows its event |
-| `overruleWords`, `sharePercent`, `asOf` | the words of an overrule, a share in whole percents, and the age of a stale reading's figures, which a gold bar needs too |
 | `UsageButton` | the ring as it is drawn, on the usage that it is given, for a page's unit tests |
 | `AgentsClient`, `PageEvents`, `Press`, `Usage`, `OverruleKind` | the types of what goes in |
 | `pilot-agents-ui/styles.css` | its looks |
@@ -75,11 +74,13 @@ moves. It holds:
 
 **An app takes it as [any React library](../../../docs/pilot-ui.md#taking-the-library)**, by its name with the
 path to it in its `package.json`, `"pilot-agents-ui": "file:../../agents/libs/ui"`, beside `pilot-ui`, which is
-a peer. It has `agents` on its line in `apps/dependencies.toml`, and its image copies the library too.
+a peer. It has `agents` on its line in `apps/dependencies.toml`, and its image copies the library too. Core takes no
+app's library, and has this one by an exception of that file, for [one folder
+alone](../../core/docs/shell.md#what-the-shell-has-of-todays-app).
 
 **The types of what the client answers are the library's own** (`src/usage.ts`), since a library takes nothing
-out of an app. The type check of the app that hands it the client holds them to the API: today's frontend makes
-its client out of the generated one, so that a schema that changed fails there.
+out of an app. The type check of the app that hands it the client holds them to the API: the shell's client goes by
+the types of today's app's own description, so that a schema that changed fails there.
 
 **A change of it** runs its own tests at a phase's gate, by the component `agents-libs:ui`
 ([`suites.md`](../../../docs/suites.md#the-gate)), and in the build those and every suite and image of the apps
@@ -97,5 +98,5 @@ one worker and with no lock. The ring is drawn in a bar of the suite's own (`tes
 `src/styles.browser.test.tsx` compares every computed style of every part with the library's stylesheet read
 last and read first.
 
-**A test here has no query client** (D389), so what fetches is proven in the browser suite of an app that mounts
-the ring: today's, by its [specs of the ring](../../projects/docs/usage.md#testing-it).
+**A test here has no query client** (D389), so what fetches is proven in the browser suite of today's app, which has
+the real shell and answers the calls, by its [specs of the ring](../../projects/docs/usage.md#testing-it).

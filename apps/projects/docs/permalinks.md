@@ -57,7 +57,8 @@ is the block `D2` of the document the text is in, which the app makes that docum
 
 A link is Pilot's own where its scheme, host and path are the stage's (`on_stage`; in the app, the
 page's origin, `isOwn` in `frontend/src/lib/permalinks.ts`); any other, another site's or another
-stage's, is an ordinary link. A link is found in text up to a space, a bracket or a quote, the stop
+stage's, is an ordinary link. So is one to [Chat or the dashboard](ui.md#the-addresses), which names no project though it
+begins with `/projects/`. A link is found in text up to a space, a bracket or a quote, the stop
 of the sentence it ends left off, the server and the app alike. A card, a commit, a slice number
 and a run's own ids have no link and stay as written.
 

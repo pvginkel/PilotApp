@@ -107,8 +107,8 @@ is back.
 - **A moment is written by the clock, with its date where it isn't of today.**
 - **A press on the button** is a `POST` without a body to its address, with the sign-in of whoever presses, and
   [one of all the presses that write](shell.md#the-focus-the-keys-and-the-presses). A toast says what the app
-  answers, `done` where it did it and its `error` where it refused. That address is the only one outside Core's
-  own API that the shell calls.
+  answers, `done` where it did it and its `error` where it refused. Beside [what the shell has of today's
+  app](shell.md#what-the-shell-has-of-todays-app), that address is the only one outside Core's own API that it calls.
 
 ## The tables
 

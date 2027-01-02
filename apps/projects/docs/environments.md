@@ -22,15 +22,13 @@ server's start, is a listener of the fleet consumer
 environment of a status Pilot knows in the shape for a page (`fleet_shapes.py` beside it), which
 `Agents.fleet()` gives, and says what changed once for each list or frame that changed any of it, a
 frame that moves only KubeCoder's last use or the editor's address saying nothing.
-`EnvironmentPages` (`backend/app/services/environment_pages.py`) tells that to every person's
-connections, as `fleet_changed`. While the stream is down it keeps the environments as Pilot last
+`EnvironmentPages` (`backend/app/services/environment_pages.py`) tells that to the pages, as `fleet_changed` on [the
+channel of the environments at Core](core.md#its-events-on-cores-channels), where the end of a start goes too. While
+KubeCoder's stream is down it keeps the environments as Pilot last
 read them, and the next connect's list replaces them, telling what changed meanwhile and what left.
 An environment carrying a value the browser's shape does not know, an issue's severity, a setup's
 status, a mode or an editor's state, is left out and logged, as the consumer leaves out a status it
-does not know. `tell_every_person` (`backend/app/services/every_person.py`) sends to every person's
-connections, the people read on a session of its own, and to
-[Core](core.md#its-events-on-cores-channels) once; the start's end uses it too, and a project's
-events, which go to every service user's connections as well ([`timeline.md`](timeline.md#live)).
+does not know.
 
 - `GET /api/projects/ui/environments` → `{read, environments}`: `read` false until Pilot's first read of the
   fleet since it started; each environment `env_id`, `name`, `repo` (`owner/Name`), `ref`,
@@ -49,7 +47,8 @@ events, which go to every service user's connections as well ([`timeline.md`](ti
 `useFleet()` (`frontend/src/hooks/use-fleet.ts`) is the read, `undefined` until it lands, followed
 on `fleet_changed` while a screen that shows it is mounted: the event is written over the cached
 read, and one heard while a read is under way reads again, so that the read it lands on holds it.
-The fleet is read again each time the stream comes up and as a screen that shows it mounts.
+The fleet is read again as a screen that shows it mounts, and [as it begins to hear the event and each time the page's
+stream is back](ui.md#what-the-page-hears).
 `frontend/src/lib/fleet.ts` holds what shows it: KubeCoder's order (`inOrder`, by the label, the
 name or else the id, then by the id), `splitFleet` (yours, those no client manages, apart from the
 managed ones, each in that order), `labelOf`, `matches` (the find text, trimmed and case-blind, in
@@ -78,8 +77,8 @@ once for one found running; `failed` where it failed before KubeCoder accepted i
 or the controller not answering; `accepted` once KubeCoder has accepted it; or `waiting` where
 KubeCoder has not within 10 s, while the room at the node's cap is made. The end of one `accepted`
 or `waiting` comes only as the event `environment_start_ended`, the same shape with `state`
-`running` or `failed`, to every person's connections, before the start's askers learn it: a page
-listens for it before it posts, and matches on `env_id`. A start that settles in error after
+`running` or `failed`, to every page that shows the environments, before the start's askers learn it: a page
+posts once it hears the event, and matches on `env_id`. A start that settles in error after
 KubeCoder accepted it is answered `accepted`, its failure the event's. A failure's `reason` is the
 controller's ([`controller.md`](controller.md#the-start-for-a-person)), null where it gives none,
 which the browser says as "Failed" alone; `status` is where a failed start left the environment;
