@@ -207,7 +207,6 @@ def _build_test_settings() -> Settings:
         drain_auth_key="",
         # SSE
         sse_heartbeat_interval=1,
-        frontend_version_url="http://localhost:3500/ui/projects/version.json",
         # Sign-in is off for most tests: `oidc_app` has it on.
         baseurl="http://localhost:3500",
     )

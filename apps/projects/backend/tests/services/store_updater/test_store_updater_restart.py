@@ -1,9 +1,7 @@
 """The store's update's act `restart`, the server's restart of the store, which stops nothing (F172.2; DB 279, 281, 648), and the runs of Chat's in the store that the update and the restart take (F181.6, F183.10, F183.11; DB 280, 647, 648, 675)."""
 
-import json
 import uuid
 from datetime import UTC, datetime, timedelta
-from queue import Empty
 from typing import Any
 from unittest.mock import ANY
 
@@ -39,9 +37,8 @@ from app.services.container import ServiceContainer
 from app.services.controller_problems import ControllerProblem, ControllerProblemType
 from app.services.session_record_service import read_records
 from app.services.session_start_held import RELEASE_KEY, START_JOB
-from app.services.sse_connection_manager import SSEConnection
 from app.services.standalone_chat_service import StandaloneChatService
-from app.services.standalone_chat_use import EVENT_NAME as CHAT_EVENT
+from app.services.standalone_chat_use import CHANNEL as CHATS
 from app.services.store_updater import STORE_UPDATE_JOB, StoreUpdater
 from app.services.supervisor import LoopHandle
 from app.utils.after_commit import clear_after_commit_callbacks
@@ -68,6 +65,7 @@ from tests.services.store_updater.support import (
 from tests.support.environments import environment_rows, names_the_store, told
 from tests.support.fake_controller import ServedFakeController
 from tests.support.fake_sidecar import STORE_ENVIRONMENT_ID
+from tests.support.heard import hearing
 from tests.support.store_updates import hold, stopped_job
 from tests.support.supervisor import Supervise
 
@@ -375,20 +373,6 @@ def _server_records(db: DbSession, run: models.Session) -> list[Any]:
     ]
 
 
-def _chat_changes(connection: SSEConnection) -> list[str]:
-    """The changes of Chat's events the connection holds."""
-    changes = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return changes
-        assert frame is not None
-        event = json.loads(frame.removeprefix("data: "))
-        if event["type"] == CHAT_EVENT:
-            changes.append(event["payload"]["change"])
-
-
 class TestChatsInTheStore:
     """The store's update and its restart take every run of Chat's in the
     store, a Pilot chat's and that of a chat bound to the store's
@@ -545,20 +529,13 @@ class TestChatsInTheStore:
             controller_session="claude-pilot",
             closed=True,
         )
-        manager = container.sse_connection_manager()
-        person = session.get_one(User, camp.created_by_user_id)
-        assert person.subject is not None
-        connection = manager.on_connect("ada-1", person.subject)
         update = hold(session, StoreUpdateAct.CREATE)
         update.stopped_at = datetime.now(UTC)
         session.flush()
         clear_after_commit_callbacks()
 
-        try:
+        with hearing(container, CHATS) as heard:
             _run(updater)
-            changes = _chat_changes(connection)
-        finally:
-            manager.on_disconnect(connection)
 
         new = _created(session).id
         assert _update(session, update.id).acted_at is not None
@@ -567,7 +544,7 @@ class TestChatsInTheStore:
         assert _session(session, talk.id).controller_session is None
         assert _bound(session, held) == new
         assert _bound(session, pilot) is None
-        assert changes == ["bound"]
+        assert [event["payload"]["change"] for event in heard.events()] == ["bound"]
         assert engine_events.count(ProjectChanged(camp.id)) == 1
         assert [
             event for event in engine_events if isinstance(event, TreeHashMoved)

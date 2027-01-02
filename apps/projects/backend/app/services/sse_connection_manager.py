@@ -1,6 +1,6 @@
-"""The browsers' SSE connections, and event delivery to them, in-process.
+"""The clients' SSE connections, and event delivery to them, in-process.
 
-Each browser holds one stream, ``GET /api/projects/ui/sse/stream`` (``app/api/sse.py``),
+Each client holds one stream, ``GET /api/projects/sse/stream`` (``app/api/sse.py``),
 on a request thread of its own. The route registers the stream here as an
 ``SSEConnection`` and writes out what arrives on the connection's queue;
 ``send_event`` formats an event once and queues it, without blocking, on

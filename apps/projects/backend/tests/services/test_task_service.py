@@ -1,15 +1,13 @@
-"""A task's events, each sent to who started it; its progress update, with
+"""A task's events, each sent to the page that asked for it; its progress update, with
 what the task has answered so far, so that a page shows a task's answer as it
 comes; and a task cancelled, which
 never runs where no worker has taken it yet, and ends a shutdown's wait for
 it."""
 
-import json
 import logging
 import threading
 import time
 from collections.abc import Iterator
-from queue import Empty
 from typing import Any
 
 import pytest
@@ -18,21 +16,22 @@ from pydantic import BaseModel
 from app.schemas.task_schema import TaskStatus
 from app.services.base_task import BaseTask, ProgressHandle, SubProgressHandle
 from app.services.container import ServiceContainer
-from app.services.sse_connection_manager import SSEConnection
-from app.services.task_service import TaskCaller, TaskProgressHandle, TaskService
+from app.services.task_events import tasks_channel
+from app.services.task_service import TaskProgressHandle, TaskService
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.dashboard import WATCHED
+from tests.support.heard import Heard, hearing
 from tests.support.tasks import Held, Ran, after, holding
 
 SUBJECT = "ada"
+PAGE = "ada-tasks"
 
 
 @pytest.fixture
-def ada(container: ServiceContainer) -> Iterator[SSEConnection]:
-    manager = container.sse_connection_manager()
-    connection = manager.on_connect("ada-tasks", SUBJECT)
-    yield connection
-    manager.on_disconnect(connection)
+def heard(container: ServiceContainer) -> Iterator[Heard]:
+    """What ada's page hears of the tasks that it asked for."""
+    with hearing(container, tasks_channel(PAGE)) as heard:
+        yield heard
 
 
 class Reports(BaseTask):
@@ -45,41 +44,25 @@ class Reports(BaseTask):
         return Ran()
 
 
-def _progress(connection: SSEConnection) -> list[dict[str, Any]]:
-    queued = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return queued
-        assert frame is not None
-        envelope = json.loads(frame.removeprefix("data: "))
-        assert envelope["type"] == "task_event"
-        assert envelope["payload"]["event_type"] == "progress_update"
-        queued.append(envelope["payload"]["data"])
-
-
-def _task_events(connection: SSEConnection) -> list[dict[str, Any]]:
-    queued = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return queued
-        assert frame is not None
-        queued.append(json.loads(frame.removeprefix("data: "))["payload"])
+def _progress(heard: Heard) -> list[dict[str, Any]]:
+    updates = []
+    for event in heard.events():
+        assert event["type"] == "task_event"
+        assert event["payload"]["event_type"] == "progress_update"
+        updates.append(event["payload"]["data"])
+    return updates
 
 
 class TestTaskService:
     def test_a_task_cancelled_before_a_worker_takes_it_never_runs(
-        self, container: ServiceContainer, ada: SSEConnection
+        self, container: ServiceContainer, heard: Heard
     ) -> None:
         tasks = container.task_service()
 
         with holding(tasks) as held:
             pending = Held()
             pending.free.set()
-            started = tasks.start_task(pending, caller_subject=SUBJECT)
+            started = tasks.start_task(pending, caller_subject=SUBJECT, request_id=PAGE)
             assert tasks.cancel_task(started.task_id)
             after(tasks, held)
 
@@ -87,49 +70,38 @@ class TestTaskService:
         found = tasks.get_task_status(started.task_id)
         assert found is not None
         assert (found.status, found.result) == (TaskStatus.CANCELLED, None)
-        assert [
-            event for event in _task_events(ada) if event["task_id"] == started.task_id
-        ] == []
+        assert heard.events() == []
 
-    def test_each_event_is_sent_to_who_started_the_task_with_the_id_they_gave(
+    def test_each_event_is_sent_by_the_id_that_the_task_was_asked_with(
         self, request: pytest.FixtureRequest
     ) -> None:
         lifecycle = LifecycleCoordinator(graceful_shutdown_timeout=600)
         request.addfinalizer(lifecycle.shutdown)
-        sent: list[tuple[TaskCaller, str, str]] = []
+        sent: list[tuple[str | None, str, str]] = []
         tasks = TaskService(
             lifecycle,
-            lambda caller, event: sent.append(
-                (caller, event["task_id"], event["event_type"])
+            lambda request_id, event: sent.append(
+                (request_id, event["task_id"], event["event_type"])
             ),
             max_workers=1,
         )
 
-        callers = [
-            TaskCaller(SUBJECT, "adas-page"),
-            TaskCaller(SUBJECT),
-            TaskCaller(None),
-        ]
-        started = []
-        for caller in callers:
-            task = Reports()
-            started.append(
-                tasks.start_task(
-                    task,
-                    caller_subject=caller.subject,
-                    request_id=caller.request_id,
-                    fails=caller.subject is None,
-                )
+        asked = [("adas-page", False), ("bens-page", True), (None, False)]
+        started = [
+            tasks.start_task(
+                Reports(), caller_subject=SUBJECT, request_id=request_id, fails=fails
             )
+            for request_id, fails in asked
+        ]
         tasks._executor.shutdown(wait=True)
 
         assert sent == [
-            (caller, each.task_id, event)
-            for caller, each in zip(callers, started, strict=True)
+            (request_id, each.task_id, event)
+            for (request_id, fails), each in zip(asked, started, strict=True)
             for event in (
                 "task_started",
                 "progress_update",
-                "task_failed" if caller.subject is None else "task_completed",
+                "task_failed" if fails else "task_completed",
             )
         ]
 
@@ -139,7 +111,7 @@ class TestTaskService:
         caplog.set_level(logging.INFO, logger="app.services.task_service")
         # A process of its own: the shutdown ends the services it holds.
         lifecycle = LifecycleCoordinator(graceful_shutdown_timeout=600)
-        tasks = TaskService(lifecycle, lambda caller, event: None)
+        tasks = TaskService(lifecycle, lambda request_id, event: None)
         held = Held()
         started = tasks.start_task(held)
         assert held.ran.wait(WATCHED)
@@ -158,20 +130,18 @@ class TestTaskService:
 
 
 def _handle(container: ServiceContainer) -> TaskProgressHandle:
-    return TaskProgressHandle(
-        "task-1", container.page_events().send_task_event, TaskCaller(SUBJECT)
-    )
+    return TaskProgressHandle("task-1", container.task_events().send, PAGE)
 
 
 class TestTaskProgressHandle:
     def test_an_update_carries_what_the_task_has_answered_so_far(
-        self, container: ServiceContainer, ada: SSEConnection
+        self, container: ServiceContainer, heard: Heard
     ) -> None:
         handle = _handle(container)
 
         handle.send_progress("Counted the calls", 0.5, {"counts": {"project": 2}})
 
-        assert _progress(ada) == [
+        assert _progress(heard) == [
             {
                 "text": "Counted the calls",
                 "value": 0.5,
@@ -180,25 +150,25 @@ class TestTaskProgressHandle:
         ]
 
     def test_an_update_of_its_text_and_value_alone_carries_none(
-        self, container: ServiceContainer, ada: SSEConnection
+        self, container: ServiceContainer, heard: Heard
     ) -> None:
         handle = _handle(container)
 
         handle.send_progress_text("Starting")
         handle.send_progress("Halfway", 0.5)
 
-        assert _progress(ada) == [
+        assert _progress(heard) == [
             {"text": "Starting", "value": 0.0, "data": None},
             {"text": "Halfway", "value": 0.5, "data": None},
         ]
 
     def test_a_sub_task_passes_its_data_on_at_its_parents_scale(
-        self, container: ServiceContainer, ada: SSEConnection
+        self, container: ServiceContainer, heard: Heard
     ) -> None:
         parent = _handle(container)
 
         SubProgressHandle(parent, 0.5, 1.0).send_progress("Second half", 0.5, {"n": 1})
 
-        assert _progress(ada) == [
+        assert _progress(heard) == [
             {"text": "Second half", "value": 0.75, "data": {"n": 1}}
         ]

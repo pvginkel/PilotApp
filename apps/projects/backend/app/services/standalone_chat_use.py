@@ -59,8 +59,8 @@ its first turn's spawn instead; a start that finds it missing from an
 environment a pick bound the chat to binds the chat back, in that
 transaction, to the environment it ran in before (DB 676).
 
-What the browsers are told is Chat's own (`standalone_chat_changed`), sent to
-every person's connections once the transaction commits: a chat made, a turn
+What the browsers are told is Chat's own (`standalone_chat_changed`), sent on
+its channel once the transaction commits: a chat made, a turn
 begun, a turn ended, which a move of its run's state out of the turn tells,
 a failed send among them, a run closed, a title changed, and a chat bound to
 another environment, by a pick, the bind back or the store's switch. Each
@@ -88,7 +88,6 @@ from app.schemas.standalone_chats import (
 from app.schemas.timeline_work import HeldReason, StopCause
 from app.services.chat_close_service import recorded_close
 from app.services.controller_problems import ControllerProblem
-from app.services.every_person import tell_every_person
 from app.services.session_scope import reading_scope
 from app.services.session_use import (
     ClosedWith,
@@ -374,9 +373,9 @@ def chat_changed(
     *,
     run_id: uuid.UUID | None,
 ) -> None:
-    """Tell every person's connections, once the transaction commits, that
-    the chat moved by `change`, in its run `run_id`, or in none where it is
-    about the chat itself."""
+    """Tell the browsers, once the transaction commits, that the chat moved
+    by `change`, in its run `run_id`, or in none where it is about the chat
+    itself."""
     after_commit(_Told(container, chat_id, change, run_id))
 
 
@@ -489,10 +488,6 @@ class _Told:
         payload = StandaloneChatChangedSchema(
             chat_id=self.chat_id, change=self.change, run_id=self.run_id
         )
-        tell_every_person(
-            self.container,
-            payload.model_dump(mode="json"),
-            EVENT_NAME,
-            "chat",
-            channel=CHANNEL,
+        self.container.core_channels().send(
+            CHANNEL, EVENT_NAME, payload.model_dump(mode="json")
         )

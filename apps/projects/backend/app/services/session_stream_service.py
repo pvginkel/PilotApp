@@ -1,14 +1,13 @@
-"""The hub: a Session's live frames, on the browsers' SSE connections (design 2
-§11.1, §11.3; F40.3's stream) and on the Session's channel at Core.
+"""The hub: a Session's live frames, on the Session's channel at Core (design 2
+§11.1, §11.3; F40.3's stream).
 
-A browser's view of a Session subscribes its one connection to the Session's
-channel; its history it reads by REST. On Core's channel the frames go whether
-anybody looks or not. So where there is a Core a Session has its hub from its
-first frame on this process to its end, and one that a Resume brings up again
-gets a new one. Without a Core it has one while a view of it is open here.
+A page that shows a Session follows its channel; its history it reads by REST.
+The frames go out whether anybody looks or not. So where there is a Core a
+Session has its hub from its first frame on this process to its end, and one
+that a Resume brings up again gets a new one. Without a Core it has none.
 
-The hub holds the views per connection, a queue of what is to go out, and a
-cursor, the last `seq` that did. A record comes from its writer, as
+The hub holds a queue of what is to go out, and a cursor, the last `seq` that
+did. A record comes from its writer, as
 `session_writes.py` has it, and takes its place in the queue just before its
 transaction commits. That also says where a new hub begins: at the first record
 that this process writes, with none of those before it. Whatever comes behind
@@ -25,10 +24,6 @@ most (F40.4): a text delta that comes inside the window its Session's last text
 frame opened is held, the deltas after it joined to it, and the window's end
 pushes them as one delta. What is held goes out before any record, before the
 next block's start and before `end`.
-
-Only the process that holds a connection delivers to it (§11.1): a subscribe
-for a connection this process does not hold is refused, and the browser
-retries.
 """
 
 import logging
@@ -41,15 +36,13 @@ from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from prometheus_client import Gauge
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.exceptions import AuthorizationException, StreamNotConnectedException
 from app.models import Session as AgentSession
 from app.models import SessionRecord
+from app.services.core_channels import CoreChannels
 from app.services.core_service import CoreService
-from app.services.page_events import PageEvents
 from app.services.session_record_service import (
     STREAM_ENDED_STATES,
     last_record,
@@ -57,7 +50,6 @@ from app.services.session_record_service import (
     to_record_schema,
 )
 from app.services.session_writes import SessionWrites, frame_of, hand_over
-from app.services.sse_connection_manager import SSEConnectionManager, Target
 from app.utils.timers import StartTimer, Timer, start_timer
 
 if TYPE_CHECKING:
@@ -66,7 +58,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 EVENT_NAME = "session"
-"""The SSE event every frame of a session stream travels as."""
+"""The event every frame of a session stream travels as."""
 
 PARTIAL_WINDOW_SECONDS = 0.2
 """The least time between two text frames of one Session's stream, unless a record,
@@ -74,26 +66,10 @@ the next block's start or the stream's end flushes the held text sooner."""
 
 _PAGE = 200
 
-STREAM_VIEWS = Gauge(
-    "pilot_stream_views",
-    "Open views of session streams on this process's SSE connections",
-)
-
 
 def session_channel(session_id: uuid.UUID) -> str:
-    """The SSE channel a Session's live frames go out on."""
-    return f"session:{session_id}"
-
-
-def core_channel(session_id: uuid.UUID) -> str:
-    """The channel of Core's that they go out on."""
+    """The channel of Core's that a Session's live frames go out on."""
     return f"projects/session-{session_id}"
-
-
-def _not_connected(request_id: str) -> StreamNotConnectedException:
-    return StreamNotConnectedException(
-        f"subscribe SSE connection {request_id} to a session stream"
-    )
 
 
 @dataclass
@@ -111,22 +87,19 @@ class _ReadOn:
 
 
 class _Hub:
-    """One Session's views, queue, cursor and held text. The views, the queue
-    and whether it runs change under the service's lock, which also gives the
-    cursor its first value; what is in the queue goes out, and the held text
-    changes, under the hub's own."""
+    """One Session's queue, cursor and held text. The queue and whether it runs
+    change under the service's lock, which also gives the cursor its first value;
+    what is in the queue goes out, and the held text changes, under the hub's
+    own."""
 
     def __init__(self, session_id: uuid.UUID) -> None:
         self.session_id = session_id
-        self.views: dict[str, set[str]] = {}
         self.queue: deque[SessionWrites | dict[str, Any] | _ReadOn] = deque()
         # Whether anything of the Session has come since its last end, or yet
         self.runs = False
         self.lock = threading.Lock()
         # None until a record is about to come, or the Session's last is read
         self.cursor: int | None = None
-        # Whether the views have had the `end`, which they get once
-        self.end_pushed = False
         self.held: _Held | None = None
         # The clock's time at the last text frame; None before the first
         self.text_at: float | None = None
@@ -136,27 +109,24 @@ class _Hub:
 
 
 class SessionStreamService:
-    """The hubs of this process, and the views browsers subscribe."""
+    """The hubs of this process."""
 
     def __init__(
         self,
         container: "ServiceContainer",
-        sse_connection_manager: SSEConnectionManager,
-        page_events: PageEvents,
+        core_channels: CoreChannels,
         core_service: CoreService,
     ) -> None:
-        """Drop a connection's views when it goes, or is replaced.
+        """Start with no hub.
 
         Args:
             container: Gives each read a database session of its own
-            sse_connection_manager: The browsers' connections
-            page_events: Sends each frame
+            core_channels: Sends each frame
             core_service: Says whether there is a Core, for which each Session
                 has a hub
         """
         self._container = container
-        self._manager = sse_connection_manager
-        self._events = page_events
+        self._channels = core_channels
         self._for_core = core_service.there_is_one
         # A window's clock and the timer that ends it; the tests put their own
         # in their place.
@@ -164,66 +134,6 @@ class SessionStreamService:
         self._start_timer: StartTimer = start_timer
         self._lock = threading.Lock()
         self._hubs: dict[uuid.UUID, _Hub] = {}
-        # A replaced connection fires the connect observer alone (§11.1).
-        sse_connection_manager.register_on_connect(self._drop_connection)
-        sse_connection_manager.register_on_disconnect(self._drop_connection)
-
-    def subscribe(
-        self, session_id: uuid.UUID, request_id: str, view: str, subject: str | None
-    ) -> None:
-        """Add the view on the caller's connection, which then receives the
-        Session's live frames until its last view of the Session goes.
-
-        Args:
-            subject: The caller's subject
-
-        Raises:
-            StreamNotConnectedException: This process holds no connection under
-                `request_id`
-            AuthorizationException: The connection is another user's (SSE-6)
-        """
-        self.check_connection(request_id, subject)
-        with self._lock:
-            hub = self._hubs.get(session_id)
-            if hub is None:
-                hub = self._hubs[session_id] = _Hub(session_id)
-            if not hub.views:
-                hub.end_pushed = False
-            hub.views.setdefault(request_id, set()).add(view)
-            # Under the lock that the observers take: a connection that goes
-            # after this drops the view, one gone before it is refused here.
-            subscribed = self._manager.subscribe(
-                request_id, session_channel(session_id)
-            )
-            if not subscribed:
-                self._discard(session_id, request_id, view)
-            self._count_views()
-        if not subscribed:
-            raise _not_connected(request_id)
-        with hub.lock:
-            # On the request's session: a session of its own would wait on
-            # the pool for a connection beside the one the request holds.
-            self._prime(self._container.db_session(), hub)
-
-    def unsubscribe(
-        self, session_id: uuid.UUID, request_id: str, view: str, subject: str | None
-    ) -> None:
-        """Drop the view; once the connection holds no view of the Session, it
-        leaves the Session's channel. Idempotent.
-
-        Args:
-            subject: The caller's subject
-
-        Raises:
-            AuthorizationException: The connection is another user's (SSE-6)
-        """
-        self.check_owner(request_id, subject)
-        with self._lock:
-            self._discard(session_id, request_id, view)
-            hub = self._hubs.get(session_id)
-            if hub is None or request_id not in hub.views:
-                self._manager.unsubscribe(request_id, session_channel(session_id))
-            self._count_views()
 
     def written(
         self,
@@ -259,14 +169,10 @@ class SessionStreamService:
 
     def deliver(self, writes: SessionWrites) -> None:
         """Send the records of a transaction that has committed, and what waits
-        behind them. A hub that came since they were announced reads them."""
+        behind them."""
         hub = self._hub(writes.session_id)
-        if hub is None:
-            return
-        if writes.queue_of is hub:
+        if hub is not None:
             self._send(hub)
-        else:
-            self.wake(writes.session_id)
 
     def withdraw(self, writes: SessionWrites) -> None:
         """Send what waits behind the records of a commit that failed. Did one
@@ -313,26 +219,16 @@ class SessionStreamService:
             return self._hubs.get(session_id)
 
     def _hub_to_send(self, session_id: uuid.UUID) -> _Hub | None:
-        """The hub that something of the Session is to go out by: with a Core
-        a new one where there is none."""
+        """The hub that something of the Session is to go out by, a new one
+        where there is none; None without a Core."""
         # Under the lock
+        if not self._for_core:
+            return None
         hub = self._hubs.get(session_id)
-        if hub is None and self._for_core:
+        if hub is None:
             hub = self._hubs[session_id] = _Hub(session_id)
-        if hub is not None:
-            hub.runs = True
+        hub.runs = True
         return hub
-
-    def _forget_done(self, hub: _Hub) -> None:
-        """Let go of the hub where nobody has a view of it and, with a Core,
-        its Session is at its end, or nothing of it came."""
-        # Under the lock
-        if (
-            not hub.views
-            and not (self._for_core and hub.runs)
-            and self._hubs.get(hub.session_id) is hub
-        ):
-            del self._hubs[hub.session_id]
 
     def _send(self, hub: _Hub) -> None:
         """Send what is in the queue, up to the records of a commit that is
@@ -410,21 +306,21 @@ class SessionStreamService:
         # Under the hub's lock
         self._flush(hub)
         if not self._push(hub, "record", data):
-            self._push(hub, "too_large", {"seq": seq}, to_views=False)
+            self._push(hub, "too_large", {"seq": seq})
         hub.cursor = seq
 
     def _end(self, hub: _Hub) -> None:
-        """The Session's `end`: on its channel where anything of it came since
-        the last one, and to the views once."""
+        """The Session's `end`, where anything of it came since the last one.
+        The hub goes with it, unless more of the Session waits in its queue."""
         # Under the hub's lock
-        to_views, to_core = not hub.end_pushed, hub.runs
-        if to_views or to_core:
-            self._flush(hub)
-            self._push(hub, "end", None, to_views=to_views, to_core=to_core)
-        hub.end_pushed = True
+        if not hub.runs:
+            return
+        self._flush(hub)
+        self._push(hub, "end", None)
         with self._lock:
             hub.runs = any(not isinstance(each, _ReadOn) for each in hub.queue)
-            self._forget_done(hub)
+            if not hub.runs:
+                del self._hubs[hub.session_id]
 
     def _partial(self, hub: _Hub, line: dict[str, Any]) -> None:
         # Under the hub's lock
@@ -449,9 +345,7 @@ class SessionStreamService:
 
     def _window_ended(self, hub: _Hub, window: int) -> None:
         """The timer's run: push the window's text, unless it went out
-        already or the hub is gone, its last view with it."""
-        if self._hub(hub.session_id) is not hub:
-            return
+        already."""
         with hub.lock:
             if hub.window == window:
                 self._flush(hub)
@@ -467,7 +361,7 @@ class SessionStreamService:
 
     def _prime(self, db: Session, hub: _Hub) -> None:
         """Give a hub without a cursor the Session's last record for one: what
-        came before it, a view reads by REST. A record that is announced
+        came before it, a page reads by REST. A record that is announced
         meanwhile says it better."""
         if hub.cursor is None:
             last = last_record(db, hub.session_id)
@@ -480,24 +374,13 @@ class SessionStreamService:
         hub: _Hub,
         frame: str,
         data: dict[str, Any] | None,
-        *,
-        to_views: bool = True,
-        to_core: bool = True,
     ) -> bool:
-        """Send a frame to the views and on Core's channel. The answer is False
-        where Core takes none as large."""
+        """Send a frame on the Session's channel. The answer is False where Core
+        takes none as large."""
         payload: dict[str, Any] = {"session": str(hub.session_id), "frame": frame}
         if data is not None:
             payload["data"] = data
-        return self._events.send(
-            [Target.channel(session_channel(hub.session_id))]
-            if to_views and hub.views
-            else [],
-            payload,
-            EVENT_NAME,
-            "session",
-            channel=core_channel(hub.session_id) if to_core else None,
-        )
+        return self._channels.send(session_channel(hub.session_id), EVENT_NAME, payload)
 
     def _open_session(self) -> Session:
         # Not `scoped_session`, which is not for use inside a request: a read
@@ -505,74 +388,6 @@ class SessionStreamService:
         # runs before it resets the request's session.
         session: Session = self._container.session_maker()()
         return session
-
-    def check_connection(self, request_id: str, subject: str | None) -> None:
-        """Refuse the connection under `request_id` where this process does
-        not hold it, or it is not the caller's, signed in as `subject`.
-
-        Raises:
-            StreamNotConnectedException: This process holds no connection under
-                `request_id`
-            AuthorizationException: The connection is another user's (SSE-6)
-        """
-        info = self._manager.get_connection_info(request_id)
-        if info is None:
-            raise _not_connected(request_id)
-        self._check_owner(request_id, info.subject, info.local_admin, subject)
-
-    def check_owner(self, request_id: str, subject: str | None) -> None:
-        """Refuse the connection under `request_id` where it is not the
-        caller's, signed in as `subject`; one this process does not hold
-        passes, as a view's close of a connection gone does.
-
-        Raises:
-            AuthorizationException: The connection is another user's (SSE-6)
-        """
-        info = self._manager.get_connection_info(request_id)
-        if info is not None:
-            self._check_owner(request_id, info.subject, info.local_admin, subject)
-
-    @staticmethod
-    def _check_owner(
-        request_id: str,
-        connection_subject: str | None,
-        local_admin: bool,
-        subject: str | None,
-    ) -> None:
-        if not (local_admin or (subject is not None and connection_subject == subject)):
-            raise AuthorizationException(
-                f"SSE connection {request_id} is not the caller's"
-            )
-
-    def _drop_connection(self, request_id: str) -> None:
-        with self._lock:
-            for session_id in list(self._hubs):
-                hub = self._hubs[session_id]
-                hub.views.pop(request_id, None)
-                self._forget_done(hub)
-            self._count_views()
-
-    def _discard(self, session_id: uuid.UUID, request_id: str, view: str) -> None:
-        # Under the lock
-        hub = self._hubs.get(session_id)
-        if hub is None:
-            return
-        views = hub.views.get(request_id)
-        if views is not None:
-            views.discard(view)
-            if not views:
-                del hub.views[request_id]
-        self._forget_done(hub)
-
-    def _count_views(self) -> None:
-        # Under the lock
-        STREAM_VIEWS.set(
-            sum(
-                len(views)
-                for hub in self._hubs.values()
-                for views in hub.views.values()
-            )
-        )
 
 
 def _is_text(line: dict[str, Any]) -> bool:

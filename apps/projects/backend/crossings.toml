@@ -62,6 +62,7 @@ shared = [
     "app.schemas.common",
     "app.services", # the package alone, which holds modules of both
     "app.services.base_task",
+    "app.services.task_service", # runs any background task, and knows none
     "app.utils",
     "app.utils.*",
 ]
@@ -128,9 +129,6 @@ dashboard_imports_main = [
     "app.dashboard.reader_senders -> app.schemas.projects",
     "app.dashboard.reader_senders -> app.services.people_service",
     "app.dashboard.search -> app.services.project_service",
-    "app.dashboard.tasks -> app.schemas.task_schema",
-    "app.dashboard.tasks -> app.services.sse_connection_manager",
-    "app.dashboard.tasks -> app.services.task_service",
     "app.dashboard.words -> app.models.session",
     "app.schemas.dashboard -> app.schemas.task_schema",
     "app.schemas.dashboard_items -> app.schemas.projects",
@@ -156,7 +154,6 @@ dashboard_imports_main = [
     "app.services.publication_transcript -> app.models.step",
     "app.services.quota_week_service -> app.models.usage",
     "app.services.quota_week_service -> app.services.usage_service",
-    "app.services.walk_service -> app.services.every_person",
     "app.services.walk_service -> app.services.health_service",
 ]
 

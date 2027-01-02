@@ -41,12 +41,12 @@ async function closedThenOpen(
   await chats.idle(project);
 }
 
-/** The chats the page sets out to draw from the call on, each by a request for its stream or its records; read by the answer. */
+/** The chats the page sets out to draw from the call on, each by a request for its records; read by the answer. */
 function chatsDrawn(page: Page): () => string[] {
   const drawn = new Set<string>();
-  const drawings = ['/api/projects/ui/sessions/*/stream', '/api/projects/ui/sessions/*/records'].map(apiParts);
+  const chatOf = apiParts('/api/projects/ui/sessions/*/records');
   page.on('request', (request) => {
-    for (const chatOf of drawings) chatOf(new URL(request.url()).pathname)?.forEach((chat) => drawn.add(chat));
+    chatOf(new URL(request.url()).pathname)?.forEach((chat) => drawn.add(chat));
   });
   return () => [...drawn];
 }

@@ -53,14 +53,12 @@ from app.services.environment_warnings import EnvironmentWarnings
 from app.services.fake_collector import FakeCollector
 from app.services.fake_controller import FakeController
 from app.services.fake_push_service import FakePushService
-from app.services.frontend_version_service import FrontendVersionService
 from app.services.halt_file_service import HaltFileService
 from app.services.health_service import HealthService
 from app.services.job_use import JobUse
 from app.services.lease_registrations import LeaseRegistrations
 from app.services.lease_sender import LeaseSender
 from app.services.metrics_service import MetricsService
-from app.services.page_events import PageEvents
 from app.services.pilot_server import PilotServer
 from app.services.project_chat_use import ProjectChatUse
 from app.services.quota_week_service import QuotaWeekService
@@ -70,15 +68,14 @@ from app.services.session_start_service import SessionStartService
 from app.services.session_stream_service import SessionStreamService
 from app.services.session_use import SessionUses
 from app.services.sse_connection_manager import SSEConnectionManager
-from app.services.standalone_chat_stream import StandaloneChatStreams
 from app.services.standalone_chat_title import StandaloneChatTitles
 from app.services.standalone_chat_use import StandaloneChatUse
 from app.services.start_gate import WorkSlots
 from app.services.step_estimate import StepEstimates
 from app.services.store_updater import StoreUpdater
 from app.services.supervisor import Supervisor
+from app.services.task_events import TaskEvents
 from app.services.task_service import TaskService
-from app.services.testing_service import TestingService
 from app.services.turn_end_read_service import TurnEndReadService
 from app.services.usage_halts import UsageHalts, UsageWatcher
 from app.services.usage_service import UsageService
@@ -249,9 +246,6 @@ class ProcessLayer(containers.DeclarativeContainer):
     # rest taken under /api/projects/testing/line-guard in testing mode
     line_guard = providers.Singleton(LineGuard, watched=None)
     register_for_background_startup(lambda c: install_line_guard(c))
-
-    # Testing service - what a test has the SSE stream do
-    testing_service = providers.Factory(TestingService)
 
     # Lifecycle coordinator - manages startup and graceful shutdown
     lifecycle_coordinator = providers.Singleton(
@@ -605,18 +599,11 @@ class ProcessLayer(containers.DeclarativeContainer):
         lifecycle_coordinator=lifecycle_coordinator,
     )
 
-    # SSE connection manager (always included - TaskService depends on it)
+    # The connections of the SSE stream of another program (app/api/sse.py)
     sse_connection_manager = providers.Singleton(
         SSEConnectionManager,
         lifecycle_coordinator=lifecycle_coordinator,
         queue_max_frames=config.provided.sse_queue_max_frames,
-    )
-
-    # Every event for the open pages, to those connections and to Core
-    page_events = providers.Singleton(
-        PageEvents,
-        sse_connection_manager=sse_connection_manager,
-        core_channels=core_channels,
     )
 
     # Pilot's start of any environment for a person (F183.1), one under way
@@ -670,13 +657,11 @@ class ProcessLayer(containers.DeclarativeContainer):
         environment_store=environment_store,
     )
 
-    # The Sessions' hubs, the live frames on the browsers' connections (design 2
-    # §11) and on Core's channels
+    # The Sessions' hubs, the live frames on Core's channels (design 2 §11)
     session_stream_service = providers.Singleton(
         SessionStreamService,
         container=__self__,
-        sse_connection_manager=sse_connection_manager,
-        page_events=page_events,
+        core_channels=core_channels,
         core_service=core_service,
     )
 
@@ -701,13 +686,6 @@ class ProcessLayer(containers.DeclarativeContainer):
     )
     register_for_background_startup(lambda c: c.chat_close_service())
 
-    # A chat's live frames on the browsers' connections, across its runs
-    # (F182.10)
-    standalone_chat_streams = providers.Singleton(
-        StandaloneChatStreams,
-        session_stream_service=session_stream_service,
-        sse_connection_manager=sse_connection_manager,
-    )
     # A chat's title read from KubeCoder at its turns' ends (DB 681); its job
     # registers on the supervisor when built, before STARTUP.
     standalone_chat_titles = providers.Singleton(
@@ -784,22 +762,14 @@ class ProcessLayer(containers.DeclarativeContainer):
     )
     register_for_background_startup(lambda c: c.environment_store_refresh())
 
-    # Task service - in-memory task management
+    # Task service - in-memory task management - and how its events get to the pages
+    task_events = providers.Singleton(TaskEvents, core_channels=core_channels)
     task_service = providers.Singleton(
         TaskService,
         lifecycle_coordinator=lifecycle_coordinator,
-        send_event=page_events.provided.send_task_event,
+        send_event=task_events.provided.send,
         max_workers=config.provided.task_max_workers,
         task_timeout=config.provided.task_timeout_seconds,
         cleanup_interval=config.provided.task_cleanup_interval_seconds,
     )
     register_for_background_startup(lambda c: c.task_service().startup())
-
-    # Frontend version service - SSE version notifications
-    frontend_version_service = providers.Singleton(
-        FrontendVersionService,
-        settings=config,
-        lifecycle_coordinator=lifecycle_coordinator,
-        sse_connection_manager=sse_connection_manager,
-    )
-    register_for_background_startup(lambda c: c.frontend_version_service())

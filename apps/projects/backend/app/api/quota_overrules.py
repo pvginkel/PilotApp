@@ -51,8 +51,8 @@ def make_quota_overrule(
     allowance, at most the second limit; run-out's is the wall. The overrule
     holds until a reading reaches its target or shows the share lower than
     the one before, or a stale reading's week is a minute past its reset;
-    meanwhile the week's halt holds no work item, and every person's
-    connections hear the conditions once it is made.
+    meanwhile the week's halt holds no work item, and the open pages hear
+    the conditions once it is made.
 
     Made ahead, its target counts from the share its halt would come at, in
     place of the latest reading's. It waits, in the place of the one that

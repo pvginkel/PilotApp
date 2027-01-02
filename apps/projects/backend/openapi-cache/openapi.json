@@ -3895,7 +3895,7 @@
               }
             ],
             "default": null,
-            "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks` too. Where the app holds an SSE stream with this request id, the task is cancelled when that ends",
+            "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks`, and to nobody without one",
             "title": "Request Id"
           },
           "state": {
@@ -3914,7 +3914,7 @@
         "type": "object"
       },
       "CountsStartedSchema.b67cf98": {
-        "description": "A task started that answers a view's counts by its events, which go to\nthe caller alone.",
+        "description": "A task started that answers a view's counts by its events.",
         "properties": {
           "address": {
             "description": "The view's address, its state in its normal form after `#dash/`",
@@ -4456,82 +4456,6 @@
           "entries"
         ],
         "title": "DebriefSectionSchema",
-        "type": "object"
-      },
-      "DeploymentTriggerRequestSchema.6b6ce9f": {
-        "description": "Request schema for triggering version deployment events in testing mode.",
-        "properties": {
-          "changelog": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Optional banner text accompanying the deployment notification",
-            "examples": [
-              "New filters, improved performance, and bug fixes."
-            ],
-            "title": "Changelog"
-          },
-          "request_id": {
-            "description": "Correlation identifier associated with an SSE subscriber",
-            "examples": [
-              "playwright-run-1234"
-            ],
-            "title": "Request Id",
-            "type": "string"
-          },
-          "version": {
-            "description": "Frontend version string to broadcast",
-            "examples": [
-              "2024.03.15+abc123"
-            ],
-            "title": "Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "request_id",
-          "version"
-        ],
-        "title": "DeploymentTriggerRequestSchema",
-        "type": "object"
-      },
-      "DeploymentTriggerResponseSchema.6b6ce9f": {
-        "description": "Response schema for deployment trigger acknowledgements.",
-        "properties": {
-          "delivered": {
-            "description": "Whether the event was delivered immediately to an active subscriber",
-            "examples": [
-              true
-            ],
-            "title": "Delivered",
-            "type": "boolean"
-          },
-          "request_id": {
-            "description": "Echoed correlation identifier",
-            "title": "Request Id",
-            "type": "string"
-          },
-          "status": {
-            "description": "Delivery status message",
-            "examples": [
-              "delivered"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "request_id",
-          "delivered",
-          "status"
-        ],
-        "title": "DeploymentTriggerResponseSchema",
         "type": "object"
       },
       "DigestQuerySchema.b969563": {
@@ -6572,25 +6496,6 @@
         "title": "SetupStepSchema",
         "type": "object"
       },
-      "ForceSSECallbackErrorQuerySchema.6b6ce9f": {
-        "description": "Query parameters for /api/projects/testing/sse/force-callback-error.",
-        "properties": {
-          "status": {
-            "description": "HTTP status the next SSE stream connect refuses with (401 or 403).",
-            "enum": [
-              401,
-              403
-            ],
-            "title": "Status",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "title": "ForceSSECallbackErrorQuerySchema",
-        "type": "object"
-      },
       "FoundResponseSchema.278b495": {
         "description": "The things the words found.",
         "properties": {
@@ -8423,7 +8328,7 @@
         "description": "A walk of a collector's as the server took its end.",
         "properties": {
           "announced": {
-            "description": "Whether a transcript was published since the walk before ended, so that every person's connections are sent `collection_changed`",
+            "description": "Whether a transcript was published since the walk before ended, so that the open pages are sent `collection_changed`",
             "title": "Announced",
             "type": "boolean"
           },
@@ -26361,19 +26266,6 @@
         "title": "StandInSchema",
         "type": "object"
       },
-      "SSEOutageQuerySchema.6b6ce9f": {
-        "description": "Query parameters for POST /api/projects/testing/sse/outage.",
-        "properties": {
-          "silent": {
-            "default": false,
-            "description": "The streams that are open send nothing either, heartbeat included, as a connection that died without saying so.",
-            "title": "Silent",
-            "type": "boolean"
-          }
-        },
-        "title": "SSEOutageQuerySchema",
-        "type": "object"
-      },
       "SaveViewResponseSchema.ddf95d6": {
         "description": "A view saved, and what of its state was dropped.",
         "properties": {
@@ -28377,32 +28269,6 @@
         "title": "SessionRecordsQuerySchema",
         "type": "object"
       },
-      "SessionStreamViewSchema.01118bb": {
-        "additionalProperties": false,
-        "description": "A view of a Session's stream on the browser's SSE connection.",
-        "properties": {
-          "request_id": {
-            "description": "The SSE connection's request id",
-            "maxLength": 255,
-            "minLength": 1,
-            "title": "Request Id",
-            "type": "string"
-          },
-          "view": {
-            "description": "The view's key, unique within its connection",
-            "maxLength": 255,
-            "minLength": 1,
-            "title": "View",
-            "type": "string"
-          }
-        },
-        "required": [
-          "request_id",
-          "view"
-        ],
-        "title": "SessionStreamViewSchema",
-        "type": "object"
-      },
       "SessionTurnsSchema.01118bb": {
         "description": "The Session's Turns, in order.",
         "properties": {
@@ -29809,21 +29675,6 @@
         "title": "StandaloneChatTurnSchema",
         "type": "object"
       },
-      "StandaloneChatUnreadSchema.10cbd67": {
-        "description": "Whether any chat is unread for the caller, Chat's tab's dot\n(F175.4).",
-        "properties": {
-          "unread": {
-            "description": "Whether any chat is unread for the caller, by the rule of a chat's `unread`, over every chat whatever page of the list is read; false for a caller who has not chosen a handle",
-            "title": "Unread",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "unread"
-        ],
-        "title": "StandaloneChatUnreadSchema",
-        "type": "object"
-      },
       "StandingNotificationsSchema.efd40b8": {
         "description": "What may stand on a device of the signed-in person's: a device closes\nevery notification of Pilot's pushed before `read_at` whose `tag` is not\namong `tags`.",
         "properties": {
@@ -30488,104 +30339,6 @@
         "title": "TaskActionResponse",
         "type": "object"
       },
-      "TaskEventRequestSchema.6b6ce9f": {
-        "description": "Request schema for sending fake task events in testing mode.",
-        "properties": {
-          "data": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Optional event-specific data payload",
-            "examples": [
-              {
-                "text": "Processing...",
-                "value": 0.5
-              }
-            ],
-            "title": "Data"
-          },
-          "event_type": {
-            "description": "Type of task event to send",
-            "enum": [
-              "task_started",
-              "progress_update",
-              "task_completed",
-              "task_failed"
-            ],
-            "examples": [
-              "progress_update"
-            ],
-            "title": "Event Type",
-            "type": "string"
-          },
-          "request_id": {
-            "description": "Request ID of the SSE connection to send the event to",
-            "examples": [
-              "playwright-run-1234"
-            ],
-            "title": "Request Id",
-            "type": "string"
-          },
-          "task_id": {
-            "description": "Task identifier for the event",
-            "examples": [
-              "task-xyz-456"
-            ],
-            "title": "Task Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "request_id",
-          "task_id",
-          "event_type"
-        ],
-        "title": "TaskEventRequestSchema",
-        "type": "object"
-      },
-      "TaskEventResponseSchema.6b6ce9f": {
-        "description": "Response schema for task event send acknowledgement.",
-        "properties": {
-          "delivered": {
-            "description": "Whether the event was delivered successfully",
-            "examples": [
-              true
-            ],
-            "title": "Delivered",
-            "type": "boolean"
-          },
-          "event_type": {
-            "description": "Echoed event type",
-            "title": "Event Type",
-            "type": "string"
-          },
-          "request_id": {
-            "description": "Echoed request ID",
-            "title": "Request Id",
-            "type": "string"
-          },
-          "task_id": {
-            "description": "Echoed task ID",
-            "title": "Task Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "request_id",
-          "task_id",
-          "event_type",
-          "delivered"
-        ],
-        "title": "TaskEventResponseSchema",
-        "type": "object"
-      },
       "TaskInfo.70db092": {
         "description": "In-memory task metadata.",
         "properties": {
@@ -30678,62 +30431,6 @@
         ],
         "title": "TaskStatus",
         "type": "string"
-      },
-      "TaskStartRequestSchema.6b6ce9f": {
-        "description": "Request schema for starting a test task.",
-        "properties": {
-          "params": {
-            "additionalProperties": true,
-            "description": "Task parameters (steps, delay, error_message)",
-            "examples": [
-              {
-                "delay": 0.1,
-                "steps": 3
-              }
-            ],
-            "title": "Params",
-            "type": "object"
-          },
-          "task_type": {
-            "default": "demo_task",
-            "description": "Type of test task to start",
-            "enum": [
-              "demo_task",
-              "failing_task"
-            ],
-            "examples": [
-              "demo_task"
-            ],
-            "title": "Task Type",
-            "type": "string"
-          }
-        },
-        "title": "TaskStartRequestSchema",
-        "type": "object"
-      },
-      "TaskStartResponseSchema.6b6ce9f": {
-        "description": "Response schema for test task start.",
-        "properties": {
-          "status": {
-            "default": "started",
-            "description": "Task status",
-            "examples": [
-              "started"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "task_id": {
-            "description": "Unique task identifier",
-            "title": "Task Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "task_id"
-        ],
-        "title": "TaskStartResponseSchema",
-        "type": "object"
       },
       "TestingSyncAnswerRequestSchema.05888e5": {
         "description": "A person's answer to a block of a document of the store's tree.",
@@ -34122,39 +33819,6 @@
           "line_cut"
         ],
         "title": "TreeTextSchema",
-        "type": "object"
-      },
-      "UiSetupResponseSchema.630d3b9": {
-        "description": "What the frontend needs to know about the deployment it runs against.",
-        "properties": {
-          "expose_internals": {
-            "description": "Whether the app may show internal detail, such as exception text and diagnostics: STAGE is not prd, or the app is marked HOMELAB_INTERNAL",
-            "title": "Expose Internals",
-            "type": "boolean"
-          },
-          "stage": {
-            "description": "Deployment stage (STAGE)",
-            "enum": [
-              "local-dev",
-              "dev",
-              "uat",
-              "prd",
-              "local-tst",
-              "tst"
-            ],
-            "examples": [
-              "prd",
-              "local-dev"
-            ],
-            "title": "Stage",
-            "type": "string"
-          }
-        },
-        "required": [
-          "stage",
-          "expose_internals"
-        ],
-        "title": "UiSetupResponseSchema",
         "type": "object"
       },
       "UsageSchema.221d78e": {
@@ -37575,7 +37239,7 @@
     },
     "/api/projects/collector/walks": {
       "post": {
-        "description": "Headers: `Authorization`, `Bearer` and the setting `COLLECTOR_TOKEN`; `X-Pilot-Collector-Protocol`, the protocol version the collector speaks.\n\n- 204: the server stamped the walk at this moment, which the readiness   check `collector` reads. Where a transcript was published since the   walk before ended, every person's connections are sent one   `collection_changed` event, its `as_of` this walk's end; a walk that   published nothing raises none. A walk's end that does not arrive   raises nothing either: what it would have announced, the next walk's   end announces. - 401: the call does not carry the collector's bearer, and every call   while `COLLECTOR_TOKEN` is empty. - 426, with the range `{min, max}`: the call names a protocol version   outside it, or none.",
+        "description": "Headers: `Authorization`, `Bearer` and the setting `COLLECTOR_TOKEN`; `X-Pilot-Collector-Protocol`, the protocol version the collector speaks.\n\n- 204: the server stamped the walk at this moment, which the readiness   check `collector` reads. Where a transcript was published since the   walk before ended, the open pages are sent one   `collection_changed` event, its `as_of` this walk's end; a walk that   published nothing raises none. A walk's end that does not arrive   raises nothing either: what it would have announced, the next walk's   end announces. - 401: the call does not carry the collector's bearer, and every call   while `COLLECTOR_TOKEN` is empty. - 426, with the range `{min, max}`: the call names a protocol version   outside it, or none.",
         "operationId": "post__api_projects_collector_walks",
         "parameters": [],
         "responses": {
@@ -39480,11 +39144,11 @@
     },
     "/api/projects/sse/stream": {
       "get": {
-        "description": "Accepted only for a caller the API would serve a GET, and refused before the connection is registered, so a refused stream never receives an event and never counts in the connection metrics.\n\nQuery Parameters:     request_id: The browser's stream ID; a new stream with the same one         replaces the old\n\nReturns:     200 ``text/event-stream``: ``ready`` and the events, or ``rejected``",
+        "description": "Accepted only for a caller the API would serve a GET, and refused before the connection is registered, so a refused stream never receives an event and never counts in the connection metrics.\n\nQuery Parameters:     request_id: The client's id for its stream; a new stream with the         same one replaces the old\n\nReturns:     200 ``text/event-stream``: ``ready`` and the events, or ``rejected``",
         "operationId": "get__api_projects_sse_stream",
         "parameters": [],
         "responses": {},
-        "summary": "The browser's SSE stream, and a client's outside the browser.",
+        "summary": "The SSE stream of a client outside the browser.",
         "tags": []
       }
     },
@@ -40038,53 +39702,6 @@
           }
         ],
         "summary": "Set the engine's timeout and its answers' limits; each left out, the one the app booted with. The reads that start from here on take them. And its holds: held, By's counts wait after their first statement, and a series' events strip before its one, until the next PUT; the strip refused, its read is, one that was held among them; left out, none waits and none is refused.",
-        "tags": [],
-        "x-required-role": "editor"
-      }
-    },
-    "/api/projects/testing/deployments/version": {
-      "post": {
-        "description": "",
-        "operationId": "post__api_projects_testing_deployments_version",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeploymentTriggerRequestSchema.6b6ce9f"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeploymentTriggerResponseSchema.6b6ce9f"
-                }
-              }
-            },
-            "description": "Accepted"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError.6a07bef"
-                }
-              }
-            },
-            "description": "Bad Request"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Trigger a version event for integration testing.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -42683,190 +42300,6 @@
         "x-required-role": "editor"
       }
     },
-    "/api/projects/testing/sse/force-callback-error": {
-      "post": {
-        "description": "Single-shot: the connect after it behaves normally again. The stream answers the refusal with an in-stream ``rejected`` event, which drives the frontend's refresh-and-reconnect path.\n\nQuery Parameters:     status: 401 or 403 (the schema refuses anything else with 400)\n\nReturns:     204: Hook armed",
-        "operationId": "post__api_projects_testing_sse_force-callback-error",
-        "parameters": [
-          {
-            "description": "HTTP status the next SSE stream connect refuses with (401 or 403).",
-            "in": "query",
-            "name": "status",
-            "required": true,
-            "schema": {
-              "description": "HTTP status the next SSE stream connect refuses with (401 or 403).",
-              "enum": [
-                401,
-                403
-              ],
-              "title": "Status",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError.6a07bef"
-                }
-              }
-            },
-            "description": "Bad Request"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Make the next SSE stream connect refuse the connection.",
-        "tags": [],
-        "x-required-role": "editor"
-      }
-    },
-    "/api/projects/testing/sse/outage": {
-      "delete": {
-        "description": "Returns:     204: No outage holds",
-        "operationId": "delete__api_projects_testing_sse_outage",
-        "parameters": [],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError.6a07bef"
-                }
-              }
-            },
-            "description": "Bad Request"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "End the stream's outage: connects go through, open streams speak.",
-        "tags": [],
-        "x-required-role": "editor"
-      },
-      "post": {
-        "description": "Every stream connect answers 503 meanwhile, which the browser counts as a failed attempt. With ``silent``, the streams that are open send nothing either, heartbeat included, as a connection that died without saying so.\n\nQuery Parameters:     silent: Whether the open streams go silent (default false)\n\nReturns:     204: The outage holds",
-        "operationId": "post__api_projects_testing_sse_outage",
-        "parameters": [
-          {
-            "description": "The streams that are open send nothing either, heartbeat included, as a connection that died without saying so.",
-            "in": "query",
-            "name": "silent",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "The streams that are open send nothing either, heartbeat included, as a connection that died without saying so.",
-              "title": "Silent",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError.6a07bef"
-                }
-              }
-            },
-            "description": "Bad Request"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Take the browser's stream down until DELETE /api/projects/testing/sse/outage.",
-        "tags": [],
-        "x-required-role": "editor"
-      }
-    },
-    "/api/projects/testing/sse/task-event": {
-      "post": {
-        "description": "Allows integration tests to simulate task events without running actual background tasks. The event is sent directly to the SSE connection identified by request_id.\n\nRaises:     RecordNotFoundException: 404, no SSE connection has that request_id     ExternalServiceException: 502, the connection did not take the event         (it closed meanwhile, or its queue was full)",
-        "operationId": "post__api_projects_testing_sse_task-event",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TaskEventRequestSchema.6b6ce9f"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaskEventResponseSchema.6b6ce9f"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError.6a07bef"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Send a fake task event to a specific SSE connection for testing.",
-        "tags": [],
-        "x-required-role": "editor"
-      }
-    },
     "/api/projects/testing/standalone-chats/{chat_id}/close": {
       "post": {
         "description": "Returns:     204: The chat is stopped     400: The stage is prd     404: No chat has the id     409: The chat is stopped already, or a turn of it is in flight     502: The controller did not answer, or failed, the session's end",
@@ -43120,53 +42553,6 @@
         },
         "summary": "Raise the `manifest` event, as a change to the set of syncing projects does: every change stream carries a `manifest` once committed.",
         "tags": []
-      }
-    },
-    "/api/projects/testing/tasks/start": {
-      "post": {
-        "description": "",
-        "operationId": "post__api_projects_testing_tasks_start",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TaskStartRequestSchema.6b6ce9f"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaskStartResponseSchema.6b6ce9f"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError.6a07bef"
-                }
-              }
-            },
-            "description": "Bad Request"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Start a demo or failing task for integration testing.",
-        "tags": [],
-        "x-required-role": "editor"
       }
     },
     "/api/projects/testing/tracker-events/{tracker}": {
@@ -44151,63 +43537,6 @@
         "x-required-role": "editor"
       }
     },
-    "/api/projects/ui/chat/unread": {
-      "get": {
-        "description": "Returns:     200: Whether any chat is unread for the caller     401: No one is signed in     403: The caller lacks the editor role",
-        "operationId": "get__api_projects_ui_chat_unread",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StandaloneChatUnreadSchema.10cbd67"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError.6a07bef"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Forbidden"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Whether any chat is unread for the signed-in person, read over every chat by the rule of a chat's `unread`, for Chat's tab from the page's load. A turn's end and a chat made, told to every person, and the caller's read mark moved, told to their own connections, move it, as `standalone_chat_changed`.",
-        "tags": [],
-        "x-required-role": "editor"
-      }
-    },
     "/api/projects/ui/chat/{chat_id}": {
       "get": {
         "description": "Returns:     200: The chat     401: No one is signed in     403: The caller lacks the editor role     404: No chat has the id",
@@ -44789,146 +44118,6 @@
           }
         ],
         "summary": "Stop Claude's answer in the chat where it is, as the signed-in person, whoever sent the message: a turn running is interrupted once the request commits, the conversation kept and the chat left running; one stopped before its session came up ends unsent and stops the chat, its next message starting the session afresh. A controller that does not answer lets the turn run out.",
-        "tags": [],
-        "x-required-role": "editor"
-      }
-    },
-    "/api/projects/ui/chat/{chat_id}/stream": {
-      "delete": {
-        "description": "Returns:     204: The view is gone     403: The connection is another user's",
-        "operationId": "delete__api_projects_ui_chat_{chat_id}_stream",
-        "parameters": [
-          {
-            "description": "",
-            "in": "path",
-            "name": "chat_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SessionStreamViewSchema.01118bb"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Forbidden"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Close a view of the chat; the connection's other views stay. Idempotent.",
-        "tags": [],
-        "x-required-role": "editor"
-      },
-      "post": {
-        "description": "Returns:     204: The connection receives the frames written from now on     403: The connection is another user's     404: No chat has the id     409: This process holds no connection under `request_id`",
-        "operationId": "post__api_projects_ui_chat_{chat_id}_stream",
-        "parameters": [
-          {
-            "description": "",
-            "in": "path",
-            "name": "chat_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SessionStreamViewSchema.01118bb"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Conflict"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Open a view of the chat's live frames on the caller's SSE connection, across its runs: its latest run's and its runs' with a turn in flight from now on, then each new run's, with no reload. They travel as every Session's frames do, `session` naming the run. What came before, a view reads by the records route; it reads on from its position again when it hears of a new run, `made` or `turn_began`, and a record it gets both ways is the same run and `seq`.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -45636,7 +44825,7 @@
             }
           },
           {
-            "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks` too. Where the app holds an SSE stream with this request id, the task is cancelled when that ends",
+            "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks`, and to nobody without one",
             "in": "query",
             "name": "request_id",
             "required": false,
@@ -45650,7 +44839,7 @@
                 }
               ],
               "default": null,
-              "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks` too. Where the app holds an SSE stream with this request id, the task is cancelled when that ends",
+              "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks`, and to nobody without one",
               "title": "Request Id"
             }
           }
@@ -45712,7 +44901,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Start By's counts of a view, asked when By's panel opens: each dimension's count of values in the view's scope, under every chip, its own included, and before a threshold on the By's rows or the outlier rows' chip. The task's events go to the caller alone, over the stream and on Core's channel of the `request_id`: each statement's counts as a progress update as they are counted, its `data` an `AttributeCountsSchema`, then every dimension's as its result. The task stops once cancelled, or once the stream it was asked on ends, where the app holds one with that id.",
+        "summary": "Start By's counts of a view, asked when By's panel opens: each dimension's count of values in the view's scope, under every chip, its own included, and before a threshold on the By's rows or the outlier rows' chip. The task's events go on Core's channel of the `request_id`: each statement's counts as a progress update as they are counted, its `data` an `AttributeCountsSchema`, then every dimension's as its result. The task stops once cancelled.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -45737,7 +44926,7 @@
             }
           },
           {
-            "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks` too. Where the app holds an SSE stream with this request id, the task is cancelled when that ends",
+            "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks`, and to nobody without one",
             "in": "query",
             "name": "request_id",
             "required": false,
@@ -45751,7 +44940,7 @@
                 }
               ],
               "default": null,
-              "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks` too. Where the app holds an SSE stream with this request id, the task is cancelled when that ends",
+              "description": "An id that the page drew: the task's events go on Core's channel `projects/page-<request_id>/tasks`, and to nobody without one",
               "title": "Request Id"
             }
           }
@@ -45813,7 +45002,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Start the quick filters' counts and amounts of a view, asked with the view: each quick filter's count and its figure's sum over what it keeps, in the view's scope and under the quick filters that are on. The task's result, a `QuickFilterCountsSchema`, goes to the caller alone, over the stream and on Core's channel of the `request_id`. The task stops once cancelled, or once the stream it was asked on ends, where the app holds one with that id.",
+        "summary": "Start the quick filters' counts and amounts of a view, asked with the view: each quick filter's count and its figure's sum over what it keeps, in the view's scope and under the quick filters that are on. The task's result, a `QuickFilterCountsSchema`, goes on Core's channel of the `request_id`. The task stops once cancelled.",
         "tags": [],
         "x-required-role": "editor"
       }
@@ -51804,7 +50993,7 @@
     },
     "/api/projects/ui/quota-overrules": {
       "post": {
-        "description": "The allowance's target is the latest reading's week share plus the allowance, at most the second limit; run-out's is the wall. The overrule holds until a reading reaches its target or shows the share lower than the one before, or a stale reading's week is a minute past its reset; meanwhile the week's halt holds no work item, and every person's connections hear the conditions once it is made.\n\nMade ahead, its target counts from the share its halt would come at, in place of the latest reading's. It waits, in the place of the one that waits, if one does, until the reading that would bring its halt, where it takes hold and the halt does not; until then it ends as one that holds does, or is taken back.\n\nReturns:     201: The overrule, as made     400: The kind is not an overrule's     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle, an overrule holds already,         the week's halt does not hold, or it offers the other kind; or,         made ahead, the week's halt holds, the quota is being run out, no         reading shows the week's share as it stands, the next halt is         another, or it takes run-out alone",
+        "description": "The allowance's target is the latest reading's week share plus the allowance, at most the second limit; run-out's is the wall. The overrule holds until a reading reaches its target or shows the share lower than the one before, or a stale reading's week is a minute past its reset; meanwhile the week's halt holds no work item, and the open pages hear the conditions once it is made.\n\nMade ahead, its target counts from the share its halt would come at, in place of the latest reading's. It waits, in the place of the one that waits, if one does, until the reading that would bring its halt, where it takes hold and the halt does not; until then it ends as one that holds does, or is taken back.\n\nReturns:     201: The overrule, as made     400: The kind is not an overrule's     401: No one is signed in     403: The caller lacks the editor role     409: The caller has not chosen a handle, an overrule holds already,         the week's halt does not hold, or it offers the other kind; or,         made ahead, the week's halt holds, the quota is being run out, no         reading shows the week's share as it stands, the next halt is         another, or it takes run-out alone",
         "operationId": "post__api_projects_ui_quota-overrules",
         "parameters": [],
         "requestBody": {
@@ -52472,156 +51661,6 @@
         "x-required-role": "editor"
       }
     },
-    "/api/projects/ui/sessions/{session_id}/stream": {
-      "delete": {
-        "description": "Returns:     204: The view is gone     403: The connection is another user's",
-        "operationId": "delete__api_projects_ui_sessions_{session_id}_stream",
-        "parameters": [
-          {
-            "description": "",
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SessionStreamViewSchema.01118bb"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Not Found"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Close a view; the connection's other views of the Session stay. Idempotent.",
-        "tags": [],
-        "x-required-role": "editor"
-      },
-      "post": {
-        "description": "Returns:     204: The connection receives the frames written from now on     409: This process holds no connection under `request_id`     403: The connection is another user's",
-        "operationId": "post__api_projects_ui_sessions_{session_id}_stream",
-        "parameters": [
-          {
-            "description": "",
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SessionStreamViewSchema.01118bb"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseSchema.c2a0d71"
-                }
-              }
-            },
-            "description": "Conflict"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Open a view of the Session's live frames on the caller's SSE connection.",
-        "tags": [],
-        "x-required-role": "editor"
-      }
-    },
     "/api/projects/ui/sessions/{session_id}/turns": {
       "get": {
         "description": "",
@@ -52678,16 +51717,6 @@
         "summary": "The Session's Turns in order, each with what was sent and its author.",
         "tags": [],
         "x-required-role": "editor"
-      }
-    },
-    "/api/projects/ui/sse/stream": {
-      "get": {
-        "description": "Accepted only for a caller the API would serve a GET, and refused before the connection is registered, so a refused stream never receives an event and never counts in the connection metrics.\n\nQuery Parameters:     request_id: The browser's stream ID; a new stream with the same one         replaces the old\n\nReturns:     200 ``text/event-stream``: ``ready`` and the events, or ``rejected``",
-        "operationId": "get__api_projects_ui_sse_stream",
-        "parameters": [],
-        "responses": {},
-        "summary": "The browser's SSE stream, and a client's outside the browser.",
-        "tags": []
       }
     },
     "/api/projects/ui/tasks/{task_id}": {
@@ -52857,43 +51886,6 @@
           }
         ],
         "summary": "Get current status of a task.",
-        "tags": [],
-        "x-required-role": "editor"
-      }
-    },
-    "/api/projects/ui/ui-setup": {
-      "get": {
-        "description": "",
-        "operationId": "get__api_projects_ui_ui-setup",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UiSetupResponseSchema.630d3b9"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError.6a07bef"
-                }
-              }
-            },
-            "description": "Bad Request"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Return the deployment stage, and whether the UI may show internal detail.",
         "tags": [],
         "x-required-role": "editor"
       }

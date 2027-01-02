@@ -1,8 +1,7 @@
-"""A Session's records on the wire, and the view a browser subscribes (design 2
-§11.1, §11.2).
+"""A Session's records on the wire (design 2 §11.1, §11.2).
 
-A record has one shape on the records route's pages and in the stream's live
-`record` frames.
+A record has one shape on the records route's pages and in the live `record`
+frames on the Session's channel.
 """
 
 from datetime import datetime
@@ -104,19 +103,3 @@ class SessionTurnsSchema(BaseModel):
     """The Session's Turns, in order."""
 
     turns: list[SessionTurnSchema]
-
-
-class SessionStreamViewSchema(BaseModel):
-    """A view of a Session's stream on the browser's SSE connection."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    request_id: str = Field(
-        ..., min_length=1, max_length=255, description="The SSE connection's request id"
-    )
-    view: str = Field(
-        ...,
-        min_length=1,
-        max_length=255,
-        description="The view's key, unique within its connection",
-    )

@@ -1,33 +1,19 @@
 """The helpers the session stream's tests share."""
 
-import json
-from collections.abc import Callable
-from queue import Empty
 from typing import Any
 
 from app import models
 from app.database import scoped_session
 from app.models.reference import RecordKind
 from app.services.container import ServiceContainer
-from app.services.sse_connection_manager import SSEConnection
-
-SUBJECT = "subject-ada"
-
-type Connect = Callable[..., SSEConnection]
+from tests.support.heard import Heard
 
 
-def frames(connection: SSEConnection) -> list[dict[str, Any]]:
-    """The `session` events queued on the connection, in order."""
-    queued = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return queued
-        assert frame is not None
-        event = json.loads(frame.removeprefix("data: "))
-        assert event["type"] == "session"
-        queued.append(event["payload"])
+def frames(heard: Heard) -> list[dict[str, Any]]:
+    """The frames since last read, in order."""
+    events = heard.events()
+    assert {event["type"] for event in events} <= {"session"}
+    return [event["payload"] for event in events]
 
 
 def write(container: ServiceContainer, run: models.Session, words: str) -> None:

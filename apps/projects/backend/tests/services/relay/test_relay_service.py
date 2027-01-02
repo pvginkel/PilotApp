@@ -8,7 +8,6 @@ it on a database of its own, from the send's commit, as the supervisor does."""
 import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from queue import Empty
 from typing import Any
 
 import pytest
@@ -17,6 +16,7 @@ from sqlalchemy.orm import Session as DbSession
 from werkzeug.wrappers import Request, Response
 
 from app import models
+from app.database import scoped_session
 from app.engine.bus import EngineEvent
 from app.models import DocumentVersion, Launch, Project, Turn, User
 from app.models.reference import RecordKind, SessionState, TurnCause, VersionCause
@@ -31,7 +31,6 @@ from app.services.relay_service import (
     _opening,
 )
 from app.services.session_record_service import RECORDS_WRITTEN_TOTAL
-from app.services.sse_connection_manager import SSEConnection
 from app.utils.after_commit import (
     clear_after_commit_callbacks,
     run_after_commit_callbacks,
@@ -39,7 +38,6 @@ from app.utils.after_commit import (
 from tests.services.relay.support import (
     ENV,
     STOP_AFTER,
-    SUBJECT,
     _agent_session,
     _carrying_on,
     _claude,
@@ -62,6 +60,7 @@ from tests.support.fake_controller import (
     client_of,
     raw_turn,
 )
+from tests.support.heard import Heard, hearing_sessions
 from tests.support.leases import send_leases
 from tests.support.statements import row_locks, sent
 from tests.support.supervisor import Supervise, metric_value
@@ -78,34 +77,15 @@ class _NoTimer:
 
 
 @pytest.fixture
-def connect(container: ServiceContainer) -> Iterator[Any]:
-    """Opens a test connection and subscribes a view of the Session on it."""
-    manager = container.sse_connection_manager()
-    opened: list[SSEConnection] = []
-
-    def open_view(run: models.Session, request_id: str = "req-1") -> SSEConnection:
-        connection = manager.on_connect(request_id, SUBJECT)
-        opened.append(connection)
-        container.session_stream_service().subscribe(
-            run.id, request_id, "chat", SUBJECT
-        )
-        return connection
-
-    yield open_view
-    for connection in opened:
-        manager.on_disconnect(connection)
+def heard(container: ServiceContainer, idle: models.Session) -> Iterator[Heard]:
+    """What a page on the Session `idle` hears."""
+    with hearing_sessions(container, idle.id) as heard:
+        yield heard
 
 
-def _frames(connection: SSEConnection) -> list[dict[str, Any]]:
-    """The `session` events queued on the connection, in order."""
-    queued = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return queued
-        assert frame is not None
-        queued.append(json.loads(frame.removeprefix("data: "))["payload"])
+def _frames(heard: Heard) -> list[dict[str, Any]]:
+    """The frames since last read, in order."""
+    return [event["payload"] for event in heard.events()]
 
 
 class TestRelay:
@@ -194,7 +174,7 @@ class TestRelay:
             (offsets[3], {"type": "assistant", "text": "whole \U0001f600"}),
         ]
 
-    def test_the_main_threads_block_starts_and_text_deltas_reach_a_view(
+    def test_the_main_threads_block_starts_and_text_deltas_go_out(
         self,
         session: DbSession,
         relays: RelayService,
@@ -202,17 +182,16 @@ class TestRelay:
         controller_session: str,
         idle: models.Session,
         person: User,
-        connect: Any,
+        heard: Heard,
     ) -> None:
         lines = raw_turn("turn_subagent")
-        connection = connect(idle)
         _send(relays, session, idle, author=person)
         _turn_of(fake_controller, controller_session, lines)
         forwarded_before = metric_value(PARTIALS_FORWARDED_TOTAL)
 
         _relay(relays, idle)
 
-        frames = _frames(connection)
+        frames = _frames(heard)
         partials = [frame["data"] for frame in frames if frame["frame"] == "partial"]
         forwarded = [json.loads(line) for line in (lines[3], lines[18], lines[19])]
         assert partials == forwarded
@@ -223,16 +202,19 @@ class TestRelay:
         ]
         assert metric_value(PARTIALS_FORWARDED_TOTAL) == forwarded_before + 3
         seqs = [frame["data"]["seq"] for frame in frames if frame["frame"] == "record"]
-        assert seqs == [stored.record.seq for stored in _records(session, idle.id)]
+        # The message's own record is from before the page's first frame.
+        assert [1, *seqs] == [
+            stored.record.seq for stored in _records(session, idle.id)
+        ]
         assert frames[-1]["frame"] == "record"
         assert frames[-1]["data"]["kind"] == "result"
         # Each partial follows the records before its line.
         first = frames.index(
             {"session": str(idle.id), "frame": "partial", "data": partials[0]}
         )
-        assert [frame["data"]["seq"] for frame in frames[:first]] == [1, 2, 3]
+        assert [frame["data"]["seq"] for frame in frames[:first]] == [2, 3]
 
-    def test_a_turns_text_deltas_reach_a_view_joined_ahead_of_the_record_after_them(
+    def test_a_turns_text_deltas_go_out_joined_ahead_of_the_record_after_them(
         self,
         session: DbSession,
         container: ServiceContainer,
@@ -241,7 +223,7 @@ class TestRelay:
         controller_session: str,
         idle: models.Session,
         person: User,
-        connect: Any,
+        heard: Heard,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         def delta(text: str) -> dict[str, Any]:
@@ -272,14 +254,13 @@ class TestRelay:
         monkeypatch.setattr(streams, "_clock", lambda: 0.0)
         monkeypatch.setattr(streams, "_start_timer", lambda seconds, run: _NoTimer())
         _send(relays, session, idle, author=person)
-        connection = connect(idle)
         _turn_of(
             fake_controller, controller_session, [json.dumps(line) for line in lines]
         )
 
         _relay(relays, idle)
 
-        frames = _frames(connection)
+        frames = _frames(heard)
         first = frames.index(
             {"session": str(idle.id), "frame": "partial", "data": start}
         )
@@ -797,34 +778,38 @@ class TestRelaySkip:
         replaying: _Replaying,
         project: Project,
         person: User,
-        connect: Any,
     ) -> None:
         relays, _ = _relay_service(container, supervise)
         name = _headless(replaying, client_in(container))
         _environment_row(session)
         run = _agent_session(session, project, name)
-        turn = _send(relays, session, run, author=person)
         lines = raw_turn("turn_tool")
-        offsets = _turn_of(replaying, name, lines)
-        connection = connect(run)
-        # Another process's relay committed these: no wake here.
-        for offset, payload in _recorded(lines, offsets)[:3]:
-            container.session_record_service().append(
-                run.id,
-                RecordKind.CLAUDE,
-                payload=payload,
-                turn_id=turn.id,
-                raw_offset=offset,
-                controller_session=name,
-            )
-        clear_after_commit_callbacks()
+        with hearing_sessions(container, run.id) as heard:
+            turn = _send(relays, session, run, author=person)
+            offsets = _turn_of(replaying, name, lines)
+            with scoped_session(container):
+                container.session_record_service().append(
+                    run.id, RecordKind.SERVER, payload={"text": "Here"}
+                )
+            # Another process's relay committed these: no wake here.
+            for offset, payload in _recorded(lines, offsets)[:3]:
+                container.session_record_service().append(
+                    run.id,
+                    RecordKind.CLAUDE,
+                    payload=payload,
+                    turn_id=turn.id,
+                    raw_offset=offset,
+                    controller_session=name,
+                )
+            clear_after_commit_callbacks()
 
-        _relay(relays, run)
+            _relay(relays, run)
 
         assert _claude(session, run.id) == _recorded(lines, offsets)
         seqs = [
             frame["data"]["seq"]
-            for frame in _frames(connection)
+            for frame in _frames(heard)
             if frame["frame"] == "record"
         ]
-        assert seqs == list(range(2, len(_records(session, run.id)) + 1))
+        # From the one that was written here on, the other process's among them.
+        assert [1, *seqs] == [stored.record.seq for stored in _records(session, run.id)]

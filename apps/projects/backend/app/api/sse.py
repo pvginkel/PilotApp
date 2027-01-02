@@ -1,40 +1,36 @@
-"""The SSE stream, the browser's at ``GET /api/projects/ui/sse/stream?request_id=<id>``
-and another program's at ``GET /api/projects/sse/stream``.
+"""The SSE stream of another program, ``GET /api/projects/sse/stream?request_id=<id>``,
+on which it follows the projects (``app/services/project_event_service.py``). The app's own
+page has none here: it hears everything on Core's.
 
 The backend serves the stream itself, on the request thread, which stays with
-the stream until it ends: a browser holds one (the frontend's SharedWorker),
-so the threads it takes are the browsers, not the tabs. The connection
-manager delivers events to it in-process. A client outside the browser opens
-its own, with the bearer token it calls the rest of the API with.
+the stream until it ends. The connection manager delivers events to it
+in-process. A client opens it with the bearer token it calls the rest of the
+API with.
 
-The wire protocol, which the frontend's SSE worker and provider read:
+The wire protocol:
 
 - ``ready``, a named event, once the stream is accepted, its data the
-  heartbeat's cadence, ``{"heartbeat": <seconds>}``; the browser counts as
+  heartbeat's cadence, ``{"heartbeat": <seconds>}``; a client counts as
   connected from it, not from the open.
 - Domain events as unnamed messages, ``data: {"type": ..., "payload": ...}``
   (``format_event_frame``).
 - ``heartbeat``, a named event with an empty data line, after
   ``SSE_HEARTBEAT_INTERVAL`` seconds idle, so that no two frames are further
-  apart: a browser that has heard nothing for longer counts the stream as
-  gone, and a browser that has gone is noticed when the write fails.
-- In testing, ``POST /api/projects/testing/sse/outage`` fails every connect with a
-  ``503`` until it ends, and with ``silent`` keeps the open streams from
-  sending anything, their heartbeat included.
+  apart: a client that has heard nothing for longer counts the stream as
+  gone, and a client that has gone is noticed when the write fails.
 - A refusal answers ``200`` too, with one named event ``rejected``,
-  ``{"status": <code>, "message": <reason phrase>}``, and ends: a browser's
-  ``EventSource`` does not reconnect a non-200, and the frontend's recovery
-  (a session probe, one reopen, the login redirect) acts on ``rejected``. A
-  ``request_id`` that is missing or holds a colon is a 400, a caller the API
-  would not authenticate a 401, one it would not serve a GET a 403, whether
-  its token came as the cookie or as the bearer.
+  ``{"status": <code>, "message": <reason phrase>}``, and ends: an
+  ``EventSource`` does not reconnect a non-200. A ``request_id`` that is
+  missing or holds a colon is a 400, a caller the API would not authenticate
+  a 401, one it would not serve a GET a 403, whether its token came as the
+  cookie or as the bearer.
 - While no sign-in can be checked yet, since Core hasn't answered, a connect
-  fails with a ``503``, as in an outage, and the browser tries again.
+  fails with a ``503``, and the client tries again.
 """
 
 import json
 import logging
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from dataclasses import dataclass
 from queue import Empty
 
@@ -52,7 +48,6 @@ from app.exceptions import (
 from app.services.auth_service import LOCAL_ADMIN
 from app.services.container import ServiceContainer
 from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
-from app.services.testing_service import TestingService
 from app.utils.auth import (
     check_authorization,
     no_role_check,
@@ -64,9 +59,7 @@ from app.utils.sse_utils import create_sse_response
 
 logger = logging.getLogger(__name__)
 
-# The browser's, and another program's.
 sse_bp = Blueprint("sse", __name__, url_prefix="/sse")
-external_sse_bp = Blueprint("sse", __name__, url_prefix="/sse")
 
 HEARTBEAT_FRAME = "event: heartbeat\ndata:\n\n"
 
@@ -94,8 +87,7 @@ def _rejected_frame(status: int) -> str:
     """The ``rejected`` event for a refusal.
 
     The message is the reason phrase as Werkzeug writes it in a status line
-    (``UNAUTHORIZED``), which is what the browser was sent when the refusal
-    was an HTTP status.
+    (``UNAUTHORIZED``).
     """
     payload = {"status": status, "message": HTTP_STATUS_CODES[status].upper()}
     return f"event: rejected\ndata: {json.dumps(payload, separators=(',', ':'))}\n\n"
@@ -115,13 +107,12 @@ def _connection_identity(request_id: str) -> _AcceptedIdentity:
     """Check the identity the API's gate resolved for the stream.
 
     The route is ``@public``, so the gate ran tolerant: it resolved the
-    caller from the access token cookie (an ``EventSource`` sends no headers)
-    or, without one, the ``Authorization: Bearer`` token of a client outside the
-    browser (``@reads_bearer``): whoever Core's check says the token is of, or
-    the local admin with sign-in off. A caller it could not authenticate has no
-    auth context. ``@no_role_check`` keeps the gate from answering a
-    role refusal itself; the role check is done here, so that it answers
-    in-stream.
+    caller from the access token cookie or, without one, the
+    ``Authorization: Bearer`` token (``@reads_bearer``): whoever Core's check
+    says the token is of, or the local admin with sign-in off. A caller it
+    could not authenticate has no auth context. ``@no_role_check`` keeps the
+    gate from answering a role refusal itself; the role check is done here,
+    so that it answers in-stream.
 
     Returns:
         The identity of the accepted connection
@@ -131,7 +122,7 @@ def _connection_identity(request_id: str) -> _AcceptedIdentity:
             out (401)
         AuthorizationException: The API would refuse the caller (403)
         SignInUnavailableException: No sign-in can be checked yet, which is no
-            refusal: the connect fails with 503, and the browser comes back
+            refusal: the connect fails with 503, and the client comes back
     """
     try:
         auth_context = require_auth_context()
@@ -153,11 +144,7 @@ def _connection_identity(request_id: str) -> _AcceptedIdentity:
     )
 
 
-def _accept(
-    request_id: str,
-    settings: Settings,
-    testing_service: TestingService,
-) -> _AcceptedIdentity:
+def _accept(request_id: str) -> _AcceptedIdentity:
     """Check a stream request; return who it is for.
 
     Raises:
@@ -175,20 +162,6 @@ def _accept(
             f"SSE connect request_id contains a colon: {request_id}"
         )
 
-    # Testing-mode single-shot forced refusal, consumed before the identity
-    # check and before the connection counts. The testing blueprint arms it
-    # only in testing mode; the check here is defence in depth.
-    if settings.is_testing:
-        forced_status = testing_service.consume_forced_sse_connect_error()
-        if forced_status == 401:
-            raise AuthenticationException(
-                f"SSE connect {request_id} refused by the testing hook"
-            )
-        if forced_status is not None:
-            raise AuthorizationException(
-                f"SSE connect {request_id} refused by the testing hook"
-            )
-
     return _connection_identity(request_id)
 
 
@@ -196,17 +169,15 @@ def _stream(
     manager: SSEConnectionManager,
     connection: SSEConnection,
     heartbeat_interval: float,
-    silent: Callable[[], bool],
 ) -> Generator[str]:
     """The accepted stream's body: ``ready``, then the connection's frames.
 
     It runs after Flask has popped the request context (the teardown and the
     database session are done before the body streams), so it touches the
-    connection, the manager and ``silent`` only: no ``request``, ``g``,
-    database session or container. It ends when the connection closes
-    (replaced, its queue full, shutdown) or the browser goes (a write fails
-    and the server closes the generator); either way its ``finally``
-    unregisters the connection. While ``silent()`` holds it writes nothing.
+    connection and the manager only: no ``request``, ``g``, database session
+    or container. It ends when the connection closes (replaced, its queue
+    full, shutdown) or the client goes (a write fails and the server closes
+    the generator); either way its ``finally`` unregisters the connection.
     """
     try:
         if connection.closed:
@@ -220,14 +191,12 @@ def _stream(
                 frame = HEARTBEAT_FRAME
             if frame is None:
                 return
-            if not silent():
-                yield frame
+            yield frame
     finally:
         manager.on_disconnect(connection)
 
 
 @sse_bp.route("/stream", methods=["GET"])
-@external_sse_bp.route("/stream", methods=["GET"])
 # Public and without the gate's role check, so the OIDC gate never answers in
 # place of the route: it resolves the caller, from the cookie or a bearer
 # token, and the route checks it and answers a refusal in-stream
@@ -240,29 +209,24 @@ def stream(
         ServiceContainer.sse_connection_manager
     ],
     settings: Settings = Provide[ServiceContainer.config],
-    testing_service: TestingService = Provide[ServiceContainer.testing_service],
 ) -> Response:
-    """The browser's SSE stream, and a client's outside the browser.
+    """The SSE stream of a client outside the browser.
 
     Accepted only for a caller the API would serve a GET, and refused before
     the connection is registered, so a refused stream never receives an event
     and never counts in the connection metrics.
 
     Query Parameters:
-        request_id: The browser's stream ID; a new stream with the same one
-            replaces the old
+        request_id: The client's id for its stream; a new stream with the
+            same one replaces the old
 
     Returns:
         200 ``text/event-stream``: ``ready`` and the events, or ``rejected``
     """
     request_id = request.args.get("request_id", "")
 
-    if settings.is_testing and testing_service.sse_connects_fail():
-        logger.info("SSE stream %s failed by the testing outage", request_id)
-        return Response(status=503)
-
     try:
-        identity = _accept(request_id, settings, testing_service)
+        identity = _accept(request_id)
     except BusinessLogicException as e:
         status = _refusal_status(e)
         if status is None:
@@ -274,14 +238,7 @@ def stream(
         request_id, identity.subject, local_admin=identity.local_admin
     )
     response = create_sse_response(
-        _stream(
-            sse_connection_manager,
-            connection,
-            settings.sse_heartbeat_interval,
-            testing_service.sse_streams_silent
-            if settings.is_testing
-            else lambda: False,
-        )
+        _stream(sse_connection_manager, connection, settings.sse_heartbeat_interval)
     )
     # A body that never starts (a HEAD request, an error before the first
     # write) never runs the generator's finally; closing the response

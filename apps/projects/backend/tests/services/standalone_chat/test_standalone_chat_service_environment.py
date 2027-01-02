@@ -31,7 +31,6 @@ from app.services.fake_controller_records import FakeControllerProblem, Issue
 from app.services.relay_service import RESTARTING, RelayService
 from app.services.session_record_service import read_records
 from app.services.session_start_service import SessionStartService
-from app.services.sse_connection_manager import SSEConnection
 from app.services.standalone_chat_service import (
     ChatEnvironment,
     StandaloneChatService,
@@ -73,6 +72,7 @@ from tests.services.standalone_chat.support import (
 from tests.support.agents import no_answer, unanswered
 from tests.support.environments import environment_rows
 from tests.support.fake_controller import client_of
+from tests.support.heard import Heard
 from tests.support.people import put_person
 from tests.support.supervisor import Supervise
 
@@ -140,11 +140,11 @@ class TestItsEnvironmentStopped:
         chats: StandaloneChatService,
         fake: _Chats,
         person: User,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         run = _running(services, chats, session, fake, person)
         chat_id = _chat_id(session, run.id)
-        _changes(connection)
+        _changes(heard)
         fake.set_status(ENV, "stopped")
 
         run = _relayed(services, session, run.id)
@@ -157,7 +157,7 @@ class TestItsEnvironmentStopped:
             "type": CLOSED,
             "cause": "environment_stopped",
         }
-        assert _changes(connection) == [
+        assert _changes(heard) == [
             (str(chat_id), "turn_ended", str(run.id)),
             (str(chat_id), "closed", str(run.id)),
         ]
@@ -282,16 +282,16 @@ class TestThePick:
         chats: StandaloneChatService,
         fake: _Chats,
         person: User,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         chat_id = _gone(services, chats, session, container, fake, person)
-        _changes(connection)
+        _changes(heard)
 
         chat = chats.bind(chat_id, ENV_2)
         run_after_commit_callbacks()
 
         assert (chat.environment_id, chat.cwd) == (ENV_2, CWD)
-        assert _changes(connection) == [(str(chat_id), "bound", None)]
+        assert _changes(heard) == [(str(chat_id), "bound", None)]
 
     def test_the_next_message_resumes_the_conversation_there(
         self,
@@ -676,13 +676,13 @@ class TestTheBindBack:
         chats: StandaloneChatService,
         fake: _Chats,
         person: User,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         chat_id = _gone(services, chats, session, container, fake, person)
         chats.bind(chat_id, ENV_2)
         turn = chats.send(chat_id, person, "And now?")
         clear_after_commit_callbacks()
-        _changes(connection)
+        _changes(heard)
         fake.remove_file(ENV_2, IN_CWD)
 
         run = _up(services, session, turn.session_id)
@@ -691,7 +691,7 @@ class TestTheBindBack:
         assert _closed_at(session, run.id) is not None
         assert run.environment_id == ENV_2
         assert session.get_one(StandaloneChat, chat_id).environment_id == ENV
-        assert _changes(connection) == [
+        assert _changes(heard) == [
             (str(chat_id), "turn_ended", str(run.id)),
             (str(chat_id), "closed", str(run.id)),
             (str(chat_id), "bound", None),
@@ -756,7 +756,7 @@ class TestTheBindBack:
         chats: StandaloneChatService,
         fake: _Chats,
         person: User,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         """Its run before ran in the same environment."""
         run = _idle(services, chats, session, fake, person)
@@ -767,13 +767,13 @@ class TestTheBindBack:
         )
         turn = chats.send(chat_id, person, "And now?")
         clear_after_commit_callbacks()
-        _changes(connection)
+        _changes(heard)
         fake.remove_file(ENV, IN_CWD)
 
         _up(services, session, turn.session_id)
 
         assert session.get_one(StandaloneChat, chat_id).environment_id == ENV
-        assert "bound" not in [change for _, change, _ in _changes(connection)]
+        assert "bound" not in [change for _, change, _ in _changes(heard)]
 
 
 class TestItsEnvironmentsName:

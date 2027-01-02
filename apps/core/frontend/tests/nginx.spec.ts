@@ -111,7 +111,7 @@ test.describe('The page server', () => {
       '/api/projects/projects',
       '/api/projects/public/auth/callback',
       '/api/projects/docs/openapi.json',
-      '/api/projects/ui/sse/stream',
+      '/api/projects/sse/stream',
       ...withExtensions('/api/projects/sync/files/acme-rollout/plan'),
       ...withExtensions('/api/projects/ui/attachments/sample'),
     ];

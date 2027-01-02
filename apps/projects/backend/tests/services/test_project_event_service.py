@@ -1,8 +1,9 @@
-"""A project's live events on the browsers' SSE connections (F80.2): once a
-change to what its timeline, head or tab shows commits, every person's
-connections hear of it, as one event naming the project; once a work item's
+"""A project's live events (F80.2), on the stream that another program holds: once
+a change to what its timeline, head or tab shows commits, every person's
+connections there hear of it, as one event naming the project; once a work item's
 status moves, as one event carrying it. Every service user's connections hear
-both as a person's do. Read off test connections' queues."""
+both as a person's do. Read off test connections' queues. On Core's channels both
+are in `test_page_channels.py`."""
 
 import json
 import uuid

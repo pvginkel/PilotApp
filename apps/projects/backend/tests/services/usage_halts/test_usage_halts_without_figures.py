@@ -3,10 +3,8 @@ alone, coming while a halt holds, while an overrule holds and after an
 overrule's end: each goes on as if it had not come (F135.10; DB 266, 268, 274,
 642). And the halts' reads leave the answers out (DB 709)."""
 
-import json
-from collections.abc import Generator
+from collections.abc import Iterator
 from datetime import timedelta
-from queue import Empty
 
 import pytest
 from dependency_injector import providers
@@ -15,11 +13,12 @@ from sqlalchemy.orm import Session
 from app.agents.controller_shapes import ControllerUsageReading
 from app.models import User
 from app.models.reference import OverruleKind
+from app.services.condition_service import CHANNEL as CONDITIONS
 from app.services.container import ServiceContainer
 from app.services.quota_wall import quota_back, verdict
-from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.services.usage_halts import Halt, Offer, UsageWatcher
 from app.services.usage_service import UsageService
+from app.services.week_usage_service import CHANNEL as USAGE
 from tests.services.usage_halts.support import (
     COOPERATIVE,
     HALTS,
@@ -31,6 +30,7 @@ from tests.services.usage_halts.support import (
     _overrule,
     _record,
 )
+from tests.support.heard import Heard, hearing
 from tests.support.statements import sent
 from tests.support.supervisor import Supervise
 from tests.support.usage_answers import usage_answer
@@ -199,12 +199,9 @@ def asked(container: ServiceContainer) -> _Asked:
 
 
 @pytest.fixture
-def connection(container: ServiceContainer, person: User) -> Generator[SSEConnection]:
-    manager: SSEConnectionManager = container.sse_connection_manager()
-    assert person.subject is not None
-    opened = manager.on_connect("ada-1", person.subject)
-    yield opened
-    manager.on_disconnect(opened)
+def heard(container: ServiceContainer) -> Iterator[Heard]:
+    with hearing(container, CONDITIONS, USAGE) as heard:
+        yield heard
 
 
 class TestWatcher:
@@ -214,7 +211,7 @@ class TestWatcher:
         supervise: Supervise,
         session: Session,
         asked: _Asked,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         usage = UsageService(container=container)
         watcher = UsageWatcher(
@@ -224,25 +221,18 @@ class TestWatcher:
             usage_halts=HALTS,
         )
         usage.receive(_served(0.92))
-        conditions = connection.next_frame(timeout=0)
-        assert conditions is not None
+        conditions, week = heard.events()
         assert [
-            condition["code"]
-            for condition in json.loads(conditions.removeprefix("data: "))["payload"][
-                "conditions"
-            ]
+            condition["code"] for condition in conditions["payload"]["conditions"]
         ] == ["week_halt"]
-        week = connection.next_frame(timeout=0)
-        assert week is not None
-        assert json.loads(week.removeprefix("data: "))["payload"]["share"] == 0.92
+        assert week["payload"]["share"] == 0.92
         turned = asked.times
 
         usage.receive(_served(None))
         watcher.run_timer(session)
 
         assert asked.times == turned
-        with pytest.raises(Empty):
-            connection.next_frame(timeout=0)
+        assert heard.events() == []
 
 
 def _served(week: float | None) -> ControllerUsageReading:

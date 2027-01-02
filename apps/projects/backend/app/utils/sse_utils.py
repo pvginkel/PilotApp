@@ -1,4 +1,4 @@
-"""Shared SSE utility functions for both tasks and version endpoints."""
+"""Shared SSE utility functions."""
 
 import json
 from collections.abc import Generator

@@ -76,6 +76,7 @@ from tests.services.standalone_chat.support import (
 )
 from tests.support.environments import store_environment
 from tests.support.fake_controller import client_of
+from tests.support.heard import Heard
 from tests.support.locks import in_thread, lock_waits
 from tests.support.store_updates import hold as store_hold
 from tests.support.supervisor import WAIT_SECONDS, Supervise, wait_until
@@ -709,45 +710,34 @@ class TestTheChatsConversation:
 
 
 class TestChatsEvents:
-    """A chat made, a turn begun and a turn ended reach every person's open
-    connections as Chat's own event, and raise no project's (F182.13)."""
+    """A chat made, a turn begun and a turn ended reach the open pages as
+    Chat's own event, and raise no project's (F182.13)."""
 
-    def test_each_reaches_every_persons_connections(
+    def test_each_is_told(
         self,
         session: DbSession,
-        container: ServiceContainer,
         services: tuple[SessionStartService, RelayService],
         chats: StandaloneChatService,
         fake: _Chats,
         person: User,
         other: User,
+        heard: Heard,
         engine_events: list[EngineEvent],
     ) -> None:
-        manager = container.sse_connection_manager()
-        assert person.subject is not None and other.subject is not None
-        connections = [
-            manager.on_connect("ada-1", person.subject),
-            manager.on_connect("bo-1", other.subject),
-        ]
-        try:
-            first = _first(chats, person)
-            chat_id = _chat_of(session, first.session_id).id
-            run_after_commit_callbacks()
-            _up(services, session, first.session_id)
-            _answered(services, session, fake, first.session_id)
-            chats.send(chat_id, other, "And again?")
-            run_after_commit_callbacks()
+        first = _first(chats, person)
+        chat_id = _chat_of(session, first.session_id).id
+        run_after_commit_callbacks()
+        _up(services, session, first.session_id)
+        _answered(services, session, fake, first.session_id)
+        chats.send(chat_id, other, "And again?")
+        run_after_commit_callbacks()
 
-            for connection in connections:
-                assert _changes(connection) == [
-                    (str(chat_id), "made", str(first.session_id)),
-                    (str(chat_id), "turn_ended", str(first.session_id)),
-                    (str(chat_id), "turn_began", str(first.session_id)),
-                ]
-            assert engine_events == []
-        finally:
-            for connection in connections:
-                manager.on_disconnect(connection)
+        assert _changes(heard) == [
+            (str(chat_id), "made", str(first.session_id)),
+            (str(chat_id), "turn_ended", str(first.session_id)),
+            (str(chat_id), "turn_began", str(first.session_id)),
+        ]
+        assert engine_events == []
 
 
 class TestTwoSendsMeeting:

@@ -27,7 +27,7 @@ def _bearer_view() -> None:
 
 
 class TestReadsBearer:
-    def test_the_stream_alone_of_the_public_endpoints_reads_a_bearer_at_both_addresses(
+    def test_the_stream_alone_of_the_public_endpoints_reads_a_bearer(
         self, app: Flask
     ) -> None:
         reading = {
@@ -37,7 +37,7 @@ class TestReadsBearer:
             and getattr(view, "reads_bearer", False)
         }
 
-        assert reading == {"api.sse.stream", "api.ui.sse.stream"}
+        assert reading == {"api.sse.stream"}
 
     @pytest.mark.parametrize(
         ("view", "subject"), [(_bearer_view, "editor-user"), (_public_view, None)]

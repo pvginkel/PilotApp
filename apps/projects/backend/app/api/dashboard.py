@@ -33,11 +33,7 @@ from app.dashboard.rows import (
     Rows,
     RowsService,
 )
-from app.dashboard.tasks import (
-    AttributeCountsTask,
-    CountsStarter,
-    QuickFilterCountsTask,
-)
+from app.dashboard.tasks import AttributeCountsTask, QuickFilterCountsTask
 from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.dashboard import (
     AddressQuerySchema,
@@ -76,6 +72,7 @@ from app.services.base_task import BaseTask
 from app.services.container import ServiceContainer
 from app.services.dashboard_store_service import DashboardStoreService
 from app.services.quota_week_service import Period, label, quota_weeks
+from app.services.task_service import TaskService
 from app.utils.auth import get_auth_context
 from app.utils.spectree_config import api
 
@@ -209,17 +206,15 @@ def start_attribute_counts(
     query: CountsQuerySchema,
     address_service: AddressService = Provide[ServiceContainer.address_service],
     task: AttributeCountsTask = Provide[ServiceContainer.attribute_counts_task],
-    counts_starter: CountsStarter = Provide[ServiceContainer.counts_starter],
+    task_service: TaskService = Provide[ServiceContainer.task_service],
 ) -> Any:
     """Start By's counts of a view, asked when By's panel opens: each
     dimension's count of values in the view's scope, under every chip, its
     own included, and before a threshold on the By's rows or the outlier
-    rows' chip. The task's events go to the caller alone, over the stream and
-    on Core's channel of the `request_id`: each statement's counts as a
-    progress update as they are counted, its `data` an
-    `AttributeCountsSchema`, then every dimension's as its result. The task
-    stops once cancelled, or once the stream it was asked on ends, where the
-    app holds one with that id.
+    rows' chip. The task's events go on Core's channel of the `request_id`:
+    each statement's counts as a progress update as they are counted, its
+    `data` an `AttributeCountsSchema`, then every dimension's as its result.
+    The task stops once cancelled.
 
     Returns:
         202: The task started, with the view's address, its look-only parts
@@ -231,7 +226,7 @@ def start_attribute_counts(
         409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,
             `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)
     """
-    return _started(counts_starter, task, query, address_service.view(query.state))
+    return _started(task_service, task, query, address_service.view(query.state))
 
 
 @dashboard_bp.route("/counts/quick-filters", methods=["POST"])
@@ -250,15 +245,13 @@ def start_quick_filter_counts(
     query: CountsQuerySchema,
     address_service: AddressService = Provide[ServiceContainer.address_service],
     task: QuickFilterCountsTask = Provide[ServiceContainer.quick_filter_counts_task],
-    counts_starter: CountsStarter = Provide[ServiceContainer.counts_starter],
+    task_service: TaskService = Provide[ServiceContainer.task_service],
 ) -> Any:
     """Start the quick filters' counts and amounts of a view, asked with the
     view: each quick filter's count and its figure's sum over what it keeps,
     in the view's scope and under the quick filters that are on. The task's
-    result, a `QuickFilterCountsSchema`, goes to the caller alone, over the
-    stream and on Core's channel of the `request_id`. The task stops once
-    cancelled, or once the stream it was asked on ends, where the app holds
-    one with that id.
+    result, a `QuickFilterCountsSchema`, goes on Core's channel of the
+    `request_id`. The task stops once cancelled.
 
     Returns:
         202: The task started, with the view's address, its look-only parts
@@ -270,7 +263,7 @@ def start_quick_filter_counts(
         409: An entry's read passed the engine's bounds (`QUERY_TIMEOUT`,
             `QUERY_TEMP_FILE_LIMIT` or `QUERY_BUSY`)
     """
-    return _started(counts_starter, task, query, address_service.view(query.state))
+    return _started(task_service, task, query, address_service.view(query.state))
 
 
 @dashboard_bp.route("/values", methods=["GET"])
@@ -326,7 +319,7 @@ def get_values(
 
 
 def _started(
-    counts_starter: CountsStarter,
+    task_service: TaskService,
     task: BaseTask,
     query: CountsQuerySchema,
     view: View,
@@ -334,10 +327,10 @@ def _started(
     """The task started on the view as it stands now, for the caller, with
     the id the query names."""
     auth_context = get_auth_context()
-    started = counts_starter.start(
+    started = task_service.start_task(
         task,
-        None if auth_context is None else auth_context.subject,
-        query.request_id,
+        caller_subject=None if auth_context is None else auth_context.subject,
+        request_id=query.request_id,
         view=view,
         now=datetime.now(UTC),
     )

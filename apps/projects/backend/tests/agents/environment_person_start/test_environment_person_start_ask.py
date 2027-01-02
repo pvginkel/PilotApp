@@ -1,9 +1,7 @@
 """Pilot's start of an environment for a person (F183.1, F183.3 to F183.5, F183.7; DB 683): the room made for it never stops one a person is in now or a Session of Pilot's holds (`TestTheRoom`); a request's ask is answered once KubeCoder accepted the start (`TestTheAsk`), and every end is told to every person (`TestTheEndIsTold`). The answer's and the event's shape is a surface, the browser's (the root's `docs/change-discipline.md`): `TestTheAsk` and `TestTheEndIsTold` pin it whole."""
 
-import json
 import threading
-from collections.abc import Generator
-from queue import Empty
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -20,12 +18,10 @@ from app.agents.environment_answers import (
 )
 from app.agents.environment_person_start import ForPerson, StartUnderWay
 from app.agents.environment_service import EnvironmentService
-from app.database import scoped_session
 from app.schemas.environments import PersonStartSchema
 from app.services.container import ServiceContainer
-from app.services.environment_pages import START_ENDED
+from app.services.environment_pages import CHANNEL, START_ENDED
 from app.services.fake_controller_records import FakeControllerProblem
-from app.services.sse_connection_manager import SSEConnection
 from tests.agents.environment_person_start.support import (
     CAP,
     ERROR,
@@ -48,8 +44,8 @@ from tests.support.fake_controller import (
     ServedFakeController,
     client_of,
 )
+from tests.support.heard import Heard, hearing
 from tests.support.leases import KEPT_IDLE, KEPT_RUNNING, leased
-from tests.support.people import put_person
 from tests.support.supervisor import WAIT_SECONDS, listening, wait_until
 
 OTHER = "env-b"
@@ -373,57 +369,26 @@ class TestTheAsk:
             held.close()
 
 
-def _frames(connection: SSEConnection) -> list[dict[str, Any]]:
-    queued = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return queued
-        assert frame is not None
-        queued.append(json.loads(frame.removeprefix("data: ")))
-
-
-def _next(connection: SSEConnection) -> dict[str, Any]:
-    """The connection's next frame, which the start's thread sends."""
-    frame = connection.next_frame(timeout=WAIT_SECONDS)
-    assert frame is not None
-    parsed: dict[str, Any] = json.loads(frame.removeprefix("data: "))
-    return parsed
-
-
 def _ended(state: str, **failure: Any) -> dict[str, Any]:
     return {"type": START_ENDED, "payload": _answer(state, **failure)}
 
 
 class TestTheEndIsTold:
-    """Every start's end is told to every person's connections, a pick
-    waiting on it longer than a request is held (F183.1)."""
+    """Every start's end is told to the open pages, a pick waiting on it longer
+    than a request is held (F183.1)."""
 
     @pytest.fixture
-    def connections(self, committed_app: Flask) -> Generator[list[SSEConnection]]:
-        """Ada's connection, then one of a subject no person has."""
-        container: ServiceContainer = committed_app.container
-        manager = container.sse_connection_manager()
-        with scoped_session(container):
-            subject = put_person(container, "ada", "Ada Example").subject
-        assert subject is not None
-        opened = [
-            manager.on_connect("ada-1", subject),
-            manager.on_connect("newcomer-1", "subject-newcomer"),
-        ]
-        yield opened
-        for connection in opened:
-            manager.on_disconnect(connection)
+    def heard(self, committed_app: Flask) -> Iterator[Heard]:
+        with hearing(committed_app.container, CHANNEL) as heard:
+            yield heard
 
-    def test_one_that_comes_up_is_told_running_to_every_person(
+    def test_one_that_comes_up_is_told_running(
         self,
         committed_app: Flask,
         committed_controller_client: ControllerClient,
         fake_controller: ServedFakeController,
-        connections: list[SSEConnection],
+        heard: Heard,
     ) -> None:
-        ada, newcomer = connections
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.settle_starts(ENV, None)
         _person_start(committed_app.container).start(ENV)
@@ -431,31 +396,29 @@ class TestTheEndIsTold:
 
         fake_controller.set_status(ENV, "running")
 
-        assert _next(ada) == _ended("running")
-        assert _frames(newcomer) == []
+        assert heard.next() == _ended("running")
+        assert heard.events() == []
 
     def test_one_found_running_is_told_too(
         self,
         committed_app: Flask,
         committed_controller_client: ControllerClient,
         fake_controller: ServedFakeController,
-        connections: list[SSEConnection],
+        heard: Heard,
     ) -> None:
-        ada, _ = connections
         fake_controller.add_environment(ENV, status="running")
 
         _person_start(committed_app.container).ask(ENV)
 
-        assert _next(ada) == _ended("running")
+        assert heard.next() == _ended("running")
 
     def test_one_that_fails_is_told_with_its_reason_and_status(
         self,
         committed_app: Flask,
         committed_controller_client: ControllerClient,
         fake_controller: ServedFakeController,
-        connections: list[SSEConnection],
+        heard: Heard,
     ) -> None:
-        ada, _ = connections
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.settle_starts(
             ENV, "error", {"severity": "error", "title": ERROR}
@@ -463,31 +426,29 @@ class TestTheEndIsTold:
 
         _person_start(committed_app.container).ask(ENV)
 
-        assert _next(ada) == _ended("failed", reason=ERROR, status="error")
+        assert heard.next() == _ended("failed", reason=ERROR, status="error")
 
     def test_one_refused_is_told_with_the_refusal(
         self,
         committed_app: Flask,
         committed_controller_client: ControllerClient,
         fake_controller: ServedFakeController,
-        connections: list[SSEConnection],
+        heard: Heard,
     ) -> None:
-        ada, _ = connections
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.capped()
 
         _person_start(committed_app.container).ask(ENV)
 
-        assert _next(ada) == _ended("failed", reason=CAP, title=CAP)
+        assert heard.next() == _ended("failed", reason=CAP, title=CAP)
 
     def test_a_joined_start_is_told_once(
         self,
         committed_app: Flask,
         committed_controller_client: ControllerClient,
         fake_controller: ServedFakeController,
-        connections: list[SSEConnection],
+        heard: Heard,
     ) -> None:
-        ada, _ = connections
         fake_controller.add_environment(ENV, status="stopped")
         fake_controller.settle_starts(ENV, None)
         person_start = _person_start(committed_app.container)
@@ -498,21 +459,20 @@ class TestTheEndIsTold:
         fake_controller.set_status(ENV, "running")
         first.ended(WAIT_SECONDS)
 
-        assert _next(ada) == _ended("running")
-        assert _frames(ada) == []
+        assert heard.next() == _ended("running")
+        assert heard.events() == []
 
     def test_a_failure_at_the_ask_is_the_answers_alone(
         self,
         committed_app: Flask,
         committed_controller_client: ControllerClient,
         fake_controller: ServedFakeController,
-        connections: list[SSEConnection],
+        heard: Heard,
     ) -> None:
         """No start ran: the asker has its end in the answer."""
-        ada, _ = connections
         container = committed_app.container
         fake_controller.add_environment(ENV, status="stopped")
         container.controller_outage().call_unanswered()
 
         assert _person_start(container).ask(ENV).state == "failed"
-        assert _frames(ada) == []
+        assert heard.events() == []

@@ -264,14 +264,3 @@ class ReadStoppedException(InvalidOperationException):
     def __init__(self) -> None:
         super().__init__("answer the dashboard's view", "whoever asked for it is gone")
         self.error_code = "READ_STOPPED"
-
-
-class StreamNotConnectedException(InvalidOperationException):
-    """This process holds no SSE connection under the request id: the browser's
-    stream has just dropped, its next not open yet (409 not-connected)."""
-
-    def __init__(self, operation: str) -> None:
-        super().__init__(
-            operation, "this process holds no SSE connection under that request id"
-        )
-        self.error_code = "NOT_CONNECTED"

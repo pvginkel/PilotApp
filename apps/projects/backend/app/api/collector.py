@@ -509,7 +509,7 @@ def end_walk(
 
     - 204: the server stamped the walk at this moment, which the readiness
       check `collector` reads. Where a transcript was published since the
-      walk before ended, every person's connections are sent one
+      walk before ended, the open pages are sent one
       `collection_changed` event, its `as_of` this walk's end; a walk that
       published nothing raises none. A walk's end that does not arrive
       raises nothing either: what it would have announced, the next walk's

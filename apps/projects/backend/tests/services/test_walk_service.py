@@ -1,11 +1,9 @@
 """The collector's walks as Pilot keeps them (F152.14, F154.8): a walk's
-end stamped, the one event of a walk that wrote a row, read off test
-connections' queues, and the readiness check `collector`."""
+end stamped, the one event of a walk that wrote a row, and the readiness check
+`collector`."""
 
-import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from queue import Empty
 from typing import Any
 
 import pytest
@@ -14,12 +12,11 @@ from flask import Flask
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
-from app.models import User, Walk
-from app.models.reference import UserKind
+from app.models import Walk
 from app.services.container import ServiceContainer
 from app.services.health_service import CheckResult, CheckStatus, HealthService
-from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.services.walk_service import (
+    CHANNEL,
     COLLECTOR_CHECK,
     EVENT_NAME,
     WALKS_KEPT,
@@ -32,13 +29,9 @@ from app.utils.after_commit import (
     clear_after_commit_callbacks,
     run_after_commit_callbacks,
 )
+from tests.support.heard import Heard, hearing
 from tests.support.publications import whole
 from tests.support.transcripts import OTHER
-
-
-@pytest.fixture
-def manager(container: ServiceContainer) -> SSEConnectionManager:
-    return container.sse_connection_manager()
 
 
 @pytest.fixture
@@ -49,28 +42,15 @@ def walks(container: ServiceContainer) -> Iterator[WalkService]:
 
 
 @pytest.fixture
-def ada(manager: SSEConnectionManager, person: User) -> Iterator[SSEConnection]:
-    """A connection of the person's."""
-    connection = manager.on_connect("ada-1", person.subject)
-    yield connection
-    manager.on_disconnect(connection)
+def heard(container: ServiceContainer) -> Iterator[Heard]:
+    with hearing(container, CHANNEL) as heard:
+        yield heard
 
 
 def _commit() -> None:
     """What the transaction's commit runs: its after-commit callbacks."""
     run_after_commit_callbacks()
     clear_after_commit_callbacks()
-
-
-def _frames(connection: SSEConnection) -> list[dict[str, Any]]:
-    queued = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return queued
-        assert frame is not None
-        queued.append(json.loads(frame.removeprefix("data: ")))
 
 
 def _publish(container: ServiceContainer, **overrides: Any) -> None:
@@ -98,18 +78,18 @@ class TestEnd:
         assert session.scalars(select(Walk.ended_at)).all() == [ended.ended_at]
 
     def test_a_walk_that_wrote_nothing_raises_no_event(
-        self, walks: WalkService, session: DbSession, ada: SSEConnection
+        self, walks: WalkService, session: DbSession, heard: Heard
     ) -> None:
         """F152.14: "a walk that wrote nothing raises none"."""
         ended = walks.end()
         _commit()
 
         assert ended.announced is False
-        assert _frames(ada) == []
+        assert heard.events() == []
         assert session.scalar(select(func.count()).select_from(Walk)) == 1
 
     def test_a_walk_that_published_a_transcript_raises_one_event_at_its_commit(
-        self, walks: WalkService, container: ServiceContainer, ada: SSEConnection
+        self, walks: WalkService, container: ServiceContainer, heard: Heard
     ) -> None:
         walks.end()
         _commit()
@@ -118,9 +98,9 @@ class TestEnd:
         ended = walks.end()
 
         assert ended.announced is True
-        assert _frames(ada) == []
+        assert heard.events() == []
         _commit()
-        assert _frames(ada) == [
+        assert heard.events() == [
             {
                 "type": EVENT_NAME,
                 "payload": {"as_of": ended.ended_at.isoformat().replace("+00:00", "Z")},
@@ -132,7 +112,7 @@ class TestEnd:
         assert EVENT_NAME == "collection_changed"
 
     def test_a_walk_raises_one_event_whatever_it_published(
-        self, walks: WalkService, container: ServiceContainer, ada: SSEConnection
+        self, walks: WalkService, container: ServiceContainer, heard: Heard
     ) -> None:
         """F154.8, one per walk and not per call."""
         _publish(container)
@@ -141,10 +121,10 @@ class TestEnd:
         walks.end()
         _commit()
 
-        assert len(_frames(ada)) == 1
+        assert len(heard.events()) == 1
 
     def test_the_first_walk_of_a_record_that_holds_a_transcript_raises_it(
-        self, walks: WalkService, container: ServiceContainer, ada: SSEConnection
+        self, walks: WalkService, container: ServiceContainer, heard: Heard
     ) -> None:
         """No walk ended before it: what the record holds was collected
         since."""
@@ -153,70 +133,30 @@ class TestEnd:
         assert walks.end().announced is True
 
     def test_the_walk_after_one_that_published_raises_none(
-        self, walks: WalkService, container: ServiceContainer, ada: SSEConnection
+        self, walks: WalkService, container: ServiceContainer, heard: Heard
     ) -> None:
         _publish(container)
         walks.end()
         _commit()
-        _frames(ada)
+        heard.events()
 
         ended = walks.end()
         _commit()
 
         assert ended.announced is False
-        assert _frames(ada) == []
+        assert heard.events() == []
 
     def test_a_publication_that_changed_its_transcripts_row_alone_counts(
-        self, walks: WalkService, container: ServiceContainer, ada: SSEConnection
+        self, walks: WalkService, container: ServiceContainer, heard: Heard
     ) -> None:
         """Every publication Pilot takes writes its Transcript's row."""
         _publish(container)
         walks.end()
         _commit()
-        _frames(ada)
+        heard.events()
         _publish(container)
 
         assert walks.end().announced is True
-
-    def test_every_persons_connections_hear_it_and_no_service_users(
-        self,
-        walks: WalkService,
-        container: ServiceContainer,
-        manager: SSEConnectionManager,
-        session: DbSession,
-        ada: SSEConnection,
-        service_user: User,
-    ) -> None:
-        bea = User(
-            kind_code=UserKind.PERSON,
-            subject="subject-bea",
-            handle="bea",
-            name="Bea Example",
-            avatar_slot=2,
-        )
-        session.add(bea)
-        session.flush()
-        assert service_user.subject is not None
-        others = [
-            manager.on_connect("ada-2", ada.subject),
-            manager.on_connect("bea-1", bea.subject),
-            manager.on_connect("fleet-1", service_user.subject),
-        ]
-        try:
-            _publish(container)
-
-            walks.end()
-            _commit()
-
-            assert [len(_frames(connection)) for connection in (ada, *others)] == [
-                1,
-                1,
-                1,
-                0,
-            ]
-        finally:
-            for connection in others:
-                manager.on_disconnect(connection)
 
     def test_the_latest_walks_are_kept_and_no_more(
         self, walks: WalkService, session: DbSession

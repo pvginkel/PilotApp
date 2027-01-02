@@ -1,7 +1,7 @@
 """The two counts as tasks (F154.6), on the app's task form: started by a
-route that answers at once, their events going to the caller alone, over the
-stream their page holds here and on Core's channel of the id it asked with,
-each answering when it is done, every statement under the engine's timeout.
+route that answers at once, their events going on Core's channel of the id
+their page asked with, each answering when it is done, every statement under
+the engine's timeout.
 
 - **By's counts**: each statement's counts of the attributes as a
   progress update as it ends, its `data` that statement's counts alone,
@@ -9,12 +9,10 @@ each answering when it is done, every statement under the engine's timeout.
 - **The quick filters' counts and amounts**: all of them as its result.
 
 Each runs on a session of its own thread, `BaseSessionTask`'s, and stops
-once cancelled, through `/api/projects/ui/tasks` or by the end of the stream here
-that it was asked on, where it was asked on one (`CountsStarter`), its running
-statement with it (F154.11).
+once cancelled, through `/api/projects/ui/tasks`, its running statement with it
+(F154.11).
 """
 
-import threading
 from datetime import datetime
 from typing import Any
 
@@ -30,10 +28,7 @@ from app.schemas.dashboard import (
     QuickFilterCountSchema,
     QuickFilterCountsSchema,
 )
-from app.schemas.task_schema import TaskStartResponse, TaskStatus
-from app.services.base_task import BaseSessionTask, BaseTask, ProgressHandle
-from app.services.sse_connection_manager import SSEConnectionManager
-from app.services.task_service import TaskService
+from app.services.base_task import BaseSessionTask, ProgressHandle
 
 
 def _counts(counts: tuple[Count, ...]) -> AttributeCountsSchema:
@@ -95,59 +90,3 @@ class QuickFilterCountsTask(BaseSessionTask):
                 for count in counts
             ]
         )
-
-
-class CountsStarter:
-    """Starts a count task for its caller. One asked on a stream of this
-    process is cancelled when that ends: nobody then listens for its answer."""
-
-    def __init__(
-        self, task_service: TaskService, sse_connection_manager: SSEConnectionManager
-    ) -> None:
-        self._tasks = task_service
-        self._streams = sse_connection_manager
-        self._asked: dict[str, set[str]] = {}
-        self._lock = threading.Lock()
-        sse_connection_manager.register_on_disconnect(self._ended)
-
-    def start(
-        self,
-        task: BaseTask,
-        subject: str | None,
-        request_id: str | None,
-        **kwargs: Any,
-    ) -> TaskStartResponse:
-        """`task` started for the caller `subject` with `kwargs`, its events
-        on the channel of the id `request_id` that their page gave, where it
-        gave one. Where this process holds a stream with that id, the task is
-        cancelled when the stream ends."""
-        # Under the lock the stream's end takes: a stream that ends after
-        # the check finds its task asked.
-        with self._lock:
-            started = self._tasks.start_task(
-                task, caller_subject=subject, request_id=request_id, **kwargs
-            )
-            if request_id is not None and self._streams.has_connection(request_id):
-                self._asked[request_id] = {
-                    *self._running(self._asked.get(request_id, set())),
-                    started.task_id,
-                }
-        return started
-
-    def _running(self, asked: set[str]) -> set[str]:
-        """Those of the tasks `asked` that have not ended."""
-        running = set()
-        for task_id in asked:
-            info = self._tasks.get_task_status(task_id)
-            if info is not None and info.status in (
-                TaskStatus.PENDING,
-                TaskStatus.RUNNING,
-            ):
-                running.add(task_id)
-        return running
-
-    def _ended(self, stream: str) -> None:
-        with self._lock:
-            asked = self._asked.pop(stream, set())
-        for task_id in asked:
-            self._tasks.cancel_task(task_id)

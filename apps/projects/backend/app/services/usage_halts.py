@@ -43,7 +43,7 @@ passed: the one clock the halts go by. Each decision first writes, in one
 transaction, what the latest reading makes of the overrule that holds, then of
 the one that waits (`UsageHalts.decide`). At a halt's turn the gate is asked
 again, the halt files are swept, the nudges owed are sent where nothing holds
-them any more, and every person's connections hear the conditions; at a reading
+them any more, and the open pages hear the conditions; at a reading
 while a halt holds, and whenever an overrule is made, is taken back, takes hold
 or ends, they hear them too. They hear the week's usage, which the usage ring
 shows, at each decision that finds it moved: another reading, a stale week that

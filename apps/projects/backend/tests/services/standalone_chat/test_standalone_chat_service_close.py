@@ -28,12 +28,9 @@ from app.services.fake_controller_records import FakeControllerProblem, Issue
 from app.services.relay_service import STOPPED_UNSENT, RelayService
 from app.services.session_start_held import START_FAILED
 from app.services.session_start_service import SessionStartService
-from app.services.sse_connection_manager import SSEConnection
 from app.services.standalone_chat_read_service import TranscriptPage
-from app.services.standalone_chat_service import Offer, StandaloneChatService, _Followed
-from app.services.standalone_chat_use import _Told
+from app.services.standalone_chat_service import Offer, StandaloneChatService
 from app.services.supervisor import LoopHandle
-from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import (
     clear_after_commit_callbacks,
     run_after_commit_callbacks,
@@ -68,6 +65,7 @@ from tests.services.standalone_chat.support import (
     _with_folder,
 )
 from tests.support.fake_controller import client_of
+from tests.support.heard import Heard
 from tests.support.locks import in_thread, lock_waits
 from tests.support.supervisor import WAIT_SECONDS, Supervise, wait_until
 
@@ -407,17 +405,15 @@ class TestACloseOnDemand:
         )
         assert _told() == [(chat_id, "closed")]
 
-    def test_its_next_message_resumes_it_in_a_run_its_views_take_first(
+    def test_its_next_message_resumes_it_in_a_run_of_its_own(
         self,
         session: DbSession,
-        container: ServiceContainer,
         services: tuple[SessionStartService, RelayService],
         chats: StandaloneChatService,
         fake: _Chats,
         person: User,
     ) -> None:
-        """F180.3, F182.10: the chat's open views take the new run before the
-        browsers hear of the turn that began it."""
+        """F180.3."""
         run = _idle(services, chats, session, fake, person)
         chat_id = _chat_id(session, run.id)
         chats.close(chat_id)
@@ -427,10 +423,6 @@ class TestACloseOnDemand:
 
         assert turn.session_id != run.id
         assert _read(session, turn.session_id).conversation_id == THREAD
-        callbacks = list(after_commit_module._callbacks.get())
-        assert callbacks.index(
-            _Followed(container, chat_id, turn.session_id)
-        ) < callbacks.index(_Told(container, chat_id, "turn_began", turn.session_id))
 
     def test_one_with_a_turn_in_flight_is_refused(
         self,
@@ -581,21 +573,19 @@ class TestTheResume:
         fake: _Chats,
         person: User,
         other: User,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         """Before it has come up, so that a page can listen to all it says."""
         first = _idle(services, chats, session, fake, person)
         chat_id = _closed_on_the_timer(session, closes, first)
         clear_after_commit_callbacks()
-        _changes(connection)
+        _changes(heard)
 
         turn = chats.send(chat_id, other, "Picking this up.")
         run_after_commit_callbacks()
 
         assert turn.session_id != first.id
-        assert _changes(connection) == [
-            (str(chat_id), "turn_began", str(turn.session_id))
-        ]
+        assert _changes(heard) == [(str(chat_id), "turn_began", str(turn.session_id))]
 
     def test_the_transcript_stands_the_resume_and_the_close_before_it(
         self,
@@ -739,14 +729,14 @@ class TestATurnThatCannotStart:
         chats: StandaloneChatService,
         fake: _Chats,
         person: User,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         """With no repair."""
         fake.refusal = FakeControllerProblem(422, "validation-error", REFUSED)
         turn = _first(chats, person)
         chat_id = _chat_id(session, turn.session_id)
         clear_after_commit_callbacks()
-        _changes(connection)
+        _changes(heard)
 
         run = _up(services, session, turn.session_id)
 
@@ -754,7 +744,7 @@ class TestATurnThatCannotStart:
         assert _last(session, run.id) == {"type": START_FAILED, "reason": REFUSED}
         assert _closed_at(session, run.id) is not None
         assert len(fake.create_bodies) == 1
-        assert _changes(connection) == [
+        assert _changes(heard) == [
             (str(chat_id), "turn_ended", str(run.id)),
             (str(chat_id), "closed", str(run.id)),
         ]

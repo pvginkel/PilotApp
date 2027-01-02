@@ -1,6 +1,5 @@
-"""The hub: a Session's text on the browsers' SSE connections (design 2 §11.1, §11.3;
-F40.4), each piece as it came and those of one window as one frame, read off test
-connections' queues."""
+"""The hub: a Session's text on its channel at Core (design 2 §11.1, §11.3; F40.4), each
+piece as it came and those of one window as one frame, heard as they are sent."""
 
 from typing import Any
 
@@ -15,15 +14,11 @@ from app.services.container import ServiceContainer
 from app.services.session_stream_service import (
     PARTIAL_WINDOW_SECONDS,
     SessionStreamService,
+    session_channel,
 )
-from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.utils.after_commit import after_commit
-from tests.services.session_stream_service.support import (
-    SUBJECT,
-    Connect,
-    frames,
-    write,
-)
+from tests.services.session_stream_service.support import frames, write
+from tests.support.heard import Heard, hearing, hearing_sessions
 from tests.support.session_lines import HeldTime, block_start, on_held_time, text_delta
 
 
@@ -38,12 +33,10 @@ class TestForwardPartial:
         self,
         container: ServiceContainer,
         streams: SessionStreamService,
-        connect: Connect,
+        heard: Heard,
         project_session: models.Session,
     ) -> None:
         """One that comes between a record's commit and its wake too."""
-        connection = connect("req-1")
-        streams.subscribe(project_session.id, "req-1", "chat", SUBJECT)
         forwarded: list[bool] = []
 
         with scoped_session(container):
@@ -58,7 +51,7 @@ class TestForwardPartial:
             )
 
         assert forwarded == [True]
-        record, partial = frames(connection)
+        record, partial = frames(heard)
         assert record["frame"] == "record"
         assert partial == {
             "session": str(project_session.id),
@@ -66,16 +59,16 @@ class TestForwardPartial:
             "data": self.LINE,
         }
 
-    def test_with_no_view_a_partial_goes_nowhere(
+    def test_without_a_core_a_partial_goes_nowhere(
         self,
+        container: ServiceContainer,
         streams: SessionStreamService,
-        connect: Connect,
         project_session: models.Session,
     ) -> None:
-        connection = connect("req-1")
+        with hearing(container, session_channel(project_session.id)) as heard:
+            assert streams.forward_partial(project_session.id, self.LINE) is False
 
-        assert streams.forward_partial(project_session.id, self.LINE) is False
-        assert frames(connection) == []
+        assert heard.events() == []
 
 
 def partials(payloads: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -93,39 +86,28 @@ class TestTheTextWindow:
     ) -> HeldTime:
         return on_held_time(streams, monkeypatch)
 
-    @pytest.fixture
-    def connection(
-        self,
-        streams: SessionStreamService,
-        connect: Connect,
-        project_session: models.Session,
-    ) -> SSEConnection:
-        connection = connect("req-1")
-        streams.subscribe(project_session.id, "req-1", "chat", SUBJECT)
-        return connection
-
     def test_a_blocks_start_and_its_first_delta_go_out_at_once_as_they_are(
         self,
         streams: SessionStreamService,
         time: HeldTime,
-        connection: SSEConnection,
+        heard: Heard,
         project_session: models.Session,
     ) -> None:
         streams.forward_partial(project_session.id, block_start())
         streams.forward_partial(project_session.id, text_delta("The dome "))
 
-        assert partials(frames(connection)) == [block_start(), text_delta("The dome ")]
+        assert partials(frames(heard)) == [block_start(), text_delta("The dome ")]
         assert time.timers == []
 
     def test_the_deltas_inside_one_window_go_out_as_one_frame_at_its_end(
         self,
         streams: SessionStreamService,
         time: HeldTime,
-        connection: SSEConnection,
+        heard: Heard,
         project_session: models.Session,
     ) -> None:
         streams.forward_partial(project_session.id, text_delta("The dome "))
-        frames(connection)
+        frames(heard)
 
         time.pass_(0.05)
         assert streams.forward_partial(project_session.id, text_delta("is ")) is True
@@ -134,7 +116,7 @@ class TestTheTextWindow:
         time.pass_(0.05)
         streams.forward_partial(project_session.id, text_delta("and dry."))
 
-        assert frames(connection) == []
+        assert frames(heard) == []
         [timer] = time.timers
         assert timer.seconds == pytest.approx(PARTIAL_WINDOW_SECONDS - 0.05)
 
@@ -145,13 +127,13 @@ class TestTheTextWindow:
         # the three.
         joined = text_delta("is ")
         joined["event"]["delta"]["text"] = "is lighter, and dry."
-        assert partials(frames(connection)) == [joined]
+        assert partials(frames(heard)) == [joined]
 
     def test_a_held_frame_opens_the_next_window(
         self,
         streams: SessionStreamService,
         time: HeldTime,
-        connection: SSEConnection,
+        heard: Heard,
         project_session: models.Session,
     ) -> None:
         streams.forward_partial(project_session.id, text_delta("One "))
@@ -159,21 +141,21 @@ class TestTheTextWindow:
         streams.forward_partial(project_session.id, text_delta("two "))
         time.pass_(0.1)
         time.timers[0].run()
-        frames(connection)
+        frames(heard)
 
         # Inside the window the held frame opened: held to its end.
         time.pass_(0.15)
         streams.forward_partial(project_session.id, text_delta("three "))
-        assert frames(connection) == []
+        assert frames(heard) == []
         assert time.timers[1].seconds == pytest.approx(PARTIAL_WINDOW_SECONDS - 0.15)
         time.pass_(0.05)
         time.timers[1].run()
-        assert partials(frames(connection)) == [text_delta("three ")]
+        assert partials(frames(heard)) == [text_delta("three ")]
 
         # After a window with no text in it: at once.
         time.pass_(PARTIAL_WINDOW_SECONDS)
         streams.forward_partial(project_session.id, text_delta("four."))
-        assert partials(frames(connection)) == [text_delta("four.")]
+        assert partials(frames(heard)) == [text_delta("four.")]
         assert len(time.timers) == 2
 
     def test_a_record_flushes_the_text_before_it(
@@ -181,18 +163,18 @@ class TestTheTextWindow:
         container: ServiceContainer,
         streams: SessionStreamService,
         time: HeldTime,
-        connection: SSEConnection,
+        heard: Heard,
         project_session: models.Session,
     ) -> None:
         streams.forward_partial(project_session.id, text_delta("The dome "))
         time.pass_(0.05)
         streams.forward_partial(project_session.id, text_delta("is "))
         streams.forward_partial(project_session.id, text_delta("lighter."))
-        frames(connection)
+        frames(heard)
 
         write(container, project_session, "The dome is lighter.")
 
-        text, record = frames(connection)
+        text, record = frames(heard)
         joined = text_delta("is ")
         joined["event"]["delta"]["text"] = "is lighter."
         assert (text["frame"], text["data"]) == ("partial", joined)
@@ -204,34 +186,34 @@ class TestTheTextWindow:
         self,
         streams: SessionStreamService,
         time: HeldTime,
-        connection: SSEConnection,
+        heard: Heard,
         project_session: models.Session,
     ) -> None:
         streams.forward_partial(project_session.id, text_delta("The dome "))
         streams.forward_partial(project_session.id, text_delta("is lighter."))
-        frames(connection)
+        frames(heard)
 
         streams.wake(project_session.id)
 
-        assert frames(connection) == []
+        assert frames(heard) == []
         assert not time.timers[0].cancelled
 
     def test_the_next_blocks_start_flushes_the_last_ones_text(
         self,
         streams: SessionStreamService,
         time: HeldTime,
-        connection: SSEConnection,
+        heard: Heard,
         project_session: models.Session,
     ) -> None:
         streams.forward_partial(project_session.id, block_start())
         streams.forward_partial(project_session.id, text_delta("The dome "))
         time.pass_(0.05)
         streams.forward_partial(project_session.id, text_delta("is lighter."))
-        frames(connection)
+        frames(heard)
 
         streams.forward_partial(project_session.id, block_start(1))
 
-        assert partials(frames(connection)) == [
+        assert partials(frames(heard)) == [
             text_delta("is lighter."),
             block_start(1),
         ]
@@ -239,66 +221,66 @@ class TestTheTextWindow:
 
         # The flushed text opened a window, which holds the next block's.
         streams.forward_partial(project_session.id, text_delta("The tunnel ", 1))
-        assert frames(connection) == []
+        assert frames(heard) == []
         time.pass_(PARTIAL_WINDOW_SECONDS)
         time.timers[1].run()
-        assert partials(frames(connection)) == [text_delta("The tunnel ", 1)]
+        assert partials(frames(heard)) == [text_delta("The tunnel ", 1)]
 
     def test_a_timer_cancelled_too_late_leaves_the_next_windows_text(
         self,
         container: ServiceContainer,
         streams: SessionStreamService,
         time: HeldTime,
-        connection: SSEConnection,
+        heard: Heard,
         project_session: models.Session,
     ) -> None:
         streams.forward_partial(project_session.id, text_delta("One "))
         streams.forward_partial(project_session.id, text_delta("two "))
         write(container, project_session, "One two")
         streams.forward_partial(project_session.id, text_delta("three."))
-        frames(connection)
+        frames(heard)
         first, second = time.timers
 
         first.run()
-        assert frames(connection) == []
+        assert frames(heard) == []
 
         second.run()
-        assert partials(frames(connection)) == [text_delta("three.")]
+        assert partials(frames(heard)) == [text_delta("three.")]
 
     def test_a_timer_that_runs_after_its_text_went_out_pushes_nothing(
         self,
         container: ServiceContainer,
         streams: SessionStreamService,
         time: HeldTime,
-        connection: SSEConnection,
+        heard: Heard,
         project_session: models.Session,
     ) -> None:
         streams.forward_partial(project_session.id, text_delta("One "))
         streams.forward_partial(project_session.id, text_delta("two."))
         write(container, project_session, "One two.")
-        frames(connection)
+        frames(heard)
 
         time.timers[0].run()
 
-        assert frames(connection) == []
+        assert frames(heard) == []
 
     def test_end_follows_the_held_text(
         self,
         session: DbSession,
         streams: SessionStreamService,
         time: HeldTime,
-        connection: SSEConnection,
+        heard: Heard,
         project_session: models.Session,
     ) -> None:
         streams.forward_partial(project_session.id, text_delta("One "))
         streams.forward_partial(project_session.id, text_delta("two."))
-        frames(connection)
+        frames(heard)
         project_session.state_code = SessionState.ENDED
         session.flush()
 
         streams.wake(project_session.id)
 
-        assert frames(connection) == [
+        assert frames(heard) == [
             {
                 "session": str(project_session.id),
                 "frame": "partial",
@@ -307,31 +289,12 @@ class TestTheTextWindow:
             {"session": str(project_session.id), "frame": "end"},
         ]
 
-    def test_the_text_held_for_views_that_went_reaches_no_later_view(
-        self,
-        manager: SSEConnectionManager,
-        streams: SessionStreamService,
-        time: HeldTime,
-        connection: SSEConnection,
-        connect: Connect,
-        project_session: models.Session,
-    ) -> None:
-        streams.forward_partial(project_session.id, text_delta("One "))
-        streams.forward_partial(project_session.id, text_delta("two."))
-        manager.on_disconnect(connection)
-        later = connect("req-2")
-        streams.subscribe(project_session.id, "req-2", "chat", SUBJECT)
-
-        time.timers[0].run()
-
-        assert frames(later) == []
-
     def test_each_session_has_a_window_of_its_own(
         self,
         session: DbSession,
+        container: ServiceContainer,
         streams: SessionStreamService,
         time: HeldTime,
-        connection: SSEConnection,
         project: Project,
         environment: Environment,
         project_session: models.Session,
@@ -346,12 +309,12 @@ class TestTheTextWindow:
         )
         session.add(other)
         session.flush()
-        streams.subscribe(other.id, "req-1", "chat", SUBJECT)
 
-        streams.forward_partial(project_session.id, text_delta("Here "))
-        streams.forward_partial(other.id, text_delta("There "))
+        with hearing_sessions(container, project_session.id, other.id) as heard:
+            streams.forward_partial(project_session.id, text_delta("Here "))
+            streams.forward_partial(other.id, text_delta("There "))
 
-        assert [(p["session"], p["data"]) for p in frames(connection)] == [
+        assert [(p["session"], p["data"]) for p in frames(heard)] == [
             (str(project_session.id), text_delta("Here ")),
             (str(other.id), text_delta("There ")),
         ]

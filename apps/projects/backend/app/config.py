@@ -16,7 +16,7 @@ Fields are organized by feature flag so each group can be independently enabled:
 - use_database: DATABASE_URL, pool settings, diagnostics, engine options
 - use_oidc: BASEURL
 - use_s3: all S3_* settings
-- use_sse: SSE_*, FRONTEND_VERSION_URL
+- use_sse: SSE_*
 
 App-specific fields live in app/app_config.py as AppSettings.
 
@@ -231,10 +231,6 @@ class Environment(BaseSettings):
 
     # ── use_sse ────────────────────────────────────────────────────────
 
-    FRONTEND_VERSION_URL: str = Field(
-        default="http://localhost:3500/ui/projects/version.json",
-        description="URL to fetch frontend version information",
-    )
     SSE_HEARTBEAT_INTERVAL: int = Field(
         default=5,
         gt=0,
@@ -306,7 +302,6 @@ class Settings(BaseModel):
 
     # ── use_sse ────────────────────────────────────────────────────────
 
-    frontend_version_url: str = "http://localhost:3500/ui/projects/version.json"
     sse_heartbeat_interval: int = 5
     sse_queue_max_frames: int = 1000
 
@@ -319,8 +314,7 @@ class Settings(BaseModel):
     def expose_internals(self) -> bool:
         """Whether the app may show internal detail: STAGE is not prd, or HOMELAB_INTERNAL.
 
-        It decides whether a 500 response carries the exception text, and the
-        frontend reads it from GET /api/projects/ui/ui-setup.
+        It decides whether a 500 response carries the exception text.
         """
         return self.stage != "prd" or self.homelab_internal
 
@@ -447,7 +441,6 @@ class Settings(BaseModel):
             # use_oidc
             baseurl=env.BASEURL.rstrip("/"),
             # use_sse
-            frontend_version_url=env.FRONTEND_VERSION_URL,
             sse_heartbeat_interval=env.SSE_HEARTBEAT_INTERVAL,
             sse_queue_max_frames=env.SSE_QUEUE_MAX_FRAMES,
         )

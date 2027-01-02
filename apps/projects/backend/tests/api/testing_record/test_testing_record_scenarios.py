@@ -12,11 +12,9 @@ them, and the brain's waits, a card's transition past the endpoint's token,
 the waits' timer's tick, a wait's run and its close, and the invented
 scenario's load."""
 
-import json
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from queue import Empty
 from typing import Any
 
 import pytest
@@ -41,8 +39,8 @@ from app.models import (
 from app.models.reference import ProjectState, SessionState, UserKind
 from app.services.container import ServiceContainer
 from app.services.session_record_service import read_records
-from app.services.sse_connection_manager import SSEConnection
 from app.services.store_update_service import unlifted, utc_time
+from app.services.walk_service import CHANNEL
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.api.testing_record.support import (
     ARCHIVE,
@@ -86,6 +84,7 @@ from tests.api.testing_record.support import (
 )
 from tests.support.core import RunningCore
 from tests.support.environments import chat_run, store_environment
+from tests.support.heard import Heard, hearing
 from tests.support.store_updates import hold, lift
 from tests.support.youtrack import youtrack_delivery
 
@@ -539,26 +538,12 @@ class TestCreateScenario:
 
 class TestCreateWalk:
     @pytest.fixture
-    def ada(self, container: ServiceContainer, person: User) -> Iterator[SSEConnection]:
-        """A connection of the person's."""
-        manager = container.sse_connection_manager()
-        connection = manager.on_connect("ada-1", person.subject)
-        yield connection
-        manager.on_disconnect(connection)
-
-    @staticmethod
-    def _events(connection: SSEConnection) -> list[dict[str, Any]]:
-        queued = []
-        while True:
-            try:
-                frame = connection.next_frame(timeout=0)
-            except Empty:
-                return queued
-            assert frame is not None
-            queued.append(json.loads(frame.removeprefix("data: ")))
+    def heard(self, container: ServiceContainer) -> Iterator[Heard]:
+        with hearing(container, CHANNEL) as heard:
+            yield heard
 
     def test_a_walk_is_ended_as_a_collector_tells_its_end(
-        self, client: FlaskClient, session: Session, ada: SSEConnection
+        self, client: FlaskClient, session: Session, heard: Heard
     ) -> None:
         response = client.post(WALKS)
 
@@ -568,11 +553,11 @@ class TestCreateWalk:
             "ended_at": ended_at.isoformat().replace("+00:00", "Z"),
             "announced": False,
         }
-        assert self._events(ada) == []
+        assert heard.events() == []
 
     @pytest.mark.usefixtures("service_user")
     def test_the_walk_after_a_scenarios_load_raises_the_event_and_the_next_none(
-        self, client: FlaskClient, project: Project, ada: SSEConnection
+        self, client: FlaskClient, project: Project, heard: Heard
     ) -> None:
         """F152.14: what a spec that loaded a scenario sees the event by."""
         loaded = client.post(
@@ -580,19 +565,19 @@ class TestCreateWalk:
             json={"scenario": "supper", "projects": {"recipe-box": str(project.id)}},
         )
         assert loaded.status_code == 201
-        assert self._events(ada) == []
+        assert heard.events() == []
 
         first = client.post(WALKS).get_json()
 
         assert first["announced"] is True
-        assert self._events(ada) == [
+        assert heard.events() == [
             {"type": "collection_changed", "payload": {"as_of": first["ended_at"]}}
         ]
 
         second = client.post(WALKS).get_json()
 
         assert second["announced"] is False
-        assert self._events(ada) == []
+        assert heard.events() == []
 
 
 @pytest.mark.usefixtures("person")

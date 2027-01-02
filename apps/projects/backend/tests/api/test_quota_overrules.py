@@ -2,7 +2,6 @@
 gold bar's button, and one made ahead of it and taken back, the usage ring's popover's
 (F135.2, F135.11; DB Quota Overrule)."""
 
-import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -13,10 +12,11 @@ from sqlalchemy.orm import Session
 
 from app.models import QuotaOverrule, UsageReading, User, WindowShare
 from app.models.reference import UsageWindow
+from app.services.condition_service import CHANNEL
 from app.services.container import ServiceContainer
-from app.services.sse_connection_manager import SSEConnectionManager
 from app.services.usage_halts import UsageWatcher
 from app.services.usage_service import UsageService
+from tests.support.heard import hearing
 from tests.support.sign_in import sign_in
 from tests.support.supervisor import Supervise
 from tests.support.unrouted_requests import UnroutedRequests
@@ -112,7 +112,7 @@ class TestMakeQuotaOverrule:
         }
         assert watcher.overruled_calls == 1
 
-    def test_once_committed_every_persons_connections_hear_the_halt_lift(
+    def test_once_committed_the_pages_hear_the_halt_lift(
         self,
         client: FlaskClient,
         container: ServiceContainer,
@@ -135,19 +135,11 @@ class TestMakeQuotaOverrule:
         )
         _week(session, 0.91)
         _sign_in(client)
-        manager: SSEConnectionManager = container.sse_connection_manager()
-        assert person.subject is not None
-        connection = manager.on_connect("ada-1", person.subject)
-        try:
+        with hearing(container, CHANNEL) as heard:
             response = client.post(OVERRULES, json={"kind": "allowance"})
 
-            frame = connection.next_frame(timeout=0)
-        finally:
-            manager.on_disconnect(connection)
-
         assert response.status_code == 201
-        assert frame is not None
-        assert json.loads(frame.removeprefix("data: "))["payload"] == {"conditions": []}
+        assert [event["payload"] for event in heard.events()] == [{"conditions": []}]
         assert (gate.released, gate.nudged) == (1, 1)
 
     def test_run_out_at_the_second_limit_has_no_target(

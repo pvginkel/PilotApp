@@ -21,7 +21,6 @@ from app.dashboard.series import SeriesService
 from app.dashboard.strip import StripService
 from app.dashboard.tasks import (
     AttributeCountsTask,
-    CountsStarter,
     QuickFilterCountsTask,
 )
 from app.dashboard.words import WordsService
@@ -332,12 +331,6 @@ class ServiceContainer(ProcessLayer):
     quick_filter_counts_task = providers.Factory(
         QuickFilterCountsTask, container=__self__
     )
-    # Each count task cancelled when the stream it was asked on ends (F154.11)
-    counts_starter = providers.Singleton(
-        CountsStarter,
-        task_service=ProcessLayer.task_service,
-        sse_connection_manager=ProcessLayer.sse_connection_manager,
-    )
     # What the dashboard stores, Pilot's own system views among it (F155)
     dashboard_store_service = providers.Factory(
         DashboardStoreService,
@@ -549,7 +542,7 @@ class ServiceContainer(ProcessLayer):
         people_service=people_service,
         record_service=record_service,
     )
-    # A project's live event on the browsers' connections (F80.2)
+    # A project's live events, for the open pages and another program (F80.2)
     project_event_service = providers.Singleton(
         ProjectEventService,
         container=__self__,

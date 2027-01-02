@@ -7,9 +7,8 @@ off test connections' queues."""
 import json
 import logging
 import threading
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
-from queue import Empty
 from typing import Any
 
 import pytest
@@ -20,14 +19,12 @@ from app.agents.controller_shapes import ControllerUsageReading
 from app.models import User
 from app.models.reference import OverruleKind
 from app.services import usage_halts as usage_halts_module
-from app.services import week_usage_service as week_usage_module
 from app.services.container import ServiceContainer
-from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.services.usage_halts import UsageWatcher
 from app.services.usage_service import UsageService
-from app.services.week_usage_service import WeekUsageService
+from app.services.week_usage_service import CHANNEL, WeekUsageService
 from tests.services.usage_halts.support import HALTS, _overrule
-from tests.support.people import put_person
+from tests.support.heard import Heard, hearing
 from tests.support.supervisor import WAIT_SECONDS, Supervise
 from tests.support.usage_answers import usage_answer
 
@@ -369,57 +366,39 @@ def watcher(
 
 
 @pytest.fixture
-def tabs(
-    container: ServiceContainer, person: User, service_user: User
-) -> Generator[dict[str, SSEConnection]]:
-    """A connection of two persons, and of the service user."""
-    manager: SSEConnectionManager = container.sse_connection_manager()
-    ben = put_person(container, "ben", "Ben Example")
-    opened = {
-        "ada": manager.on_connect("ada-1", person.subject),
-        "ben": manager.on_connect("ben-1", ben.subject),
-        "fleet": manager.on_connect("fleet-1", service_user.subject),
-    }
-    yield opened
-    for connection in opened.values():
-        manager.on_disconnect(connection)
+def heard(container: ServiceContainer) -> Iterator[Heard]:
+    with hearing(container, CHANNEL) as heard:
+        yield heard
 
 
-def _told(connection: SSEConnection) -> list[dict[str, Any]]:
-    """The week's usage told on the connection since last read, each as told."""
-    told = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return told
-        assert frame is not None
-        event = json.loads(frame.removeprefix("data: "))
-        if event["type"] == "usage_changed":
-            told.append(event["payload"])
+def _told(heard: Heard) -> list[dict[str, Any]]:
+    """The week's usage told since last read, each as told."""
+    events = heard.events()
+    assert {event["type"] for event in events} <= {"usage_changed"}
+    return [event["payload"] for event in events]
 
 
 class TestTold:
     """Each moment the week's usage moves, no halt holding but where one is
     said to."""
 
-    def test_every_recorded_reading_tells_every_person_what_the_read_says(
+    def test_every_recorded_reading_tells_what_the_read_says(
         self,
         usage: UsageService,
         week: WeekUsageService,
         watcher: UsageWatcher,
-        tabs: dict[str, SSEConnection],
+        heard: Heard,
     ) -> None:
         usage.receive(_reading(answer=usage_answer()))
         first = _read(week)
-        heard = {name: _told(tab) for name, tab in tabs.items()}
+        told = _told(heard)
         # A poll that moves its `taken_at` alone.
         usage.receive(_reading(minutes=10, answer=usage_answer()))
         usage.receive(_reading(minutes=10, stale=True, answer=usage_answer()))
         stale = _read(week)
 
-        assert heard == {"ada": [first], "ben": [first], "fleet": []}
-        assert _told(tabs["ada"]) == [first, stale]
+        assert told == [first]
+        assert _told(heard) == [first, stale]
         assert stale["as_of"] == "2031-03-09T18:30:00Z"
 
     def test_a_reading_not_recorded_or_without_figures_tells_nothing(
@@ -427,16 +406,16 @@ class TestTold:
         session: Session,
         usage: UsageService,
         watcher: UsageWatcher,
-        tabs: dict[str, SSEConnection],
+        heard: Heard,
     ) -> None:
         usage.receive(_reading(answer=usage_answer()))
-        _told(tabs["ada"])
+        _told(heard)
 
         usage.receive(_reading(answer=usage_answer()))
         usage.receive(_reading(None, minutes=10, answer=usage_answer(55)))
         watcher.run_timer(session)
 
-        assert _told(tabs["ada"]) == []
+        assert _told(heard) == []
 
     def test_an_overrule_made_and_its_end_are_told(
         self,
@@ -444,14 +423,14 @@ class TestTold:
         person: User,
         usage: UsageService,
         watcher: UsageWatcher,
-        tabs: dict[str, SSEConnection],
+        heard: Heard,
     ) -> None:
         usage.receive(_reading(0.92))
         _overrule(session, person, target=0.97, made_at=datetime.now(UTC))
         watcher.overruled()
         usage.receive(_reading(0.97, minutes=10))
 
-        assert [(told["share"], told["stops_at"]) for told in _told(tabs["ada"])] == [
+        assert [(told["share"], told["stops_at"]) for told in _told(heard)] == [
             (0.92, 0.9),
             (0.92, 0.97),
             (0.97, 0.9),
@@ -463,10 +442,10 @@ class TestTold:
         person: User,
         usage: UsageService,
         watcher: UsageWatcher,
-        tabs: dict[str, SSEConnection],
+        heard: Heard,
     ) -> None:
         usage.receive(_reading())
-        _told(tabs["ada"])
+        _told(heard)
 
         given = _overrule(session, person, target=0.95, ahead=True)
         watcher.preapproved()
@@ -475,7 +454,7 @@ class TestTold:
         watcher.preapproved()
 
         assert [
-            (told["stops_at"], told["ahead"]["given"]) for told in _told(tabs["ada"])
+            (told["stops_at"], told["ahead"]["given"]) for told in _told(heard)
         ] == [(0.95, {"id": given.id, "kind": "allowance"}), (0.9, None)]
 
     def test_one_made_ahead_that_takes_hold_or_lapses_is_told_as_it_stands_then(
@@ -484,22 +463,22 @@ class TestTold:
         person: User,
         usage: UsageService,
         watcher: UsageWatcher,
-        tabs: dict[str, SSEConnection],
+        heard: Heard,
     ) -> None:
         usage.receive(_reading())
         _overrule(session, person, target=0.95, made_at=datetime.now(UTC), ahead=True)
         watcher.preapproved()
-        _told(tabs["ada"])
+        _told(heard)
 
         usage.receive(_reading(0.91, minutes=10))
-        [taken_hold] = _told(tabs["ada"])
+        [taken_hold] = _told(heard)
         behind = _overrule(
             session, person, target=0.98, made_at=datetime.now(UTC), ahead=True
         )
         watcher.preapproved()
-        [waiting] = _told(tabs["ada"])
+        [waiting] = _told(heard)
         usage.receive(_reading(0.1, minutes=20))
-        [lapsed] = _told(tabs["ada"])
+        [lapsed] = _told(heard)
 
         assert (taken_hold["stops_at"], taken_hold["ahead"]["ahead_of"]) == (0.95, 0.95)
         assert taken_hold["ahead"]["given"] is None
@@ -514,19 +493,19 @@ class TestTold:
         person: User,
         usage: UsageService,
         watcher: UsageWatcher,
-        tabs: dict[str, SSEConnection],
+        heard: Heard,
     ) -> None:
         usage.receive(_reading())
         first = _overrule(session, person, target=0.95, ahead=True)
         watcher.preapproved()
-        _told(tabs["ada"])
+        _told(heard)
 
         first.ended_at = datetime.now(UTC)
         session.flush()
         second = _overrule(session, person, kind=RUN_OUT, target=None, ahead=True)
         watcher.preapproved()
 
-        [told] = _told(tabs["ada"])
+        [told] = _told(heard)
         assert told["stops_at"] is None
         assert told["ahead"]["given"] == {"id": second.id, "kind": "run_out"}
 
@@ -535,22 +514,22 @@ class TestTold:
         session: Session,
         usage: UsageService,
         watcher: UsageWatcher,
-        tabs: dict[str, SSEConnection],
+        heard: Heard,
         clock: Callable[[datetime], None],
     ) -> None:
         """No halt holds, and no overrule ends there."""
         usage.receive(_reading(stale=True, answer=usage_answer()))
-        _told(tabs["ada"])
+        _told(heard)
 
         clock(WEEK_RESETS_AT + timedelta(seconds=59))
         watcher.run_timer(session)
-        assert _told(tabs["ada"]) == []
+        assert _told(heard) == []
 
         clock(WEEK_RESETS_AT + MINUTE)
         watcher.run_timer(session)
         watcher.run_timer(session)
 
-        [told] = _told(tabs["ada"])
+        [told] = _told(heard)
         assert (told["share"], told["as_of"]) == (None, "2031-03-09T18:20:00Z")
 
     def test_the_first_tick_after_a_start_tells_it(
@@ -560,11 +539,11 @@ class TestTold:
         watcher: UsageWatcher,
         container: ServiceContainer,
         supervise: Supervise,
-        tabs: dict[str, SSEConnection],
+        heard: Heard,
     ) -> None:
         """What this process told last is its own, nothing at its start."""
         usage.receive(_reading())
-        _told(tabs["ada"])
+        _told(heard)
         restarted = UsageWatcher(
             container=container,
             supervisor=supervise(container)[0],
@@ -575,12 +554,15 @@ class TestTold:
         restarted.run_timer(session)
         restarted.run_timer(session)
 
-        assert [told["share"] for told in _told(tabs["ada"])] == [0.4]
+        assert [told["share"] for told in _told(heard)] == [0.4]
 
 
 class TestTell:
     def test_of_two_at_once_the_last_sent_is_the_last_read(
-        self, week: WeekUsageService, monkeypatch: pytest.MonkeyPatch
+        self,
+        container: ServiceContainer,
+        week: WeekUsageService,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """A reading's and a press's, say, the first held up as it sends."""
         shares = iter([0.4, 0.5])
@@ -591,13 +573,14 @@ class TestTell:
         sending, go_on = threading.Event(), threading.Event()
         sent: list[float] = []
 
-        def send(_container: Any, payload: Any, *_: Any, **_kwargs: Any) -> None:
+        def send(_channel: str, _event_name: str, payload: dict[str, Any]) -> bool:
             if payload["share"] == 0.4:
                 sending.set()
                 assert go_on.wait(WAIT_SECONDS)
             sent.append(payload["share"])
+            return True
 
-        monkeypatch.setattr(week_usage_module, "tell_every_person", send)
+        monkeypatch.setattr(container.core_channels(), "send", send)
         first = threading.Thread(target=week.tell)
         second = threading.Thread(target=week.tell)
         first.start()
@@ -617,7 +600,7 @@ class TestTheRestOfTheAnswer:
         usage: UsageService,
         week: WeekUsageService,
         watcher: UsageWatcher,
-        tabs: dict[str, SSEConnection],
+        heard: Heard,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """A mark in every other part of the answer, a limit's and a product's
@@ -653,7 +636,7 @@ class TestTheRestOfTheAnswer:
         with caplog.at_level(logging.DEBUG):
             usage.receive(_reading(answer=answer))
 
-        [told] = _told(tabs["ada"])
+        [told] = _told(heard)
         assert told == _read(week)
         assert [limit["model"] for limit in told["limits"]] == ["Heron"]
         assert told["products"] == [{"name": "Workbench", "share": 0.7}]

@@ -687,15 +687,13 @@ class CountsQuerySchema(StateQuerySchema):
         None,
         description=(
             "An id that the page drew: the task's events go on Core's channel "
-            "`projects/page-<request_id>/tasks` too. Where the app holds an SSE "
-            "stream with this request id, the task is cancelled when that ends"
+            "`projects/page-<request_id>/tasks`, and to nobody without one"
         ),
     )
 
 
 class CountsStartedSchema(BaseModel):
-    """A task started that answers a view's counts by its events, which go to
-    the caller alone."""
+    """A task started that answers a view's counts by its events."""
 
     task_id: str = Field(description="The task, as its events name it")
     status: TaskStatus = Field(description="The task's status as it starts")

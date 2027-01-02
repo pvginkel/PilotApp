@@ -5,8 +5,8 @@ check that reads the latest.
 The collector tells the server that a walk ended, after its last publication,
 whether it published or not. A walk wrote a row where a Transcript was
 collected since the walk before it ended, every publication Pilot takes
-writing its Transcript's row; such a walk's end is told to every person's
-connections once its Walk has committed, and any other to no one.
+writing its Transcript's row; such a walk's end is told to the open pages once
+its Walk has committed, and any other to no one.
 """
 
 from dataclasses import dataclass
@@ -20,7 +20,6 @@ from sqlalchemy.orm import Session
 from app.app_config import AppSettings
 from app.models import Transcript, Walk
 from app.schemas.walk import CollectionChangedSchema
-from app.services.every_person import tell_every_person
 from app.services.health_service import CheckResult, CheckStatus
 from app.utils.after_commit import after_commit
 
@@ -70,7 +69,7 @@ class WalkService:
     def end(self) -> WalkEnd:
         """Stamp a Walk now, keep the latest `WALKS_KEPT`, and, where a
         Transcript was collected since the walk before ended, send one event
-        to every person's connections after the commit."""
+        on their channel after the commit."""
         before = latest_walk_end(self.db)
         collected = select(Transcript.id)
         if before is not None:
@@ -89,16 +88,12 @@ class WalkService:
 
         if wrote:
             payload = CollectionChangedSchema(as_of=ended_at).model_dump(mode="json")
-            after_commit(
-                partial(
-                    tell_every_person,
-                    self._container,
-                    payload,
-                    EVENT_NAME,
-                    "collection",
-                    channel=CHANNEL,
-                )
-            )
+            channels = self._container.core_channels()
+
+            def tell() -> None:
+                channels.send(CHANNEL, EVENT_NAME, payload)
+
+            after_commit(tell)
         return WalkEnd(ended_at=ended_at, announced=wrote)
 
 

@@ -1,12 +1,10 @@
-"""A Session's records by REST, and its live frames on the browser's SSE
-connection (design 2 §11.1; F40.3's stream); its Turns, what each was sent,
-which its session log shows (F69); a work item's Stop and Resume
-(F67), a stopped one's Close, which closes it for good (DB 345), and Retry on
-a job of Pilot's own that failed or stopped.
+"""A Session's records (design 2 §11.1); its Turns, what each was sent, which
+its session log shows (F69); a work item's Stop and Resume (F67), a stopped
+one's Close, which closes it for good (DB 345), and Retry on a job of Pilot's
+own that failed or stopped.
 
-Access is the API's `editor` gate, and a Session's records, Turns and stream
-are read by those its use admits (`SessionUse.admit_reader`). The stream
-routes subscribe only the caller's own connection (SSE-6).
+Access is the API's `editor` gate, and a Session's records and Turns are read
+by those its use admits (`SessionUse.admit_reader`).
 """
 
 import uuid
@@ -22,7 +20,6 @@ from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.session_schema import (
     SessionRecordPageSchema,
     SessionRecordsQuerySchema,
-    SessionStreamViewSchema,
     SessionTurnSchema,
     SessionTurnsSchema,
 )
@@ -32,7 +29,6 @@ from app.services.job_service import JobService
 from app.services.people_service import PeopleService
 from app.services.session_record_service import SessionRecordService, to_record_schema
 from app.services.session_start_service import SessionStartService
-from app.services.session_stream_service import SessionStreamService
 from app.services.timeline_service import TimelineService
 from app.utils.auth import get_auth_context
 from app.utils.spectree_config import api
@@ -93,75 +89,6 @@ def get_session_turns(
             for sent in record_service.read_turns(session_id)
         ]
     )
-
-
-@sessions_bp.route("/<uuid:session_id>/stream", methods=["POST"])
-@api.validate(
-    json=SessionStreamViewSchema,
-    resp=SpectreeResponse(
-        HTTP_204=None,
-        HTTP_400=ApiErrorResponseSchema,
-        HTTP_403=ApiErrorResponseSchema,
-        HTTP_404=ApiErrorResponseSchema,
-        HTTP_409=ApiErrorResponseSchema,
-    ),
-)
-@inject
-def subscribe_session_stream(
-    session_id: uuid.UUID,
-    record_service: SessionRecordService = Provide[
-        ServiceContainer.session_record_service
-    ],
-    stream_service: SessionStreamService = Provide[
-        ServiceContainer.session_stream_service
-    ],
-) -> tuple[str, int]:
-    """Open a view of the Session's live frames on the caller's SSE connection.
-
-    Returns:
-        204: The connection receives the frames written from now on
-        409: This process holds no connection under `request_id`
-        403: The connection is another user's
-    """
-    body = SessionStreamViewSchema.model_validate(request.get_json())
-    record_service.require_reader(session_id, _caller_subject())
-    stream_service.subscribe(session_id, body.request_id, body.view, _caller_subject())
-    return "", 204
-
-
-@sessions_bp.route("/<uuid:session_id>/stream", methods=["DELETE"])
-@api.validate(
-    json=SessionStreamViewSchema,
-    resp=SpectreeResponse(
-        HTTP_204=None,
-        HTTP_400=ApiErrorResponseSchema,
-        HTTP_403=ApiErrorResponseSchema,
-        HTTP_404=ApiErrorResponseSchema,
-    ),
-)
-@inject
-def unsubscribe_session_stream(
-    session_id: uuid.UUID,
-    record_service: SessionRecordService = Provide[
-        ServiceContainer.session_record_service
-    ],
-    stream_service: SessionStreamService = Provide[
-        ServiceContainer.session_stream_service
-    ],
-) -> tuple[str, int]:
-    """Close a view; the connection's other views of the Session stay.
-    Idempotent.
-
-    Returns:
-        204: The view is gone
-        403: The connection is another user's
-    """
-    body = SessionStreamViewSchema.model_validate(request.get_json())
-    record_service.require_reader(session_id, _caller_subject())
-    stream_service.unsubscribe(
-        session_id, body.request_id, body.view, _caller_subject()
-    )
-    return "", 204
 
 
 @sessions_bp.route("/<uuid:session_id>/stop", methods=["POST"])

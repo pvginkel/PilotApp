@@ -1,38 +1,27 @@
 """The conditions that hold all work, which the gold bar shows (UC *The gold
 bar*; F125, F135.7, F144.4; design 2 §13.4; design 5 D8): the outage, the
 store's update and the usage halts, read, and
-told to every person's connections at once when one turns, the outage's turn
-on a loop of its own. Read off test connections' queues; the outage's turns
-on a database of their own, as the supervisor runs the loop."""
+told to the open pages at once when one turns, the outage's turn on a loop of its
+own, on a database of its own, as the supervisor runs the loop."""
 
-import json
 import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from queue import Empty
-from typing import Any
 
 import pytest
 from flask import Flask
 from sqlalchemy.orm import Session as DbSession
 
 from app.app_config import HaltSetting
-from app.database import scoped_session
-from app.models import UsageReading, User, WindowShare
+from app.models import UsageReading, WindowShare
 from app.models.reference import StoreUpdateAct, UsageWindow
-from app.services.condition_service import CONDITIONS_JOB, ConditionService
+from app.services.condition_service import CHANNEL, CONDITIONS_JOB, ConditionService
 from app.services.container import ServiceContainer
 from app.services.controller_outage import ControllerOutage
-from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.services.usage_halts import UsageHalts
-from tests.support.people import put_person
+from tests.support.heard import Heard, hearing
 from tests.support.store_updates import hold, lift
 from tests.support.supervisor import WAIT_SECONDS, Supervise
-
-
-@pytest.fixture
-def manager(container: ServiceContainer) -> SSEConnectionManager:
-    return container.sse_connection_manager()
 
 
 @pytest.fixture
@@ -50,30 +39,9 @@ def conditions(
 
 
 @pytest.fixture
-def connections(manager: SSEConnectionManager) -> Iterator[list[SSEConnection]]:
-    opened: list[SSEConnection] = []
-    yield opened
-    for connection in opened:
-        manager.on_disconnect(connection)
-
-
-def _frames(connection: SSEConnection) -> list[dict[str, Any]]:
-    queued = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return queued
-        assert frame is not None
-        queued.append(json.loads(frame.removeprefix("data: ")))
-
-
-def _next(connection: SSEConnection) -> dict[str, Any]:
-    """The connection's next frame, which another thread sends."""
-    frame = connection.next_frame(timeout=WAIT_SECONDS)
-    assert frame is not None
-    parsed: dict[str, Any] = json.loads(frame.removeprefix("data: "))
-    return parsed
+def heard(container: ServiceContainer) -> Iterator[Heard]:
+    with hearing(container, CHANNEL) as heard:
+        yield heard
 
 
 def _usage(db: DbSession, *, week: float, five_hour: float) -> UsageReading:
@@ -250,36 +218,30 @@ class TestConditionService:
     def test_the_stores_update_is_told_with_the_conditions(
         self,
         conditions: ConditionService,
-        manager: SSEConnectionManager,
-        connections: list[SSEConnection],
-        person: User,
+        heard: Heard,
         session: DbSession,
     ) -> None:
         """The server tells them at the hold's change (P3); here the test
         does."""
-        connections.append(manager.on_connect("ada-1", person.subject))
         hold(session)
 
         conditions.tell()
 
-        [frame] = _frames(connections[0])
-        assert [c["code"] for c in frame["payload"]["conditions"]] == ["store_update"]
+        [event] = heard.events()
+        assert [c["code"] for c in event["payload"]["conditions"]] == ["store_update"]
 
     def test_a_halt_is_told_with_the_conditions(
         self,
         conditions: ConditionService,
-        manager: SSEConnectionManager,
-        connections: list[SSEConnection],
-        person: User,
+        heard: Heard,
         session: DbSession,
     ) -> None:
-        connections.append(manager.on_connect("ada-1", person.subject))
         _usage(session, week=0.5, five_hour=0.8)
 
         conditions.tell()
 
-        [frame] = _frames(connections[0])
-        assert [c["code"] for c in frame["payload"]["conditions"]] == ["five_hour_halt"]
+        [event] = heard.events()
+        assert [c["code"] for c in event["payload"]["conditions"]] == ["five_hour_halt"]
 
     def test_each_listener_hears_every_tell(
         self, conditions: ConditionService, controller_outage: ControllerOutage
@@ -329,45 +291,19 @@ class TestConditionServiceOutageTurn:
         coordinator.fire_startup()
         return service
 
-    @pytest.fixture
-    def committed_connections(
-        self, committed_app: Flask
-    ) -> Iterator[list[SSEConnection]]:
-        manager = committed_app.container.sse_connection_manager()
-        opened: list[SSEConnection] = []
-        yield opened
-        for connection in opened:
-            manager.on_disconnect(connection)
-
-    def test_every_persons_connections_hear_each_turn_at_once(
+    def test_the_pages_hear_each_turn_at_once(
         self,
         committed_app: Flask,
         told: ConditionService,
         outage: ControllerOutage,
-        committed_connections: list[SSEConnection],
     ) -> None:
-        container: ServiceContainer = committed_app.container
-        manager = container.sse_connection_manager()
-        with scoped_session(container):
-            ada_subject = put_person(container, "ada", "Ada Example").subject
-            ben_subject = put_person(container, "ben", "Ben Example").subject
-        assert ada_subject is not None
-        assert ben_subject is not None
-        committed_connections.extend(
-            [
-                manager.on_connect("ada-1", ada_subject),
-                manager.on_connect("ben-1", ben_subject),
-                manager.on_connect("newcomer-1", "subject-newcomer"),
-            ]
-        )
-        ada, ben, newcomer = committed_connections
-
-        outage.call_unanswered()
-        since = outage.since
-        assert since is not None
-        heard_on = (_next(ada), _next(ben))
-        outage.probe_answered()
-        heard_off = (_next(ada), _next(ben))
+        with hearing(committed_app.container, CHANNEL) as heard:
+            outage.call_unanswered()
+            since = outage.since
+            assert since is not None
+            heard_on = heard.next()
+            outage.probe_answered()
+            heard_off = heard.next()
 
         on = {
             "type": "conditions_changed",
@@ -387,8 +323,7 @@ class TestConditionServiceOutageTurn:
             },
         }
         off = {"type": "conditions_changed", "payload": {"conditions": []}}
-        assert (heard_on, heard_off) == ((on, on), (off, off))
-        assert _frames(newcomer) == []
+        assert (heard_on, heard_off) == (on, off)
 
     def test_each_listener_hears_each_turn_on_the_loop_not_the_turning_thread(
         self, told: ConditionService, outage: ControllerOutage

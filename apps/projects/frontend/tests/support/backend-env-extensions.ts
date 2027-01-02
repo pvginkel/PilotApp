@@ -27,10 +27,6 @@ export function loadAppBackendEnv(backendUrl: string, frontendUrl: string): Node
     // The stage's address, the page's origin: every link of Pilot's the backend hands out is on it,
     // and a link on it is Pilot's own, which a landing reads and the page draws as its thing.
     BASEURL: frontendUrl,
-    // A local stage, whatever the run's own (CI's validation Job sets STAGE=tst): in any other the
-    // backend fetches the frontend's version.json on every stream connect
-    // (backend/app/services/frontend_version_service.py).
-    STAGE: 'local-tst',
     // The backend's controller is its own fake, mounted under /api/projects/testing/controller in
     // testing mode (backend/app/api/testing_controller.py); tests/support/controller.ts drives it.
     CONTROLLER_URL: `${backendUrl}/api/projects/testing/controller`,

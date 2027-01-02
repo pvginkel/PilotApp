@@ -15,7 +15,7 @@ from app.models import Project, User
 from tests.support.core import RunningCore, a_port_where_nobody_answers, tampered
 
 PERSON = "/api/projects/ui/people/self/join-calls"
-STREAMS = ["/api/projects/ui/sse/stream", "/api/projects/sse/stream"]
+STREAM = "/api/projects/sse/stream"
 
 
 def _signed_in(app: Flask, tokens: dict[str, str]) -> FlaskClient:
@@ -49,11 +49,8 @@ class TestASignInThatRanOut:
             assert answer.get_json()["error"] == "Token has expired"
             assert "Set-Cookie" not in answer.headers
 
-    @pytest.mark.parametrize("stream", STREAMS)
-    def test_the_stream_refuses_it_with_a_401(
-        self, browser: FlaskClient, stream: str
-    ) -> None:
-        answer = browser.get(f"{stream}?request_id=req-over")
+    def test_the_stream_refuses_it_with_a_401(self, browser: FlaskClient) -> None:
+        answer = browser.get(f"{STREAM}?request_id=req-over")
 
         assert answer.status_code == 200
         assert answer.get_data(as_text=True) == (
@@ -118,13 +115,12 @@ class TestWhileCoreNeverAnswered:
 
         assert answer.status_code == 503
 
-    @pytest.mark.parametrize("stream", STREAMS)
     def test_the_stream_fails_and_refuses_nobody(
-        self, coreless_app: Flask, core: RunningCore, stream: str
+        self, coreless_app: Flask, core: RunningCore
     ) -> None:
         browser = _signed_in(coreless_app, core.sign_in())
 
-        answer = browser.get(f"{stream}?request_id=req-early")
+        answer = browser.get(f"{STREAM}?request_id=req-early")
 
         assert answer.status_code == 503
         assert "rejected" not in answer.get_data(as_text=True)

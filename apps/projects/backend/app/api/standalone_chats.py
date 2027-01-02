@@ -2,15 +2,13 @@
 DB decisions 93 and 94): the list and a chat, as a person reads them; a
 chat's first Send, which makes it, a person's message in it and their Stop of
 its answer; the pick on a chat whose environment is gone; each person's read
-mark, and whether any chat is unread for them; what a new chat offers to
-pick; and a chat's records and live frames across its runs.
+mark; what a new chat offers to pick; and a chat's records across its runs.
 
 A chat is addressed by its own id, never by a run's Session or KubeCoder's
 session (F182.5). Every chat is everyone's (F182.1): access is the API's
 `editor` gate, and a caller who has not chosen a handle reads but neither
 sends nor stops, a message needing its sender. A chat's message goes through
-these routes alone; no route sends to a Session (design 7 decision 5). The
-stream routes subscribe only the caller's own connection (SSE-6).
+these routes alone; no route sends to a Session (design 7 decision 5).
 """
 
 import uuid
@@ -26,7 +24,6 @@ from app.models import User
 from app.models.reference import StandaloneChatKind
 from app.schemas.common import ApiErrorResponseSchema
 from app.schemas.projects import MemberSchema
-from app.schemas.session_schema import SessionStreamViewSchema
 from app.schemas.standalone_chats import (
     StandaloneChatBindRequestSchema,
     StandaloneChatEnvironmentSchema,
@@ -42,7 +39,6 @@ from app.schemas.standalone_chats import (
     StandaloneChatSchema,
     StandaloneChatSendRequestSchema,
     StandaloneChatTurnSchema,
-    StandaloneChatUnreadSchema,
 )
 from app.services.container import ServiceContainer
 from app.services.people_service import PeopleService, initials
@@ -52,7 +48,6 @@ from app.services.standalone_chat_read_service import (
     StandaloneChatReadService,
 )
 from app.services.standalone_chat_service import StandaloneChatService
-from app.services.standalone_chat_stream import StandaloneChatStreams
 from app.services.standalone_chat_use import run_chat_id
 from app.utils.auth import get_auth_context
 from app.utils.spectree_config import api
@@ -171,36 +166,6 @@ def start_standalone_chat(
         )
     listed = read_service.chat(run_chat_id(db, turn.session_id), person)
     return _chat(listed).model_dump(mode="json"), 201
-
-
-@standalone_chats_bp.route("/unread", methods=["GET"])
-@api.validate(
-    resp=SpectreeResponse(
-        HTTP_200=StandaloneChatUnreadSchema,
-        HTTP_401=ApiErrorResponseSchema,
-        HTTP_403=ApiErrorResponseSchema,
-    ),
-)
-@inject
-def get_standalone_chats_unread(
-    read_service: StandaloneChatReadService = Provide[
-        ServiceContainer.standalone_chat_read_service
-    ],
-    people_service: PeopleService = Provide[ServiceContainer.people_service],
-) -> Any:
-    """Whether any chat is unread for the signed-in person, read over every
-    chat by the rule of a chat's `unread`, for Chat's tab from the page's
-    load. A turn's end and a chat made, told to every person, and the
-    caller's read mark moved, told to their own connections, move it, as
-    `standalone_chat_changed`.
-
-    Returns:
-        200: Whether any chat is unread for the caller
-        401: No one is signed in
-        403: The caller lacks the editor role
-    """
-    unread = read_service.any_unread(people_service.find(caller()))
-    return StandaloneChatUnreadSchema(unread=unread).model_dump(mode="json")
 
 
 @standalone_chats_bp.route("/offer", methods=["GET"])
@@ -484,72 +449,6 @@ def get_standalone_chat_records(
         ],
         more=page.more,
     ).model_dump(mode="json")
-
-
-@standalone_chats_bp.route("/<uuid:chat_id>/stream", methods=["POST"])
-@api.validate(
-    json=SessionStreamViewSchema,
-    resp=SpectreeResponse(
-        HTTP_204=None,
-        HTTP_400=ApiErrorResponseSchema,
-        HTTP_403=ApiErrorResponseSchema,
-        HTTP_404=ApiErrorResponseSchema,
-        HTTP_409=ApiErrorResponseSchema,
-    ),
-)
-@inject
-def subscribe_standalone_chat_stream(
-    chat_id: uuid.UUID,
-    read_service: StandaloneChatReadService = Provide[
-        ServiceContainer.standalone_chat_read_service
-    ],
-    streams: StandaloneChatStreams = Provide[ServiceContainer.standalone_chat_streams],
-    db: Session = Provide[ServiceContainer.db_session],
-) -> tuple[str, int]:
-    """Open a view of the chat's live frames on the caller's SSE connection,
-    across its runs: its latest run's and its runs' with a turn in flight
-    from now on, then each new run's, with no reload. They travel as every
-    Session's frames do, `session` naming the run. What came before, a view
-    reads by the records route; it reads on from its position again when it
-    hears of a new run, `made` or `turn_began`, and a record it gets both
-    ways is the same run and `seq`.
-
-    Returns:
-        204: The connection receives the frames written from now on
-        403: The connection is another user's
-        404: No chat has the id
-        409: This process holds no connection under `request_id`
-    """
-    body = SessionStreamViewSchema.model_validate(request.get_json())
-    read_service.require(chat_id)
-    streams.subscribe(db, chat_id, body.request_id, body.view, _caller_subject())
-    return "", 204
-
-
-@standalone_chats_bp.route("/<uuid:chat_id>/stream", methods=["DELETE"])
-@api.validate(
-    json=SessionStreamViewSchema,
-    resp=SpectreeResponse(
-        HTTP_204=None,
-        HTTP_400=ApiErrorResponseSchema,
-        HTTP_403=ApiErrorResponseSchema,
-    ),
-)
-@inject
-def unsubscribe_standalone_chat_stream(
-    chat_id: uuid.UUID,
-    streams: StandaloneChatStreams = Provide[ServiceContainer.standalone_chat_streams],
-) -> tuple[str, int]:
-    """Close a view of the chat; the connection's other views stay.
-    Idempotent.
-
-    Returns:
-        204: The view is gone
-        403: The connection is another user's
-    """
-    body = SessionStreamViewSchema.model_validate(request.get_json())
-    streams.unsubscribe(chat_id, body.request_id, body.view, _caller_subject())
-    return "", 204
 
 
 def _chat(listed: ListedChat) -> StandaloneChatSchema:

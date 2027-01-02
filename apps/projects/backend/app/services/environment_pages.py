@@ -1,7 +1,7 @@
 """What the open pages are told of the environments: each change of the fleet, as
 `fleet_changed`, and the end of a start for a person, as `environment_start_ended`
 (F176.3, F177.12, F183.1; F88 as changed). Agents says when, by the two functions that
-it is given here, and every person signed in is told alike."""
+it is given here."""
 
 from typing import TYPE_CHECKING, Any
 
@@ -11,7 +11,6 @@ from app.schemas.environments import (
     FleetChangedSchema,
     PersonStartSchema,
 )
-from app.services.every_person import tell_every_person
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -60,15 +59,13 @@ class EnvironmentPages:
     def start_ended(self, start: PersonStarted) -> None:
         """A start of an environment for a person has ended."""
         payload = PersonStartSchema.model_validate(start).model_dump(mode="json")
-        self._tell(payload, START_ENDED, "environment")
+        self._tell(payload, START_ENDED)
 
     def _tell_fleet(self, came: list[EnvironmentSchema], left: list[str]) -> None:
         payload = FleetChangedSchema(environments=came, left=left).model_dump(
             mode="json"
         )
-        self._tell(payload, FLEET_CHANGED, "fleet")
+        self._tell(payload, FLEET_CHANGED)
 
-    def _tell(self, payload: dict[str, Any], event: str, service_type: str) -> None:
-        tell_every_person(
-            self._container, payload, event, service_type, channel=CHANNEL
-        )
+    def _tell(self, payload: dict[str, Any], event: str) -> None:
+        self._container.core_channels().send(CHANNEL, event, payload)

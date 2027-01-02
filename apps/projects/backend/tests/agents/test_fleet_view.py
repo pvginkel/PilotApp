@@ -1,17 +1,15 @@
 """The fleet as the browser reads it (F176.3, F177.12; F88 as changed): read
-once, then each change told to every person's connections as
+once, then each change told to the open pages as
 `fleet_changed`, and kept as Pilot last read it while the controller does not
 answer. Each test runs it on the fleet consumer as the supervisor does, on a
 database of its own, against the fake controller, and has it tell the pages as the
 app does (`EnvironmentPages`).
 
 The event's shape is a surface, the browser's (the root's `docs/change-discipline.md`):
-`test_the_first_list_tells_every_person_the_whole_fleet` pins it whole."""
+`test_the_first_list_tells_the_pages_the_whole_fleet` pins it whole."""
 
-import json
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
 from datetime import UTC, datetime
-from queue import Empty
 from typing import Any
 
 import pytest
@@ -19,17 +17,14 @@ from flask import Flask
 
 from app.agents.fleet_consumer import FLEET_STREAM_CONNECTED
 from app.agents.fleet_view import FleetView
-from app.database import scoped_session
 from app.schemas.environments import FleetSchema
 from app.services.container import ServiceContainer
-from app.services.environment_pages import FLEET_CHANGED
-from app.services.sse_connection_manager import SSEConnection
+from app.services.environment_pages import CHANNEL, FLEET_CHANGED
 from app.utils.lifecycle_coordinator import LifecycleCoordinator
 from tests.support.environments import fleet_consumer
 from tests.support.fake_controller import ControllerClient, ServedFakeController
-from tests.support.people import put_person
+from tests.support.heard import Heard, hearing
 from tests.support.supervisor import (
-    WAIT_SECONDS,
     LogWaiter,
     Supervise,
     listening,
@@ -43,25 +38,6 @@ CONSUMER_LOGGER = "app.agents.fleet_consumer"
 RECORDED = datetime(2026, 12, 9, 14, 2, tzinfo=UTC)
 
 type View = Callable[..., tuple[FleetView, LifecycleCoordinator]]
-
-
-def _frames(connection: SSEConnection) -> list[dict[str, Any]]:
-    queued = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return queued
-        assert frame is not None
-        queued.append(json.loads(frame.removeprefix("data: ")))
-
-
-def _next(connection: SSEConnection) -> dict[str, Any]:
-    """The connection's next frame, which the consumer's loop sends."""
-    frame = connection.next_frame(timeout=WAIT_SECONDS)
-    assert frame is not None
-    parsed: dict[str, Any] = json.loads(frame.removeprefix("data: "))
-    return parsed
 
 
 def _as_read(fleet_view: FleetView) -> dict[str, Any]:
@@ -121,25 +97,10 @@ def view(committed_app: Flask, supervise: Supervise) -> View:
 
 
 @pytest.fixture
-def connections(committed_app: Flask) -> Generator[list[SSEConnection]]:
-    """Ada's connection, then one of a subject no person has."""
-    container: ServiceContainer = committed_app.container
-    manager = container.sse_connection_manager()
-    with scoped_session(container):
-        subject = put_person(container, "ada", "Ada Example").subject
-    assert subject is not None
-    opened = [
-        manager.on_connect("ada-1", subject),
-        manager.on_connect("newcomer-1", "subject-newcomer"),
-    ]
-    yield opened
-    for connection in opened:
-        manager.on_disconnect(connection)
-
-
-@pytest.fixture
-def ada(connections: list[SSEConnection]) -> SSEConnection:
-    return connections[0]
+def heard(committed_app: Flask) -> Iterator[Heard]:
+    """What a page with an environment on it hears."""
+    with hearing(committed_app.container, CHANNEL) as heard:
+        yield heard
 
 
 @pytest.fixture
@@ -164,15 +125,14 @@ class TestFleetView:
 
         assert (fleet.read, fleet.environments) == (False, [])
 
-    def test_the_first_list_tells_every_person_the_whole_fleet(
+    def test_the_first_list_tells_the_pages_the_whole_fleet(
         self,
         fake_controller: ServedFakeController,
         view: View,
-        connections: list[SSEConnection],
+        heard: Heard,
     ) -> None:
         """The event's shape, pinned whole: every field the picker and the
         popup read, a row's tooltip's among them (F177.5)."""
-        ada, newcomer = connections
         fake_controller.add_environment(
             "env-b", name="Ledger-1", repo="example/Ledger", managed_by="pilot"
         )
@@ -240,35 +200,35 @@ class TestFleetView:
         ledger = _environment(
             "env-b", name="Ledger-1", repo="example/Ledger", managed_by="pilot"
         )
-        assert _next(ada) == _changed([recipe_box, ledger])
-        assert _frames(newcomer) == []
+        assert heard.next() == _changed([recipe_box, ledger])
+        assert heard.events() == []
         assert _as_read(fleet_view) == {
             "read": True,
             "environments": [recipe_box, ledger],
         }
 
     def test_a_first_list_with_nothing_tells_that_the_fleet_was_read(
-        self, view: View, ada: SSEConnection
+        self, view: View, heard: Heard
     ) -> None:
         """The popup's empty line waits on Pilot's first read (F177.3)."""
         fleet_view, _ = view()
 
-        assert _next(ada) == _changed([])
+        assert heard.next() == _changed([])
         assert fleet_view.fleet().read is True
 
     def test_a_frame_tells_the_environment_it_changed(
-        self, fake_controller: ServedFakeController, view: View, ada: SSEConnection
+        self, fake_controller: ServedFakeController, view: View, heard: Heard
     ) -> None:
         fake_controller.add_environment("env-a", name="RecipeBox-2")
         fleet_view, _ = view()
-        _next(ada)
+        heard.next()
 
         fake_controller.set_status("env-a", "starting")
         fake_controller.set_reason("env-a", "Starting pod")
 
         starting = _environment("env-a", name="RecipeBox-2", status="starting")
-        assert _next(ada) == _changed([starting])
-        assert _next(ada) == _changed([starting | {"status_reason": "Starting pod"}])
+        assert heard.next() == _changed([starting])
+        assert heard.next() == _changed([starting | {"status_reason": "Starting pod"}])
         assert fleet_view.fleet().environments[0].status_reason == "Starting pod"
 
     def test_a_frame_that_moves_nothing_the_browser_reads_tells_nothing(
@@ -276,14 +236,14 @@ class TestFleetView:
         committed_controller_client: ControllerClient,
         fake_controller: ServedFakeController,
         view: View,
-        ada: SSEConnection,
+        heard: Heard,
     ) -> None:
         """KubeCoder's last use, the count's exemption and the editor's
         address are not shown; the rename after them is."""
         fake_controller.add_environment("env-a", status="running")
         fake_controller.set_editor("env-a", address="10.42.3.17:44558")
         view()
-        _next(ada)
+        heard.next()
 
         fake_controller.last_use("env-a", in_use=True)
         fake_controller.set_exempt("env-a", True)
@@ -299,15 +259,15 @@ class TestFleetView:
             setup={"overall": "succeeded", "steps": []},
             editor={"state": "running", "opens": "/work/Example"},
         )
-        assert _next(ada) == _changed([renamed])
-        assert _frames(ada) == []
+        assert heard.next() == _changed([renamed])
+        assert heard.events() == []
 
     def test_a_change_of_its_editor_is_told_without_its_address(
-        self, fake_controller: ServedFakeController, view: View, ada: SSEConnection
+        self, fake_controller: ServedFakeController, view: View, heard: Heard
     ) -> None:
         fake_controller.add_environment("env-a", status="running")
         fleet_view, _ = view()
-        _next(ada)
+        heard.next()
 
         fake_controller.set_editor("env-a", "starting")
         fake_controller.set_editor(
@@ -319,7 +279,7 @@ class TestFleetView:
         running = _environment(
             "env-a", status="running", setup={"overall": "succeeded", "steps": []}
         )
-        assert _next(ada) == _changed(
+        assert heard.next() == _changed(
             [running | {"editor": {"state": "starting", "opens": None}}]
         )
         up = running | {
@@ -328,50 +288,50 @@ class TestFleetView:
                 "opens": "/work/Example/Example.code-workspace",
             }
         }
-        assert _next(ada) == _changed([up])
+        assert heard.next() == _changed([up])
         assert _as_read(fleet_view)["environments"] == [up]
 
     def test_one_created_comes_and_one_deleted_leaves(
-        self, fake_controller: ServedFakeController, view: View, ada: SSEConnection
+        self, fake_controller: ServedFakeController, view: View, heard: Heard
     ) -> None:
         fake_controller.add_environment("env-a")
         fleet_view, _ = view()
-        _next(ada)
+        heard.next()
 
         fake_controller.add_environment("env-b", managed_by="pilot")
         fake_controller.remove_environment("env-a")
 
-        assert _next(ada) == _changed([_environment("env-b", managed_by="pilot")])
-        assert _next(ada) == _changed([], ["env-a"])
+        assert heard.next() == _changed([_environment("env-b", managed_by="pilot")])
+        assert heard.next() == _changed([], ["env-a"])
         assert [e.env_id for e in fleet_view.fleet().environments] == ["env-b"]
 
     def test_one_in_a_status_pilot_does_not_know_leaves_it(
-        self, fake_controller: ServedFakeController, view: View, ada: SSEConnection
+        self, fake_controller: ServedFakeController, view: View, heard: Heard
     ) -> None:
         fake_controller.add_environment("env-a")
         fleet_view, _ = view()
-        _next(ada)
+        heard.next()
 
         fake_controller.serve_status("env-a", "hibernating")
 
-        assert _next(ada) == _changed([], ["env-a"])
+        assert heard.next() == _changed([], ["env-a"])
         assert fleet_view.fleet().environments == []
 
     def test_one_carrying_a_value_pilot_does_not_know_is_left_out_and_logged(
         self,
         fake_controller: ServedFakeController,
         view: View,
-        ada: SSEConnection,
+        heard: Heard,
         view_log: LogWaiter,
     ) -> None:
         fake_controller.add_environment("env-a")
         fake_controller.add_environment("env-b")
         fleet_view, _ = view()
-        _next(ada)
+        heard.next()
 
         fake_controller.set_mode("env-a", "salvage")
 
-        assert _next(ada) == _changed([], ["env-a"])
+        assert heard.next() == _changed([], ["env-a"])
         view_log.wait_for(
             r"(?s)Environment env-a carries what Pilot does not know, and the "
             r"browser's fleet leaves it out: .*\nmode\n.*'salvage'.*"
@@ -382,17 +342,17 @@ class TestFleetView:
         self,
         fake_controller: ServedFakeController,
         view: View,
-        ada: SSEConnection,
+        heard: Heard,
         view_log: LogWaiter,
     ) -> None:
         fake_controller.add_environment("env-a", status="running")
         fake_controller.add_environment("env-b")
         fleet_view, _ = view()
-        _next(ada)
+        heard.next()
 
         fake_controller.set_editor("env-a", "updating")
 
-        assert _next(ada) == _changed([], ["env-a"])
+        assert heard.next() == _changed([], ["env-a"])
         view_log.wait_for(
             r"(?s)Environment env-a carries what Pilot does not know.*"
             r"\neditor\.state\n.*'updating'.*"
@@ -401,41 +361,41 @@ class TestFleetView:
 
         fake_controller.set_editor("env-a")
 
-        (came,) = _next(ada)["payload"]["environments"]
+        (came,) = heard.next()["payload"]["environments"]
         assert (came["env_id"], came["editor"]["state"]) == ("env-a", "running")
 
     def test_while_the_stream_is_down_it_keeps_the_fleet_as_last_read(
         self,
         fake_controller: ServedFakeController,
         view: View,
-        ada: SSEConnection,
+        heard: Heard,
         committed_app: Flask,
     ) -> None:
         """F176.3: "while the controller does not answer, the rows as Pilot
         last read them"."""
         fake_controller.add_environment("env-a", status="running")
         fleet_view, _ = view(backoff=(5.0, 5.0))
-        _next(ada)
+        heard.next()
 
         fake_controller.outage()
         wait_until(lambda: committed_app.container.controller_outage().holds, "down")
 
         assert [e.env_id for e in fleet_view.fleet().environments] == ["env-a"]
         assert fleet_view.fleet().read is True
-        assert _frames(ada) == []
+        assert heard.events() == []
 
     def test_a_reconnects_list_tells_what_changed_and_left_meanwhile(
         self,
         fake_controller: ServedFakeController,
         view: View,
-        ada: SSEConnection,
+        heard: Heard,
         view_log: LogWaiter,
     ) -> None:
         fake_controller.add_environment("env-a", status="running")
         fake_controller.add_environment("env-b")
         fake_controller.add_environment("env-c")
         fleet_view, _ = view(backoff=(0.5, 1.0))
-        _next(ada)
+        heard.next()
 
         fake_controller.drop_streams()
         # Lost with the stream: only the reconnect's list brings them.
@@ -443,5 +403,5 @@ class TestFleetView:
         fake_controller.remove_environment("env-b")
         view_log.wait_for(r"Fleet stream connected; 2 environments listed")
 
-        assert _next(ada) == _changed([_environment("env-a")], ["env-b"])
+        assert heard.next() == _changed([_environment("env-a")], ["env-b"])
         assert [e.env_id for e in fleet_view.fleet().environments] == ["env-a", "env-c"]

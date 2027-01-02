@@ -5,11 +5,9 @@
 collector's bearer, outside the sign-in gate, each answer pinned beside the
 protocol's version."""
 
-import json
 import logging
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from queue import Empty
 from typing import Any
 
 import pytest
@@ -37,10 +35,10 @@ from app.services.publication_service import (
     COLLECTOR_PROTOCOL_MAX,
     COLLECTOR_PROTOCOL_MIN,
 )
-from app.services.sse_connection_manager import SSEConnection
-from app.services.walk_service import EVENT_NAME
+from app.services.walk_service import CHANNEL, EVENT_NAME
 from tests.api.collector.support import INVENTORY, URL, _body, _camp, _post
 from tests.support.database import writes
+from tests.support.heard import Heard, hearing
 from tests.support.publications import (
     COLLECTOR_TOKEN,
     STAMP,
@@ -442,24 +440,9 @@ class TestInventory:
 
 
 @pytest.fixture
-def ada(container: ServiceContainer, person: User) -> Iterator[SSEConnection]:
-    """A connection of the person's."""
-    manager = container.sse_connection_manager()
-    connection = manager.on_connect("ada-1", person.subject)
-    yield connection
-    manager.on_disconnect(connection)
-
-
-def _events(connection: SSEConnection) -> list[dict[str, Any]]:
-    """The events queued on the connection, in order."""
-    queued = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return queued
-        assert frame is not None
-        queued.append(json.loads(frame.removeprefix("data: ")))
+def heard(container: ServiceContainer) -> Iterator[Heard]:
+    with hearing(container, CHANNEL) as heard:
+        yield heard
 
 
 class TestEndWalk:
@@ -475,17 +458,17 @@ class TestEndWalk:
         assert before <= ended_at <= datetime.now(UTC)
 
     def test_a_walk_that_published_raises_one_event_once_the_call_committed(
-        self, client: FlaskClient, session: DbSession, ada: SSEConnection
+        self, client: FlaskClient, session: DbSession, heard: Heard
     ) -> None:
         """F152.14, F154.8: one per walk, whatever it published."""
         assert _post(client, _body(_camp())).status_code == 204
         assert _post(client, _body(sub_agent())).status_code == 204
-        assert _events(ada) == []
+        assert heard.events() == []
 
         assert client.post(WALKS, headers=collector_headers()).status_code == 204
 
         [ended_at] = session.scalars(select(Walk.ended_at)).all()
-        assert _events(ada) == [
+        assert heard.events() == [
             {
                 "type": EVENT_NAME,
                 "payload": {"as_of": ended_at.isoformat().replace("+00:00", "Z")},
@@ -493,19 +476,19 @@ class TestEndWalk:
         ]
 
     def test_a_walk_that_published_nothing_raises_none(
-        self, client: FlaskClient, session: DbSession, ada: SSEConnection
+        self, client: FlaskClient, session: DbSession, heard: Heard
     ) -> None:
         assert _post(client, _body(_camp())).status_code == 204
         assert client.post(WALKS, headers=collector_headers()).status_code == 204
-        _events(ada)
+        heard.events()
 
         assert client.post(WALKS, headers=collector_headers()).status_code == 204
 
-        assert _events(ada) == []
+        assert heard.events() == []
         assert len(session.scalars(select(Walk.id)).all()) == 2
 
     def test_a_call_without_the_bearer_is_401_and_stamps_no_walk(
-        self, session: DbSession, client: FlaskClient, ada: SSEConnection
+        self, session: DbSession, client: FlaskClient, heard: Heard
     ) -> None:
         assert _post(client, _body(_camp())).status_code == 204
         headers = {**collector_headers(), "Authorization": "Bearer another-token"}
@@ -516,7 +499,7 @@ class TestEndWalk:
         assert response.status_code == 401
         assert response.json["code"] == "AUTHENTICATION_REQUIRED"
         assert wrote == {}
-        assert _events(ada) == []
+        assert heard.events() == []
 
     def test_every_call_is_401_while_the_token_is_empty(
         self, container: ServiceContainer, client: FlaskClient

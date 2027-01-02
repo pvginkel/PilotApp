@@ -1,12 +1,11 @@
 """A Session's lines on its channel at Core, a real one of the test's own, whose page gets
-them though no page has a view of the Session on today's stream."""
+them."""
 
 import json
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from queue import Empty
 from typing import Any
 
 import pytest
@@ -22,9 +21,7 @@ from app.services.container import ServiceContainer
 from app.services.controller_problems import ControllerUnreachable
 from app.services.relay_service import RelayService
 from app.services.session_record_service import read_records, to_record_schema
-from app.services.session_stream_service import STREAM_VIEWS, SessionStreamService
-from app.services.sse_connection_manager import SSEConnection
-from app.utils.after_commit import after_commit
+from app.services.session_stream_service import SessionStreamService
 from tests.services.relay.support import (
     _committed_session,
     _headless,
@@ -52,9 +49,7 @@ from tests.support.session_lines import (
     text_delta,
     text_of,
 )
-from tests.support.supervisor import Supervise, metric_value
-
-SUBJECT = "subject-ada"
+from tests.support.supervisor import Supervise
 
 BEFORE = 3
 """How many records the Session `run_id` has from before the app started."""
@@ -138,7 +133,7 @@ def channel(run_id: uuid.UUID) -> str:
 def _page(
     sending: SendingApp, own_core: OwnCore, run_id: uuid.UUID
 ) -> Iterator[CorePage]:
-    """A page on the Session's channel, of somebody who has no view of it."""
+    """A page on the Session's channel."""
     core = own_core.start(own_core.database())
     sending.wait_until_open()
     with page_of_core(core, channel(run_id)) as page:
@@ -159,18 +154,6 @@ def _no_more(sending: SendingApp, page: CorePage, run_id: uuid.UUID) -> bool:
     """Whether nothing went out behind what the page has read."""
     sending.channels.send(channel(run_id), "mark", {})
     return page.event()["type"] == "mark"
-
-
-def _on_todays(connection: SSEConnection) -> list[dict[str, Any]]:
-    """The frames queued on a connection of today's stream."""
-    queued = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return queued
-        assert frame is not None
-        queued.append(json.loads(frame.removeprefix("data: "))["payload"])
 
 
 def _write(
@@ -213,7 +196,7 @@ def _brief(frames: list[dict[str, Any]]) -> list[Any]:
     return [one(frame) for frame in frames]
 
 
-class TestASessionThatNobodyShows:
+class TestASession:
     def test_all_of_it_comes_in_its_order_from_the_first_record_to_the_end(
         self,
         sending: SendingApp,
@@ -270,7 +253,6 @@ class TestASessionThatNobodyShows:
         assert (records[0]["kind"], records[0]["author"]) == ("send", "ada")
         assert records[-1]["kind"] == "result"
         assert _read(container, run_id).state_code is SessionState.FAILED
-        assert metric_value(STREAM_VIEWS) == 0
         # What was kept for it went with its end.
         assert streams._hubs == {}
 
@@ -315,18 +297,14 @@ class TestASessionThatNobodyShows:
         assert json.dumps(frame["data"]) == _as_read(container, run_id)[-1]
         assert list(frame["data"]["payload"]) != list(payload)
 
-    def test_a_record_that_is_too_large_comes_as_its_number_and_whole_on_todays_stream(
+    def test_a_record_that_is_too_large_comes_as_its_number(
         self,
         sending: SendingApp,
         own_core: OwnCore,
         container: ServiceContainer,
-        streams: SessionStreamService,
         run_id: uuid.UUID,
     ) -> None:
         large = {"type": "user", "content": "x" * MAX_MESSAGE_BYTES}
-        connection = container.sse_connection_manager().on_connect("tab", SUBJECT)
-        with scoped_session(container):
-            streams.subscribe(run_id, "tab", "chat", SUBJECT)
         with _page(sending, own_core, run_id) as page:
             _write(container, run_id, large)
             _write(container, run_id, {"type": "user", "content": "small"})
@@ -336,9 +314,6 @@ class TestASessionThatNobodyShows:
 
         assert too_large == {"frame": "too_large", "data": {"seq": BEFORE + 1}}
         assert small["data"]["seq"] == BEFORE + 2
-        whole, behind = _on_todays(connection)
-        assert (whole["frame"], whole["data"]["payload"]) == ("record", large)
-        assert behind["data"] == small["data"]
 
 
 def _due_chat(
@@ -501,63 +476,6 @@ class TestASessionFromBefore:
             assert _brief(_frames(page, run_id, 2)) == [BEFORE + 3, "end"]
             assert _no_more(sending, page, run_id)
 
-        assert streams._hubs == {}
-
-    def test_a_view_that_a_page_opens_before_the_wake_takes_no_record_from_it(
-        self,
-        sending: SendingApp,
-        own_core: OwnCore,
-        container: ServiceContainer,
-        streams: SessionStreamService,
-        run_id: uuid.UUID,
-    ) -> None:
-        """The view's opening has the Session's last record read, which is this one."""
-        manager = container.sse_connection_manager()
-
-        def opened() -> None:
-            manager.on_connect("tab", SUBJECT)
-            streams.subscribe(run_id, "tab", "chat", SUBJECT)
-
-        with _page(sending, own_core, run_id) as page:
-            with scoped_session(container):
-                # Registered before the record, so it runs before its wake.
-                after_commit(opened)
-                container.session_record_service().append(
-                    run_id, RecordKind.SERVER, payload={"type": "server"}
-                )
-
-            assert _brief(_frames(page, run_id, 1)) == [BEFORE + 1]
-            assert _no_more(sending, page, run_id)
-
-        assert metric_value(STREAM_VIEWS) == 1
-
-    def test_a_view_that_stays_open_over_a_resume_has_the_frames_that_it_had(
-        self,
-        sending: SendingApp,
-        own_core: OwnCore,
-        container: ServiceContainer,
-        streams: SessionStreamService,
-        run_id: uuid.UUID,
-    ) -> None:
-        """One `end` for as long as there is a view, and on the channel each."""
-        manager = container.sse_connection_manager()
-        connection = manager.on_connect("tab", SUBJECT)
-        with scoped_session(container):
-            streams.subscribe(run_id, "tab", "chat", SUBJECT)
-
-        with _page(sending, own_core, run_id) as page:
-            for state in (
-                SessionState.FAILED,
-                SessionState.STARTING,
-                SessionState.FAILED,
-            ):
-                _write(container, run_id, {"type": "server"}, state)
-            frames = _brief(_frames(page, run_id, 5))
-
-        first, second, third = range(BEFORE + 1, BEFORE + 4)
-        assert frames == [first, "end", second, third, "end"]
-        assert _brief(_on_todays(connection)) == [first, "end", second, third]
-        manager.on_disconnect(connection)
         assert streams._hubs == {}
 
 

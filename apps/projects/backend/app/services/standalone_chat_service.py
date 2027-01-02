@@ -67,11 +67,8 @@ The close timer may close the open run while a message or a Stop waits on its
 Session's lock, taking no chat's row: a run found closed under that lock is
 none open.
 
-Every open view of a chat's live frames takes a run made for it once the
-run's transaction commits, before the browsers hear of the turn it began
-(`StandaloneChatStreams.follow`; F182.10). A chat's open run is closed on
-demand as the close timer closes one (`close`), for the dev stage's checks,
-which cannot wait out the timer.
+A chat's open run is closed on demand as the close timer closes one (`close`),
+for the dev stage's checks, which cannot wait out the timer.
 
 A chat names its environment as KubeCoder names it now while it exists, which
 the fleet stream keeps on its row; once KubeCoder no longer has it, by its
@@ -95,7 +92,6 @@ from sqlalchemy.orm import Session
 
 from app.agents.calls import GONE, LEAVING, EnvironmentAnswer
 from app.core_exceptions import ExternalServiceException
-from app.database import scoped_session
 from app.exceptions import InvalidOperationException, RecordNotFoundException
 from app.models import Environment, StandaloneChat, StandaloneChatRun, Turn, User
 from app.models import Session as AgentSession
@@ -125,7 +121,6 @@ from app.services.standalone_chat_use import (
     lock_chat,
 )
 from app.services.store_update_service import unlifted
-from app.utils.after_commit import after_commit
 
 if TYPE_CHECKING:
     from app.services.container import ServiceContainer
@@ -720,7 +715,6 @@ class StandaloneChatService:
         self.records.append(session.id, RecordKind.SEND, turn_id=turn.id)
         session.turns = turn.seq
         session.turn_started_at = now
-        after_commit(_Followed(self.container, chat.id, session.id))
         self.session_start_service.start_brain(self.db, session, _operation(chat))
         return turn
 
@@ -743,20 +737,6 @@ class StandaloneChatService:
         if previous == person.id:
             return words
         return f"{message_from(person)}\n{words}"
-
-
-@dataclass(frozen=True)
-class _Followed:
-    # `after_commit()` runs a callback equal to one it holds once.
-    container: "ServiceContainer"
-    chat_id: uuid.UUID
-    run_id: uuid.UUID
-
-    def __call__(self) -> None:
-        # After the commit: a new hub's first read is on a session of its own,
-        # which gives its connection back before the next callback takes one.
-        with scoped_session(self.container):
-            self.container.standalone_chat_streams().follow(self.chat_id, self.run_id)
 
 
 @dataclass(frozen=True)

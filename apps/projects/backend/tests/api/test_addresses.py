@@ -24,7 +24,6 @@ BOTH = {
     "GET /projects",
     "POST /projects",
     "GET /projects/<uuid:project_id>",
-    "GET /sse/stream",
 }
 """What the screen and another program both call, under the address of each."""
 
@@ -42,6 +41,7 @@ EXTERNAL = BOTH | {
     "GET /projects/head",
     "GET /projects/items",
     "GET /repositories",
+    "GET /sse/stream",
     "GET /sync/events",
     "GET /sync/files/<path:path>",
     "GET /tree/entries",
@@ -178,9 +178,9 @@ class TestTheAddresses:
             operation
             for operation, view in gated.items()
             if getattr(view, "is_public", False)
-        } == {f"GET {API}/sse/stream", f"GET {API}/ui/sse/stream"}
+        } == {f"GET {API}/sse/stream"}
 
-    def test_the_four_that_both_call_are_at_both_addresses_by_one_handler(
+    def test_the_three_that_both_call_are_at_both_addresses_by_one_handler(
         self, app: Flask
     ) -> None:
         operations = _operations(app)

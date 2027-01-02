@@ -5,13 +5,11 @@ normal form (F159); /api/projects/ui/dashboard/rows, a view's rows (F154.1);
 task whose events reach the caller's stream alone (F154.6); and
 /api/projects/ui/dashboard/values, an attribute's values for a filter's pane."""
 
-import json
 import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from http.client import HTTPConnection
-from queue import Empty
 from typing import Any
 from urllib.parse import urlencode
 
@@ -29,7 +27,7 @@ from app.models import CustomRatio, Project
 from app.models.reference import NumberFormat, Origin
 from app.schemas.task_schema import TaskStatus
 from app.services.container import ServiceContainer
-from app.services.sse_connection_manager import SSEConnection
+from app.services.task_events import tasks_channel
 from tests.api.dashboard.support import SAVED_AT, SETUP_ROOM
 from tests.support.dashboard import (
     WATCHED,
@@ -41,6 +39,7 @@ from tests.support.dashboard import (
     locked,
     waiting,
 )
+from tests.support.heard import Heard, hearing
 from tests.support.sign_in import sign_in
 from tests.support.supervisor import WAIT_SECONDS
 from tests.support.transcripts import OPUS, STARTED
@@ -363,6 +362,8 @@ QUICK_FILTER_COUNTS = "/api/projects/ui/dashboard/counts/quick-filters"
 
 VALUES = "/api/projects/ui/dashboard/values"
 
+PAGE = "ada-1"
+
 
 @pytest.fixture
 def committed(committed_app: Flask) -> Flask:
@@ -374,57 +375,35 @@ def committed(committed_app: Flask) -> Flask:
 
 
 @pytest.fixture
-def streams(committed: Flask) -> Iterator[dict[str, SSEConnection]]:
-    """On the committed app, a stream of ada's, who asks, and one of ben's."""
-    manager = committed.container.sse_connection_manager()
-    opened = {
-        subject: manager.on_connect(f"{subject}-1", subject)
-        for subject in ("ada", "ben")
-    }
-    yield opened
-    for connection in opened.values():
-        manager.on_disconnect(connection)
+def heard(committed: Flask) -> Iterator[Heard]:
+    """What the page that asks hears of its counts."""
+    with hearing(committed.container, tasks_channel(PAGE)) as heard:
+        yield heard
 
 
-def _task_events(connection: SSEConnection, task_id: str) -> list[dict[str, Any]]:
-    """The task's events on the stream, up to its end."""
+def _task_events(heard: Heard, task_id: str) -> list[dict[str, Any]]:
+    """The task's events, up to its end."""
     events: list[dict[str, Any]] = []
     while not events or events[-1]["event_type"] not in (
         "task_completed",
         "task_failed",
     ):
-        frame = connection.next_frame(timeout=30)
-        assert frame is not None
-        envelope = json.loads(frame.removeprefix("data: "))
-        if (
-            envelope["type"] == "task_event"
-            and envelope["payload"]["task_id"] == task_id
-        ):
-            events.append(envelope["payload"])
+        event = heard.next()
+        assert (event["type"], event["payload"]["task_id"]) == ("task_event", task_id)
+        events.append(event["payload"])
     return events
 
 
-def _queued(connection: SSEConnection) -> list[str]:
-    frames = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return frames
-        assert frame is not None
-        frames.append(frame)
-
-
 class TestStartAttributeCounts:
-    def test_it_answers_at_once_and_the_counts_come_to_the_caller_alone(
-        self, committed: Flask, streams: dict[str, SSEConnection]
+    def test_it_answers_at_once_and_the_counts_come_by_the_id_it_was_asked_with(
+        self, committed: Flask, heard: Heard
     ) -> None:
         client = committed.test_client()
         sign_in(client, "ada")
 
         response = client.post(
             ATTRIBUTE_COUNTS,
-            query_string={"state": "t=all&b=gone&rel=1", "request_id": "ada-1"},
+            query_string={"state": "t=all&b=gone&rel=1", "request_id": PAGE},
         )
 
         assert response.status_code == 202
@@ -437,7 +416,7 @@ class TestStartAttributeCounts:
         assert body["notes"] == [
             'b=gone: no quick filter has the key "gone", so it is dropped.'
         ]
-        events = _task_events(streams["ada"], body["task_id"])
+        events = _task_events(heard, body["task_id"])
         types = [event["event_type"] for event in events]
         assert (types[0], types[-1]) == ("task_started", "task_completed")
         assert len(types) > 4
@@ -452,7 +431,6 @@ class TestStartAttributeCounts:
             count["dimension"]: count["count"] for count in events[-1]["data"]["counts"]
         }
         assert (counts["project"], counts["conversation"], counts["call"]) == (2, 4, 6)
-        assert _queued(streams["ben"]) == []
 
     def test_a_state_with_faults_is_refused_with_its_text(
         self, client: FlaskClient
@@ -480,8 +458,8 @@ class TestStartAttributeCounts:
         assert response.status_code == 409
         assert response.get_json()["code"] == "QUERY_BUSY"
 
-    def test_its_task_ends_its_statement_when_its_stream_ends(
-        self, committed: Flask, streams: dict[str, SSEConnection]
+    def test_its_task_ends_its_statement_once_the_caller_cancels_it(
+        self, committed: Flask
     ) -> None:
         client = committed.test_client()
         sign_in(client, "ada")
@@ -491,33 +469,18 @@ class TestStartAttributeCounts:
         with locked(engine, "calls"):
             response = client.post(
                 ATTRIBUTE_COUNTS,
-                query_string={"state": "t=all", "request_id": "ada-1"},
+                query_string={"state": "t=all", "request_id": PAGE},
             )
             running = waiting(engine)
-            committed.container.sse_connection_manager().on_disconnect(streams["ada"])
+            task_id = response.get_json()["task_id"]
+            cancelled = client.post(f"/api/projects/ui/tasks/{task_id}/cancel")
 
             assert ended(engine, running)
 
-        assert response.status_code == 202
-        found = tasks.get_task_status(response.get_json()["task_id"])
+        assert (response.status_code, cancelled.status_code) == (202, 200)
+        found = tasks.get_task_status(task_id)
         assert found is not None
         assert found.status == TaskStatus.CANCELLED
-
-    def test_it_counts_with_an_id_that_no_stream_of_the_apps_has(
-        self, committed: Flask, streams: dict[str, SSEConnection]
-    ) -> None:
-        """As the id of a page that has Core's stream alone."""
-        client = committed.test_client()
-        sign_in(client, "ada")
-
-        response = client.post(
-            ATTRIBUTE_COUNTS,
-            query_string={"state": "t=all", "request_id": "elsewhere-1"},
-        )
-
-        assert response.status_code == 202
-        events = _task_events(streams["ada"], response.get_json()["task_id"])
-        assert events[-1]["event_type"] == "task_completed"
 
     def test_no_state_is_refused(self, client: FlaskClient) -> None:
         assert client.post(ATTRIBUTE_COUNTS).status_code == 400
@@ -539,15 +502,15 @@ class TestStartAttributeCounts:
 
 
 class TestStartQuickFilterCounts:
-    def test_it_answers_at_once_and_the_counts_come_to_the_caller_alone(
-        self, committed: Flask, streams: dict[str, SSEConnection]
+    def test_it_answers_at_once_and_the_counts_come_by_the_id_it_was_asked_with(
+        self, committed: Flask, heard: Heard
     ) -> None:
         client = committed.test_client()
         sign_in(client, "ada")
 
         response = client.post(
             QUICK_FILTER_COUNTS,
-            query_string={"state": "t=all&b=past_ttl", "request_id": "ada-1"},
+            query_string={"state": "t=all&b=past_ttl", "request_id": PAGE},
         )
 
         assert response.status_code == 202
@@ -555,7 +518,7 @@ class TestStartQuickFilterCounts:
         assert (
             body["address"] == "#dash/t=all&by=project&m=cost.sum&b=past_ttl&col=none"
         )
-        events = _task_events(streams["ada"], body["task_id"])
+        events = _task_events(heard, body["task_id"])
         assert [event["event_type"] for event in events] == [
             "task_started",
             "task_completed",
@@ -569,10 +532,9 @@ class TestStartQuickFilterCounts:
                 {"key": "past_ttl", "count": 1, "amount": 0.0},
             ]
         }
-        assert _queued(streams["ben"]) == []
 
     def test_its_task_cancelled_ends_its_statement(
-        self, committed: Flask, streams: dict[str, SSEConnection]
+        self, committed: Flask, heard: Heard
     ) -> None:
         client = committed.test_client()
         sign_in(client, "ada")
@@ -581,7 +543,7 @@ class TestStartQuickFilterCounts:
         with locked(engine, "calls"):
             response = client.post(
                 QUICK_FILTER_COUNTS,
-                query_string={"state": "t=all", "request_id": "ada-1"},
+                query_string={"state": "t=all", "request_id": PAGE},
             )
             running = waiting(engine)
             cancelled = client.post(
@@ -593,7 +555,7 @@ class TestStartQuickFilterCounts:
         assert (response.status_code, cancelled.status_code) == (202, 200)
 
     def test_a_task_whose_read_passes_the_bounds_fails_with_why(
-        self, committed: Flask, streams: dict[str, SSEConnection]
+        self, committed: Flask, heard: Heard
     ) -> None:
         client = committed.test_client()
         sign_in(client, "ada")
@@ -605,8 +567,11 @@ class TestStartQuickFilterCounts:
             scoped_session(container) as other,
             held(bounds, other, 1, count=True),
         ):
-            response = client.post(QUICK_FILTER_COUNTS, query_string={"state": "t=all"})
-            events = _task_events(streams["ada"], response.get_json()["task_id"])
+            response = client.post(
+                QUICK_FILTER_COUNTS,
+                query_string={"state": "t=all", "request_id": PAGE},
+            )
+            events = _task_events(heard, response.get_json()["task_id"])
 
         assert response.status_code == 202
         assert events[-1]["event_type"] == "task_failed"

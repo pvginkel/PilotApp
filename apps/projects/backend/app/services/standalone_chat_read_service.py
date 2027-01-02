@@ -16,11 +16,10 @@ none, after their first message to it (DB 680). One query has that rule, for one
 person and for everybody (`_unread`).
 
 A person's read mark is one per person and chat, moved to the moment they saw
-the chat to its end (F182.9); their own connections alone hear of it, so
-that their other devices drop the dot at once. Whether any chat is unread for
-a person is read over every chat by the same rule, whatever page of the list
-a browser holds, for Chat's tab (F175.4). For whom one is, everybody, is read
-for the dot as Core has it (`core_badges.py`).
+the chat to its end (F182.9); it is told on a channel of their own, so that
+their other devices drop the dot at once. For whom one is unread, everybody,
+is read over every chat by the same rule for the dot of Chat, as Core has it
+(`core_badges.py`).
 
 A chat's transcript chains its runs in order, a position being a run and a
 `seq` (F182.8, F182.10; design 7 §3): Chat's own read, over the one read of
@@ -50,7 +49,6 @@ from app.models import Session as AgentSession
 from app.models.reference import StandaloneChatKind, UserKind
 from app.schemas.standalone_chats import StandaloneChatChangedSchema
 from app.services.session_record_service import StoredRecord, read_records
-from app.services.sse_connection_manager import Target
 from app.services.standalone_chat_service import ChatEnvironment, chat_environment
 from app.services.standalone_chat_use import ANSWERING, CHANNEL, EVENT_NAME
 from app.utils.after_commit import after_commit
@@ -164,13 +162,6 @@ class StandaloneChatReadService:
         (listed,) = self._listed([self.require(chat_id)], reader)
         return listed
 
-    def any_unread(self, reader: User | None) -> bool:
-        """Whether any chat is unread for `reader`, by the rule of a row's
-        (DB 680); none for a caller who is no person yet."""
-        if reader is None:
-            return False
-        return bool(self.db.scalar(select(select(_unread(reader.id)).exists())))
-
     def unread_since(
         self, reader_id: uuid.UUID | None = None
     ) -> dict[uuid.UUID, datetime]:
@@ -200,8 +191,8 @@ class StandaloneChatReadService:
 
     def read(self, chat_id: uuid.UUID, person: User) -> ReadMark:
         """`person` saw the chat to its end now: their read mark in it
-        written, overwritten where they had one (DB 680), and their own
-        connections told once this commits.
+        written, overwritten where they had one (DB 680), and told on their own
+        channel once this commits.
 
         Raises:
             RecordNotFoundException: No chat has the id
@@ -219,13 +210,7 @@ class StandaloneChatReadService:
             )
             .returning(StandaloneChatRead.read_at)
         ).one()
-        # A person's row has a subject (`ck_users_person`).
-        assert person.subject is not None
-        after_commit(
-            _ReadMoved(
-                self.container, person.id, person.subject, person.handle, chat.id
-            )
-        )
+        after_commit(_ReadMoved(self.container, person.id, person.handle, chat.id))
         (listed,) = self._listed([chat], person)
         return ReadMark(read_at, listed.unread)
 
@@ -398,7 +383,6 @@ class _ReadMoved:
     # `after_commit()` runs a callback equal to one it holds once.
     container: "ServiceContainer"
     person_id: uuid.UUID
-    subject: str
     handle: str
     chat_id: uuid.UUID
 
@@ -407,10 +391,6 @@ class _ReadMoved:
         payload = StandaloneChatChangedSchema(
             chat_id=self.chat_id, change="read", run_id=None
         )
-        self.container.page_events().send(
-            [Target.subject(self.subject)],
-            payload.model_dump(mode="json"),
-            EVENT_NAME,
-            "chat",
-            channel=read_marks_channel(self.handle),
+        self.container.core_channels().send(
+            read_marks_channel(self.handle), EVENT_NAME, payload.model_dump(mode="json")
         )

@@ -26,16 +26,9 @@ from app.api.tasks import tasks_bp  # noqa: E402
 
 ui_bp.register_blueprint(tasks_bp)
 
-# Deployment facts for the frontend (under /api/projects/ui/ui-setup)
-from app.api.ui_setup import ui_setup_bp  # noqa: E402
+# The SSE stream, another program's (under /api/projects/sse)
+from app.api.sse import sse_bp  # noqa: E402
 
-ui_bp.register_blueprint(ui_setup_bp)
-
-# The SSE stream: the browser's (under /api/projects/ui/sse), and another
-# program's (under /api/projects/sse)
-from app.api.sse import external_sse_bp, sse_bp  # noqa: E402
-
-ui_bp.register_blueprint(sse_bp)
-api_bp.register_blueprint(external_sse_bp)
+api_bp.register_blueprint(sse_bp)
 
 # App-specific blueprints are registered in app/startup.py:register_blueprints()

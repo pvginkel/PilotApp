@@ -77,7 +77,6 @@ export async function startServices(
         streamLogs: options.streamBackendLogs,
         port,
         frontendUrl: frontend.url,
-        frontendVersionUrl: `${frontend.url}/version.json`,
         env: app.backendEnv,
       });
       options.backendLogs.log(`Backend listening on ${backend.url}`);
@@ -125,7 +124,6 @@ export async function startBackend(
     excludePorts?: number[];
     /** The origin of the frontend it serves, the stage's address its links are on. */
     frontendUrl: string;
-    frontendVersionUrl?: string;
     /** Settings that the app's own services give it. */
     env?: NodeJS.ProcessEnv;
   }
@@ -162,9 +160,6 @@ export async function startBackend(
     streamLogs: options.streamLogs === true,
     env: {
       ...process.env,
-      ...(options.frontendVersionUrl
-        ? { FRONTEND_VERSION_URL: options.frontendVersionUrl }
-        : {}),
       ...loadAppBackendEnv(`http://${HOSTNAME}:${port}`, options.frontendUrl),
       ...options.env,
     },

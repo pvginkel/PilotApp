@@ -11,7 +11,6 @@ from app.models.reference import TurnCause
 from app.services.container import ServiceContainer
 from app.services.relay_service import RelayService
 from app.services.session_start_service import SessionStartService
-from app.services.sse_connection_manager import SSEConnection
 from app.services.standalone_chat_service import StandaloneChatService, prompt_title
 from app.services.standalone_chat_title import StandaloneChatTitles
 from app.utils.after_commit import clear_after_commit_callbacks
@@ -28,6 +27,7 @@ from tests.services.standalone_chat.support import (
     _title,
     _up,
 )
+from tests.support.heard import Heard
 
 
 class TestPromptTitle:
@@ -58,19 +58,19 @@ class TestTheTitle:
         titles: StandaloneChatTitles,
         fake: _Chats,
         person: User,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         run = _idle(services, chats, session, fake, person)
         chat_id = _chat_id(session, run.id)
         assert run.controller_session is not None
         fake.title_session(ENV, run.controller_session, "Badge renders twice")
-        _changes(connection)
+        _changes(heard)
 
         assert _title(titles, session, chat_id) == "Badge renders twice"
-        assert _changes(connection) == [(str(chat_id), "titled", None)]
+        assert _changes(heard) == [(str(chat_id), "titled", None)]
 
         assert _title(titles, session, chat_id) == "Badge renders twice"
-        assert _changes(connection) == []
+        assert _changes(heard) == []
 
     def test_a_later_prompt_is_its_persons_words_alone(
         self,

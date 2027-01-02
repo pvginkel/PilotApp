@@ -333,8 +333,8 @@ class SessionUse(ABC):
         self, db: Session, session: AgentSession, subject: str | None
     ) -> None:
         """Admit the caller signed in as `subject`, None with no sign-in,
-        to the records, the Turns and the stream of `session` (design 7
-        decision 3): every caller the API's `editor` gate admitted. A use
+        to the records and the Turns of `session` (design 7 decision 3):
+        every caller the API's `editor` gate admitted. A use
         that admits fewer refuses by raising, with the status its routes
         document."""
         return None

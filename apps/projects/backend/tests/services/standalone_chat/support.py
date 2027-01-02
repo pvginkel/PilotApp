@@ -3,7 +3,6 @@
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
-from queue import Empty
 from typing import Any
 
 from dependency_injector import providers
@@ -24,7 +23,6 @@ from app.services.pilot_server import PilotServer
 from app.services.relay_service import RelayService
 from app.services.session_record_service import read_records
 from app.services.session_start_service import SessionStartService
-from app.services.sse_connection_manager import SSEConnection
 from app.services.standalone_chat_service import StandaloneChatService
 from app.services.standalone_chat_title import StandaloneChatTitles
 from app.services.standalone_chat_use import EVENT_NAME, _Told
@@ -34,6 +32,7 @@ from app.services.turn_end_read_service import TurnEndReadService
 from app.utils import after_commit as after_commit_module
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.fake_controller import ServedFakeController
+from tests.support.heard import Heard
 from tests.support.supervisor import Supervise
 
 MCP_URL = "https://pilot-mcp.example.com/mcp"
@@ -303,20 +302,15 @@ def _idle(
     return run
 
 
-def _changes(connection: SSEConnection) -> list[tuple[str, str, str | None]]:
-    """Chat's events the connection holds, each its chat, its change and the
-    run it is about."""
+def _changes(heard: Heard) -> list[tuple[str, str, str | None]]:
+    """Chat's events since last read, each its chat, its change and the run it
+    is about."""
     changes = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return changes
-        assert frame is not None
-        event = json.loads(frame.removeprefix("data: "))
-        if event["type"] == EVENT_NAME:
-            told = event["payload"]
-            changes.append((told["chat_id"], told["change"], told["run_id"]))
+    for event in heard.events():
+        assert event["type"] == EVENT_NAME
+        told = event["payload"]
+        changes.append((told["chat_id"], told["change"], told["run_id"]))
+    return changes
 
 
 def _chat_id(db: DbSession, run_id: uuid.UUID) -> uuid.UUID:

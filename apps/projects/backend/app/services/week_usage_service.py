@@ -3,11 +3,10 @@ buttons hold (F196, F135.11): the week's share and where the work next stops, th
 plan's limits and the week by product off the usage endpoint's answer, and what
 may be made ahead of the next halt.
 
-It is read once and then told as it moves, to every person's connections, as one
-event carrying it as it stands then (SSE-2): the usage watcher tells it at each
-reading with figures, at each overrule made, taken back, taking hold or ended, and
-at the tick that finds a stale week a minute past its reset. Only the process that
-holds a connection delivers to it.
+It is read once and then told as it moves, as one event carrying it as it stands
+then: the usage watcher tells it at each reading with figures, at each overrule
+made, taken back, taking hold or ended, and at the tick that finds a stale week a
+minute past its reset.
 
 Nothing else of the endpoint's answer leaves the server: it holds what the
 subscription spends.
@@ -28,7 +27,6 @@ from app.schemas.usage import (
     UsageProductSchema,
     UsageSchema,
 )
-from app.services.every_person import tell_every_person
 from app.services.usage_answer import plan_limits, week_by_product
 from app.services.usage_halts import Ahead, UsageHalts
 from app.services.usage_service import Usage, answer_with
@@ -69,15 +67,12 @@ class WeekUsageService:
             return self._usage(db)
 
     def tell(self) -> None:
-        """Send the week's usage as it stands now to every person's
-        connections."""
+        """Send the week's usage as it stands now on its channel."""
         # One at a time, a reading's and a press's: the last sent is the last
         # read.
         with self._telling:
             payload = self.usage().model_dump(mode="json")
-            tell_every_person(
-                self._container, payload, EVENT_NAME, "usage", channel=CHANNEL
-            )
+            self._container.core_channels().send(CHANNEL, EVENT_NAME, payload)
 
     def _usage(self, db: Session) -> UsageSchema:
         week = self._halts.week(db)

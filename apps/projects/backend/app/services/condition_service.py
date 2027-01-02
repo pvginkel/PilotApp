@@ -4,10 +4,9 @@ updating its store, a Store Update unlifted (F144.4; design 5 D8), and the
 week's and the five-hour usage halts (F135.7; `UsageHalts`).
 
 When one turns on or off, its listeners hear of it, the alarms among them, and
-every person's connections at once, as one event carrying the conditions that
-hold then (SSE-2): the outage's turn on the loop `conditions`, a halt's as the
-usage watcher tells it. Only the process that holds a connection delivers to
-it, and the outage is each process's own.
+the open pages at once, as one event carrying the conditions that hold then: the
+outage's turn on the loop `conditions`, a halt's as the usage watcher tells it.
+The outage is each process's own.
 """
 
 from collections.abc import Callable
@@ -18,7 +17,6 @@ from sqlalchemy.orm import Session
 from app.models.reference import UsageWindow
 from app.schemas.conditions import ConditionCode, ConditionSchema, ConditionsSchema
 from app.services.controller_outage import ControllerOutage
-from app.services.every_person import tell_every_person
 from app.services.store_update_service import unlifted
 from app.services.supervisor import LoopHandle, Supervisor
 from app.services.usage_halts import UsageHalts
@@ -80,14 +78,12 @@ class ConditionService:
 
     def tell(self) -> None:
         """Tell every listener that the conditions turned, then send those
-        that hold now to every person's connections."""
+        that hold now on their channel."""
         for listener in self._listeners:
             listener()
         with self._open_session() as db:
             payload = self._conditions(db).model_dump(mode="json")
-        tell_every_person(
-            self._container, payload, EVENT_NAME, "conditions", channel=CHANNEL
-        )
+        self._container.core_channels().send(CHANNEL, EVENT_NAME, payload)
 
     def _outage_turned(self) -> None:
         # The outage turns in the thread of the controller call that met it,

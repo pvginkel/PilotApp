@@ -4,7 +4,6 @@ import traceback
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -20,7 +19,6 @@ from app.schemas.task_schema import (
     TaskStatus,
 )
 from app.services.base_task import BaseTask
-from app.services.sse_connection_manager import LOCAL_ADMIN_TARGET, Target
 from app.utils.lifecycle_coordinator import LifecycleCoordinatorProtocol, LifecycleEvent
 
 # Task shutdown metric -- owned by TaskService because it knows the
@@ -33,57 +31,36 @@ ACTIVE_TASKS_AT_SHUTDOWN = Gauge(
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class TaskCaller:
-    """Who started a task. Its events are for them, and never for everyone."""
-
-    subject: str | None
-    """Their OIDC subject, None where the task belongs to nobody."""
-    request_id: str | None = None
-    """The id that their page gave as it asked for the task, None where it gave none. The
-    page knows it before the task's own id, and can listen by it from before the first
-    event."""
-
-
-type SendTaskEvent = Callable[[TaskCaller, dict[str, Any]], None]
-"""How a task's event, `TaskEvent`'s shape, gets to the task's caller: the app's to say, which
-knows the ways to its pages."""
-
-
-def task_event_target(caller_subject: str | None) -> Target:
-    """Which SSE connections a task's events go to: its caller's, never everyone's.
-
-    A task without a subject sends to the local admin only: with sign-in off
-    that is every connection, and with it on it is nobody. This matches who may read the task through ``/api/projects/ui/tasks``.
-    """
-    if caller_subject is None:
-        return LOCAL_ADMIN_TARGET
-    return Target.subject(caller_subject)
+type SendTaskEvent = Callable[[str | None, dict[str, Any]], None]
+"""How a task's event, `TaskEvent`'s shape, gets to the page that asked for the task, by the id
+that the page gave as it asked, None where it gave none: the app's to say, which knows the way
+to its pages. The page knows that id before the task's own, and can listen by it from before the
+first event. An event is for that page, and never for everyone."""
 
 
 class TaskProgressHandle:
-    """Implementation of ProgressHandle for sending updates to the task's caller."""
+    """Implementation of ProgressHandle for sending updates to the task's page."""
 
-    def __init__(self, task_id: str, send_event: SendTaskEvent, caller: TaskCaller):
+    def __init__(self, task_id: str, send_event: SendTaskEvent, request_id: str | None):
         self.task_id = task_id
         self.send_event = send_event
-        self.caller = caller
+        self.request_id = request_id
         self.progress = 0.0
         self.progress_text = ""
 
     def send_progress_text(self, text: str) -> None:
-        """Send a text progress update to connected clients."""
+        """Send a text progress update to the task's page."""
         self.send_progress(text, self.progress)
 
     def send_progress_value(self, value: float) -> None:
-        """Send a progress value update (0.0 to 1.0) to connected clients."""
+        """Send a progress value update (0.0 to 1.0) to the task's page."""
         self.send_progress(self.progress_text, value)
 
     def send_progress(
         self, text: str, value: float, data: dict[str, Any] | None = None
     ) -> None:
-        """Send both text and progress value update to connected clients,
-        with `data`, what the task has answered so far, where it has any."""
+        """Send both text and progress value update to the task's page, with
+        `data`, what the task has answered so far, where it has any."""
         self.progress_text = text
         if value > self.progress:
             self.progress = value
@@ -91,7 +68,7 @@ class TaskProgressHandle:
         self._send_progress_event(TaskProgressUpdate(text=text, value=value, data=data))
 
     def _send_progress_event(self, progress: TaskProgressUpdate) -> None:
-        """Send progress update event to the task's caller."""
+        """Send progress update event to the task's page."""
         event = TaskEvent(
             event_type=TaskEventType.PROGRESS_UPDATE,
             task_id=self.task_id,
@@ -99,7 +76,7 @@ class TaskProgressHandle:
         )
         try:
             # Use mode='json' to serialize datetime to ISO format string
-            self.send_event(self.caller, event.model_dump(mode="json"))
+            self.send_event(self.request_id, event.model_dump(mode="json"))
         except Exception as e:
             # If sending fails, log warning and continue
             logger.warning(
@@ -122,7 +99,7 @@ class TaskService:
 
         Args:
             lifecycle_coordinator: Coordinator for lifecycle events and graceful shutdown
-            send_event: Sends each event of a task to its caller
+            send_event: Sends each event of a task to the page that asked for it
             max_workers: Maximum number of concurrent tasks
             task_timeout: Task execution timeout in seconds
             cleanup_interval: How often to clean up completed tasks in seconds
@@ -179,15 +156,13 @@ class TaskService:
 
         Args:
             task: Instance of BaseTask to execute
-            caller_subject: OIDC subject of the user starting the task.
-                Task events go to SSE connections bound to this subject,
-                and to the local admin's (OIDC off). The subject also owns
-                the task: only that caller can read, cancel or remove it
-                through ``/api/projects/ui/tasks``. When None, the task belongs to
-                nobody with OIDC on, so its events go to nobody; with OIDC
-                off they go to the local admin. Events are never broadcast.
-            request_id: The id that the caller's page gave as it asked, where it
-                gave one (see ``TaskCaller``).
+            caller_subject: OIDC subject of the user starting the task, who
+                owns it: only that caller can read, cancel or remove it
+                through ``/api/projects/ui/tasks``. When None, the task belongs
+                to nobody with OIDC on.
+            request_id: The id that the caller's page gave as it asked, by which
+                it hears the task's events; without one nobody does (see
+                ``SendTaskEvent``).
             **kwargs: Task-specific parameters
 
         Returns:
@@ -224,22 +199,22 @@ class TaskService:
                 task_id,
                 task,
                 kwargs,
-                TaskCaller(caller_subject, request_id),
+                request_id,
             )
 
         logger.info(f"Started task {task_id} of type {type(task).__name__}")
 
         return TaskStartResponse(task_id=task_id, status=TaskStatus.PENDING)
 
-    def _send_task_event(self, event: TaskEvent, caller: TaskCaller) -> None:
-        """Send a task event to the task's caller.
+    def _send_task_event(self, event: TaskEvent, request_id: str | None) -> None:
+        """Send a task event to the page that asked for the task.
 
         Args:
             event: Task event to send
-            caller: Who started the task
+            request_id: The id that the page gave as it asked
         """
         # Use mode='json' to serialize datetime to ISO format string
-        self.send_event(caller, event.model_dump(mode="json"))
+        self.send_event(request_id, event.model_dump(mode="json"))
 
     def get_task_status(self, task_id: str) -> TaskInfo | None:
         """Get current status of a task."""
@@ -298,7 +273,7 @@ class TaskService:
         task_id: str,
         task: BaseTask,
         kwargs: dict[str, Any],
-        caller: TaskCaller,
+        request_id: str | None,
     ) -> None:
         """Execute a task in a background thread."""
         try:
@@ -315,10 +290,10 @@ class TaskService:
                 task_id=task_id,
                 data=None,
             )
-            self._send_task_event(start_event, caller)
+            self._send_task_event(start_event, request_id)
 
             # Create progress handle
-            progress_handle = TaskProgressHandle(task_id, self.send_event, caller)
+            progress_handle = TaskProgressHandle(task_id, self.send_event, request_id)
 
             # Execute the task
             result = task.execute(progress_handle, **kwargs)
@@ -338,7 +313,7 @@ class TaskService:
                         task_id=task_id,
                         data=result.model_dump() if result else None,
                     )
-                    self._send_task_event(completion_event, caller)
+                    self._send_task_event(completion_event, request_id)
 
                     logger.info(f"Task {task_id} completed successfully")
 
@@ -363,7 +338,7 @@ class TaskService:
                 task_id=task_id,
                 data={"error": error_msg, "traceback": error_trace},
             )
-            self._send_task_event(failure_event, caller)
+            self._send_task_event(failure_event, request_id)
 
         finally:
             # On every way out, a cancelled task's included: a shutdown

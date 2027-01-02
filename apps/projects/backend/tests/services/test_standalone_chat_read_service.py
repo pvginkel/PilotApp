@@ -105,7 +105,6 @@ class TestUnreadSince:
             assert alone == {
                 who: since for who, since in everybodys.items() if who == reader.id
             }
-            assert reads.any_unread(reader) is bool(alone)
 
     def test_it_has_no_service_user(
         self,

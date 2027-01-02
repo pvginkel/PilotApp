@@ -3,10 +3,8 @@ the nudges owed at a turn (DB 232), and asks for the hard stop while one holds a
 runs (design 4 §6, *The halts*; F135.1, F135.4, F135.8; DB 266); and an overrule made ahead, which
 takes hold in the halt's place with no turn (F135.11; DB 712)."""
 
-import json
-from collections.abc import Generator
+from collections.abc import Generator, Iterator
 from datetime import UTC, datetime, timedelta
-from queue import Empty
 from typing import Any
 
 import pytest
@@ -18,8 +16,8 @@ from app.agents.controller_shapes import ControllerUsageReading
 from app.models import Project, UsageReading, User
 from app.models import Session as AgentSession
 from app.models.reference import ProjectState, SessionState
+from app.services.condition_service import CHANNEL
 from app.services.container import ServiceContainer
-from app.services.sse_connection_manager import SSEConnection, SSEConnectionManager
 from app.services.supervisor import Supervisor
 from app.services.usage_halts import TIMER, UsageWatcher, overrule
 from app.services.usage_service import UsageService
@@ -35,6 +33,7 @@ from tests.services.usage_halts.support import (
     _record,
 )
 from tests.support.environments import add_environment
+from tests.support.heard import Heard, hearing
 from tests.support.supervisor import LogWaiter, Supervise, listening, wait_until
 
 
@@ -78,19 +77,6 @@ def _reading(
             "windows": windows,
         }
     )
-
-
-def _frames(connection: SSEConnection) -> list[dict[str, Any]]:
-    """The conditions told on the connection, the week's usage told beside them
-    left out (`tests/services/test_week_usage_service.py`)."""
-    queued = []
-    while True:
-        try:
-            frame = connection.next_frame(timeout=0)
-        except Empty:
-            return [event for event in queued if event["type"] == "conditions_changed"]
-        assert frame is not None
-        queued.append(json.loads(frame.removeprefix("data: ")))
 
 
 def _codes(frames: list[dict[str, Any]]) -> list[list[str]]:
@@ -184,12 +170,9 @@ def _session(db: Session, person: User, kind: str, state: SessionState) -> None:
 
 
 @pytest.fixture
-def connection(container: ServiceContainer, person: User) -> Generator[SSEConnection]:
-    manager: SSEConnectionManager = container.sse_connection_manager()
-    assert person.subject is not None
-    opened = manager.on_connect("ada-1", person.subject)
-    yield opened
-    manager.on_disconnect(opened)
+def heard(container: ServiceContainer) -> Iterator[Heard]:
+    with hearing(container, CHANNEL) as heard:
+        yield heard
 
 
 @pytest.fixture
@@ -205,12 +188,12 @@ class TestUsageWatcher:
         usage: UsageService,
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
         halts_log: LogWaiter,
     ) -> None:
         usage.receive(_reading(0.95))
 
-        [frame] = _frames(connection)
+        [frame] = heard.events()
         [halt] = frame["payload"]["conditions"]
         reading = session.scalars(select(UsageReading)).one()
         assert halt == {
@@ -231,25 +214,25 @@ class TestUsageWatcher:
         usage: UsageService,
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         usage.receive(_reading(0.5))
 
-        assert (_frames(connection), gate.released) == ([], 0)
+        assert (heard.events(), gate.released) == ([], 0)
 
     def test_a_reading_while_a_halt_holds_tells_its_figures_and_asks_the_gate_nothing(
         self,
         usage: UsageService,
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         usage.receive(_reading(0.95))
-        _frames(connection)
+        heard.events()
 
         usage.receive(_reading(0.96, minutes=10))
 
-        [frame] = _frames(connection)
+        [frame] = heard.events()
         assert [c["share"] for c in frame["payload"]["conditions"]] == [0.96]
         assert gate.released == 1
 
@@ -258,7 +241,7 @@ class TestUsageWatcher:
         usage: UsageService,
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
         halts_log: LogWaiter,
     ) -> None:
         usage.receive(_reading(0.95))
@@ -266,7 +249,7 @@ class TestUsageWatcher:
         usage.receive(_reading(0.95, 0.3, minutes=20))
         usage.receive(_reading(0.1, 0.3, minutes=30))
 
-        assert _codes(_frames(connection)) == [
+        assert _codes(heard.events()) == [
             ["week_halt"],
             ["week_halt", "five_hour_halt"],
             ["week_halt"],
@@ -336,13 +319,13 @@ class TestUsageWatcher:
         usage: UsageService,
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         usage.receive(_reading(0.5, minutes=10))
         # Older than the latest recorded: ignored.
         usage.receive(_reading(0.95))
 
-        assert (_frames(connection), gate.released) == ([], 0)
+        assert (heard.events(), gate.released) == ([], 0)
 
     def test_the_timer_lifts_a_stale_halt_a_minute_past_its_reset(
         self,
@@ -350,20 +333,20 @@ class TestUsageWatcher:
         clock: type[_Clock],
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         _record(session, week=0.95, stale=True)
         watcher.reevaluate()
-        assert _codes(_frames(connection)) == [["week_halt"]]
+        assert _codes(heard.events()) == [["week_halt"]]
 
         clock.at = WEEK_RESETS_AT + timedelta(seconds=59)
         watcher.run_timer(session)
-        assert _frames(connection) == []
+        assert heard.events() == []
 
         clock.at = WEEK_RESETS_AT + timedelta(minutes=1)
         watcher.run_timer(session)
 
-        assert _codes(_frames(connection)) == [[]]
+        assert _codes(heard.events()) == [[]]
         assert gate.released == 2
         # The stale fallback's lift lets the nudges owed go.
         assert gate.nudged == 2
@@ -374,14 +357,14 @@ class TestUsageWatcher:
         person: User,
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         _record(session, week=0.95)
         _overrule(session, person)
 
         watcher.overruled()
 
-        assert _codes(_frames(connection)) == [[]]
+        assert _codes(heard.events()) == [[]]
         assert (gate.released, gate.nudged) == (1, 1)
 
     def test_a_reading_that_spends_the_overrule_ends_it_and_the_halt_holds_again(
@@ -391,7 +374,7 @@ class TestUsageWatcher:
         usage: UsageService,
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
         halts_log: LogWaiter,
     ) -> None:
         usage.receive(_reading(0.95))
@@ -402,7 +385,7 @@ class TestUsageWatcher:
 
         usage.receive(_reading(0.98, minutes=20))
 
-        frames = _frames(connection)
+        frames = heard.events()
         assert _codes(frames) == [["week_halt"], [], ["week_halt"]]
         session.refresh(made)
         assert made.ended_at is not None
@@ -419,17 +402,17 @@ class TestUsageWatcher:
         usage: UsageService,
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         usage.receive(_reading(0.95))
         _overrule(session, person, made_at=datetime.now(UTC))
         watcher.overruled()
-        _frames(connection)
+        heard.events()
 
         # Lower, and under the first limit: the halt does not hold again.
         usage.receive(_reading(0.3, minutes=10))
 
-        assert _codes(_frames(connection)) == [[]]
+        assert _codes(heard.events()) == [[]]
         assert gate.released == 2
         assert HALTS.offer(session) is None
 
@@ -440,17 +423,17 @@ class TestUsageWatcher:
         person: User,
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         _record(session, week=0.95, stale=True)
         made = _overrule(session, person)
         watcher.reevaluate()
-        assert _frames(connection) == []
+        assert heard.events() == []
 
         clock.at = WEEK_RESETS_AT + timedelta(minutes=1)
         watcher.run_timer(session)
 
-        assert _codes(_frames(connection)) == [[]]
+        assert _codes(heard.events()) == [[]]
         session.refresh(made)
         assert made.ended_at == clock.at
         assert gate.released == 0
@@ -555,7 +538,7 @@ class TestUsageWatcher:
         session: Session,
         clock: type[_Clock],
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         supervisor, coordinator = supervise(container)
         UsageWatcher(
@@ -571,7 +554,7 @@ class TestUsageWatcher:
             wait_until(lambda: gate.released == 1, f"the {TIMER} timer's turn")
         finally:
             coordinator.shutdown()
-        assert _codes(_frames(connection)) == [["week_halt"]]
+        assert _codes(heard.events()) == [["week_halt"]]
 
 
 class TestAnOverruleMadeAhead:
@@ -586,7 +569,7 @@ class TestAnOverruleMadeAhead:
         hard_watcher: UsageWatcher,
         gate: _Gate,
         halt_files: _HaltFiles,
-        connection: SSEConnection,
+        heard: Heard,
         halts_log: LogWaiter,
     ) -> None:
         usage.receive(_reading(0.37))
@@ -605,7 +588,7 @@ class TestAnOverruleMadeAhead:
         ).all()
         assert (given.took_hold_at, given.ended_at) == (received_at[1], None)
         # The conditions are told as it takes hold, and hold none.
-        assert _codes(_frames(connection)) == [[]]
+        assert _codes(heard.events()) == [[]]
         assert (gate.released, gate.nudged, gate.hard_stops) == (0, 0, 0)
         assert halt_files.requested == 0
         assert halts_log.matching(
@@ -655,7 +638,7 @@ class TestAnOverruleMadeAhead:
         usage: UsageService,
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
         halts_log: LogWaiter,
     ) -> None:
         usage.receive(_reading(0.37))
@@ -663,7 +646,7 @@ class TestAnOverruleMadeAhead:
 
         usage.receive(_reading(0.95, minutes=10))
 
-        assert _codes(_frames(connection)) == [["week_halt"]]
+        assert _codes(heard.events()) == [["week_halt"]]
         assert gate.released == 1
         assert halts_log.matching(
             r"Quota overrule \d+ \(allowance\), made ahead, ended unused: .*"
@@ -677,7 +660,7 @@ class TestAnOverruleMadeAhead:
         watcher: UsageWatcher,
         gate: _Gate,
         halt_files: _HaltFiles,
-        connection: SSEConnection,
+        heard: Heard,
     ) -> None:
         """A page closes the notification of a halt that ended by what the
         conditions tell (DB 642)."""
@@ -686,7 +669,7 @@ class TestAnOverruleMadeAhead:
 
         watcher.preapproved()
 
-        assert _codes(_frames(connection)) == [[]]
+        assert _codes(heard.events()) == [[]]
         assert (gate.released, gate.nudged, halt_files.requested) == (0, 0, 0)
 
     def test_the_timer_lapses_it_a_minute_past_a_stale_weeks_reset(
@@ -696,21 +679,21 @@ class TestAnOverruleMadeAhead:
         person: User,
         watcher: UsageWatcher,
         gate: _Gate,
-        connection: SSEConnection,
+        heard: Heard,
         halts_log: LogWaiter,
     ) -> None:
         _record(session, week=0.37, stale=True)
         given = _overrule(session, person, target=0.95, ahead=True)
         clock.at = WEEK_RESETS_AT + timedelta(seconds=59)
         watcher.run_timer(session)
-        assert _frames(connection) == []
+        assert heard.events() == []
 
         clock.at = WEEK_RESETS_AT + timedelta(minutes=1)
         watcher.run_timer(session)
 
         session.refresh(given)
         assert (given.took_hold_at, given.ended_at) == (None, clock.at)
-        assert _codes(_frames(connection)) == [[]]
+        assert _codes(heard.events()) == [[]]
         assert gate.released == 0
         assert halts_log.matching(
             r"Quota overrule \d+ \(allowance\), made ahead, lapsed: .*"

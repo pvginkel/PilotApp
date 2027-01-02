@@ -1,5 +1,5 @@
 """The web socket to Core, a real one of the test's own: for how long it is open, and what the
-app says of itself while it isn't. What goes on it is in `test_page_events.py`."""
+app says of itself while it isn't. What goes on it is in `test_page_channels.py`."""
 
 import threading
 from collections.abc import Iterator
@@ -10,7 +10,6 @@ from flask import Flask
 from app.services import health_service
 from app.services.container import ServiceContainer
 from app.services.core_channels import CoreChannels
-from app.services.sse_connection_manager import Target
 from app.utils.lifecycle_coordinator import LifecycleCoordinator, LifecycleEvent
 from tests.support.clock import clock_by_hand
 from tests.support.core import OwnCore
@@ -113,9 +112,7 @@ class TestWhereThereIsNone:
         container = app_of_own_core.container  # type: ignore[attr-defined]
         own_core.start(own_core.database())
 
-        container.page_events().send(
-            [Target.subject("subject-ada")], {}, "written", "test", channel=CHANNEL
-        )
+        container.core_channels().send(CHANNEL, "written", {})
 
         assert not _holds_one()
         assert container.health_service().seconds_without_trouble() is not None

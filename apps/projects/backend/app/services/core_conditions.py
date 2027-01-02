@@ -1,7 +1,7 @@
 """What holds all work, as Core is told it, which gives it to any page of Pilot: the conditions
 as a whole list, in finished words (`condition_words.py`).
 
-The list goes to Core as the app starts to serve, whenever today's page is told of the
+The list goes to Core as the app starts to serve, whenever the pages are told of the
 conditions, and every few minutes. The app never waits for it: how it is sent, and sent again
 once Core is back, is the client package's (`pilot_core_client.list_sender`).
 """

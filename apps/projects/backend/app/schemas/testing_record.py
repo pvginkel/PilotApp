@@ -780,6 +780,6 @@ class InventedWalkSchema(BaseModel):
     announced: bool = Field(
         description=(
             "Whether a transcript was published since the walk before ended, "
-            "so that every person's connections are sent `collection_changed`"
+            "so that the open pages are sent `collection_changed`"
         )
     )

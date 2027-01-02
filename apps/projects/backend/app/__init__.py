@@ -193,10 +193,6 @@ def create_app(
 
     app.register_blueprint(testing_logs_bp)
 
-    from app.api.testing_sse import testing_sse_bp
-
-    app.register_blueprint(testing_sse_bp)
-
     # Annotate OpenAPI spec with per-endpoint security information
     from app.utils.spectree_config import annotate_openapi_security
 

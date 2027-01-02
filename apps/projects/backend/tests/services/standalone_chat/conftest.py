@@ -11,9 +11,9 @@ from app.services.chat_close_service import ChatCloseService
 from app.services.container import ServiceContainer
 from app.services.relay_service import RelayService
 from app.services.session_start_service import SessionStartService
-from app.services.sse_connection_manager import SSEConnection
 from app.services.standalone_chat_service import StandaloneChatService
 from app.services.standalone_chat_title import StandaloneChatTitles
+from app.services.standalone_chat_use import CHANNEL
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.services.standalone_chat.support import (
     CLOSE_AFTER,
@@ -27,6 +27,7 @@ from tests.services.standalone_chat.support import (
     _with_folder,
 )
 from tests.support.fake_controller import client_of
+from tests.support.heard import Heard, hearing
 from tests.support.supervisor import Supervise
 
 
@@ -81,15 +82,10 @@ def other(session: DbSession) -> User:
 
 
 @pytest.fixture
-def connection(container: ServiceContainer, person: User) -> Iterator[SSEConnection]:
-    """An open connection of the person's, which hears Chat's events."""
-    manager = container.sse_connection_manager()
-    assert person.subject is not None
-    opened = manager.on_connect("ada-1", person.subject)
-    try:
-        yield opened
-    finally:
-        manager.on_disconnect(opened)
+def heard(container: ServiceContainer) -> Iterator[Heard]:
+    """What a page with Chat's list on it hears."""
+    with hearing(container, CHANNEL) as heard:
+        yield heard
 
 
 @pytest.fixture

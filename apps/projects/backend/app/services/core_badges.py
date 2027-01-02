@@ -7,7 +7,7 @@ lands has it read by then, and such a reply never gives one. So no list has a yo
 it, whatever it is sent for, and a list that leaves one out is sent anew once that reply is old
 enough.
 
-A list goes to Core as the app starts to serve, whenever today's page is told that a chat moved,
+A list goes to Core as the app starts to serve, whenever the pages are told that a chat moved,
 and every few minutes. For a read mark's move it is the list of its person alone. The app never
 waits for it: how it is sent, and sent again once Core is back, is the client package's
 (`pilot_core_client.list_sender`).

@@ -1,21 +1,19 @@
-"""The SSE stream, the browser's at GET /api/projects/ui/sse/stream and another
-program's at GET /api/projects/sse/stream, admits only Pilot's `editor`.
+"""The SSE stream of another program, GET /api/projects/sse/stream, admits only
+Pilot's `editor`.
 
-The stream itself (401 for a missing or invalid token, the request id, the
-testing hook, heartbeats, disconnects, the local admin) is the template's and
-tested there. These are Pilot's role cases: the app reads and writes as
-`editor` alone, so a caller without it is refused 403 before the connection is
-registered, and a refused stream never receives an event. Every answer is a
-`200` stream: an accepted one starts with `ready`, a refused one carries one
-`rejected` event and ends. The token is the access-token cookie, as an
-`EventSource` sends it, or the bearer a client outside the browser calls the
-API with, which the stream takes as the API's gate does, a service user's
-among them; Flask's test client reads the stream a frame at a time
-(`buffered=False`).
+The stream itself (401 for a missing or invalid token, the request id,
+heartbeats, disconnects, the local admin) is the template's and tested there.
+These are Pilot's role cases: the app reads and writes as `editor` alone, so a
+caller without it is refused 403 before the connection is registered, and a
+refused stream never receives an event. Every answer is a `200` stream: an
+accepted one starts with `ready`, a refused one carries one `rejected` event
+and ends. The token is the access-token cookie, or the bearer a client outside
+the browser calls the API with, which the stream takes as the API's gate does, a
+service user's among them; Flask's test client reads the stream a frame at a
+time (`buffered=False`).
 
-The frames the browser times its stream by are Pilot's too (F149): `ready`
-names the heartbeat's cadence, and an idle stream sends a `heartbeat` event,
-which a browser sees, where the template's comment reached no page.
+The frames a client times its stream by are Pilot's too: `ready` names the
+heartbeat's cadence, and an idle stream sends a `heartbeat` event.
 """
 
 import json
@@ -34,7 +32,6 @@ from app.engine.bus import ProjectChanged, WorkMoved
 from app.models import Project, Session, User
 from app.services.auth_service import LOCAL_ADMIN
 from app.services.project_event_service import ProjectEventService
-from app.services.sse_connection_manager import SSEConnectionManager
 from app.utils.after_commit import clear_after_commit_callbacks
 from tests.support.core import RunningCore, tampered
 
@@ -45,20 +42,16 @@ REJECTED = {
 }
 
 
-SCREENS = "/api/projects/ui/sse/stream"
-EXTERNAL = "/api/projects/sse/stream"
+STREAM = "/api/projects/sse/stream"
 
 
 class _Streams:
-    """The app under test, its connection manager, a spy on `on_connect` and the
-    address its streams are opened at."""
+    """The app under test, its connection manager and a spy on `on_connect`."""
 
-    def __init__(self, app: Flask, on_connect: MagicMock, address: str) -> None:
+    def __init__(self, app: Flask, on_connect: MagicMock) -> None:
         self.app = app
-        self.address = address
         self.client = app.test_client()
         self.on_connect = on_connect
-        self.manager: SSEConnectionManager = app.container.sse_connection_manager()
         self.heartbeat: int = app.container.config().sse_heartbeat_interval
         self.ready = f'event: ready\ndata: {{"heartbeat":{self.heartbeat}}}\n\n'
 
@@ -73,7 +66,7 @@ class _Streams:
             self.client.set_cookie("access_token", token)
         headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
         response = self.client.get(
-            f"{self.address}?request_id={request_id}",
+            f"{STREAM}?request_id={request_id}",
             headers=headers,
             buffered=False,
         )
@@ -90,9 +83,9 @@ class _Streams:
         """Connect as the token: the subject the connection is bound to."""
         with self.open(request_id, token, bearer=bearer) as frames:
             assert next(frames) == self.ready
-            info = self.manager.get_connection_info(request_id)
-            assert info is not None
-            return info.subject
+            (registered, subject), _ = self.on_connect.call_args
+            assert registered == request_id
+            return subject
 
     def assert_refused(
         self,
@@ -107,17 +100,12 @@ class _Streams:
             assert next(frames) == REJECTED[status]
             assert next(frames, None) is None
         self.on_connect.assert_not_called()
-        assert not self.manager.has_connection(request_id)
 
 
-def _streams(app: Flask, address: str = SCREENS) -> Generator[_Streams]:
-    testing_service = app.container.testing_service()
+def _streams(app: Flask) -> Generator[_Streams]:
     manager = app.container.sse_connection_manager()
-    # The forced-error hook is class-level state: drain it around each test.
-    testing_service.consume_forced_sse_connect_error()
     with patch.object(manager, "on_connect", wraps=manager.on_connect) as on_connect:
-        yield _Streams(app, on_connect, address)
-    testing_service.consume_forced_sse_connect_error()
+        yield _Streams(app, on_connect)
 
 
 @pytest.fixture
@@ -165,14 +153,7 @@ class TestACookie:
 class TestABearer:
     """A client outside the browser opens the stream with the bearer it calls
     the API with: the stream takes it as the API's gate does, and refuses it
-    as it refuses the cookie's token, in-stream and never registered. It does so
-    at both its addresses, by one handler."""
-
-    @pytest.fixture(params=[EXTERNAL, SCREENS], ids=["external", "the-screens"])
-    def oidc(
-        self, request: pytest.FixtureRequest, oidc_app: Flask
-    ) -> Generator[_Streams]:
-        yield from _streams(oidc_app, request.param)
+    as it refuses the cookie's token, in-stream and never registered."""
 
     @pytest.fixture
     def fleet(self, core: RunningCore, service_user: User) -> str:
@@ -268,7 +249,7 @@ class TestWithSignInOff:
             assert local.subject_of(request_id, token) == LOCAL_ADMIN.subject
 
 
-class TestTheFramesTheBrowserTimes:
+class TestTheFramesAClientTimes:
     def test_ready_names_the_heartbeat_s_cadence(self, local: _Streams) -> None:
         with local.open("req-ready") as frames:
             event, data, _, _ = next(frames).split("\n")

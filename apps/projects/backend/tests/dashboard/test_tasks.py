@@ -4,11 +4,9 @@ counts and amounts as its result; each stopped once cancelled, and cancelled,
 its running statement with it, when its page cancels it or the stream it was
 asked on ends (F154.11). The record is `tests.support.dashboard.record`'s."""
 
-import json
 import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from queue import Empty
 from typing import Any
 
 import pytest
@@ -26,7 +24,7 @@ from app.models import Project, User
 from app.schemas.dashboard import AttributeCountsSchema, QuickFilterCountsSchema
 from app.schemas.task_schema import TaskStatus
 from app.services.container import ServiceContainer
-from app.services.sse_connection_manager import SSEConnection
+from app.services.task_events import tasks_channel
 from tests.support.dashboard import (
     Record,
     commit_record,
@@ -36,10 +34,12 @@ from tests.support.dashboard import (
     record,
     waiting,
 )
+from tests.support.heard import Heard, hearing
 from tests.support.supervisor import WAIT_SECONDS
-from tests.support.tasks import after, holding
 
 NOW = datetime(2026, 11, 20, tzinfo=UTC)
+
+PAGE = "ada-1"
 
 
 class _Recorded:
@@ -168,13 +168,20 @@ def committed(committed_app: Flask) -> Flask:
 
 
 @pytest.fixture
-def streams(committed: Flask) -> Iterator[dict[str, SSEConnection]]:
-    """On the committed app, two streams of ada's."""
-    manager = committed.container.sse_connection_manager()
-    opened = {name: manager.on_connect(name, "ada") for name in ("ada-1", "ada-2")}
-    yield opened
-    for connection in opened.values():
-        manager.on_disconnect(connection)
+def heard(committed: Flask) -> Iterator[Heard]:
+    """What the page that asks hears of its counts."""
+    with hearing(committed.container, tasks_channel(PAGE)) as heard:
+        yield heard
+
+
+def _completed(heard: Heard, count: int) -> list[str]:
+    """The first `count` tasks that completed, in the order in which that was told."""
+    completed: list[str] = []
+    while len(completed) < count:
+        payload = heard.next()["payload"]
+        if payload["event_type"] == "task_completed":
+            completed.append(payload["task_id"])
+    return completed
 
 
 @pytest.fixture
@@ -190,74 +197,51 @@ def _view(app: Flask) -> View:
         return app.container.address_service().view("t=all")
 
 
-def _completed(connection: SSEConnection, tasks: set[str]) -> list[str]:
-    """The tasks `tasks` in the order their completion came over the stream."""
-    completed: list[str] = []
-    while len(completed) < len(tasks):
-        frame = connection.next_frame(timeout=30)
-        assert frame is not None
-        payload = json.loads(frame.removeprefix("data: "))["payload"]
-        if (
-            payload.get("event_type") == "task_completed"
-            and payload["task_id"] in tasks
-        ):
-            completed.append(payload["task_id"])
-    return completed
-
-
 class TestTheCountTasks:
     def test_a_count_asked_while_bys_counts_run_gets_the_slot_at_their_next_statement(
         self,
         committed: Flask,
-        streams: dict[str, SSEConnection],
+        heard: Heard,
         bounds: Bounds,
     ) -> None:
         container = committed.container
         engine = engine_of(committed)
         view = _view(committed)
-        starter = container.counts_starter()
+        tasks = container.task_service()
 
         with locked(engine, "calls"):
-            by = starter.start(
-                container.attribute_counts_task(), "ada", "ada-1", view=view, now=NOW
+            by = tasks.start_task(
+                container.attribute_counts_task(), request_id=PAGE, view=view, now=NOW
             )
             waiting(engine)
-            quick = starter.start(
+            quick = tasks.start_task(
                 container.quick_filter_counts_task(),
-                "ada",
-                "ada-1",
+                request_id=PAGE,
                 view=view,
                 now=NOW,
             )
             time.sleep(5 * POLL)
 
-        assert _completed(streams["ada-1"], {by.task_id, quick.task_id}) == [
-            quick.task_id,
-            by.task_id,
-        ]
+        assert _completed(heard, 2) == [quick.task_id, by.task_id]
 
-
-class TestCountsStarter:
-    def test_a_task_asked_on_a_stream_ends_its_statement_when_the_stream_ends(
-        self,
-        committed: Flask,
-        streams: dict[str, SSEConnection],
-        bounds: Bounds,
+    def test_one_that_is_cancelled_ends_its_statement_and_frees_its_slot(
+        self, committed: Flask, heard: Heard, bounds: Bounds
     ) -> None:
         container = committed.container
         engine = engine_of(committed)
+        tasks = container.task_service()
         view = _view(committed)
 
         with locked(engine, "calls"):
-            started = container.counts_starter().start(
+            started = tasks.start_task(
                 container.quick_filter_counts_task(),
-                "ada",
-                "ada-1",
+                request_id=PAGE,
                 view=view,
                 now=NOW,
             )
             running = waiting(engine)
-            container.sse_connection_manager().on_disconnect(streams["ada-1"])
+
+            assert tasks.cancel_task(started.task_id)
 
             assert ended(engine, running)
             with (
@@ -266,103 +250,9 @@ class TestCountsStarter:
             ):
                 assert read.execute(text("SELECT 1")).scalar_one() == 1
 
-        found = container.task_service().get_task_status(started.task_id)
-        assert found is not None
-        assert found.status == TaskStatus.CANCELLED
-
-    def test_a_task_whose_stream_ended_before_it_ran_never_answers(
-        self,
-        committed: Flask,
-        streams: dict[str, SSEConnection],
-        bounds: Bounds,
-    ) -> None:
-        container = committed.container
-        tasks = container.task_service()
-        manager = container.sse_connection_manager()
-        view = _view(committed)
-
-        with holding(tasks) as held:
-            started = container.counts_starter().start(
-                container.attribute_counts_task(), "ada", "ada-1", view=view, now=NOW
-            )
-            manager.on_disconnect(streams["ada-1"])
-            again = manager.on_connect("ada-1", "ada")
-            after(tasks, held)
-
-        frames: list[str] = []
-        try:
-            while True:
-                frame = again.next_frame(timeout=0)
-                assert frame is not None
-                frames.append(frame)
-        except Empty:
-            pass
-        finally:
-            manager.on_disconnect(again)
-        assert [frame for frame in frames if started.task_id in frame] == []
         found = tasks.get_task_status(started.task_id)
         assert found is not None
         assert found.status == TaskStatus.CANCELLED
-
-    def test_a_task_asked_on_another_stream_runs_on(
-        self,
-        committed: Flask,
-        streams: dict[str, SSEConnection],
-        bounds: Bounds,
-    ) -> None:
-        container = committed.container
-        engine = engine_of(committed)
-        view = _view(committed)
-
-        with locked(engine, "calls"):
-            started = container.counts_starter().start(
-                container.quick_filter_counts_task(),
-                "ada",
-                "ada-2",
-                view=view,
-                now=NOW,
-            )
-            running = waiting(engine)
-            container.sse_connection_manager().on_disconnect(streams["ada-1"])
-            time.sleep(5 * POLL)
-
-            assert waiting(engine) == running
-
-        frame = streams["ada-2"].next_frame(timeout=30)
-        while frame is not None and "task_completed" not in frame:
-            frame = streams["ada-2"].next_frame(timeout=30)
-        assert frame is not None
-        assert started.task_id in frame
-
-    def test_a_task_asked_with_the_id_of_no_stream_here_runs_until_it_is_cancelled(
-        self,
-        committed: Flask,
-        streams: dict[str, SSEConnection],
-        bounds: Bounds,
-    ) -> None:
-        container = committed.container
-        engine = engine_of(committed)
-        tasks = container.task_service()
-        view = _view(committed)
-
-        with locked(engine, "calls"):
-            started = container.counts_starter().start(
-                container.quick_filter_counts_task(),
-                "ada",
-                "elsewhere-1",
-                view=view,
-                now=NOW,
-            )
-            running = waiting(engine)
-            for stream in streams.values():
-                container.sse_connection_manager().on_disconnect(stream)
-            time.sleep(5 * POLL)
-            assert waiting(engine) == running
-
-            assert tasks.cancel_task(started.task_id)
-
-            assert ended(engine, running)
-
-        found = tasks.get_task_status(started.task_id)
-        assert found is not None
-        assert found.status == TaskStatus.CANCELLED
+        assert [event["payload"]["event_type"] for event in heard.events()] == [
+            "task_started"
+        ]
