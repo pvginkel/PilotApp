@@ -25,7 +25,6 @@ from sqlalchemy.orm import Session
 from app.engine.bus import EngineBus, EngineEvent, ProjectChanged, WorkMoved
 from app.models import User
 from app.models.reference import UserKind
-from app.services.sse_connection_manager import Target
 from app.services.timeline_status import work_status
 from app.utils.sender import current_sender
 
@@ -100,7 +99,7 @@ class ProjectEventService:
             # A person's and a service user's row have a subject
             # (`ck_users_person`, `ck_users_service`).
             assert subject is not None
-            connections.send_event(Target.subject(subject), payload, name, "project")
+            connections.send_event(subject, payload, name, "project")
         self._container.core_channels().send(channel, name, payload)
 
     def _open_session(self) -> Session:
