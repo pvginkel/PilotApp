@@ -7,6 +7,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
+import { stopClock } from '../support/clock';
 import { expect, test } from '../support/fixtures';
 import { expectConsoleError, makeUnique } from '../support/helpers';
 import { fillIn } from '../support/keycloak-form';
@@ -36,16 +37,9 @@ function watched(page: Page) {
   };
 }
 
-/** Stops the page's installed clock, which from there on goes as the test says; the date at which it stands. */
-async function stopTheClock(page: Page): Promise<number> {
-  const date = (await page.evaluate(() => new Date().getTime())) + 1000;
-  await page.clock.pauseAt(date);
-  return date;
-}
-
 /** The page's device sleeps for so many milliseconds: no timer of the page's runs, and the date goes on. */
 async function sleep(page: Page, milliseconds: number): Promise<void> {
-  await page.clock.setSystemTime((await stopTheClock(page)) + milliseconds);
+  await page.clock.setSystemTime((await stopClock(page)) + milliseconds);
 }
 
 /** It wakes, by the browser's word that the page is in sight, which a headless one never gives by itself. Its timers stand still yet. */
@@ -56,7 +50,7 @@ test.describe('The page renews its sign-in', () => {
     await page.clock.install();
     await people.signIn();
     await shell.open();
-    await stopTheClock(page);
+    await stopClock(page);
     const seen = watched(page);
 
     // Five minutes is how long it lasts, and one of them is left as the page asks.
