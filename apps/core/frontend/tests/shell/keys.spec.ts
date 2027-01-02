@@ -125,6 +125,26 @@ test('whoever came to the bar by the keyboard is at the part that they opened so
   }
 });
 
+test('the next app has the keys as its entry is opened with Enter by whoever closed the usage ring with Esc', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
+  await people.signIn();
+  await shell.open('/harbour');
+  await apps.harbour.button('Cargo').click();
+  await apps.entry('Lighthouse').click();
+  await expect(apps.lighthouse.name).toBeVisible();
+  await focusIsGiven(page);
+
+  await shell.usage.focus();
+  await page.keyboard.press('Enter');
+  await expect(shell.usagePopover).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(shell.usagePopover).toHaveCount(0);
+  await focusIsGiven(page);
+  await expect(shell.usage).toBeFocused();
+
+  await apps.entry('Harbour').press('Enter');
+  await actsInTheHarbour(page, apps);
+});
+
 test('while the shell shows a page of its own, no key acts in the hidden frame', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
   await people.signIn();
   await shell.open('/harbours');

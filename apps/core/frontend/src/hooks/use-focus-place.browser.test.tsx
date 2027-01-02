@@ -268,6 +268,19 @@ describe('With an app’s frame', () => {
     await expect.poll(() => document.activeElement).toBe(page.getByTitle('Harbour').element());
   });
 
+  test('a badge that had it all along as Esc closed its popover, and that goes by itself, gives it to the app', async () => {
+    const { rerender } = await render(<Page />);
+    await isAt('Harbour');
+    (button('Keys').element() as HTMLElement).focus();
+    await userEvent.keyboard('{Tab}{Enter}');
+    await expect.element(pop).toBeVisible();
+    expect(focused()).toBe('Fog');
+    await closeThePopover();
+    expect(focused()).toBe('Fog');
+    await rerender(<Page fog={false} />);
+    await expect.poll(() => document.activeElement).toBe(page.getByTitle('Harbour').element());
+  });
+
   test('a badge that goes while a press on the bar is under way leaves it to the end of that', async () => {
     const { rerender } = await render(<Page />);
     await isAt('Harbour');
