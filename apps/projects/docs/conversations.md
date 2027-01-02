@@ -278,7 +278,7 @@ in the chat's Stop's words. It is in `backend/app/api/project_conversations.py`,
 `hooks/use-conversations.ts`) take it at once, with no question first, where a work item's Stop
 asks ([`work.md`](work.md)), and its answer clears `answering` in the timeline as read, so that
 neither shows Stop again before the event's read lands. A conversation's records are its Session's,
-read and streamed by the session routes by its id ([`sessions.md`](sessions.md)).
+read by the session routes by its id and followed on its channel ([`sessions.md`](sessions.md#the-stream)).
 
 ## Testing it
 
