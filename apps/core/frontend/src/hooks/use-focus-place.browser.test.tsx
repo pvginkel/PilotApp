@@ -4,20 +4,22 @@
  */
 
 import { useRef, useState } from 'react';
-import { Menu } from 'pilot-ui';
+import { Menu, Popover } from 'pilot-ui';
 import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { KeysList } from '@/components/shell/keys-list';
 import { useFocusPlace } from '@/hooks/use-focus-place';
+import { useKeysListKey } from '@/lib/keys';
 import { AppPage, insideOf } from '@/testing/app-page';
 
-/** A bar with a button, a menu and the list of keys, over an app's frame, one that opens, or the page's own screen. */
-function Page({ frame = 'shown' }: { frame?: 'shown' | 'opening' | 'away' }) {
+/** A bar with a button, the list of keys, a badge with a popover and a menu, over an app's frame, one that opens, or the page's own screen. */
+function Page({ frame = 'shown', fog = true }: { frame?: 'shown' | 'opening' | 'away'; fog?: boolean }) {
   const own = frame !== 'shown';
   const screen = useRef<HTMLElement>(null);
   useFocusPlace(screen, own ? 'own' : 'harbour');
   const [keys, setKeys] = useState(false);
+  useKeysListKey(() => setKeys(true));
   return (
     <>
       <div style={{ display: 'flex', gap: 16, height: 60 }}>
@@ -26,6 +28,27 @@ function Page({ frame = 'shown' }: { frame?: 'shown' | 'opening' | 'away' }) {
         <button type="button" onClick={() => setKeys(true)}>
           Keys
         </button>
+        {fog && (
+          <Popover
+            label="Fog in the harbour"
+            className="gold-pop"
+            testId="pop"
+            trigger={({ toggle }) => (
+              <button type="button" onClick={toggle}>
+                Fog
+              </button>
+            )}
+          >
+            {(close) => (
+              <>
+                <p>No ship sails.</p>
+                <button type="button" onClick={close}>
+                  Send the pilots out
+                </button>
+              </>
+            )}
+          </Popover>
+        )}
         <Menu
           label="Profile"
           testId="menu"
@@ -50,6 +73,7 @@ function Page({ frame = 'shown' }: { frame?: 'shown' | 'opening' | 'away' }) {
 }
 
 const button = (name: string) => page.getByRole('button', { name, exact: true });
+const pop = page.getByTestId('pop');
 
 const focused = () => {
   const { activeElement: has } = document;
@@ -58,6 +82,24 @@ const focused = () => {
 /** Once this answers, the focus is given where it was to be given: a timer runs behind those set before it. */
 const givenBy = () => new Promise((done) => setTimeout(done));
 const isAt = (where: string) => expect.poll(focused).toBe(where);
+
+/** Opens the badge's popover by the keyboard, whoever has the focus before, and goes on to the button in it. */
+async function intoThePopoverByKeys() {
+  (button('Keys').element() as HTMLElement).focus();
+  await userEvent.keyboard('{Tab}');
+  expect(focused()).toBe('Fog');
+  await userEvent.keyboard('{Enter}');
+  await expect.element(pop).toBeVisible();
+  await userEvent.keyboard('{Tab}');
+  expect(focused()).toBe('Send the pilots out');
+}
+
+/** Esc, once the popover is gone for it and the focus is where it goes then. */
+async function closeThePopover() {
+  await userEvent.keyboard('{Escape}');
+  await expect.element(pop).not.toBeInTheDocument();
+  await givenBy();
+}
 
 describe('With an app’s frame', () => {
   test('it is there from the start, and again as a press on the page’s own parts is over', async () => {
@@ -74,7 +116,7 @@ describe('With an app’s frame', () => {
     }
   });
 
-  test('it is back as the menu closes, however that does, and as the list of keys does, whatever had it before', async () => {
+  test('it is back as the menu, the popover or the list of keys closes that a press opened, however that does', async () => {
     await render(<Page />);
     await isAt('Harbour');
     const frame = page.getByTitle('Harbour').element();
@@ -88,9 +130,15 @@ describe('With an app’s frame', () => {
       await back();
     }
 
+    await button('Fog').click();
+    await expect.element(pop).toBeVisible();
+    await userEvent.keyboard('{Tab}');
+    expect(focused()).toBe('Send the pilots out');
+    await closeThePopover();
+    await back();
+
     const list = page.getByTestId('shell.keys');
-    (button('Keys').element() as HTMLElement).focus();
-    await userEvent.keyboard('{Enter}');
+    await button('Keys').click();
     await expect.element(list).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await expect.element(list).not.toBeInTheDocument();
@@ -115,6 +163,78 @@ describe('With an app’s frame', () => {
     await userEvent.keyboard('{Tab}{Shift>}{Tab}{/Shift}{Enter}');
     await givenBy();
     expect(document.activeElement).toBe(button('Harbour').element());
+  });
+
+  test('and is back at what they opened the list of keys, a popover or a menu from as that closes', async () => {
+    await render(<Page />);
+    await isAt('Harbour');
+    (button('Harbour').element() as HTMLElement).focus();
+    await userEvent.keyboard('{Tab}{Enter}');
+    const list = page.getByTestId('shell.keys');
+    await expect.element(list).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(list).not.toBeInTheDocument();
+    await givenBy();
+    expect(focused()).toBe('Keys');
+
+    // With the focus in the popover as it closes, and on the badge, where the popover leaves it.
+    await intoThePopoverByKeys();
+    await closeThePopover();
+    expect(focused()).toBe('Fog');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(pop).toBeVisible();
+    await closeThePopover();
+    expect(focused()).toBe('Fog');
+
+    await userEvent.keyboard('{Tab}{Enter}');
+    await isAt('Sign out');
+    await userEvent.keyboard('{Escape}');
+    await expect.element(page.getByTestId('menu')).not.toBeInTheDocument();
+    await givenBy();
+    expect(focused()).toBe('AE');
+  });
+
+  test('or stays at the part of the bar that they went on to meanwhile', async () => {
+    await render(<Page />);
+    await isAt('Harbour');
+    await intoThePopoverByKeys();
+    await userEvent.keyboard('{Tab}');
+    await closeThePopover();
+    expect(focused()).toBe('AE');
+  });
+
+  test('a press into what they opened has it go to the app again', async () => {
+    await render(<Page />);
+    await isAt('Harbour');
+    await intoThePopoverByKeys();
+    await page.getByText('No ship sails.').click();
+    await expect.element(pop).toBeVisible();
+    await closeThePopover();
+    expect(document.activeElement).toBe(page.getByTitle('Harbour').element());
+  });
+
+  test('a badge that goes after its button was used gives it to the app', async () => {
+    const { rerender } = await render(<Page />);
+    await isAt('Harbour');
+    await intoThePopoverByKeys();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(pop).not.toBeInTheDocument();
+    await givenBy();
+    expect(focused()).toBe('Fog');
+    await rerender(<Page fog={false} />);
+    await expect.poll(() => document.activeElement).toBe(page.getByTitle('Harbour').element());
+  });
+
+  test('an app that comes in sight while the list of keys is open has it as that closes', async () => {
+    const { rerender } = await render(<Page frame="opening" />);
+    await isAt('MAIN');
+    await userEvent.keyboard('?');
+    const list = page.getByTestId('shell.keys');
+    await expect.element(list).toBeVisible();
+    await rerender(<Page />);
+    await userEvent.keyboard('{Escape}');
+    await expect.element(list).not.toBeInTheDocument();
+    await expect.poll(() => document.activeElement).toBe(page.getByTitle('Harbour').element());
   });
 });
 
@@ -144,5 +264,9 @@ describe('With the page’s own screen', () => {
     await expect.element(page.getByTestId('menu')).not.toBeInTheDocument();
     await givenBy();
     expect(focused()).toBe('AE');
+
+    await intoThePopoverByKeys();
+    await closeThePopover();
+    expect(focused()).toBe('Fog');
   });
 });

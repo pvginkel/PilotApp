@@ -4,21 +4,55 @@
  *
  * It goes there as another screen shows, as the last menu, popover or dialog of the page's own closes, and as a press on
  * the page's own parts is over, which took it out of the frame. Each time that is once the page has done with it, as a
- * menu gives it back to its button and a dialog to what had it before. Whoever comes to the page's own parts by the
- * keyboard keeps it there.
+ * menu gives it back to its button and a dialog to what had it before.
+ *
+ * Whoever comes to the page's own parts by the keyboard keeps it there. Where a key opened something from one of them and
+ * no press came since, that part has it again as the thing closes, or the one that they went on to meanwhile. Once the
+ * part that has it then is gone, the app gets it.
  */
 
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { focusLost, useAnythingOpen } from 'pilot-ui';
 import { shownFrame } from '@/lib/app-frames';
 
 /** `screen` holds the frames and the page's own screen, and `showing` says which of them shows, by a word of its own. */
 export function useFocusPlace(screen: RefObject<HTMLElement | null>, showing: string): void {
   const open = useAnythingOpen();
+  // The page's own part that had the focus at the last key, and at the key that opened what is open; none after a press.
+  const keyed = useRef<HTMLElement | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const byKey = () => {
+      keyed.current = partBeside(screen.current!);
+    };
+    const byPress = () => {
+      keyed.current = null;
+      opener.current = null;
+    };
+    window.addEventListener('keydown', byKey, true);
+    window.addEventListener('pointerdown', byPress, true);
+    return () => {
+      window.removeEventListener('keydown', byKey, true);
+      window.removeEventListener('pointerdown', byPress, true);
+    };
+  }, [screen]);
+  useEffect(() => {
+    if (open) opener.current = keyed.current;
+  }, [open]);
   useEffect(() => {
     if (open) return undefined;
     let timer: ReturnType<typeof setTimeout>;
     const give = () => {
+      const from = opener.current;
+      opener.current = null;
+      if (from !== null) {
+        if (focusLost()) from.focus({ preventScroll: true });
+        if (partBeside(screen.current!) !== null) {
+          // A gold badge goes by itself, a moment after its button let the work go.
+          parts.observe(document.body, { childList: true, subtree: true });
+          return;
+        }
+      }
       const frame = shownFrame();
       const { activeElement } = document;
       if (frame) {
@@ -30,11 +64,21 @@ export function useFocusPlace(screen: RefObject<HTMLElement | null>, showing: st
       clearTimeout(timer);
       timer = setTimeout(give);
     };
+    const parts = new MutationObserver(() => {
+      if (focusLost()) soon();
+    });
     soon();
     window.addEventListener('mouseup', soon, true);
     return () => {
       clearTimeout(timer);
+      parts.disconnect();
       window.removeEventListener('mouseup', soon, true);
     };
   }, [screen, showing, open]);
+}
+
+/** The page's own part that has the focus; none while the screen has it, or what lies in there, or nothing. */
+function partBeside(screen: HTMLElement): HTMLElement | null {
+  const { activeElement } = document;
+  return focusLost() || screen.contains(activeElement) ? null : (activeElement as HTMLElement);
 }

@@ -1,10 +1,10 @@
 /**
  * The keys, the focus and the presses over the shell and the apps in its frames, with the real shell and the tests' tiny
  * app (F110, F148): a key acts in the app that shows, whatever the person pressed last, and in none that doesn't; Esc
- * and `?` reach the shell from a frame, behind the app; a press that closes something of the shell's does nothing in the
- * app, and one on the bar closes what an app has open and does its own work too; and one press that writes is under way
- * at a time in all the pages. Each piece's own cases are the unit tests beside it: src/lib/keys, src/lib/presses,
- * src/hooks/use-focus-place and src/components/shell/clear-layer.
+ * and `?` reach the shell from a frame, behind the app; whoever came to the bar by the keyboard stays there; a press that
+ * closes something of the shell's does nothing in the app, and one on the bar closes what an app has open and does its own
+ * work too; and one press that writes is under way at a time in all the pages. Each piece's own cases are the unit tests
+ * beside it: src/lib/keys, src/lib/presses, src/hooks/use-focus-place and src/components/shell/clear-layer.
  */
 
 import type { Page } from '@playwright/test';
@@ -15,6 +15,9 @@ import type { FramesPage } from '../support/page-objects/frames-page';
 /** The harbour's frame has the focus, which nothing here gives it: the shell does, a moment after it has done with it. */
 const harbourHasTheFocus = (page: Page) =>
   expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('shell.frame.harbour');
+
+/** The shell has given the focus where it was to, by a timer that ran before this one. */
+const focusIsGiven = (page: Page) => page.evaluate(() => new Promise((done) => setTimeout(done)));
 
 /** The next Esc closes what is open in the app, its cargo's list unless it is something else. */
 async function actsInTheHarbour(page: Page, { harbour }: FramesPage, open = harbour.cargo): Promise<void> {
@@ -78,6 +81,42 @@ test('the app has the keys again once a menu, the list of keys or a toast of the
   await toastHelper.dismissToast();
   await toastHelper.expectNoToast();
   await actsInTheHarbour(page, apps, apps.harbour.manifest);
+});
+
+test('whoever came to the bar by the keyboard is at the part that they opened something from as it closes, and the app has the keys where a press opened it', { tag: ['@core', '@flow'] }, async ({ page, people, shell, apps }) => {
+  await people.signIn();
+  await shell.open('/harbour');
+  await apps.harbour.button('Cargo').click();
+  await focusIsGiven(page);
+  await shell.user.focus();
+  await page.keyboard.press('Shift+Tab');
+  for (const [opener, opened] of [
+    [shell.usage, shell.usagePopover],
+    [shell.user, shell.theme],
+  ]) {
+    await expect(opener).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(opened).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(opened).toHaveCount(0);
+    await focusIsGiven(page);
+    await expect(opener).toBeFocused();
+    await page.keyboard.press('Tab');
+  }
+  await harbourHasTheFocus(page);
+
+  for (const [opener, opened] of [
+    [shell.usage, shell.usagePopover],
+    [shell.user, shell.theme],
+  ]) {
+    await expect(apps.harbour.cargo).toBeVisible();
+    await opener.click();
+    await expect(opened).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(opened).toHaveCount(0);
+    await actsInTheHarbour(page, apps);
+    await apps.harbour.button('Cargo').click();
+  }
 });
 
 test('while the shell shows a page of its own, no key acts in the hidden frame', { tag: '@flow' }, async ({ page, people, shell, apps }) => {
