@@ -235,8 +235,8 @@ class Environment(BaseSettings):
         default=5,
         gt=0,
         description=(
-            "Seconds an SSE stream stays idle before its heartbeat; the browser counts "
-            "its stream gone after two of them without a frame"
+            "Seconds the SSE stream of another program stays idle before its heartbeat, "
+            "by which that program tells a quiet stream from one that is gone"
         ),
     )
     SSE_QUEUE_MAX_FRAMES: int = Field(
