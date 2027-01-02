@@ -15,8 +15,8 @@ Start (F177.6), or the start's end (`StartUnderWay.ended`), for a chat's turn,
 which joins the start a folder's pick began (F176.7). A request asks
 (`PersonStart.ask`) and is answered once KubeCoder has accepted the start, at
 once for one found running; the folder's pick waits on no answer. Every
-start's end is told to whom `PersonStart` was given for it, who tells every
-person's connections, since the popup's Start waits on it longer than a
+start's end is told to whom `PersonStart` was given for it, who tells the open
+pages on a channel at Core, since the popup's Start waits on it longer than a
 request is held (F183.1: "every screen showing the environment showing the
 same start at the same point").
 

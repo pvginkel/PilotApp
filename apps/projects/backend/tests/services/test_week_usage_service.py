@@ -1,8 +1,7 @@
 """The week's usage as the usage ring, its popover and its buttons show it (F196,
-F135.11): read, off the answer that came with the figures, and told to every
-person's connections at once as it moves. The readings come through the usage
-service, as the fleet stream hands them to it; their answers are invented. Read
-off test connections' queues."""
+F135.11): read, off the answer that came with the figures, and told on its
+channel at Core at once as it moves. The readings come through the usage
+service, as the fleet stream hands them to it; their answers are invented."""
 
 import json
 import logging

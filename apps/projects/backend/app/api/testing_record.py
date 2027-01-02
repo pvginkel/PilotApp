@@ -711,8 +711,8 @@ def create_walk(
 ) -> Any:
     """End a walk as a collector tells its end, through the same service
     (F152.14): the walk is stamped now, and where a transcript was published
-    since the walk before ended, a loaded scenario's among them, every
-    person's connections are sent `collection_changed` once the walk has
+    since the walk before ended, a loaded scenario's among them,
+    `collection_changed` goes on its channel at Core once the walk has
     committed. The call has no body.
 
     Returns:

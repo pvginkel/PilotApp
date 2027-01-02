@@ -2,7 +2,7 @@
 normal form (F159); /api/projects/ui/dashboard/rows, a view's rows (F154.1);
 /api/projects/ui/dashboard/counts/attributes and
 /api/projects/ui/dashboard/counts/quick-filters, a view's two counts, each started as a
-task whose events reach the caller's stream alone (F154.6); and
+task whose events go on a channel at Core that is the asking page's alone (F154.6); and
 /api/projects/ui/dashboard/values, an attribute's values for a filter's pane."""
 
 import threading

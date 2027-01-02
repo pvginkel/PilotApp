@@ -1,8 +1,7 @@
 """The two counts as tasks (F154.6): By's counts handed on a statement at a
 time as the task's progress, then whole as its result; the quick filters'
-counts and amounts as its result; each stopped once cancelled, and cancelled,
-its running statement with it, when its page cancels it or the stream it was
-asked on ends (F154.11). The record is `tests.support.dashboard.record`'s."""
+counts and amounts as its result; each stopped once its page cancels it, its
+running statement with it (F154.11). The record is `tests.support.dashboard.record`'s."""
 
 import time
 from collections.abc import Iterator
