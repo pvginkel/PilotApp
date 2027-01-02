@@ -229,8 +229,12 @@ The shell and the apps in its frames share them as one page would (D475).
   in the app, and none in a hidden one.
 - **Whoever comes to the bar by the keyboard stays there.** As a menu, a popover or a dialog closes that they
   opened from a part of the bar with a key, the focus is on that part again, or on the one that they went on to
-  meanwhile. Once that part is gone, as a gold badge whose button let the work go, the app gets it. It gets it
-  straight away where they pressed something with the mouse or a finger meanwhile, if only to close what was open.
+  meanwhile. The app gets it straight away where they pressed something with the mouse or a finger meanwhile, if
+  only to close what was open.
+- **Once the part of the shell's that has the focus is gone, the app gets it**: the offer of the notifications as a
+  key answers it, a gold badge whose button let the work go, the last toast as a key closes it. While another toast
+  stands, the toasts' list has the focus, and Tab goes on to that toast. Over a screen of the shell's own nothing is
+  given it, and Tab goes on from where the part stood.
 - **While a menu, a popover or a dialog of the shell's is open, a clear layer lies over the frames**
   (`src/components/shell/clear-layer.tsx`). A press there closes what is open and does nothing in the app, and
   the next press acts again. What counts as open is whatever goes by
