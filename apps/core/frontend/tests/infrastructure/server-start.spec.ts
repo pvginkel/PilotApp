@@ -1,7 +1,7 @@
 /**
  * How a worker's services start (tests/support/process/servers.ts). One refused its port, which
- * another process took after it was picked, says so in its error and starts again on another: a
- * frontend by itself, and a backend, which takes no answer there for its own, with its frontend. And
+ * another process took after it was picked, takes no answer there for its own, says so in its error
+ * and starts again on another: a frontend by itself, and a backend with its frontend. And
  * each dev server pre-bundles the app's dependencies into a cache of its own: sharing one, two servers
  * starting cold swap its deps/ under each other's first pages. No browser and no worker's services:
  * the plain test of @playwright/test, so that the worker starts none for it, a backend here serving a
@@ -36,7 +36,7 @@ function holder() {
   return createServer(() => {});
 }
 
-// Another worker's backend on the port: it answers every request, the readiness check included.
+// Another worker's service on the port: it answers every request, the readiness check included.
 function answeringHolder() {
   return createServer((_, response) => response.end('held'));
 }
@@ -58,7 +58,7 @@ function cloneOwn(): Promise<string> {
 
 test.describe('A frontend refused its port', () => {
   test('starts on another', { tag: '@harness' }, async () => {
-    const taken = holder();
+    const taken = answeringHolder();
     const port = await listen(taken);
     const logs = createFrontendLogCollector(log());
 
@@ -121,8 +121,8 @@ test.describe('The dev server', () => {
       const deps = [...entry.matchAll(/"([^"?]*\/deps\/[^"?]*)/g)].map(([, path]) => path);
 
       expect(deps).not.toHaveLength(0);
-      const ownCache = `/node_modules/.tmp/vite-playwright/${frontend.port}/deps/`;
-      expect(deps.filter(path => !path.startsWith(ownCache))).toEqual([]);
+      const ownCache = new RegExp(`^/node_modules/\\.tmp/vite-playwright/${frontend.port}-\\w+/deps/`);
+      expect(deps.filter((path) => !ownCache.test(path))).toEqual([]);
     } finally {
       await frontend.dispose();
       logs.dispose();

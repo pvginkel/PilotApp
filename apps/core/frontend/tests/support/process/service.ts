@@ -7,6 +7,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import getPort from 'get-port';
 import type { Readable } from 'node:stream';
 import split2 from 'split2';
@@ -58,6 +59,9 @@ export async function startOnFreePort(
   }
 }
 
+/** Vite's line once it has bound the port, a dev server's and a preview's alike. */
+export const viteBoundLine = (port: number): string => `Local:   http://${HOSTNAME}:${port}/`;
+
 type StartServiceOptions = {
   workerIndex: number;
   port: number;
@@ -68,7 +72,7 @@ type StartServiceOptions = {
   env: NodeJS.ProcessEnv;
   logs: ServiceLogCollector;
   readinessPath: string;
-  /** What a line the service writes once it has bound its port holds; until then a ready answer there is another process's. */
+  /** What a line the service writes once it has bound its port holds, its colours aside; until then a ready answer there is another process's. */
   boundLine?: string;
   startupTimeoutMs: number;
   streamLogs: boolean;
@@ -218,7 +222,7 @@ async function waitForStartup({
   await Promise.race([exitPromise, poll()]);
 }
 
-/** Whether the service has written a line that holds `line`, on either stream, from the call on; always, given none. */
+/** Whether the service has written a line that holds `line`, in colours or not, on either stream, from the call on; always, given none. */
 function watchFor(child: ChildProcessWithoutNullStreams, line: string | undefined): () => boolean {
   if (line === undefined) {
     return () => true;
@@ -226,7 +230,7 @@ function watchFor(child: ChildProcessWithoutNullStreams, line: string | undefine
   let seen = false;
   for (const stream of [child.stdout, child.stderr]) {
     stream.pipe(split2()).on('data', (text: string) => {
-      seen ||= text.includes(line);
+      seen ||= stripVTControlCharacters(text).includes(line);
     });
   }
   return () => seen;

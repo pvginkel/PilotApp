@@ -1,10 +1,11 @@
+import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import getPort from 'get-port';
 import { startAppServices, type AppServices } from '../app-services-extensions';
 import { loadAppBackendEnv } from '../backend-env-extensions';
 import type { ServiceLogCollector } from './backend-logs';
-import { getFrontendRepoRoot, HOSTNAME, startOnFreePort, startService, type ServerHandle } from './service';
+import { getFrontendRepoRoot, HOSTNAME, startOnFreePort, startService, viteBoundLine, type ServerHandle } from './service';
 
 const BACKEND_READY_PATH = '/health/readyz';
 const FRONTEND_READY_PATH = '/';
@@ -195,8 +196,9 @@ async function startFrontendOn(port: number, options: FrontendOptions): Promise<
   const scriptPath = resolve(getFrontendRepoRoot(), './scripts/testing-server.sh');
   // The server's own dependency cache, removed when it stops. Two dev servers
   // sharing one swap its deps/ under each other's pages on a cold start, which
-  // then get 504 Outdated Optimize Dep.
-  const cacheDir = resolve(getFrontendRepoRoot(), 'node_modules/.tmp/vite-playwright', String(port));
+  // then get 504 Outdated Optimize Dep. Named by the port alone, it would be
+  // that of the server that has the port, which one refused it then removes.
+  const cacheDir = resolve(getFrontendRepoRoot(), 'node_modules/.tmp/vite-playwright', `${port}-${randomBytes(4).toString('hex')}`);
   const removeCache = () => rm(cacheDir, { recursive: true, force: true });
   const args = ['--host', HOSTNAME, '--port', String(port)];
   // Serve the production build in dist/ instead of the dev server. It must be
@@ -213,6 +215,7 @@ async function startFrontendOn(port: number, options: FrontendOptions): Promise<
     args,
     logs: options.logs,
     readinessPath: FRONTEND_READY_PATH,
+    boundLine: viteBoundLine(port),
     startupTimeoutMs: FRONTEND_STARTUP_TIMEOUT_MS,
     streamLogs: options.streamLogs === true,
     env: {
