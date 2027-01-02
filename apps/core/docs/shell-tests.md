@@ -128,4 +128,6 @@ worker's, with settings of its own, as `STAGE`.
 - **A reload that is held back says why**, in the ui state `shell.reload`, whose `metadata` is `{ of, held }`:
   `of` the page or the app's name, `held` `words`, `saving` or `focus`.
 - **A key sent right behind the closing of something of the shell's can come before the frame has the focus**,
-  which the shell gives it a moment later. `harbourHasTheFocus` in `tests/shell/keys.spec.ts` waits for it.
+  which the shell gives it a moment later. `harbourHasTheFocus` in `tests/shell/keys.spec.ts` waits for it, and
+  `focusIsGiven` there for that moment alone, where [a part of the bar has it
+  again](shell.md#the-focus-the-keys-and-the-presses).
