@@ -73,7 +73,7 @@ type StartServiceOptions = {
   logs: ServiceLogCollector;
   readinessPath: string;
   /** What a line the service writes once it has bound its port holds, its colours aside; until then a ready answer there is another process's. */
-  boundLine?: string;
+  boundLine: string;
   startupTimeoutMs: number;
   streamLogs: boolean;
 };
@@ -151,7 +151,7 @@ async function waitForStartup({
   workerIndex: number;
   process: ChildProcessWithoutNullStreams;
   readinessUrl: string;
-  boundLine: string | undefined;
+  boundLine: string;
   serviceLabel: string;
   startupTimeoutMs: number;
   logs: ServiceLogCollector;
@@ -222,11 +222,8 @@ async function waitForStartup({
   await Promise.race([exitPromise, poll()]);
 }
 
-/** Whether the service has written a line that holds `line`, in colours or not, on either stream, from the call on; always, given none. */
-function watchFor(child: ChildProcessWithoutNullStreams, line: string | undefined): () => boolean {
-  if (line === undefined) {
-    return () => true;
-  }
+/** Whether the service has written a line that holds `line`, in colours or not, on either stream, from the call on. */
+function watchFor(child: ChildProcessWithoutNullStreams, line: string): () => boolean {
   let seen = false;
   for (const stream of [child.stdout, child.stderr]) {
     stream.pipe(split2()).on('data', (text: string) => {
