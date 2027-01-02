@@ -4,7 +4,7 @@
  */
 
 import { useRef, useState } from 'react';
-import { Menu, Popover } from 'pilot-ui';
+import { Menu, Popover, ToastComponent, ToastStack } from 'pilot-ui';
 import { describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -78,6 +78,26 @@ function Page({ frame = 'shown', fog = true, offer = false }: { frame?: 'shown' 
   );
 }
 
+/** The page with a toast for each of `words`, which goes as it is closed. */
+function WithToasts({ words, ...around }: { words: string[]; frame?: 'away'; fog?: boolean }) {
+  const [toasts, setToasts] = useState(words);
+  return (
+    <ToastStack>
+      <Page {...around} />
+      {toasts.map((message) => (
+        <ToastComponent
+          key={message}
+          toast={{ id: message, type: 'info', message }}
+          onRemove={(id) => setToasts((left) => left.filter((toast) => toast !== id))}
+          exposeInternals={false}
+        />
+      ))}
+    </ToastStack>
+  );
+}
+
+const toasts = page.getByTestId('app-shell.toast.item');
+const toastsList = page.getByTestId('app-shell.toast.viewport');
 const button = (name: string) => page.getByRole('button', { name, exact: true });
 const pop = page.getByTestId('pop');
 
@@ -270,6 +290,39 @@ describe('With an app’s frame', () => {
     }
   });
 
+  test.each(['{Enter}', ' ', '{Escape}'])('the last toast gives it to the app as %s closes it, and one before it leaves it to the toasts', async (key) => {
+    await render(<WithToasts words={['Rain at noon', 'Fog at night']} />);
+    await isAt('Harbour');
+    (toasts.first().getByRole('button', { name: 'Close' }).element() as HTMLElement).focus();
+    await userEvent.keyboard(key);
+    await expect.element(toasts).toMatchTextContent('Fog at night');
+    await givenBy();
+    expect(document.activeElement).toBe(toastsList.element());
+
+    await userEvent.keyboard('{Tab}');
+    expect(document.activeElement).toBe(toasts.element());
+    await userEvent.keyboard(key === '{Escape}' ? key : `{Tab}${key}`);
+    await expect.element(toasts).not.toBeInTheDocument();
+    await expect.poll(() => document.activeElement).toBe(page.getByTitle('Harbour').element());
+  });
+
+  test.each(['its badge', 'the app, where the badge is gone,'])('%s has it as a popover closes that a key opened, and over which the last toast was closed', async (whose) => {
+    const { rerender } = await render(<WithToasts words={['Rain at noon']} />);
+    await isAt('Harbour');
+    await intoThePopoverByKeys();
+    (toasts.getByRole('button', { name: 'Close' }).element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(toasts).not.toBeInTheDocument();
+    await expect.element(pop).toBeVisible();
+    if (whose === 'its badge') {
+      await closeThePopover();
+      expect(focused()).toBe('Fog');
+    } else {
+      await rerender(<WithToasts words={[]} fog={false} />);
+      await expect.poll(() => document.activeElement).toBe(page.getByTitle('Harbour').element());
+    }
+  });
+
   test('an app that comes in sight while the list of keys is open has it as that closes', async () => {
     const { rerender } = await render(<Page frame="opening" />);
     await isAt('MAIN');
@@ -324,5 +377,15 @@ describe('With the page’s own screen', () => {
     expect(document.activeElement).toBe(document.body);
     await userEvent.keyboard('{Tab}');
     expect(focused()).toBe('Harbour');
+  });
+
+  test('the toasts’ list keeps it as the last toast is closed with a key', async () => {
+    await render(<WithToasts words={['Rain at noon']} frame="away" />);
+    await isAt('MAIN');
+    (toasts.getByRole('button', { name: 'Close' }).element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(toasts).not.toBeInTheDocument();
+    await givenBy();
+    expect(document.activeElement).toBe(toastsList.element());
   });
 });

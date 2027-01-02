@@ -10,8 +10,9 @@
  * no press came since, that part has it again as the thing closes, or the one that they went on to meanwhile.
  *
  * Once the part that has it is gone, the app that shows gets it, as with the offer of the notifications, which goes as it
- * is answered, and with a gold badge, which goes a moment after its button let the work go. Over the page's own screen
- * nothing is given it, and Tab goes on from where the part stood.
+ * is answered, and with a gold badge, which goes a moment after its button let the work go. So it does as the last toast
+ * is closed with a key, by which the toasts' list has the focus with nothing in it. Over the page's own screen nothing is
+ * given it, and Tab goes on from where the part stood.
  */
 
 import { useEffect, useRef, type RefObject } from 'react';
@@ -49,7 +50,7 @@ export function useFocusPlace(screen: RefObject<HTMLElement | null>, showing: st
       const from = opener.current;
       opener.current = null;
       if (from !== null) {
-        if (focusLost()) from.focus({ preventScroll: true });
+        if (focusLost() || noToastLeft()) from.focus({ preventScroll: true });
         if (partBeside(screen.current!) !== null) return;
       }
       const frame = shownFrame();
@@ -69,7 +70,8 @@ export function useFocusPlace(screen: RefObject<HTMLElement | null>, showing: st
       part = partBeside(screen.current!);
     };
     const parts = new MutationObserver(() => {
-      if (part?.isConnected === false && focusLost() && shownFrame()) soon();
+      const gone = part?.isConnected === false && focusLost();
+      if ((gone || noToastLeft()) && shownFrame()) soon();
     });
     soon();
     parts.observe(document.body, { childList: true, subtree: true });
@@ -84,8 +86,13 @@ export function useFocusPlace(screen: RefObject<HTMLElement | null>, showing: st
   }, [screen, showing, open]);
 }
 
-/** The page's own part that has the focus; none while the screen has it, or what lies in there, or nothing. */
+/** The page's own part that has the focus; none while the screen has it, or what lies in there, or nothing to be at. */
 function partBeside(screen: HTMLElement): HTMLElement | null {
   const { activeElement } = document;
-  return focusLost() || screen.contains(activeElement) ? null : (activeElement as HTMLElement);
+  return focusLost() || noToastLeft() || screen.contains(activeElement) ? null : (activeElement as HTMLElement);
+}
+
+/** The toasts' list has the focus, and no toast is left in it. */
+function noToastLeft(): boolean {
+  return document.activeElement?.matches('ol:empty') === true;
 }

@@ -81,6 +81,12 @@ test('the app has the keys again once a menu, the list of keys or a toast of the
   await toastHelper.dismissToast();
   await toastHelper.expectNoToast();
   await actsInTheHarbour(page, apps, apps.harbour.manifest);
+
+  await apps.harbour.button('Cargo').click();
+  await apps.harbour.button('Copy').click();
+  await (await toastHelper.waitForToast()).getByRole('button', { name: 'Close' }).press('Enter');
+  await toastHelper.expectNoToast();
+  await actsInTheHarbour(page, apps);
 });
 
 test('whoever came to the bar by the keyboard is at the part that they opened something from as it closes, and the app has the keys where a press opened it', { tag: ['@core', '@flow'] }, async ({ page, people, shell, apps }) => {
