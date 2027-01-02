@@ -73,62 +73,90 @@ interface Asked {
   onProgress?: (data: unknown) => void;
 }
 
+/** What is told of the task waited on: what it has answered so far, and how it ended. */
+interface Told {
+  progress?: (data: unknown) => void;
+  completed: (answer: unknown) => void;
+  failed: (error: Error) => void;
+}
+
+/** The task that `start` starts, asked for anew at each `ask`. The one asked for last is waited on alone, until it is `over`. */
+class AskedTask {
+  /** Nothing is waited for any more: a start that answers from here on has its task cancelled. */
+  over = false;
+  private readonly start: Asked['start'];
+  private readonly told: Told;
+  /** The task waited on, once its start has answered; what was heard until then may be of it. */
+  private task: string | null = null;
+  private heard: TaskEvent[] = [];
+  /** Which asking is the last. */
+  private asking = 0;
+
+  constructor(start: Asked['start'], told: Told) {
+    this.start = start;
+    this.told = told;
+  }
+
+  /** Asks for the task, the one asked for before cancelled. */
+  async ask(): Promise<void> {
+    const own = ++this.asking;
+    this.cancel();
+    const id = await this.start(PAGE);
+    if (this.over || own !== this.asking) {
+      cancelTask(id);
+      return;
+    }
+    this.task = id;
+    waitOn(id);
+    const came = this.heard;
+    this.heard = [];
+    came.forEach((event) => this.take(event));
+  }
+
+  /** Hears an event of one of the page's tasks. */
+  hear(event: TaskEvent): void {
+    if (this.task === null) this.heard.push(event);
+    else this.take(event);
+  }
+
+  cancel(): void {
+    if (this.task !== null) cancelTask(this.task);
+    this.task = null;
+  }
+
+  private take({ task_id, event_type, data }: TaskEvent): void {
+    if (this.over || task_id !== this.task) return;
+    if (event_type === 'progress_update') this.told.progress?.((data as { data: unknown }).data);
+    else if (event_type === 'task_completed') {
+      waitEnds(task_id);
+      this.told.completed(data);
+    } else if (event_type === 'task_failed') {
+      waitEnds(task_id);
+      this.told.failed(new Error((data as { error: string }).error));
+    }
+  }
+}
+
 /** The answer of the task `start` starts. */
 export function taskAnswer<T>({ signal, start, onProgress }: Asked): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    /** The task waited on, once its start has answered; what was heard until then may be of it. */
-    let task: string | null = null;
-    let heard: TaskEvent[] = [];
-    /** Which asking is the last, and whether one is waited for at all. */
-    let asking = 0;
-    let over = false;
-
     const settle = (by: () => void) => {
-      if (over) return;
-      over = true;
+      if (task.over) return;
+      task.over = true;
       unfollow();
       signal.removeEventListener('abort', cancelled);
       by();
     };
+    const failed = (error: Error) => settle(() => reject(error));
     const cancelled = () =>
       settle(() => {
-        if (task !== null) cancelTask(task);
+        task.cancel();
         reject(signal.reason);
       });
-    const take = (event: TaskEvent) => {
-      if (over || event.task_id !== task) return;
-      if (event.event_type === 'progress_update') onProgress?.((event.data as { data: unknown }).data);
-      if (event.event_type !== 'task_completed' && event.event_type !== 'task_failed') return;
-      waitEnds(task);
-      settle(() => {
-        if (event.event_type === 'task_completed') resolve(event.data as T);
-        else reject(new Error((event.data as { error: string }).error));
-      });
-    };
-    const ask = async () => {
-      const own = ++asking;
-      if (task !== null) cancelTask(task);
-      task = null;
-      const id = await start(PAGE);
-      if (over || own !== asking) {
-        cancelTask(id);
-        return;
-      }
-      task = id;
-      waitOn(id);
-      const came = heard;
-      heard = [];
-      came.forEach(take);
-    };
+    const task = new AskedTask(start, { progress: onProgress, completed: (answer) => settle(() => resolve(answer as T)), failed });
     const unfollow = follow([TASKS], {
-      hears: {
-        task_event: (data) => {
-          const event = data as TaskEvent;
-          if (task === null) heard.push(event);
-          else take(event);
-        },
-      },
-      live: () => void ask().catch((error: unknown) => settle(() => reject(error as Error))),
+      hears: { task_event: (data) => task.hear(data as TaskEvent) },
+      live: () => void task.ask().catch(failed),
     });
     signal.addEventListener('abort', cancelled, { once: true });
     if (signal.aborted) cancelled();

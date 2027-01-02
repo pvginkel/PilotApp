@@ -25,6 +25,7 @@ import {
   type ComponentType,
   type KeyboardEvent,
   type Ref,
+  type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -147,6 +148,91 @@ function breakLine(field: HTMLElement): void {
   else if (bottom > field.clientHeight) field.scrollTop += bottom - field.clientHeight;
 }
 
+/**
+ * What a key does that the browser doesn't do by itself: an Enter that sends, or one with Ctrl that breaks the line, for which
+ * the browser does nothing. Null for any other, which is the browser's.
+ */
+function enterDoes(event: KeyboardEvent, enterSends: boolean): 'send' | 'break' | null {
+  // An Enter that ends an input method's word is that word's alone. Safari's comes once the word has ended, when only its
+  // code still says so.
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === INPUT_METHOD) return null;
+  const withCtrl = event.ctrlKey || event.metaKey;
+  const alone = !withCtrl && !event.shiftKey && !event.altKey;
+  if (enterSends ? alone : withCtrl) return 'send';
+  return withCtrl ? 'break' : null;
+}
+
+/** Puts `text` in place of what is selected, each link of this stage's in it a chip, the caret behind it. */
+function insertText(selection: Selection, text: string): void {
+  const nodes = nodesOf(text);
+  const range = selection.getRangeAt(0);
+  range.deleteContents();
+  const last = nodes.at(-1);
+  nodes.reverse().forEach((node) => range.insertNode(node));
+  if (last !== undefined) range.setEndAfter(last);
+  range.collapse(false);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+/** Copies the text of what is selected, a chip its link; where nothing is, the event is left to the browser. */
+function copySelected(event: ClipboardEvent): void {
+  const selection = getSelection()!;
+  if (selection.rangeCount === 0 || selection.isCollapsed) return;
+  event.preventDefault();
+  event.clipboardData.setData('text/plain', fieldText(selection.getRangeAt(0).cloneContents()));
+}
+
+/** Takes a chip out, with the space after it, which Discuss put there. */
+function takeOut(chip: HTMLElement): void {
+  const after = chip.nextSibling;
+  if (after instanceof Text && after.data.startsWith(' ')) after.deleteData(0, 1);
+  chip.remove();
+}
+
+/** Puts a chip's link in its place as words, the caret kept where it stood in the field. */
+function asWords(chip: HTMLElement, field: HTMLElement): void {
+  const selection = getSelection()!;
+  const caret = selection.rangeCount === 0 ? null : selection.getRangeAt(0).cloneRange();
+  chip.replaceWith(chip.dataset.link!);
+  if (caret !== null && document.activeElement === field) {
+    selection.removeAllRanges();
+    selection.addRange(caret);
+  }
+}
+
+/**
+ * The field's text, drawn anew where `value` isn't what the field holds, the field kept in view while it has the focus. Answers
+ * its chips, and `edited`, which is called after each edit of the field.
+ */
+function useFieldText(field: RefObject<HTMLDivElement | null>, value: string, onChange: (value: string) => void) {
+  const [chips, setChips] = useState<readonly HTMLElement[]>([]);
+  /** The text the field holds as last drawn or edited: a value other than it comes from outside. */
+  const held = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    const element = field.current!;
+    if (held.current !== value) {
+      held.current = value;
+      element.replaceChildren(...nodesOf(value));
+      setChips(chipsIn(element));
+      if (document.activeElement === element) focusAtEnd(element);
+    }
+    if (document.activeElement === element) element.parentElement!.scrollIntoView({ block: 'nearest' });
+  }, [field, value]);
+
+  /** The field as edited: its text told, its chips drawn. */
+  const edited = () => {
+    const element = field.current!;
+    const text = fieldText(element);
+    held.current = text;
+    setChips(chipsIn(element));
+    onChange(text);
+  };
+
+  return { chips, edited };
+}
+
 interface ChatFieldProps {
   value: string;
   onChange: (value: string) => void;
@@ -168,96 +254,42 @@ interface ChatFieldProps {
 export function ChatField({ value, onChange, onSend, enterSends, label, placeholder, disabled = false, readOnly = false, chip: Chip, testId, ref }: ChatFieldProps) {
   const field = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => field.current!, []);
-  const [chips, setChips] = useState<readonly HTMLElement[]>([]);
-  /** The text the field holds as last drawn or edited: a value other than it comes from outside. */
-  const held = useRef<string | null>(null);
+  const { chips, edited } = useFieldText(field, value, onChange);
   const blocked = disabled || readOnly;
 
-  useLayoutEffect(() => {
-    const element = field.current!;
-    if (held.current !== value) {
-      held.current = value;
-      element.replaceChildren(...nodesOf(value));
-      setChips(chipsIn(element));
-      if (document.activeElement === element) focusAtEnd(element);
-    }
-    if (document.activeElement === element) element.parentElement!.scrollIntoView({ block: 'nearest' });
-  }, [value]);
-
-  /** The field as edited: its text told, its chips drawn. */
-  const edited = () => {
-    const element = field.current!;
-    const text = fieldText(element);
-    held.current = text;
-    setChips(chipsIn(element));
-    onChange(text);
-  };
-
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    // An Enter that ends an input method's word is that word's alone. Safari's comes once the word has ended, when only its
-    // code still says so.
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === INPUT_METHOD) return;
-    const withCtrl = event.ctrlKey || event.metaKey;
-    const alone = !withCtrl && !event.shiftKey && !event.altKey;
-    if (enterSends ? alone : withCtrl) {
-      event.preventDefault();
-      onSend();
-    } else if (withCtrl) {
-      // For which the browser does nothing by itself.
-      event.preventDefault();
-      if (!blocked) breakLine(event.currentTarget);
-    }
+    const does = enterDoes(event, enterSends);
+    if (does === null) return;
+    event.preventDefault();
+    if (does === 'send') onSend();
+    else if (!blocked) breakLine(event.currentTarget);
   };
 
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
     const selection = getSelection()!;
     if (blocked || selection.rangeCount === 0) return;
-    const nodes = nodesOf(event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n'));
-    const range = selection.getRangeAt(0);
-    range.deleteContents();
-    const last = nodes.at(-1);
-    nodes.reverse().forEach((node) => range.insertNode(node));
-    if (last !== undefined) range.setEndAfter(last);
-    range.collapse(false);
-    selection.removeAllRanges();
-    selection.addRange(range);
+    insertText(selection, event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n'));
     edited();
   };
 
-  const onCopy = (event: ClipboardEvent<HTMLDivElement>) => {
-    const selection = getSelection()!;
-    if (selection.rangeCount === 0 || selection.isCollapsed) return;
-    event.preventDefault();
-    event.clipboardData.setData('text/plain', fieldText(selection.getRangeAt(0).cloneContents()));
-  };
-
   const onCut = (event: ClipboardEvent<HTMLDivElement>) => {
-    onCopy(event);
+    copySelected(event);
     if (blocked || !event.defaultPrevented) return;
     getSelection()!.deleteFromDocument();
     edited();
   };
 
-  // With the space after it, which Discuss put there.
   const leaveOut = (chip: HTMLElement) => {
-    const after = chip.nextSibling;
-    if (after instanceof Text && after.data.startsWith(' ')) after.deleteData(0, 1);
-    chip.remove();
+    takeOut(chip);
     edited();
     focusAtEnd(field.current!);
   };
 
-  /** A chip whose link names nothing, or what is gone: its link as words, the caret kept where it stood. */
+  /** A chip whose link names nothing, or what is gone. */
   const unchip = (chip: HTMLElement) => {
     if (!chip.isConnected) return;
-    const selection = getSelection()!;
-    const caret = selection.rangeCount === 0 ? null : selection.getRangeAt(0).cloneRange();
-    chip.replaceWith(chip.dataset.link!);
-    if (caret !== null && document.activeElement === field.current) {
-      selection.removeAllRanges();
-      selection.addRange(caret);
-    }
+    asWords(chip, field.current!);
     edited();
   };
 
@@ -281,7 +313,7 @@ export function ChatField({ value, onChange, onSend, enterSends, label, placehol
         onInput={edited}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
-        onCopy={onCopy}
+        onCopy={copySelected}
         onCut={onCut}
       />
       {chips.map((chip) =>
