@@ -26,6 +26,7 @@ export function Box({ home = 'panel', ...props }: { home?: ChatHome } & Partial<
       onChange={setText}
       onSend={() => {}}
       sendable={text.trim() !== ''}
+      enter="project"
       {...props}
     />
   );

@@ -5,8 +5,9 @@
  * one at a time, and its keys; Restart, Reset and Delete asking first in KubeCoder's words, the menu
  * shrinking to the verb with the question under it, and what each way out of the question leaves,
  * nothing sent; a refusal a toast; a verb pressed on an environment the fleet no longer holds, or one
- * its state no longer offers, a toast with nothing sent. What a verb does on KubeCoder once asked is
- * tests/chats/popup-menu.spec.ts's, and the menu's place at a larger size env-menu-size.browser.test.tsx's.
+ * its state no longer offers, a toast with nothing sent; and a press in the shell's page, which closes it,
+ * but for one on a toast there. What a verb does on KubeCoder once asked is tests/chats/popup-menu.spec.ts's,
+ * and the menu's place at a larger size env-menu-size.browser.test.tsx's.
  */
 
 import { expect, test, vi } from 'vitest';
@@ -17,6 +18,7 @@ import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { envPopup, EnvsOn, openedPopup, type PopupFrame } from '@/testing/env-popup';
 import { environment } from '@/testing/fleet';
 import { held } from 'pilot-ui/testing/held';
+import { barAround } from 'pilot-ui/testing/page-around';
 import { newToasts } from '@/testing/mount';
 
 type Status = FleetEnvironment['status'];
@@ -332,4 +334,23 @@ test('on a phone a tap on the row off its buttons opens it at the row’s right 
   await first.button('stop').click();
   await expect.element(menu).not.toBeInTheDocument();
   await expect.poll(() => send.mock.calls).toEqual([['stop', labs[0]]]);
+});
+
+test('a press in the shell’s page closes it with its question, one on a toast there neither, and on a phone the popup stays', async () => {
+  await page.viewport(390, 844);
+  const { env, menu, menuItem, question, root } = await envPopup({ environments: [environment('lab-1')], acts: { warnings: unwarned } });
+  const ask = question('env.menu.delete');
+  const bar = barAround();
+  for (const asked of [false, true]) {
+    await env('lab-1').name.click();
+    if (asked) await menuItem('delete').click();
+    await expect.element(asked ? ask.root : menu).toBeVisible();
+    await bar.press('Rain at noon');
+    await expect.element(menu).toBeVisible();
+    await bar.press('Chat');
+    await expect.element(menu).not.toBeInTheDocument();
+    await expect.element(ask.root).not.toBeInTheDocument();
+    await expect.element(root).toBeVisible();
+  }
+  expect(bar.pressed).toEqual(['Rain at noon', 'Chat', 'Rain at noon', 'Chat']);
 });

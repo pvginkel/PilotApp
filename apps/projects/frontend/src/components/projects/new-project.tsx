@@ -169,6 +169,7 @@ function NewComposer({ moving, onDraft }: NewComposerProps) {
       onSend={send}
       sendable={sendable}
       waiting={start.pending || moving}
+      enter="project"
     />
   );
 }

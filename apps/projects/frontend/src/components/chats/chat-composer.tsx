@@ -50,6 +50,7 @@ export function ChatComposer({ chat, onSent, picking, onPick, pickButton }: Chat
       stop={stopping}
       onSent={onSent}
       field={field}
+      enter="chat"
       off={nowhere ? NOWHERE : undefined}
     >
       {gone !== null && <GoneBar environment={gone} picking={picking} onPick={onPick} button={pickButton} />}

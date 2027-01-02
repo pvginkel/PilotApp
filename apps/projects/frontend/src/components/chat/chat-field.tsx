@@ -10,7 +10,8 @@
  * copy or a cut of what is selected in it gives its text, a chip its link. A link that turns out to
  * name nothing, or what is gone, is its words again. One line at rest, growing to five, then
  * scrolling, its window whole lines; Enter breaks the line and Ctrl+Enter (Cmd+Enter) sends
- * (F110). While it has the focus, its parent, the composer's box that holds Send, is kept in view.
+ * (F110), or the other way round where the person has it so (D508). While it has the focus, its
+ * parent, the composer's box that holds Send, is kept in view.
  * A chip draws from what its link reads as (`ThingChip`), which the composer reads (read-chip.tsx).
  */
 
@@ -27,11 +28,15 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { cssPx } from 'pilot-ui';
 import { ThingIcon } from '@/components/shared/thing-icon';
 import type { Permalink } from '@/hooks/use-permalink';
 import { CHIP_NAME, cutName, ownLinksIn } from '@/lib/permalinks';
 
 const CHIP = 'chip-ref';
+
+/** The `keyCode` of a key that an input method takes. */
+const INPUT_METHOD = 229;
 
 /** What may follow a link in text and leave it whole: white space, or the stop of a sentence and white space. */
 const ENDS_LINK = /^[.,;:!?)]*(?:\s|$)/;
@@ -126,10 +131,28 @@ const keyOf = (chip: HTMLElement) => {
   return keys.get(chip)!;
 };
 
+/**
+ * Breaks the line at the caret as the browser does for Enter by itself, its undo included, and keeps the caret in sight,
+ * which the browser does for a key of its own alone.
+ */
+function breakLine(field: HTMLElement): void {
+  document.execCommand('insertLineBreak');
+  // On an empty line the caret has no box, while what stands behind it has one on every line.
+  const rest = getSelection()!.getRangeAt(0).cloneRange();
+  rest.setEnd(field, field.childNodes.length);
+  const [caret] = rest.getClientRects();
+  const from = field.getBoundingClientRect().top;
+  const [top, bottom] = [caret.top, caret.bottom].map((edge) => cssPx(edge - from) - field.clientTop);
+  if (top < 0) field.scrollTop += top;
+  else if (bottom > field.clientHeight) field.scrollTop += bottom - field.clientHeight;
+}
+
 interface ChatFieldProps {
   value: string;
   onChange: (value: string) => void;
   onSend: () => void;
+  /** Enter sends and Ctrl+Enter breaks the line; else the other way round. */
+  enterSends: boolean;
   label: string;
   placeholder: string;
   /** It takes no message. */
@@ -142,7 +165,7 @@ interface ChatFieldProps {
   ref?: Ref<HTMLDivElement>;
 }
 
-export function ChatField({ value, onChange, onSend, label, placeholder, disabled = false, readOnly = false, chip: Chip, testId, ref }: ChatFieldProps) {
+export function ChatField({ value, onChange, onSend, enterSends, label, placeholder, disabled = false, readOnly = false, chip: Chip, testId, ref }: ChatFieldProps) {
   const field = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => field.current!, []);
   const [chips, setChips] = useState<readonly HTMLElement[]>([]);
@@ -171,9 +194,18 @@ export function ChatField({ value, onChange, onSend, label, placeholder, disable
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+    // An Enter that ends an input method's word is that word's alone. Safari's comes once the word has ended, when only its
+    // code still says so.
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === INPUT_METHOD) return;
+    const withCtrl = event.ctrlKey || event.metaKey;
+    const alone = !withCtrl && !event.shiftKey && !event.altKey;
+    if (enterSends ? alone : withCtrl) {
       event.preventDefault();
       onSend();
+    } else if (withCtrl) {
+      // For which the browser does nothing by itself.
+      event.preventDefault();
+      if (!blocked) breakLine(event.currentTarget);
     }
   };
 

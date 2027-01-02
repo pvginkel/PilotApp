@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { connectToShell } from 'pilot-core-frame'
-import { sharePresses, startSize, startTheme } from 'pilot-ui'
+import { shareDialogs, sharePresses, startSize, startTheme } from 'pilot-ui'
 import './index.css'
 import App from './App.tsx'
 import { isTestMode } from '@/lib/config/test-mode'
@@ -20,12 +20,13 @@ if (isTestMode()) {
 }
 
 // The page stands in the shell's frame, and draws nothing before the shell has answered. It has the shell's theme and
-// size, from before anybody sees it. The tab has the title of index.html, and a phone has of the shell's parts what a
-// screen asks for once it is drawn (use-shell-parts.ts).
-const frame = await connectToShell({ address: '/projects', page: '/ui/projects' }, ({ theme, size, presses }) => {
+// size, from before anybody sees it, and a modal dialog of its own lies over the shell's page too. The tab has the title of
+// index.html, and a phone has of the shell's parts what a screen asks for once it is drawn (use-shell-parts.ts).
+const frame = await connectToShell({ address: '/projects', page: '/ui/projects' }, ({ theme, size, presses, dialogOpen }) => {
   startTheme(theme);
   startSize(size);
   sharePresses(presses);
+  shareDialogs(dialogOpen);
   return { title: document.title, navigation: false };
 });
 handInFrame(frame);

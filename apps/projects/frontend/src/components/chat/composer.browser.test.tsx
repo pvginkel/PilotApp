@@ -4,7 +4,8 @@
  * runs on and 8 px clear of them Send, 30 px, or Stop in its place; over the empty field "At your
  * service" and Pilot's mark in salute in the placeholder's place, a press on it reaching the field.
  * The field grows to five lines and then scrolls whole ones (F115). With nowhere to send to the box
- * stands disabled whole (F179.2). The words not sent are kept in the browser by the chat until the
+ * stands disabled whole (F179.2). Which key sends is the person's pick for its kind of chat, at once as
+ * they make it, and Send's tooltip names it (D508). The words not sent are kept in the browser by the chat until the
  * server takes them, and a send it refuses puts them back over what was typed since (F133, D171).
  */
 
@@ -21,6 +22,7 @@ import { DEFAULTS, type Offer } from '@/lib/chat/runs-on';
 import { boxOf, textsOf } from 'pilot-ui/testing/boxes';
 import { Box } from '@/testing/chat';
 import { cssColour } from 'pilot-ui/testing/colours';
+import { pickEnter } from '@/testing/enter';
 import { held } from 'pilot-ui/testing/held';
 import { mount } from '@/testing/mount';
 import { own } from '@/testing/own';
@@ -177,6 +179,29 @@ describe('The composer’s box', () => {
   });
 });
 
+test.each(['project', 'chat'] as const)('goes by the person’s pick for Enter in its kind of chat, “%s”, and not by the other’s: at once in the open page, Send’s tooltip naming the key', async (enter) => {
+  const other = enter === 'project' ? 'chat' : 'project';
+  const onSend = vi.fn();
+  const { field, send } = await boxed({ enter, onSend });
+  await expect.element(send).toHaveAttribute('title', 'Send (Ctrl+Enter)');
+  await field.click();
+  await userEvent.keyboard('Tent');
+
+  pickEnter({ [enter]: true });
+  await expect.element(send).toHaveAttribute('title', 'Send (Enter)');
+  await userEvent.keyboard('{Enter}');
+  expect(onSend).toHaveBeenCalledTimes(1);
+  await userEvent.keyboard('{Control>}{Enter}{/Control}peg');
+  expect((field.element() as HTMLElement).innerText).toBe('Tent\npeg');
+
+  pickEnter({ [enter]: false, [other]: true });
+  await expect.element(send).toHaveAttribute('title', 'Send (Ctrl+Enter)');
+  await userEvent.keyboard('{Enter}');
+  expect(onSend).toHaveBeenCalledTimes(1);
+  await userEvent.keyboard('{Control>}{Enter}{/Control}');
+  expect(onSend).toHaveBeenCalledTimes(2);
+});
+
 test('keeps the words not sent in the browser by the chat until the server takes them; a send the server refuses puts its words back over what was typed since', async () => {
   const people = chatPeople({ handle: 'ada', name: 'Ada Example', initials: 'AE', avatar_slot: 1 }, []);
   const send = vi.fn<(message: string) => Promise<boolean>>();
@@ -196,6 +221,7 @@ test('keeps the words not sent in the browser by the chat until the server takes
           stop={{ act: () => Promise.resolve(), pending: false }}
           onSent={() => {}}
           field={field}
+          enter="project"
         />
       </>
     );

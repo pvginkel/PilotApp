@@ -89,6 +89,7 @@ export function ProjectComposerView({
       stop={stop}
       onSent={onSent}
       field={field}
+      enter="project"
       disabled={archived}
     >
       {archived && (

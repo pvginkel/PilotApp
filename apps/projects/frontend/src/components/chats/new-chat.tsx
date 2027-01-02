@@ -117,6 +117,7 @@ function NewComposer({ picked, runsOn, onRunsOn, onMade }: NewComposerProps) {
       onChange={change}
       onSend={send}
       sendable={sendable}
+      enter="chat"
       off={picked === null ? NOWHERE : undefined}
       menu={<RunsOnMenu offer={offer} picked={runsOn} onPick={onRunsOn} disabled={picked === null} />}
     />

@@ -1,9 +1,10 @@
 /**
  * A session's composer (F44; the chat mockup's decision 7; design 7 decision 6): its box, the field
  * over a foot inside one border (F44.2). The field grows (F115), to five lines, Enter breaking the
- * line and Ctrl+Enter (Cmd+Enter) sending (F110), and holds its words and a chip per thing of
- * Pilot's it names (chat-field.tsx, F44.1); while it is empty, "At your service" and Pilot's mark in
- * salute stand in its placeholder's place, whoever answers. At the foot's right stand the model and
+ * line and Ctrl+Enter (Cmd+Enter) sending (F110), or the other way round by the person's pick for
+ * the use's kind of chat (D508), the key that sends in Send's tooltip, and holds its words and a chip
+ * per thing of Pilot's it names (chat-field.tsx, F44.1); while it is empty, "At your service" and
+ * Pilot's mark in salute stand in its placeholder's place, whoever answers. At the foot's right stand the model and
  * effort the chat runs on, then Send, disabled while the field is empty and while a message is on
  * its way. Send writes each chip as the thing's full link in the words (F39.3), and takes
  * the words out of the field at once, to stand at the chat's end as the message (use-stand-ins.ts);
@@ -24,6 +25,7 @@
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 import { SendHorizontal, Square } from 'lucide-react';
 import { PilotIcon } from '@/components/shared/pilot-icon';
+import { useEnterSends, type EnterSetting } from '@/hooks/use-enter-sends';
 import { standInFor, standInRefused, standInTaken, useSendOnWay } from '@/hooks/use-stand-ins';
 import { useUnsentText } from '@/hooks/use-unsent-text';
 import { runsOnName, type RunsOn } from '@/lib/chat/runs-on';
@@ -63,13 +65,15 @@ interface ComposerProps {
   field: RefObject<HTMLDivElement | null>;
   /** The field takes no message. */
   disabled?: boolean;
+  /** Which of the person's two picks says whether Enter sends. */
+  enter: EnterSetting;
   /** Nowhere to send to: the box disabled whole, Send's tooltip these words. */
   off?: string;
   /** What stands over the field. */
   children?: ReactNode;
 }
 
-export function Composer({ chatKey, home, party, runsOn, answering, send, stop, onSent, field, disabled = false, off, children }: ComposerProps) {
+export function Composer({ chatKey, home, party, runsOn, answering, send, stop, onSent, field, disabled = false, enter, off, children }: ComposerProps) {
   const { text, change, leave } = useUnsentText(chatKey);
   const onWay = useSendOnWay(chatKey);
   const words = text.trim();
@@ -108,6 +112,7 @@ export function Composer({ chatKey, home, party, runsOn, answering, send, stop, 
       sendable={sendable}
       disabled={disabled}
       stop={answering ? { pending: stop.pending, onStop: stopIt } : null}
+      enter={enter}
       off={off}
     >
       {children}
@@ -133,6 +138,8 @@ interface ComposerBoxProps {
   disabled?: boolean;
   /** Stop in Send's place, while the party answers. */
   stop?: { pending: boolean; onStop: () => void } | null;
+  /** Which of the person's two picks says whether Enter sends. */
+  enter: EnterSetting;
   /** Nowhere to send to: the box disabled whole, Send's tooltip these words. */
   off?: string;
   /** The use's menu, at the foot's left, which its use disables with the box. */
@@ -154,11 +161,13 @@ export function ComposerBox({
   waiting = false,
   disabled = false,
   stop = null,
+  enter,
   off,
   menu,
   children,
 }: ComposerBoxProps) {
   const nowhere = off !== undefined;
+  const enterSends = useEnterSends(enter);
   return (
     <div className="composer" data-testid="chat.composer">
       {/* In the timeline's column as the transcript is, its glass the column's width. */}
@@ -176,6 +185,7 @@ export function ComposerBox({
             value={text}
             onChange={onChange}
             onSend={onSend}
+            enterSends={enterSends}
             label={party.field}
             placeholder={HINT}
             disabled={disabled || nowhere}
@@ -215,7 +225,7 @@ export function ComposerBox({
                 disabled={!sendable || nowhere}
                 onMouseDown={keepFocus}
                 onClick={onSend}
-                title={off ?? 'Send (Ctrl+Enter)'}
+                title={off ?? `Send (${enterSends ? 'Enter' : 'Ctrl+Enter'})`}
                 aria-label="Send"
                 data-testid="chat.composer.send"
               >

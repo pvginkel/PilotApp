@@ -5,9 +5,10 @@
  * Rename; deleting Delete. It stands in the page's body: under the ⋯ at the row's right end, at the
  * pointer on a right-click, under the row from its left on Shift+F10 or the menu key, and under the
  * row at its right end on a phone's tap, kept 8 px inside the window and over where it opened where
- * the room under it is short. A press outside it closes it and does what it does, but on what opens
- * and closes a row's menu itself, the ⋯ and on a phone a row off its buttons, and on a toast, which
- * the popup takes as no press outside it either. Esc closes it, the focus back where it came from.
+ * the room under it is short. A press outside it closes it and does what it does, one in the shell's
+ * page too, but on what opens and closes a row's menu itself, the ⋯ and on a phone a row off its
+ * buttons, and on a toast, which the popup takes as no press outside it either. Esc closes it, the
+ * focus back where it came from.
  *
  * Restart, Reset and Delete ask first in the app's one question (F177.8), "<Verb> <name>?" over
  * Pilot's warnings on it, read from the record as it is pressed (F177.9), and KubeCoder's text, its
@@ -26,7 +27,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RefreshCw, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
-import { AskPop, BusyIcon, cssPx, LAYERS, MenuPop, useAsk, useEscape } from 'pilot-ui';
+import { AskPop, BusyIcon, cssPx, LAYERS, MenuPop, onPressAround, useAsk, useEscape } from 'pilot-ui';
 import { useEnvCheck, useEnvWrite, type EnvActs, type EnvCheck, type EnvWrite } from '@/hooks/use-env-acts';
 import { CONTEXT_MENU, VERB_WORDS, type ContextMenuVerb } from '@/lib/env-actions';
 import { labelOf, type FleetEnvironment } from '@/lib/fleet';
@@ -85,7 +86,11 @@ export function RowMenu({ environment, acts, at, phone, onClose, onRename, fallb
       if (!leaves(event.target as Element, phone)) closing.current();
     };
     document.addEventListener('pointerdown', pressAway);
-    return () => document.removeEventListener('pointerdown', pressAway);
+    const stop = onPressAround(() => closing.current());
+    return () => {
+      document.removeEventListener('pointerdown', pressAway);
+      stop();
+    };
   }, [phone]);
   const name = labelOf(environment);
   return createPortal(

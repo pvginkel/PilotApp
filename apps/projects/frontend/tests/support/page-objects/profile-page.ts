@@ -5,7 +5,7 @@ import type { FormTestEvent, UiStateTestEvent } from '@/lib/test/test-events';
 
 /**
  * The profile page (F134), the shell's: the person and their handle, this browser's notifications switch, the alarms
- * switch and the switch *Join projects started on my behalf*.
+ * switch, the switch *Join projects started on my behalf*, and the two switches for what Enter does in the chats.
  */
 export class ProfilePage {
   readonly root: Locator;
@@ -17,6 +17,9 @@ export class ProfilePage {
   readonly deviceNote: Locator;
   readonly alarms: Locator;
   readonly joinCalls: Locator;
+  /** Enter sends in the chat of a project or a draft, and in Chat (D508). */
+  readonly enterProject: Locator;
+  readonly enterChat: Locator;
 
   private readonly page: Page;
 
@@ -31,6 +34,8 @@ export class ProfilePage {
     this.deviceNote = page.getByTestId('profile.device.note');
     this.alarms = page.getByTestId('profile.alarms');
     this.joinCalls = page.getByTestId('profile.join-calls');
+    this.enterProject = page.getByTestId('profile.enter.project');
+    this.enterChat = page.getByTestId('profile.enter.chat');
   }
 
   /** Opens it, once the signed-in person is read: not at the ready StrictMode's first unmount reports, marked aborted. */

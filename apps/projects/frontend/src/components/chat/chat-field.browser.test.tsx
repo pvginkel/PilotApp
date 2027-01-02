@@ -2,8 +2,9 @@
  * The composer's field (chat-field.tsx, F44.1): each link of this stage's among its words a chip, the
  * thing's icon and its name, its cross leaving it out and nothing else with it; a paste's links chips
  * at the caret and the rest of it plain text; a link that names nothing, or what is gone, its words
- * again; its text as Send writes it, each chip the thing's link set apart from the words; and its
- * width, which a chip never makes it scroll. What a link names is the server's to say: that it draws
+ * again; its text as Send writes it, each chip the thing's link set apart from the words; its
+ * width, which a chip never makes it scroll; and what Enter does in it, as the person has it (D508).
+ * What a link names is the server's to say: that it draws
  * the chip, that the words outlive a reload and that the message sent carries the links is
  * tests/chat/discuss.spec.ts's, a paste of the browser's own among them.
  */
@@ -32,8 +33,9 @@ function WordsOfLink(props: ChipProps) {
   return <ThingChip {...props} read={readOf({ ...DECISION, name: props.link.split('/').at(-1)! }, props.link)} />;
 }
 
-/** The field in the composer's box, `width` wide, holding `words`, by its parts. */
-async function fieldOf(words: string, chip: ComponentType<ChipProps>, width: number | string = 420) {
+/** The field in the composer's box, `width` wide, holding `words`, Enter breaking the line there or sending, by its parts. */
+async function fieldOf(words: string, chip: ComponentType<ChipProps>, { width = 420, enterSends = false }: { width?: number | string; enterSends?: boolean } = {}) {
+  const onSend = vi.fn();
   const told = vi.fn<(text: string) => void>();
   function Composing() {
     const [text, setText] = useState(words);
@@ -45,7 +47,16 @@ async function fieldOf(words: string, chip: ComponentType<ChipProps>, width: num
       <div className="composer" style={{ width }}>
         <div className="composer-column px-3.5">
           <div className="composer-box">
-            <ChatField value={text} onChange={change} onSend={() => undefined} label="Message Pilot" placeholder="At your service" chip={chip} testId="chat.composer.field" />
+            <ChatField
+              value={text}
+              onChange={change}
+              onSend={onSend}
+              enterSends={enterSends}
+              label="Message Pilot"
+              placeholder="At your service"
+              chip={chip}
+              testId="chat.composer.field"
+            />
           </div>
         </div>
       </div>
@@ -54,12 +65,14 @@ async function fieldOf(words: string, chip: ComponentType<ChipProps>, width: num
   const screen = await mount(<Composing />);
   const chips = screen.getByTestId('chat.composer.chip');
   return {
+    screen,
     field: screen.getByTestId('chat.composer.field'),
     chips,
     labels: chips.getByTestId('chat.composer.chip.label'),
     crosses: chips.getByTestId('chat.composer.chip.remove'),
     /** Its text as it last told it, which Send writes. */
     words: () => told.mock.lastCall?.[0] ?? words,
+    onSend,
   };
 }
 
@@ -154,7 +167,7 @@ test.each([
   // A name whose first 40 characters are as wide as the chip's label takes.
   const wide = 'WHICH WIDE MOUNTAIN TENT WE WANT FOR THE WHOLE WEEK BY THE LAKE';
   await page.viewport(across, 844);
-  const { field, chips, labels } = await fieldOf(`${LINK} `, drawing({ ...DECISION, name: wide }), width);
+  const { field, chips, labels } = await fieldOf(`${LINK} `, drawing({ ...DECISION, name: wide }), { width });
   await field.click();
   paste(LINK);
   await expect.element(chips).toHaveLength(2);
@@ -165,4 +178,74 @@ test.each([
     expect(getComputedStyle(label).textOverflow).toBe('ellipsis');
     expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
   }
+});
+
+const [ENTER, SHIFT, CTRL, META] = ['{Enter}', '{Shift>}{Enter}{/Shift}', '{Control>}{Enter}{/Control}', '{Meta>}{Enter}{/Meta}'];
+
+describe('Enter', () => {
+  test.each([
+    ['breaks the line and Ctrl+Enter sends', false, [ENTER, SHIFT], [CTRL, META]],
+    ['sends where the person has it so, and Ctrl+Enter breaks the line', true, [SHIFT, CTRL, META], [ENTER]],
+  ])('%s, Cmd+Enter as Ctrl+Enter, Shift+Enter a line either way', async (_, enterSends, breaks, sends) => {
+    const { field, words, onSend } = await fieldOf('', drawing(DECISION), { enterSends });
+    await field.click();
+    for (const key of breaks) {
+      await userEvent.keyboard(`Tent${key}peg`);
+      expect(words()).toBe('Tent\npeg');
+      expect(onSend).not.toHaveBeenCalled();
+      await userEvent.clear(field);
+    }
+    for (const key of sends) {
+      onSend.mockClear();
+      await userEvent.keyboard('Tent');
+      await userEvent.keyboard(key);
+      expect(onSend).toHaveBeenCalledOnce();
+      expect(words()).toBe('Tent');
+      await userEvent.clear(field);
+    }
+  });
+
+  test('with Ctrl breaks a line as the browser’s own does: at the caret, in front of a chip and behind one too, taken back by one undo, and with the caret in sight', async () => {
+    const LINES = ['One', 'two', LINK, 'four', 'five'];
+    const broken = async (key: string) => {
+      const { screen, field, words } = await fieldOf(LINES.join('\n'), drawing(DECISION), { enterSends: true });
+      const states: unknown[] = [];
+      const press = async (keys: string) => {
+        await userEvent.keyboard(keys);
+        states.push([words(), Math.round(field.element().scrollTop)]);
+      };
+      await field.click();
+      await userEvent.keyboard('{Control>}{Home}{/Control}{ArrowRight}');
+      await press(key);
+      await press('{Control>}z{/Control}');
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}{Home}');
+      for (let line = 0; line < 5; line += 1) await press(key);
+      await userEvent.keyboard('{End}');
+      for (let line = 0; line < 3; line += 1) await press(key);
+      await userEvent.keyboard('{Control>}{End}{/Control}');
+      for (let line = 0; line < 3; line += 1) await press(key);
+      await press('six');
+      await screen.unmount();
+      return states;
+    };
+    const byTheBrowser = await broken(SHIFT);
+    const states = await broken(CTRL);
+    expect(states).toEqual(byTheBrowser);
+    expect(states[0]).toEqual([`O\nne\n${LINES.slice(1).join('\n')}`, 0]);
+    expect(states[1]).toEqual([LINES.join('\n'), 0]);
+  });
+
+  test.each([true, false])('that ends an input method’s word sends nothing and breaks no line, where it sends %s', async (enterSends) => {
+    const { field, onSend } = await fieldOf('', drawing(DECISION), { enterSends });
+    await field.click();
+    await userEvent.keyboard('Zelt');
+    const press = (init: KeyboardEventInit) => field.element().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }));
+    for (const modifier of [{}, { ctrlKey: true }]) {
+      // As Chromium and Firefox tell of one, and as Safari does, with the input method's own key code.
+      for (const ending of [{ isComposing: true, keyCode: 229 }, { isComposing: false, keyCode: 229 }]) expect(press({ ...modifier, ...ending })).toBe(true);
+    }
+    expect(onSend).not.toHaveBeenCalled();
+    expect(press({ ctrlKey: !enterSends, keyCode: 13 })).toBe(false);
+    expect(onSend).toHaveBeenCalledOnce();
+  });
 });

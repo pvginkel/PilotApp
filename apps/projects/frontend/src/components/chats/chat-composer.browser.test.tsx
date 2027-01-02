@@ -56,6 +56,7 @@ function Chat({ chat, records, send, stop }: ChatProps) {
             stop={{ act: stop, pending: false }}
             onSent={() => undefined}
             field={field}
+            enter="chat"
           />
         }
       />
