@@ -183,7 +183,9 @@ refuses a `ResizeObserver` beside it (`noOwnObservers` of `pilot-ui/lint`), in a
 
 - **`new SizeObserver(told)`** in place of `new ResizeObserver(told)`. It passes over an element
   without a size, and hands on everything else as the browser gives it: the first call too, and the
-  one as an element is shown again, also at the size it had before.
+  one as an element is shown again, also at the size it had before. It keeps hold of what it watches, so
+  that an element that leaves the page is told of too, which Chromium's own observer misses where it collects
+  the element as garbage first.
 - **`hasSize(element)`**, for a measure that is taken as something else comes: a scroll's event, a
   mutation, a draw.
 - **`onceSized(element, then)`** calls `then` at once where the element has a size, and else once it is
